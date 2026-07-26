@@ -12,7 +12,7 @@ on:
 
 jobs:
   test:
-    uses: go-openapi/ci-workflows/.github/workflows/go-test.yml@0f12a40c6106f8fba50a7b7978b7b62e4294388c # v0.6.7
+    uses: go-openapi/ci-workflows/.github/workflows/go-test.yml@c60ec6eaad77eff054015b7c774bdf6d11d35730 # v0.6.8
     with:
       # Neither a schedule nor a dispatch carries a list of changed files, so detection
       # would fall back on running everything anyway. Saying it explicitly documents the

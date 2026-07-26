@@ -61,6 +61,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/deploy-pages@v5.0.1'
         - 'actions/upload-pages-artifact@v5.0.0'
+        - 'crazy-max/ghaction-hugo@v3.3.0'
     '.github/workflows/webhook-announcements.yml': []
     '.github/workflows/weekly-test.yml': []
 dependencies:
@@ -142,6 +143,11 @@ dependencies:
         commit: 'sha1-43ad6309c0e532af72d816fb256fa2f3161f765a'
         owner_id: 7657912
         repo_id: 848282034
+    'crazy-max/ghaction-hugo@v3.3.0':
+        ref: 'v3.3.0'
+        commit: 'sha1-d629f74d3e4a9da53050610da35a59863ab9b26c'
+        owner_id: 1951866
+        repo_id: 214520580
     'crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd':
         ref: 'v7.0.0'
         commit: 'sha1-2dc316deee8e90f13e1a351ab510b4d5bc0c82cd'

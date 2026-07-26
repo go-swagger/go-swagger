@@ -40,7 +40,7 @@ jobs:
       # 'none': without this the run is REJECTED before it starts. changed-paths.yml needs
       # the scope even here, where the push path only ever uses git.
       pull-requests: read
-    uses: go-openapi/ci-workflows/.github/workflows/changed-paths.yml@0f12a40c6106f8fba50a7b7978b7b62e4294388c # v0.6.7
+    uses: go-openapi/ci-workflows/.github/workflows/changed-paths.yml@c60ec6eaad77eff054015b7c774bdf6d11d35730 # v0.6.8
     with:
       preset: go
       extra-paths: |

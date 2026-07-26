@@ -1,0 +1,99 @@
+---
+title: Documenting your API
+weight: 50
+description: Publish your spec with Swagger UI or ReDoc, or generate a markdown document from it.
+---
+
+go-swagger documents an API from its spec in two ways:
+
+* **Publish it** in a browser, with [Swagger UI](https://swagger.io/tools/swagger-ui/) or
+  [ReDoc](https://github.com/Redocly/redoc). Use `swagger serve` for any spec, or the docs page built into a
+  generated server.
+* **Generate a markdown document** with `swagger generate markdown`, and commit it or publish it with the rest of
+  your documentation.
+
+Validate the spec first with [`swagger validate`](../../usage/validate.md): both ways render what the spec says,
+mistakes included.
+
+## Browse a spec with `swagger serve`
+
+```cmd
+swagger serve ./swagger.yaml
+```
+
+The command starts a local server, opens your browser on the docs page, and serves:
+
+| Path | Content |
+|---|---|
+| `/docs` | ReDoc, or Swagger UI with `--flavor swagger` |
+| `/swagger.json` | the spec, as JSON |
+
+The server sends CORS headers, so a page on another domain can load `/swagger.json`.
+
+| You want | Use |
+|---|---|
+| Swagger UI instead of ReDoc | `-F swagger` |
+| a fixed port | `--port 8080`, or the `PORT` environment variable |
+| everything under a prefix, such as `/v2/docs` and `/v2/swagger.json` | `--base-path /v2` |
+| the UI at another path, such as `/api-docs` | `--path api-docs` |
+| a spec split across several files | `--flatten`: it inlines every `$ref`, because the server only serves the main document |
+| only the spec, for your own UI | `--no-ui` |
+| no browser window | `--no-open` |
+
+The page loads the UI scripts from a CDN: `cdn.jsdelivr.net` for ReDoc 3, `unpkg.com` for Swagger UI. The browser
+needs internet access. Use `--assets-url` to point at a copy you host. For ReDoc, it must be a ReDoc 3 bundle.
+
+With ReDoc, `--path` moves the UI but the command still prints and opens `/docs`. Open the path you chose instead.
+
+See [`swagger serve`](../../usage/serve.md) for every flag.
+
+## The docs page of a generated server
+
+A server generated with [`swagger generate server`](../codegen/server/server.md) serves its own documentation:
+
+| Path | Content |
+|---|---|
+| `{basePath}/docs` | Swagger UI, titled with the spec's `info.title` |
+| `/swagger.json` | the spec, as JSON |
+
+With `basePath: /v2`, the UI is at `/v2/docs`, and the spec stays at `/swagger.json`.
+
+The choice of UI is made in `restapi/configure_{name}.go`, which you own:
+
+```go
+func configureAPI(api *operations.PetstoreAPI) http.Handler {
+	// ...
+	api.UseSwaggerUI()
+	// To continue using redoc as your UI, uncomment the following line
+	// api.UseRedoc()
+```
+
+Call `api.UseRedoc()` instead of `api.UseSwaggerUI()` to serve ReDoc 3 at the same path. As with `swagger serve`, the
+page loads the UI scripts from a CDN.
+
+To add a docs page to a server you write yourself, use the `docui` middleware of `go-openapi/runtime`: see
+[Doc UIs & spec serving](https://go-openapi.github.io/runtime/usage/standalone/doc-ui/).
+
+## Generate a markdown document
+
+```cmd
+swagger generate markdown -f ./swagger.yaml --output docs/api.md
+```
+
+The document has these sections: information, tags, content negotiation, access control, a table of all endpoints
+by tag, one section per operation (parameters and responses, with their Go types), and one section per model. See the [petstore example](../../usage/markdown/petstore.md).
+
+The generator prepares the spec as it does for code: names and Go types in the document match those of the
+generated code. Inline schemas are listed under "Inlined models". The document leaves out
+validations such as `maximum` or `pattern`.
+
+To change the layout, copy
+[`markdown/docs.gotmpl`](https://github.com/go-swagger/go-swagger/blob/master/generator/templates/markdown/docs.gotmpl)
+into a directory of your own, as `markdown/docs.gotmpl`, edit it, and pass that directory with `-T`:
+
+```cmd
+swagger generate markdown -f ./swagger.yaml -T ./my-templates --output docs/api.md
+```
+
+See [`swagger generate markdown`](../../usage/generate_markdown.md) for every flag, and
+[Templates](../codegen/customization/templates/_index.md) for how overrides work.
