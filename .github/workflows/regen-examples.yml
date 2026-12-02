@@ -37,13 +37,13 @@ jobs:
     steps:
       -
         name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.ref }}
           repository: ${{ github.event.pull_request.head.repo.full_name }}
       -
         name: Get changed source files
-        uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
+        uses: tj-actions/changed-files@v47.0.6
         id: changed-source-files
         with:
           files_yaml: |
@@ -87,7 +87,7 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY}"
       -
         name: Upload seed metadata
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: regen-examples
           path: /tmp/regen-metadata/
@@ -104,14 +104,14 @@ jobs:
     steps:
       -
         name: Checkout go-swagger
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.ref }}
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           persist-credentials: false
       -
         name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: actions/setup-go@v7.1.0
         with:
           go-version: stable
           check-latest: true
@@ -123,7 +123,7 @@ jobs:
           echo "${GITHUB_WORKSPACE}/bin" >> "${GITHUB_PATH}"
       -
         name: Checkout examples
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           repository: go-swagger/examples
           path: _examples
@@ -175,7 +175,7 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY}"
       -
         name: Upload regen artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: regen-examples
           path: /tmp/regen-metadata/
