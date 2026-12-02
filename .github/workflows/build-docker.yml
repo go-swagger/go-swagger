@@ -74,7 +74,7 @@ jobs:
       DOCKER_DEST: '../.docker-dst/go-swagger-${{ github.sha}}'
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           # will be empty on push to master and default to head from master
           ref: ${{ github.event.pull_request.head.ref }}
@@ -83,7 +83,7 @@ jobs:
 
       - name: Lint Dockerfiles
         # NOTE: linting does not account for diff in Dockerfiles. The full Dockerfile is linted and reported.
-        uses: jbergstroem/hadolint-gh-action@d2f58da7f4f242dc0b6c5ef882ad4f8e871ba96b
+        uses: jbergstroem/hadolint-gh-action@v1.15.0
         with:
           # Dockerfile is the main builder. Other dockerfiles are for dev usage and also subject to linting
           dockerfile: 'Dockerfile*'
@@ -141,7 +141,7 @@ jobs:
         id: meta
         env:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302  # v6.2.0
+        uses: docker/metadata-action@v6.2.0
         with:
           images: |
             quay.io/goswagger/swagger
@@ -151,12 +151,12 @@ jobs:
           tags: ${{ steps.meta-usage.outputs.tags }}
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v 4.4.0
+        uses: docker/setup-qemu-action@v4.4.0
         with:
           platforms: ${{ env.SUPPORTED_PLATFORMS }}
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003  # v4.4.0
+        uses: docker/setup-buildx-action@v4.4.0
 
       - name: Build to scan
         id: scan-build
@@ -166,7 +166,7 @@ jobs:
         env:
           DOCKER_BUILD_SUMMARY: false
           DOCKER_BUILD_RECORD_UPLOAD: false
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        uses: docker/build-push-action@v7.4.0
         with:
           context: .
           file: Dockerfile
@@ -185,7 +185,7 @@ jobs:
 
       - name: Scan image for vulnerabilities
         # scan the fully annotated image
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           scanners: vuln
@@ -197,7 +197,7 @@ jobs:
 
       - name: Upload vulnerability report artifacts
         # another workflow, with elevated permissions, will upload this to GHAS
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           path: /tmp/trivy-image-report.sarif
           name: 'trivy-image-report'
@@ -208,7 +208,7 @@ jobs:
         # so the SARIF report is still uploaded to GitHub)
         id: trivy-critical
         continue-on-error: true
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           scanners: vuln
@@ -221,7 +221,7 @@ jobs:
 
       - name: Login to Quay Registry
         if: ${{ inputs.push && !inputs.pr && steps.trivy-critical.outcome == 'success' }}
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: quay.io
           username: ${{ secrets.QUAY_USERNAME }}
@@ -229,7 +229,7 @@ jobs:
 
       - name: Login to GitHub Container Registry
         if: ${{ inputs.push && !inputs.pr && steps.trivy-critical.outcome == 'success' }}
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
@@ -241,7 +241,7 @@ jobs:
           DOCKER_BUILD_SUMMARY: true
           DOCKER_BUILD_RECORD_UPLOAD: true
           DOCKER_BUILD_RECORD_RETENTION_DAYS: ${{ inputs.record_retention }}
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        uses: docker/build-push-action@v7.4.0
         with:
           context: .
           file: Dockerfile
