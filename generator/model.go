@@ -243,7 +243,7 @@ func isExternal(schema spec.Schema) bool {
 	return ok && !extType.Embedded
 }
 
-//nolint:gocognit // TODO(fredbi): refactor
+//nolint:gocognit,maintidx // TODO(fredbi): refactor
 func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) (*GenDefinition, error) {
 	// Check if model is imported from external package using x-go-type
 	receiver := "m"
@@ -408,9 +408,14 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		// guard against internal dev errors
 		return nil, err
 	}
-	targetImport, err := opts.LanguageOpts.BaseImport(opts.Target)
-	if err != nil {
-		return nil, errTarget(opts.Target, err)
+
+	var targetImport string
+	if !opts.skipImports { // for some targets, e.g. markdown, we skip imports
+		var err error
+		targetImport, err = opts.LanguageOpts.BaseImport(opts.Target)
+		if err != nil {
+			return nil, errTarget(opts.Target, err)
+		}
 	}
 
 	return &GenDefinition{

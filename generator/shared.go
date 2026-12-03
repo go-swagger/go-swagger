@@ -71,7 +71,7 @@ func DefaultSectionOpts(gen *GenOpts) {
 			"{{ end }}"
 	)
 
-	if len(sec.PostModels) == 0 && gen.IncludeCLi {
+	if len(sec.PostModels) == 0 && gen.IncludeCLI {
 		// For CLI with default formatter (goimports), we needed to postpone the generation of model-supporting source,
 		// in order for go imports to run properly in all cases.
 		// If we completely migrate own custom formatter, we don't need to postpone.
@@ -102,7 +102,7 @@ func DefaultSectionOpts(gen *GenOpts) {
 					FileName: "{{ (snakize (pascalize .Name)) }}_responses.go",
 				},
 			}
-			if gen.IncludeCLi {
+			if gen.IncludeCLI {
 				opts = append(opts, TemplateOpts{
 					Name:     "clioperation",
 					Source:   "asset:cliOperation",
@@ -174,7 +174,7 @@ func DefaultSectionOpts(gen *GenOpts) {
 					FileName: "{{ snakize .Name }}Client.go",
 				},
 			}
-			if gen.IncludeCLi {
+			if gen.IncludeCLI {
 				// include a commandline tool app
 				opts = append(opts, []TemplateOpts{{
 					Name:     "commandline",
@@ -272,10 +272,11 @@ func MarkdownSectionOpts(gen *GenOpts, output string) {
 	gen.LanguageOpts = MarkdownOpts()
 	gen.Sections.Application = []TemplateOpts{
 		{
-			Name:     "markdowndocs",
-			Source:   "asset:markdownDocs",
-			Target:   filepath.Dir(output),
-			FileName: filepath.Base(output),
+			Name:       "markdowndocs",
+			Source:     "asset:markdownDocs",
+			Target:     filepath.Dir(output),
+			FileName:   filepath.Base(output),
+			SkipFormat: true,
 		},
 	}
 }
@@ -284,8 +285,8 @@ func MarkdownSectionOpts(gen *GenOpts, output string) {
 type TemplateOpts struct {
 	Name       string `mapstructure:"name"`
 	Source     string `mapstructure:"source"`
-	Target     string `mapstructure:"target"`
-	FileName   string `mapstructure:"file_name"`
+	Target     string `mapstructure:"target"`    // folder construction: this either points to a path template or contains the inlined template text
+	FileName   string `mapstructure:"file_name"` // file name construction: this either points to a path template or contains the inlined template text
 	SkipExists bool   `mapstructure:"skip_exists"`
 	SkipFormat bool   `mapstructure:"skip_format"` // not a feature, but for debugging. generated code before formatting might not work because of unused imports.
 }
@@ -326,13 +327,12 @@ func (s SectionOpts) overrideWith(o SectionOpts) SectionOpts {
 }
 
 // TargetPath returns the target generation path relative to the server package.
+//
 // This method is used by templates, e.g. with {{ .TargetPath }}
 //
 // Error cases are prevented by calling Prepare beforehand.
 //
-// Example:
-// Target: ${PWD}/tmp
-// ServerPackage: abc/efg
+// # Example
 //
 // Server is generated in ${PWD}/tmp/abc/efg
 // relative TargetPath returned: ../../../tmp.
@@ -343,23 +343,29 @@ func (g *GenOpts) TargetPath() string {
 	} else {
 		tgt = g.Target
 	}
+
 	tgtAbs, _ := filepath.Abs(tgt)
 	srvPkg := filepath.FromSlash(g.LanguageOpts.ManglePackagePath(g.ServerPackage, "server"))
 	srvrAbs := filepath.Join(tgtAbs, srvPkg)
+	// both paths always share a common path, hence the error case of [filepath.Rel] may be ignored here.
 	tgtRel, _ := filepath.Rel(srvrAbs, filepath.Dir(tgtAbs))
 	tgtRel = filepath.Join(tgtRel, filepath.Base(tgtAbs))
+
 	return tgtRel
 }
 
 // SpecPath returns the path to the spec relative to the server package.
 // If the spec is remote keep this absolute location.
 //
-// If spec is not relative to server (e.g. lives on a different drive on windows),
+// If the spec is remote, it keeps this absolute location.
+//
+// If spec is not relative to server (e.g. it lives on a different drive on windows),
 // then the resolved path is absolute.
 //
 // This method is used by templates, e.g. with {{ .SpecPath }}
 //
-// Error cases are prevented by calling Prepare beforehand.
+// Error cases are prevented by calling Prepare beforehand, so this method is safe to be
+// called from templates.
 func (g *GenOpts) SpecPath() string {
 	if strings.HasPrefix(g.Spec, "http://") || strings.HasPrefix(g.Spec, "https://") {
 		return g.Spec
@@ -379,17 +385,17 @@ func (g *GenOpts) SpecPath() string {
 	if err != nil {
 		return specAbs
 	}
+
 	return specRel
 }
 
-// GoGenerateCommand returns the command invoked by the //go:generate directive
-// emitted in generated server files.
+// GoGenerateCommand returns the command invoked by the //go:generate directive emitted in generated server files.
 //
-// By default this is the bare "swagger" binary, which assumes it is
-// pre-installed and available on $PATH. When WithGoRunGoGenerate is set, the
-// tool is instead invoked via "go run", following the tools.go pattern for
-// tracking build tool dependencies (see issue #3000), so `go generate` works
-// without requiring a separately installed swagger binary.
+// By default this is the bare "swagger" binary, which assumes it is pre-installed and available on $PATH.
+//
+// When WithGoRunGoGenerate is set, the tool is instead invoked via "go run", following the tools.go pattern for
+// tracking build tool dependencies (see issue #3000),
+// so `go generate` works without requiring a separately installed swagger binary.
 //
 // This method is used by templates, e.g. with {{ .GoGenerateCommand }}.
 func (g *GenOpts) GoGenerateCommand() string {
@@ -408,9 +414,11 @@ func titleOrDefault(lang *language.Options, specDoc *loads.Document, name, defau
 			name = defaultName
 		}
 	}
+
 	return lang.Mangler.ToGoName(name)
 }
 
+// mainNameOrDefault infers a name for a the server binary command (main package).
 func mainNameOrDefault(lang *language.Options, specDoc *loads.Document, name, defaultName string) string {
 	// *_test won't do as main server name
 	return strings.TrimSuffix(titleOrDefault(lang, specDoc, name, defaultName), "Test")
@@ -448,6 +456,7 @@ func gatherModels(specDoc *loads.Document, modelNames []string) (map[string]spec
 			return nil, fmt.Errorf("unknown models: %s", strings.Join(unknownModels, ", "))
 		}
 	}
+
 	for k, v := range defs {
 		if mnc == 0 {
 			models[k] = v
@@ -458,6 +467,7 @@ func gatherModels(specDoc *loads.Document, modelNames []string) (map[string]spec
 			}
 		}
 	}
+
 	return models, nil
 }
 
@@ -582,11 +592,17 @@ func gatherSecuritySchemes(securitySchemes map[string]spec.SecurityScheme, appNa
 // or an operation, without any modification. This is used to generate documentation.
 func securityRequirements(orig []map[string][]string) (result []analysis.SecurityRequirement) {
 	for _, r := range orig {
+		ordered := make([]analysis.SecurityRequirement, 0, len(r))
 		for k, v := range r {
-			result = append(result, analysis.SecurityRequirement{Name: k, Scopes: v})
+			ordered = append(ordered, analysis.SecurityRequirement{Name: k, Scopes: v})
 		}
+		sort.Slice(ordered, func(i, j int) bool {
+			return ordered[i].Name < ordered[j].Name
+		})
+		ordered = slices.Grow(result, len(ordered))
+		result = append(result, ordered...)
 	}
-	// TODO(fred): sort this for stable generation
+
 	return result
 }
 

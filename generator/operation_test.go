@@ -5,8 +5,6 @@ package generator
 
 import (
 	"bytes"
-	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,7 +19,7 @@ import (
 )
 
 func TestUniqueOperationNameMangling(t *testing.T) {
-	opts := opts()
+	opts := opts(t)
 	doc, err := loads.Spec("../testdata/bugs/2213/fixture-2213.yaml")
 	require.NoError(t, err)
 	analyzed := analysis.New(doc.Spec())
@@ -31,7 +29,7 @@ func TestUniqueOperationNameMangling(t *testing.T) {
 }
 
 func TestUniqueOperationNames(t *testing.T) {
-	opts := opts()
+	opts := opts(t)
 	doc, err := loads.Spec(fixtureTodoList)
 	require.NoError(t, err)
 
@@ -53,7 +51,7 @@ func TestUniqueOperationNames(t *testing.T) {
 }
 
 func TestEmptyOperationNames(t *testing.T) {
-	opts := opts()
+	opts := opts(t)
 	doc, err := loads.Spec(fixtureTodoList)
 	require.NoError(t, err)
 
@@ -75,7 +73,7 @@ func TestEmptyOperationNames(t *testing.T) {
 }
 
 func TestMakeResponseHeader(t *testing.T) {
-	b, err := opBuilder("getTasks", "")
+	b, err := opBuilder(t, "getTasks", "")
 	require.NoError(t, err)
 
 	hdr := findResponseHeader(&b.Operation, 200, "X-Rate-Limit")
@@ -88,7 +86,7 @@ func TestMakeResponseHeader(t *testing.T) {
 }
 
 func TestMakeResponse_StrfmtHeaderImport(t *testing.T) {
-	b, err := opBuilder("getTasks", "")
+	b, err := opBuilder(t, "getTasks", "")
 	require.NoError(t, err)
 
 	hdr := spec.Header{}
@@ -116,7 +114,7 @@ func TestMakeResponse_StrfmtHeaderImport(t *testing.T) {
 }
 
 func TestMakeHeader_XGoNamePreserveExplicitCasing(t *testing.T) {
-	b, err := opBuilder("getTasks", "")
+	b, err := opBuilder(t, "getTasks", "")
 	require.NoError(t, err)
 
 	hdr := spec.Header{}
@@ -130,7 +128,7 @@ func TestMakeHeader_XGoNamePreserveExplicitCasing(t *testing.T) {
 }
 
 func TestMakeHeader_XGoNameInvalidTypeFallsBack(t *testing.T) {
-	b, err := opBuilder("getTasks", "")
+	b, err := opBuilder(t, "getTasks", "")
 	require.NoError(t, err)
 
 	hdr := spec.Header{}
@@ -143,7 +141,7 @@ func TestMakeHeader_XGoNameInvalidTypeFallsBack(t *testing.T) {
 }
 
 func TestMakeResponseHeaderDefaultValues(t *testing.T) {
-	b, err := opBuilder("getTasks", "")
+	b, err := opBuilder(t, "getTasks", "")
 	require.NoError(t, err)
 
 	testCases := []struct {
@@ -174,7 +172,7 @@ func TestMakeResponseHeaderDefaultValues(t *testing.T) {
 }
 
 func TestMakeResponse(t *testing.T) {
-	b, err := opBuilder("getTasks", "")
+	b, err := opBuilder(t, "getTasks", "")
 	require.NoError(t, err)
 
 	resolver := newTypeResolver(b.ModelsPackage, b.Doc, b.GenOpts)
@@ -194,7 +192,7 @@ func TestMakeResponse(t *testing.T) {
 }
 
 func TestMakeResponse_WithAllOfSchema(t *testing.T) {
-	b, err := methodPathOpBuilder("get", "/media/search", "../testdata/codegen/instagram.yml")
+	b, err := methodPathOpBuilder(t, "get", "/media/search", "../testdata/codegen/instagram.yml")
 	require.NoError(t, err)
 
 	resolver := newTypeResolver(b.ModelsPackage, b.Doc, b.GenOpts)
@@ -226,7 +224,7 @@ func TestMakeResponse_WithAllOfSchema(t *testing.T) {
 }
 
 func TestMakeOperationParam(t *testing.T) {
-	b, err := opBuilder("getTasks", "")
+	b, err := opBuilder(t, "getTasks", "")
 	require.NoError(t, err)
 
 	resolver := newTypeResolver(b.ModelsPackage, b.Doc, b.GenOpts)
@@ -238,7 +236,7 @@ func TestMakeOperationParam(t *testing.T) {
 }
 
 func TestMakeOperationParamItem(t *testing.T) {
-	b, err := opBuilder("arrayQueryParams", "../testdata/codegen/todolist.arrayquery.yml")
+	b, err := opBuilder(t, "arrayQueryParams", "../testdata/codegen/todolist.arrayquery.yml")
 	require.NoError(t, err)
 	resolver := newTypeResolver(b.ModelsPackage, b.Doc, b.GenOpts)
 	gO, err := b.MakeParameterItem("a", "siString", "ii", "siString", "a.SiString", "query", resolver, b.Operation.Parameters[1].Items, nil)
@@ -248,7 +246,7 @@ func TestMakeOperationParamItem(t *testing.T) {
 }
 
 func TestMakeOperation(t *testing.T) {
-	b, err := opBuilder("getTasks", "")
+	b, err := opBuilder(t, "getTasks", "")
 	require.NoError(t, err)
 	gO, err := b.MakeOperation()
 	require.NoError(t, err)
@@ -264,14 +262,14 @@ func TestMakeOperation(t *testing.T) {
 func TestRenderOperation_InstagramSearch(t *testing.T) {
 	defer discardOutput()()
 
-	b, err := methodPathOpBuilder("get", "/media/search", "../testdata/codegen/instagram.yml")
+	b, err := methodPathOpBuilder(t, "get", "/media/search", "../testdata/codegen/instagram.yml")
 	require.NoError(t, err)
 
 	gO, err := b.MakeOperation()
 	require.NoError(t, err)
 
 	buf := bytes.NewBuffer(nil)
-	opt := opts()
+	opt := opts(t)
 
 	require.NoError(t, opt.templates.MustGet("serverOperation").Execute(buf, gO))
 
@@ -298,14 +296,14 @@ func TestRenderOperation_InstagramSearch(t *testing.T) {
 	assertInCode(t, "type GetMediaSearchOK struct {", res)
 	assertInCode(t, "GetMediaSearchOKBody", res)
 
-	b, err = methodPathOpBuilderWithFlatten("get", "/media/search", "../testdata/codegen/instagram.yml")
+	b, err = methodPathOpBuilderWithFlatten(t, "get", "/media/search", "../testdata/codegen/instagram.yml")
 	require.NoError(t, err)
 
 	gO, err = b.MakeOperation()
 	require.NoError(t, err)
 
 	buf = bytes.NewBuffer(nil)
-	opt = opts()
+	opt = opts(t)
 	require.NoError(t, opt.templates.MustGet("serverOperation").Execute(buf, gO))
 
 	ff, err = opt.LanguageOpts.FormatContent("operation.go", buf.Bytes())
@@ -327,191 +325,15 @@ func TestRenderOperation_InstagramSearch(t *testing.T) {
 
 const fixtureTodoList = "../testdata/codegen/todolist.simple.yml"
 
-func methodPathOpBuilder(method, path, fname string) (codeGenOpBuilder, error) {
-	defer discardOutput()()
-
-	if fname == "" {
-		fname = fixtureTodoList
-	}
-	o := opts()
-	o.Spec = fname
-	specDoc, analyzed, err := newSpecAnalyzer(o).analyzeSpec()
-	if err != nil {
-		return codeGenOpBuilder{}, err
-	}
-	op, ok := analyzed.OperationFor(method, path)
-	if !ok {
-		return codeGenOpBuilder{}, errors.New("No operation could be found for " + method + " " + path)
-	}
-
-	return codeGenOpBuilder{
-		Name:          method + " " + path,
-		Method:        method,
-		Path:          path,
-		APIPackage:    "restapi",
-		ModelsPackage: "models",
-		Principal:     "models.User",
-		Target:        ".",
-		Operation:     *op,
-		Doc:           specDoc,
-		PristineDefs:  specDoc.Pristine(),
-		Analyzed:      analyzed,
-		Authed:        false,
-		ExtraSchemas:  make(map[string]GenSchema),
-		GenOpts:       o,
-	}, nil
-}
-
-// methodPathOpBuilderWithFlatten prepares an operation build based on method and path, with spec full flattening.
-func methodPathOpBuilderWithFlatten(method, path, fname string) (codeGenOpBuilder, error) {
-	defer discardOutput()()
-
-	if fname == "" {
-		fname = fixtureTodoList
-	}
-
-	o := opBuildGetOpts(fname, true, false) // flatten: true, minimal: false
-	o.Spec = fname
-	specDoc, analyzed, err := newSpecAnalyzer(o).analyzeSpec()
-	if err != nil {
-		return codeGenOpBuilder{}, err
-	}
-	op, ok := analyzed.OperationFor(method, path)
-	if !ok {
-		return codeGenOpBuilder{}, errors.New("No operation could be found for " + method + " " + path)
-	}
-
-	return codeGenOpBuilder{
-		Name:          method + " " + path,
-		Method:        method,
-		Path:          path,
-		APIPackage:    "restapi",
-		ModelsPackage: "models",
-		Principal:     "models.User",
-		Target:        ".",
-		Operation:     *op,
-		Doc:           specDoc,
-		Analyzed:      analyzed,
-		Authed:        false,
-		ExtraSchemas:  make(map[string]GenSchema),
-		GenOpts:       opts(),
-	}, nil
-}
-
-// opBuilderWithOpts prepares the making of an operation with spec flattening options.
-func opBuilderWithOpts(name, fname string, o *GenOpts) (codeGenOpBuilder, error) {
-	defer discardOutput()()
-
-	if fname == "" {
-		// default fixture
-		fname = fixtureTodoList
-	}
-
-	o.Spec = fname
-	specDoc, analyzed, err := newSpecAnalyzer(o).analyzeSpec()
-	if err != nil {
-		return codeGenOpBuilder{}, err
-	}
-
-	method, path, op, ok := analyzed.OperationForName(name)
-	if !ok {
-		return codeGenOpBuilder{}, errors.New("No operation could be found for " + name)
-	}
-
-	return codeGenOpBuilder{
-		Name:          name,
-		Method:        method,
-		Path:          path,
-		BasePath:      specDoc.BasePath(),
-		APIPackage:    "restapi",
-		ModelsPackage: "models",
-		Principal:     "models.User",
-		Target:        ".",
-		Operation:     *op,
-		Doc:           specDoc,
-		PristineDefs:  specDoc.Pristine(),
-		Analyzed:      analyzed,
-		Authed:        false,
-		ExtraSchemas:  make(map[string]GenSchema),
-		GenOpts:       o,
-	}, nil
-}
-
-func opBuildGetOpts(specName string, withFlatten bool, withMinimalFlatten bool) (opts *GenOpts) {
-	opts = &GenOpts{}
-	opts.ValidateSpec = true
-	opts.FlattenOpts = &analysis.FlattenOpts{
-		Expand:  !withFlatten,
-		Minimal: withMinimalFlatten,
-	}
-	opts.Spec = specName
-	if err := ensureMachinery(opts); err != nil {
-		panic(fmt.Errorf("internal error: options ensureMachinery should not fail in tests: %w", err))
-	}
-	return opts
-}
-
-// opBuilderWithFlatten prepares the making of an operation with spec full flattening prior to rendering.
-func opBuilderWithFlatten(name, fname string) (codeGenOpBuilder, error) {
-	o := opBuildGetOpts(fname, true, false) // flatten: true, minimal: false
-	return opBuilderWithOpts(name, fname, o)
-}
-
-/*
-// opBuilderWithMinimalFlatten prepares the making of an operation with spec minimal flattening prior to rendering
-func opBuilderWithMinimalFlatten(name, fname string) (codeGenOpBuilder, error) {
-	o := opBuildGetOpts(fname, true, true) // flatten: true, minimal: true
-	return opBuilderWithOpts(name, fname, o)
-}
-*/
-
-// opBuilderWithExpand prepares the making of an operation with spec expansion prior to rendering.
-func opBuilderWithExpand(name, fname string) (codeGenOpBuilder, error) {
-	o := opBuildGetOpts(fname, false, false) // flatten: false => expand
-	return opBuilderWithOpts(name, fname, o)
-}
-
-// opBuilder prepares the making of an operation with spec minimal flattening (default for CLI).
-func opBuilder(name, fname string) (codeGenOpBuilder, error) {
-	o := opBuildGetOpts(fname, true, true) // flatten:true, minimal: true
-	// some testdata do not fully validate - skip this
-	o.ValidateSpec = false
-	return opBuilderWithOpts(name, fname, o)
-}
-
-func findResponseHeader(op *spec.Operation, code int, name string) *spec.Header {
-	resp := op.Responses.Default
-	if code > 0 {
-		bb, ok := op.Responses.StatusCodeResponses[code]
-		if ok {
-			resp = &bb
-		}
-	}
-
-	if resp == nil {
-		return nil
-	}
-
-	hdr, ok := resp.Headers[name]
-	if !ok {
-		return nil
-	}
-
-	return &hdr
-}
-
 func TestDateFormat_Spec1(t *testing.T) {
-	b, err := opBuilder("putTesting", "../testdata/bugs/193/spec1.json")
+	b, err := opBuilder(t, "putTesting", "../testdata/bugs/193/spec1.json")
 	require.NoError(t, err)
 
 	op, err := b.MakeOperation()
 	require.NoError(t, err)
 
 	buf := bytes.NewBuffer(nil)
-	opts := opts()
-	opts.IsClient = true
-	require.NoError(t, ensureMachinery(opts))
-
+	opts := testClientGenOpts(t)
 	require.NoError(t, opts.templates.MustGet("clientParameter").Execute(buf, op))
 
 	ff, err := opts.LanguageOpts.FormatContent("put_testing.go", buf.Bytes())
@@ -521,17 +343,14 @@ func TestDateFormat_Spec1(t *testing.T) {
 }
 
 func TestDateFormat_Spec2(t *testing.T) {
-	b, err := opBuilder("putTesting", "../testdata/bugs/193/spec2.json")
+	b, err := opBuilder(t, "putTesting", "../testdata/bugs/193/spec2.json")
 	require.NoError(t, err)
 
 	op, err := b.MakeOperation()
 	require.NoError(t, err)
 
 	buf := bytes.NewBuffer(nil)
-	opts := opts()
-	opts.IsClient = true
-	require.NoError(t, ensureMachinery(opts))
-
+	opts := testClientGenOpts(t)
 	require.NoError(t, opts.templates.MustGet("clientParameter").Execute(buf, op))
 
 	ff, err := opts.LanguageOpts.FormatContent("put_testing.go", buf.Bytes())
@@ -697,31 +516,27 @@ func TestBuilder_Issue500(t *testing.T) {
 }
 
 func TestGenClient_IllegalBOM(t *testing.T) {
-	b, err := methodPathOpBuilder("get", "/v3/attachments/{attachmentId}", "../testdata/bugs/727/swagger.json")
+	b, err := methodPathOpBuilder(t, "get", "/v3/attachments/{attachmentId}", "../testdata/bugs/727/swagger.json")
 	require.NoError(t, err)
 
 	op, err := b.MakeOperation()
 	require.NoError(t, err)
 
 	buf := bytes.NewBuffer(nil)
-	opts := opts()
-	opts.IsClient = true
-	require.NoError(t, ensureMachinery(opts))
+	opts := testClientGenOpts(t)
 
 	require.NoError(t, opts.templates.MustGet("clientResponse").Execute(buf, op))
 }
 
 func TestGenClient_CustomFormatPath(t *testing.T) {
-	b, err := methodPathOpBuilder("get", "/mosaic/experimental/series/{SeriesId}/mosaics", "../testdata/bugs/789/swagger.yml")
+	b, err := methodPathOpBuilder(t, "get", "/mosaic/experimental/series/{SeriesId}/mosaics", "../testdata/bugs/789/swagger.yml")
 	require.NoError(t, err)
 
 	op, err := b.MakeOperation()
 	require.NoError(t, err)
 
 	buf := bytes.NewBuffer(nil)
-	opts := opts()
-	opts.IsClient = true
-	require.NoError(t, ensureMachinery(opts))
+	opts := testClientGenOpts(t)
 
 	require.NoError(t, opts.templates.MustGet("clientParameter").Execute(buf, op))
 
@@ -729,16 +544,14 @@ func TestGenClient_CustomFormatPath(t *testing.T) {
 }
 
 func TestGenClient_Issue733(t *testing.T) {
-	b, err := opBuilder("get_characters_character_id_mail_mail_id", "../testdata/bugs/733/swagger.json")
+	b, err := opBuilder(t, "get_characters_character_id_mail_mail_id", "../testdata/bugs/733/swagger.json")
 	require.NoError(t, err)
 
 	op, err := b.MakeOperation()
 	require.NoError(t, err)
 
 	buf := bytes.NewBuffer(nil)
-	opts := opts()
-	opts.IsClient = true
-	require.NoError(t, ensureMachinery(opts))
+	opts := testClientGenOpts(t)
 
 	require.NoError(t, opts.templates.MustGet("clientResponse").Execute(buf, op))
 
@@ -763,7 +576,7 @@ func TestGenServerIssue890_ValidationTrueFlatteningTrue(t *testing.T) {
 		ServerPackage:     "server",
 		ClientPackage:     "client",
 		Target:            dr,
-		IsClient:          true,
+		IsClient:          false,
 	}
 
 	// Testing Server Generation
@@ -799,7 +612,7 @@ func TestGenClientIssue890_ValidationTrueFlatteningTrue(t *testing.T) {
 		_ = os.RemoveAll(filepath.Join(filepath.FromSlash(dr), "restapi"))
 	}()
 
-	opts := testGenOpts()
+	opts := testGenOpts(t)
 	opts.Spec = fixture890
 	opts.ValidateSpec = true
 	opts.FlattenOpts.Minimal = false
@@ -826,7 +639,7 @@ func TestGenServerIssue890_ValidationFalseFlattenTrue(t *testing.T) {
 		ServerPackage:     "server",
 		ClientPackage:     "client",
 		Target:            dr,
-		IsClient:          true,
+		IsClient:          false,
 	}
 
 	// Testing Server Generation
@@ -860,9 +673,10 @@ func TestGenClientIssue890_ValidationFalseFlatteningTrue(t *testing.T) {
 		_ = os.RemoveAll(filepath.Join(filepath.FromSlash(dr), "restapi"))
 	}()
 
-	opts := testGenOpts()
+	opts := testClientGenOpts(t)
 	opts.Spec = fixture890
 	opts.ValidateSpec = false
+	opts.Target = dr
 	// full flattening
 	opts.FlattenOpts.Minimal = false
 	// Testing this is enough as there is only one operation which is specified as $ref.
@@ -888,7 +702,7 @@ func TestGenServerIssue890_ValidationFalseFlattenFalse(t *testing.T) {
 		ServerPackage:     "server",
 		ClientPackage:     "client",
 		Target:            dr,
-		IsClient:          true,
+		IsClient:          false,
 	}
 
 	// Testing Server Generation
@@ -909,7 +723,7 @@ func TestGenClientIssue890_ValidationFalseFlattenFalse(t *testing.T) {
 		_ = os.RemoveAll(filepath.Join(filepath.FromSlash(dr), "restapi"))
 	}()
 
-	opts := testGenOpts()
+	opts := testGenOpts(t)
 	opts.Spec = fixture890
 	opts.ValidateSpec = false
 	// minimal flattening
@@ -938,7 +752,7 @@ func TestGenServerIssue890_ValidationTrueFlattenFalse(t *testing.T) {
 		ServerPackage:     "server",
 		ClientPackage:     "client",
 		Target:            dr,
-		IsClient:          true,
+		IsClient:          false,
 	}
 
 	// Testing Server Generation
@@ -961,9 +775,10 @@ func TestGenServerWithTemplate(t *testing.T) {
 		name      string
 		opts      *GenOpts
 		wantError bool
+		// wantFailEarly bool
 	}{
 		{
-			name: "None_existing_contributor_template",
+			name: "Non_existing_contributor_template",
 			opts: &GenOpts{
 				Spec:              filepath.FromSlash(fixture890),
 				IncludeModel:      true,
@@ -981,6 +796,7 @@ func TestGenServerWithTemplate(t *testing.T) {
 				Template:          "InvalidTemplate",
 			},
 			wantError: true,
+			// wantFailEarly: true,
 		},
 		{
 			name: "Existing_contributor",
@@ -1005,8 +821,7 @@ func TestGenServerWithTemplate(t *testing.T) {
 	}
 
 	t.Run("codegen operations", func(t *testing.T) {
-		for _, toPin := range tests {
-			tt := toPin
+		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 
@@ -1034,7 +849,7 @@ func TestGenClientIssue890_ValidationTrueFlattenFalse(t *testing.T) {
 		_ = os.RemoveAll(filepath.Join(filepath.FromSlash(dr), "restapi"))
 	}()
 
-	opts := testGenOpts()
+	opts := testGenOpts(t)
 	opts.Spec = filepath.FromSlash(fixture890)
 	opts.ValidateSpec = true
 	// Testing this is enough as there is only one operation which is specified as $ref.
@@ -1126,7 +941,7 @@ func TestBuilder_Issue1214(t *testing.T) {
 func TestGenSecurityRequirements(t *testing.T) {
 	for range 5 {
 		operation := "asecOp"
-		b, err := opBuilder(operation, "../testdata/bugs/1214/fixture-1214.yaml")
+		b, err := opBuilder(t, operation, "../testdata/bugs/1214/fixture-1214.yaml")
 		require.NoError(t, err)
 
 		b.Security = b.Analyzed.SecurityRequirementsFor(&b.Operation)
@@ -1164,7 +979,7 @@ func TestGenSecurityRequirements(t *testing.T) {
 		}, genRequirements)
 
 		operation = "bsecOp"
-		b, err = opBuilder(operation, "../testdata/bugs/1214/fixture-1214.yaml")
+		b, err = opBuilder(t, operation, "../testdata/bugs/1214/fixture-1214.yaml")
 		require.NoError(t, err)
 
 		b.Security = b.Analyzed.SecurityRequirementsFor(&b.Operation)
@@ -1195,7 +1010,7 @@ func TestGenSecurityRequirements(t *testing.T) {
 	}
 
 	operation := "csecOp"
-	b, err := opBuilder(operation, "../testdata/bugs/1214/fixture-1214.yaml")
+	b, err := opBuilder(t, operation, "../testdata/bugs/1214/fixture-1214.yaml")
 	require.NoError(t, err)
 
 	b.Security = b.Analyzed.SecurityRequirementsFor(&b.Operation)
@@ -1204,7 +1019,7 @@ func TestGenSecurityRequirements(t *testing.T) {
 	assert.Empty(t, genRequirements)
 
 	operation = "nosecOp"
-	b, err = opBuilder(operation, "../testdata/bugs/1214/fixture-1214-2.yaml")
+	b, err = opBuilder(t, operation, "../testdata/bugs/1214/fixture-1214-2.yaml")
 	require.NoError(t, err)
 
 	b.Security = b.Analyzed.SecurityRequirementsFor(&b.Operation)
@@ -1318,8 +1133,7 @@ func TestBuilder_Issue1646(t *testing.T) {
 		Target:            dr,
 		IsClient:          false,
 	}
-	err := ensureMachinery(opts)
-	require.NoError(t, err)
+	require.NoError(t, ensureMachinery(opts))
 	appGen, err := newAppGenerator("fixture-1646", nil, nil, opts)
 	require.NoError(t, err)
 
@@ -1402,7 +1216,7 @@ func testInvalidParams() map[string]spec.Parameter {
 }
 
 func TestParamMappings(t *testing.T) {
-	opts := opts()
+	opts := opts(t)
 	builder := codeGenOpBuilder{GenOpts: opts}
 	// Test deconfliction of duplicate param names across param locations
 	mappings, _, _, err := builder.paramMappings(testInvalidParams())

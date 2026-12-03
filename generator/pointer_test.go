@@ -20,7 +20,7 @@ const (
 )
 
 func TestTypeResolver_NestedAliasedSlice(t *testing.T) {
-	opts := opts()
+	opts := opts(t)
 	specDoc, err := loads.Spec("../testdata/codegen/todolist.models.yml")
 	require.NoError(t, err)
 
@@ -558,14 +558,10 @@ func assertBuiltinVal(t *testing.T, resolver *typeResolver, aliased bool, i int,
 	require.NoError(t, err)
 	if val.Nullable {
 		if !assert.TrueT(t, rt.IsNullable, "expected nullable for item at: %d", i) {
-			// fmt.Println("isRequired:", val.Required)
-			// pretty.Println(sch)
 			return false
 		}
 	} else {
 		if !assert.FalseT(t, rt.IsNullable, "expected not nullable for item at: %d", i) {
-			// fmt.Println("isRequired:", val.Required)
-			// pretty.Println(sch)
 			return false
 		}
 	}

@@ -3,7 +3,16 @@
 
 package generator
 
-import "github.com/spf13/viper"
+import (
+	"text/template"
+
+	"github.com/spf13/viper"
+
+	"github.com/go-openapi/analysis"
+	"github.com/go-swagger/go-swagger/generator/internal/language"
+
+	templatesrepo "github.com/go-swagger/go-swagger/generator/internal/templates-repo"
+)
 
 // Option configures a [GenOpts] when building it with [NewGenOpts].
 //
@@ -12,12 +21,102 @@ import "github.com/spf13/viper"
 // exported [GenOpts] fields before the options are finalized by [GenOpts.Prepare].
 type Option func(*GenOpts)
 
+// GenOpts encapsulates the generator options.
+//
+// TemplatePlugin names an optional Go plugin that injects extra template
+// functions. Go plugins are only supported on non-Windows platforms; on
+// Windows the option is accepted but ignored (see [repo.Repository.LoadPlugin]).
+type GenOpts struct {
+	IncludeModel               bool
+	IncludeValidator           bool
+	IncludeHandler             bool
+	IncludeParameters          bool
+	IncludeResponses           bool
+	IncludeURLBuilder          bool
+	IncludeMain                bool
+	IncludeSupport             bool
+	IncludeCLI                 bool
+	ExcludeSpec                bool
+	DumpData                   bool
+	ValidateSpec               bool
+	FlattenOpts                *analysis.FlattenOpts
+	IsClient                   bool
+	machineryBuilt             bool // guards buildMachinery (language opts, func map, templates repo)
+	sectionsResolved           bool // guards resolveSections (default render plan)
+	specNormalized             bool // guards normalize (spec path resolution)
+	targetEnsured              bool // guards ensureTarget (target directory checks)
+	prepared                   bool // guards Prepare
+	PropertiesSpecOrder        bool
+	StrictAdditionalProperties bool
+	WithGoRunGoGenerate        bool
+	NoDefaultOmitEmpty         bool
+
+	Spec                   string
+	APIPackage             string
+	ModelPackage           string
+	ServerPackage          string
+	ClientPackage          string
+	CliPackage             string
+	CliAppName             string // name of cli app. For example "dockerctl"
+	ImplementationPackage  string
+	Principal              string
+	PrincipalCustomIface   bool   // user-provided interface for Principal (non-nullable)
+	Target                 string // dir location where generated code is written to
+	Sections               SectionOpts
+	LanguageOpts           *language.Options
+	TypeMapping            map[string]string
+	Imports                map[string]string
+	DefaultScheme          string
+	DefaultProduces        string
+	DefaultConsumes        string
+	WithXML                bool
+	TemplateDir            string
+	Template               string
+	TemplatePlugin         string
+	RegenerateConfigureAPI bool
+	Operations             []string
+	Models                 []string
+	Tags                   []string
+	StructTags             []string
+	Name                   string
+	FlagStrategy           string
+	CompatibilityMode      string
+	ExistingModels         string
+	Copyright              string
+	SkipTagPackages        bool
+	MainPackage            string
+	IgnoreOperations       bool
+	AllowEnumCI            bool
+	StrictResponders       bool
+	AcceptDefinitionsOnly  bool
+	WantsRootedErrorPath   bool
+	WantsStringer          bool
+	WantsGetters           bool // generate a Get<Field> method for each field on models (--generate-getters)
+	ReturnErrors           bool
+	WithCustomFormatter    bool
+	WithExtraInitialisms   []string
+	Restricted             bool
+	Rooted                 string
+	EnsureTarget           bool // create the target directory when it does not exist
+	MarkdownOutput         string
+
+	// Viper carries an optional configuration (typically a `.swagger.{yml,json}` file).
+	// Its `layout:` sections are applied as overrides on top of the default render plan during Prepare.
+	Viper *viper.Viper
+
+	templates   *templatesrepo.Repository
+	funcMap     template.FuncMap
+	novalidate  bool
+	skipImports bool
+}
+
 // NewGenOpts builds a [GenOpts] and applies the given options.
 //
-// It performs no I/O and builds no derived state — that happens in
-// [GenOpts.Prepare], which the Generate* entry points call themselves. A typical
-// caller selects a preset, sets the spec and target, tweaks any exported fields
-// it needs and hands the result to a Generate* function:
+// It doesnt't perform any I/O and neither does it build any derived state.
+// I/O and state building occur in [GenOpts.Prepare], called by the Generate* entry points.
+//
+// A typical caller selects a preset, sets the spec and target, tweaks any exported fields it needs
+// then hands the result to a Generate* function, like so:
 //
 //	opts := generator.NewGenOpts(generator.ForServer(),
 //		generator.WithSpec("swagger.yml"), generator.WithTarget("./gen"))
@@ -31,7 +130,7 @@ func NewGenOpts(opts ...Option) *GenOpts {
 	return g
 }
 
-// WithSpec sets the source spec location (a file path or an http(s) URL).
+// WithSpec sets the source spec location (a file path or an http[s] URL).
 func WithSpec(spec string) Option {
 	return func(g *GenOpts) { g.Spec = spec }
 }
@@ -73,6 +172,7 @@ func ForServer() Option {
 		g.IncludeHandler = true
 		g.IncludeParameters = true
 		g.IncludeResponses = true
+		g.IncludeURLBuilder = true
 		g.IncludeSupport = true
 	}
 }
@@ -103,7 +203,7 @@ func ForCli() Option {
 	return func(g *GenOpts) {
 		applyStandardLayout(g)
 		g.IsClient = true
-		g.IncludeCLi = true
+		g.IncludeCLI = true
 		g.CliPackage = defaultCliTarget
 		g.CliAppName = defaultCliTarget
 		g.IncludeModel = true
@@ -119,5 +219,6 @@ func ForMarkdown() Option {
 	return func(g *GenOpts) {
 		applyStandardLayout(g)
 		g.IncludeModel = true
+		g.skipImports = true
 	}
 }

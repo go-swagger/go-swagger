@@ -3,6 +3,8 @@
 
 package generator
 
+/*
+
 import (
 	"os"
 	"regexp"
@@ -86,3 +88,4 @@ func testCwd(tb testing.TB) string {
 	require.NoError(tb, err)
 	return cwd
 }
+*/

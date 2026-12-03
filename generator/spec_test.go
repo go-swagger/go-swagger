@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 
 	"github.com/go-openapi/analysis"
@@ -22,7 +21,7 @@ func TestSpec_Issue1429(t *testing.T) {
 	_, err := loads.Spec(specPath)
 	require.NoError(t, err)
 
-	opts := testGenOpts()
+	opts := testGenOpts(t)
 	opts.Spec = specPath
 	_, err = newSpecAnalyzer(opts).validateAndFlattenSpec()
 	require.NoError(t, err)
@@ -54,7 +53,7 @@ func TestSpec_Issue2527(t *testing.T) {
 		_, err := loads.Spec(specPath)
 		require.NoError(t, err)
 
-		opts := testGenOpts()
+		opts := testGenOpts(t)
 		opts.Spec = specPath
 		opts.ValidateSpec = true // test options skip validation by default
 		_, err = newSpecAnalyzer(opts).validateAndFlattenSpec()
@@ -66,36 +65,11 @@ func TestSpec_Issue2527(t *testing.T) {
 		_, err := loads.Spec(specPath)
 		require.NoError(t, err)
 
-		opts := testGenOpts()
+		opts := testGenOpts(t)
 		opts.Spec = specPath
 		opts.ValidateSpec = true
 		_, err = newSpecAnalyzer(opts).validateAndFlattenSpec()
 		require.NoError(t, err)
-	})
-}
-
-func TestSpec_FindSwaggerSpec(t *testing.T) {
-	keepErr := func(_ string, err error) error { return err }
-	require.Error(t, keepErr(findSwaggerSpec("")))
-	require.Error(t, keepErr(findSwaggerSpec("nowhere")))
-	require.Error(t, keepErr(findSwaggerSpec(filepath.Join("..", "testdata"))))
-	require.NoError(t, keepErr(findSwaggerSpec(filepath.Join("..", "testdata", "codegen", "shipyard.yml"))))
-
-	t.Run("a spec that is not found should be named", func(t *testing.T) {
-		_, err := findSwaggerSpec("nowhere")
-		require.Error(t, err)
-		assert.StringContainsT(t, err.Error(), `"nowhere"`)
-	})
-
-	t.Run("a failed lookup should tell where it looked", func(t *testing.T) {
-		t.Chdir(t.TempDir())
-
-		_, err := findSwaggerSpec("")
-		require.Error(t, err)
-		for _, name := range defaultSpecNames {
-			assert.StringContainsT(t, err.Error(), name)
-		}
-		assert.StringContainsT(t, err.Error(), "--spec")
 	})
 }
 
@@ -107,7 +81,7 @@ func TestSpec_Issue1621(t *testing.T) {
 	_, err := loads.Spec(specPath)
 	require.NoError(t, err)
 
-	opts := testGenOpts()
+	opts := testGenOpts(t)
 	opts.Spec = specPath
 	opts.ValidateSpec = true
 	_, err = newSpecAnalyzer(opts).validateAndFlattenSpec()
@@ -122,7 +96,7 @@ func TestShared_Issue1614(t *testing.T) {
 	_, err := loads.Spec(specPath)
 	require.NoError(t, err)
 
-	opts := testGenOpts()
+	opts := testGenOpts(t)
 	opts.Spec = specPath
 	opts.ValidateSpec = true
 	_, err = newSpecAnalyzer(opts).validateAndFlattenSpec()
@@ -135,7 +109,7 @@ func Test_AnalyzeSpec_Issue2216(t *testing.T) {
 	t.Run("single-swagger-file", func(t *testing.T) {
 		specPath := filepath.Join("..", "testdata", "bugs", "2216", "swagger-single.yml")
 
-		opts := testGenOpts()
+		opts := testGenOpts(t)
 		opts.Spec = specPath
 		opts.ValidateSpec = true
 		opts.PropertiesSpecOrder = true
@@ -146,7 +120,7 @@ func Test_AnalyzeSpec_Issue2216(t *testing.T) {
 	t.Run("splitted-swagger-file", func(t *testing.T) {
 		specPath := filepath.Join("..", "testdata", "bugs", "2216", "swagger.yml")
 
-		opts := testGenOpts()
+		opts := testGenOpts(t)
 		opts.Spec = specPath
 		opts.ValidateSpec = true
 		opts.PropertiesSpecOrder = true

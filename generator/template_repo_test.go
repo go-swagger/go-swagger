@@ -20,7 +20,7 @@ import (
 
 func TestTemplates_CustomTemplates(t *testing.T) {
 	var buf bytes.Buffer
-	opts := opts()
+	opts := opts(t)
 	headerTempl, err := opts.templates.Get("bindprimitiveparam")
 	require.NoError(t, err)
 	require.NoError(t, headerTempl.Execute(&buf, nil))
@@ -38,7 +38,7 @@ func TestTemplates_CustomTemplates(t *testing.T) {
 
 func TestTemplates_CustomTemplatesMultiple(t *testing.T) {
 	var buf bytes.Buffer
-	opts := opts()
+	opts := opts(t)
 	require.NoError(t, opts.templates.AddFile("differentFileName", customMultiple))
 	headerTempl, err := opts.templates.Get("bindprimitiveparam")
 	require.NoError(t, err)
@@ -48,7 +48,7 @@ func TestTemplates_CustomTemplatesMultiple(t *testing.T) {
 
 func TestTemplates_CustomNewTemplates(t *testing.T) {
 	var buf bytes.Buffer
-	opts := opts()
+	opts := opts(t)
 	require.NoError(t, opts.templates.AddFile("newtemplate", customNewTemplate))
 	require.NoError(t, opts.templates.AddFile("existingUsesNew", customExistingUsesNew))
 	headerTempl, err := opts.templates.Get("bindprimitiveparam")
@@ -72,7 +72,7 @@ func TestTemplates_DefinitionCopyright(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, templ)
 
-	opts := opts()
+	opts := opts(t)
 	const expected = "My copyright clause"
 	opts.Copyright = expected
 
@@ -85,7 +85,7 @@ func TestTemplates_DefinitionCopyright(t *testing.T) {
 	assert.EqualT(t, expected, rendered.String())
 
 	// executes template against operations definitions
-	genOperation, err := getOperationEnvironment("get", "/media/search", "../testdata/codegen/instagram.yml", opts)
+	genOperation, err := getOperationEnvironment(t, "get", "/media/search", "../testdata/codegen/instagram.yml", opts)
 	require.NoError(t, err)
 	require.NotNil(t, genOperation)
 	rendered.Reset()
@@ -105,7 +105,7 @@ func TestTemplates_DefinitionTargetImportPath(t *testing.T) {
 	require.NotNil(t, templ)
 
 	// Non existing target would panic: to be tested too, but in another module
-	opts := opts()
+	opts := opts(t)
 	opts.Target = "../testdata"
 	expected := "github.com/go-swagger/go-swagger/testdata"
 
@@ -119,7 +119,7 @@ func TestTemplates_DefinitionTargetImportPath(t *testing.T) {
 	assert.EqualT(t, expected, rendered.String())
 
 	// executes template against operations definitions
-	genOperation, err := getOperationEnvironment("get", "/media/search", "../testdata/codegen/instagram.yml", opts)
+	genOperation, err := getOperationEnvironment(t, "get", "/media/search", "../testdata/codegen/instagram.yml", opts)
 	require.NoError(t, err)
 	require.NotNil(t, genOperation)
 
@@ -162,10 +162,12 @@ func getModelEnvironment(_ string, opts *GenOpts) (*GenDefinition, error) {
 }
 
 // Simulates a definition environment for operation templates.
-func getOperationEnvironment(operation string, path string, spec string, opts *GenOpts) (*GenOperation, error) {
+func getOperationEnvironment(t *testing.T, operation string, path string, spec string, opts *GenOpts) (*GenOperation, error) {
+	t.Helper()
+
 	defer discardOutput()()
 
-	b, err := methodPathOpBuilder(operation, path, spec)
+	b, err := methodPathOpBuilder(t, operation, path, spec)
 	if err != nil {
 		return nil, err
 	}
@@ -177,12 +179,15 @@ func getOperationEnvironment(operation string, path string, spec string, opts *G
 	return &g, nil
 }
 
-// AddFile on the global repository (protected vs unprotected).
-func TestTemplates_AddFile(t *testing.T) {
+// Adding a template to the repository of a run.
+//
+// Any template may be replaced: a template the generator ships is a default, never a fixture, and
+// the repository holds no notion of one that may not be overridden.
+func TestTemplates_AddTemplate(t *testing.T) {
 	defer discardOutput()()
 
 	const funcTpl = `{{ pascalize "hello world" }}`
-	opts := opts()
+	opts := opts(t)
 
 	t.Run("should load as override an unprotected template", func(t *testing.T) {
 		require.NoError(t, opts.templates.AddFile("functpl", funcTpl))
@@ -215,10 +220,10 @@ func TestTemplates_LoadContrib(t *testing.T) {
 			wantError: false,
 		},
 	}
-	opts := opts()
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			opts := opts(t)
 			err := opts.templates.LoadContrib(tt.template, embeddedAssets{})
 			if tt.wantError {
 				require.Error(t, err)
@@ -234,7 +239,7 @@ func TestTemplates_DumpTemplates(t *testing.T) {
 	var buf bytes.Buffer
 	defer gentest.CaptureOutput(&buf)()
 
-	opts := opts()
+	opts := opts(t)
 	opts.templates.DumpTemplates()
 	assert.NotEmpty(t, buf)
 

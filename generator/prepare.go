@@ -15,6 +15,7 @@ import (
 	"github.com/go-openapi/runtime"
 
 	"github.com/go-swagger/go-swagger/generator/internal/language"
+	"github.com/go-swagger/go-swagger/generator/internal/machinery"
 	templatesrepo "github.com/go-swagger/go-swagger/generator/internal/templates-repo"
 )
 
@@ -32,8 +33,7 @@ import (
 //
 // Prepare is idempotent: calling it again is a no-op.
 func (g *GenOpts) Prepare() error {
-	// validate first: it is pure and tolerates a nil receiver, so a bad-input
-	// (or nil) options value is reported before any mutation.
+	// validate first: it is pure and tolerates a nil receiver: bad or nil input is reported before any mutation.
 	if err := g.validate(); err != nil {
 		return err
 	}
@@ -48,7 +48,7 @@ func (g *GenOpts) Prepare() error {
 		return err
 	}
 
-	if err := g.normalize(); err != nil {
+	if err := g.normalizePath(); err != nil {
 		return err
 	}
 
@@ -68,6 +68,9 @@ func (g *GenOpts) Prepare() error {
 }
 
 // Seed [GenOpts] without enforcing validation (ignore spec).
+//
+// This is useful to obtain a pre-filled version of [GenOpts], but readyness for code generation
+// is not guaranteed.
 func (g *GenOpts) Seed() error {
 	g.novalidate = true
 
@@ -76,8 +79,7 @@ func (g *GenOpts) Seed() error {
 
 // validate carries out the pure consistency checks on the options.
 //
-// It performs no mutation, so a failure here never leaves the options in a
-// half-built state.
+// It performs no mutation, so a failure here never leaves the options in a half-built state.
 func (g *GenOpts) validate() error {
 	if g == nil {
 		return errors.New("gen opts are required")
@@ -171,11 +173,13 @@ func (g *GenOpts) buildMachinery() {
 	g.machineryBuilt = true
 }
 
-// resolveSections computes the render plan (which templates produce which
-// files): it fills the default sections from the include flags and package
-// layout, then layers any config-file `layout:` overrides on top.
+// resolveSections computes the render plan (which templates produce which files):
+// it fills the default sections from the include flags and package layout, then apply any config-file `layout:` override.
 //
-// It is guarded so the plan is resolved exactly once.
+// The plan describe what a run should render: nothing is decided again afterwards. Therefore, we may scope the
+// templates repository.
+//
+// It is guarded: the plan is resolved exactly once.
 func (g *GenOpts) resolveSections() error {
 	if g.sectionsResolved {
 		return nil
@@ -197,13 +201,12 @@ func (g *GenOpts) resolveSections() error {
 	return nil
 }
 
-// normalize resolves and absolutizes the spec path.
+// normalize resolves the spec path and makes it an absolute path.
 //
-// Remote specs (http/https) are left untouched. Local specs are located on
-// disk and rewritten to an absolute path.
+// Remote specs (http/https) are left untouched. Local specs that are located on disk are rewritten to an absolute path.
 //
-// It is guarded so the spec is resolved exactly once.
-func (g *GenOpts) normalize() error {
+// It is guarded: the spec is resolved exactly once.
+func (g *GenOpts) normalizePath() error {
 	if g.specNormalized {
 		return nil
 	}
@@ -217,7 +220,7 @@ func (g *GenOpts) normalize() error {
 		return nil
 	}
 
-	pth, err := findSwaggerSpec(g.Spec)
+	pth, err := machinery.FindSwaggerSpec(g.Spec)
 	if err != nil {
 		return err
 	}
@@ -233,13 +236,13 @@ func (g *GenOpts) normalize() error {
 	return nil
 }
 
-// ensureTarget checks that the generation target is a directory this process may write to.
+// ensureTarget checks that the generation target is a writable directory.
 //
 // An empty target means the current directory. A target that does not exist is an error,
 // unless [GenOpts.EnsureTarget] is set: the directory is then created, with its parents.
 //
-// The check is skipped when dumping the template data ([GenOpts.DumpData]),
-// since nothing is written to the target then.
+// The check is skipped when dumping template data ([GenOpts.DumpData]), since nothing is written to the target
+// in that case.
 //
 // It is guarded so the target is checked exactly once.
 func (g *GenOpts) ensureTarget() error {

@@ -673,6 +673,7 @@ type GenOperation struct {
 	ExternalDocs     *spec.ExternalDocumentation
 	Produces         []string // original produces for operation (for doc)
 	Consumes         []string // original consumes for operation (for doc)
+	GenOpts          *GenOpts
 }
 
 // GenOperations represents a list of operations to generate
