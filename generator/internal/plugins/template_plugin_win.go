@@ -18,6 +18,6 @@ import (
 func loadFuncMapPlugin(pluginPath string) (template.FuncMap, error) {
 	return nil, fmt.Errorf(
 		"the template plugin %q cannot be loaded: go plugins are not supported on windows: %w",
-		pluginPath, errInvalidPlugin,
+		pluginPath, ErrInvalidPlugin,
 	)
 }
