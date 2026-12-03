@@ -5,7 +5,6 @@ package generator
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"log"
 	"os"
@@ -34,7 +33,17 @@ func TestMain(m *testing.M) {
 	// initializations to run tests in this package
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
 	initSchemaValidationTest()
-	os.Exit(m.Run())
+
+	code := m.Run()
+
+	// cleanup some generation tests which are not on TMPDIR
+	cwd, err := os.Getwd()
+	if err == nil {
+		testDir := filepath.Join(cwd, "tmp")
+		_ = os.RemoveAll(testDir)
+	}
+
+	os.Exit(code)
 }
 
 // ensureMachinery builds the derived generation machinery (language options,
@@ -54,13 +63,12 @@ func ensureMachinery(g *GenOpts) error {
 }
 
 // validateOpts runs the pure validation and path-normalization phases on g.
-// It is the test stand-in for the former GenOpts.CheckOpts.
 func validateOpts(g *GenOpts) error {
 	if err := g.validate(); err != nil {
 		return err
 	}
 
-	return g.normalize()
+	return g.normalizePath()
 }
 
 // assertValidOpts asserts that g passes validation and path normalization.
@@ -70,24 +78,22 @@ func assertValidOpts(t *testing.T, g *GenOpts) {
 	require.NoError(t, validateOpts(g))
 }
 
-func opts() *GenOpts {
-	g := NewGenOpts()
-	g.IncludeValidator = true
-	g.IncludeModel = true
-	if err := ensureMachinery(g); err != nil {
-		panic(fmt.Errorf("internal error: options ensureMachinery should not fail in tests: %w", err))
-	}
+func opts(t *testing.T) *GenOpts {
+	t.Helper()
+
+	g := NewGenOpts(ForServer())
+	require.NoError(t, ensureMachinery(g))
 
 	return g
 }
 
-func testGenOpts() *GenOpts {
+func testGenOpts(t *testing.T) *GenOpts {
+	t.Helper()
+
 	g := NewGenOpts(ForServer())
 	g.Target = "."
 	g.ExcludeSpec = true
-	if err := ensureMachinery(g); err != nil {
-		panic(fmt.Errorf("internal error: options ensureMachinery should not fail in tests: %w", err))
-	}
+	require.NoErrorf(t, ensureMachinery(g), "internal error: options ensureMachinery should not fail in tests")
 
 	return g
 }
@@ -105,7 +111,7 @@ func TestShared_CheckOpts(t *testing.T) {
 	testPath := filepath.Join("a", "b", "b")
 
 	opts := new(GenOpts)
-	_ = ensureMachinery(opts)
+	require.NoError(t, ensureMachinery(opts))
 	cwd, _ := os.Getwd()
 	opts.Spec = "../testdata/codegen/simplesearch.yml"
 
@@ -146,12 +152,12 @@ func TestShared_CheckOpts(t *testing.T) {
 }
 
 func TestShared_EnsureDefaults(t *testing.T) {
-	opts := &GenOpts{}
+	opts := new(GenOpts)
 	require.NoError(t, ensureMachinery(opts))
 	assert.TrueT(t, opts.machineryBuilt)
 	// machinery is built once: a second pass must not overwrite values
 	opts.DefaultConsumes = "https"
-	_ = ensureMachinery(opts)
+	require.NoError(t, ensureMachinery(opts))
 	assert.EqualT(t, "https", opts.DefaultConsumes)
 }
 
@@ -166,7 +172,7 @@ func TestShared_TargetPath(t *testing.T) {
 
 	// relative target
 	opts := new(GenOpts)
-	_ = ensureMachinery(opts)
+	require.NoError(t, ensureMachinery(opts))
 	opts.Target = filepath.Join(".", "a", "b", "c")
 	opts.ServerPackage = "y"
 	expected := filepath.Join("..", "..", "c")
@@ -175,7 +181,7 @@ func TestShared_TargetPath(t *testing.T) {
 
 	// relative target, server path
 	opts = new(GenOpts)
-	_ = ensureMachinery(opts)
+	require.NoError(t, ensureMachinery(opts))
 	opts.Target = filepath.Join(".", "a", "b", "c")
 	opts.ServerPackage = "y/z"
 	expected = filepath.Join("..", "..", "..", "c")
@@ -184,7 +190,7 @@ func TestShared_TargetPath(t *testing.T) {
 
 	// absolute target
 	opts = new(GenOpts)
-	_ = ensureMachinery(opts)
+	require.NoError(t, ensureMachinery(opts))
 	opts.Target = filepath.Join(cwd, "a", "b", "c")
 	opts.ServerPackage = "y"
 	expected = filepath.Join("..", "..", "c")
@@ -193,7 +199,7 @@ func TestShared_TargetPath(t *testing.T) {
 
 	// absolute target, server path
 	opts = new(GenOpts)
-	_ = ensureMachinery(opts)
+	require.NoError(t, ensureMachinery(opts))
 	opts.Target = filepath.Join(cwd, "a", "b", "c")
 	opts.ServerPackage = path.Join("y", "z")
 	expected = filepath.Join("..", "..", "..", "c")
@@ -211,7 +217,7 @@ func TestShared_SpecPath(t *testing.T) {
 
 	t.Run("with http URL spec", func(t *testing.T) {
 		opts := new(GenOpts)
-		_ = ensureMachinery(opts)
+		require.NoError(t, ensureMachinery(opts))
 		opts.Spec = "http://a/b/c"
 		opts.ServerPackage = "y"
 		expected := opts.Spec
@@ -221,7 +227,7 @@ func TestShared_SpecPath(t *testing.T) {
 
 	t.Run("with https URL spec", func(t *testing.T) {
 		opts := new(GenOpts)
-		_ = ensureMachinery(opts)
+		require.NoError(t, ensureMachinery(opts))
 		opts.Spec = "https://a/b/c"
 		opts.ServerPackage = "y"
 		expected := opts.Spec
@@ -231,7 +237,7 @@ func TestShared_SpecPath(t *testing.T) {
 
 	t.Run("with relative spec", func(t *testing.T) {
 		opts := new(GenOpts)
-		_ = ensureMachinery(opts)
+		require.NoError(t, ensureMachinery(opts))
 		opts.Spec = filepath.Join(".", "a", "b", "c")
 		opts.Target = "d"
 		opts.ServerPackage = "y"
@@ -242,7 +248,7 @@ func TestShared_SpecPath(t *testing.T) {
 
 	t.Run("with relative spec, server path", func(t *testing.T) {
 		opts := new(GenOpts)
-		_ = ensureMachinery(opts)
+		require.NoError(t, ensureMachinery(opts))
 		opts.Spec = filepath.Join(".", "a", "b", "c")
 		opts.Target = filepath.Join("d", "e")
 		opts.ServerPackage = fullPackage
@@ -253,7 +259,7 @@ func TestShared_SpecPath(t *testing.T) {
 
 	t.Run("with relative spec, server path", func(t *testing.T) {
 		opts := new(GenOpts)
-		_ = ensureMachinery(opts)
+		require.NoError(t, ensureMachinery(opts))
 		opts.Spec = filepath.Join(".", "a", "b", "c")
 		opts.Target = filepath.Join(".", "a", "b")
 		opts.ServerPackage = fullPackage
@@ -264,7 +270,7 @@ func TestShared_SpecPath(t *testing.T) {
 
 	t.Run("with absolute spec", func(t *testing.T) {
 		opts := new(GenOpts)
-		_ = ensureMachinery(opts)
+		require.NoError(t, ensureMachinery(opts))
 		opts.Spec = filepath.Join(cwd, "a", "b", "c")
 		opts.ServerPackage = "y"
 		expected := filepath.Join("..", "a", "b", "c")
@@ -274,7 +280,7 @@ func TestShared_SpecPath(t *testing.T) {
 
 	t.Run("with absolute spec, server path", func(t *testing.T) {
 		opts := new(GenOpts)
-		_ = ensureMachinery(opts)
+		require.NoError(t, ensureMachinery(opts))
 		opts.Spec = filepath.Join("..", "a", "b", "c")
 		opts.Target = ""
 		opts.ServerPackage = path.Join("y", "z")
@@ -286,7 +292,7 @@ func TestShared_SpecPath(t *testing.T) {
 	if runtime.GOOS == winOS {
 		t.Run("with windows drive letter", func(t *testing.T) {
 			opts := new(GenOpts)
-			_ = ensureMachinery(opts)
+			require.NoError(t, ensureMachinery(opts))
 			opts.Spec = filepath.Join("a", "b", "c")
 			opts.Target = filepath.Join("Z:", "e", "f", "f")
 			opts.ServerPackage = fullPackage
@@ -301,7 +307,7 @@ func TestShared_SpecPath(t *testing.T) {
 func TestShared_NotFoundTemplate(t *testing.T) {
 	defer discardOutput()()
 
-	opts := testGenOpts()
+	opts := testGenOpts(t)
 	tplOpts := TemplateOpts{
 		Name:       "NotFound",
 		Source:     "asset:notfound",
@@ -320,7 +326,7 @@ func TestShared_NotFoundTemplate(t *testing.T) {
 func TestShared_GarbledTemplate(t *testing.T) {
 	defer discardOutput()()
 
-	opts := testGenOpts()
+	opts := testGenOpts(t)
 	t.Run("should fail on invalid template", func(t *testing.T) {
 		const garbled = "func x {{;;; garbled"
 		require.Error(t, opts.templates.AddFile("garbled", garbled))
@@ -355,7 +361,7 @@ func TestShared_ExecTemplate(t *testing.T) {
 	t.Run("should not fail: no value data", func(t *testing.T) {
 		const execfailure1 = "func x {{ .NotInData }}"
 
-		opts := testGenOpts()
+		opts := testGenOpts(t)
 		require.NoError(t, opts.templates.AddFile("execfailure1", execfailure1))
 
 		tplOpts := TemplateOpts{
@@ -375,7 +381,7 @@ func TestShared_ExecTemplate(t *testing.T) {
 	t.Run("should fail: execution error", func(t *testing.T) {
 		const execfailure2 = "func {{ .MyFaultyMethod }}"
 
-		opts := testGenOpts()
+		opts := testGenOpts(t)
 		require.NoError(t, opts.templates.AddFile("execfailure2", execfailure2))
 		tplOpts := TemplateOpts{
 			Name:       "execFailure2",
@@ -400,7 +406,7 @@ func TestShared_BadFormatTemplate(t *testing.T) {
 	tmp := t.TempDir()
 
 	t.Run("should add template producing bad formatted go", func(t *testing.T) {
-		opts := testGenOpts()
+		opts := testGenOpts(t)
 		badFormat := "func x {;;; garbled"
 		require.NoError(t, opts.templates.AddFile("badformat", badFormat))
 
@@ -472,7 +478,7 @@ func TestShared_DirectoryTemplate(t *testing.T) {
 	// Not skipping format
 	content := "func x {}"
 
-	opts := testGenOpts()
+	opts := testGenOpts(t)
 	require.NoError(t, opts.templates.AddFile("gendir", content))
 	tplOpts := TemplateOpts{
 		Name:   "gendir",
@@ -499,12 +505,11 @@ func TestShared_DirectoryTemplate(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// Test templates which are not assets (open in file)
-// Low level testing: templates loaded from file.
+// Test a section naming a template the repository does not hold.
 func TestShared_LoadTemplate(t *testing.T) {
 	defer discardOutput()()
 
-	opts := testGenOpts()
+	opts := testGenOpts(t)
 	tplOpts := TemplateOpts{
 		Name:       "File",
 		Source:     "File",
@@ -514,12 +519,14 @@ func TestShared_LoadTemplate(t *testing.T) {
 		SkipFormat: false,
 	}
 
+	// a source names a template of the repository, and a render never goes looking for one
 	buf, err := newRenderer(opts).render(&tplOpts, nil)
 	require.Error(t, err, "Error should be handled here")
 	assert.StringContainsT(t, err.Error(), "open File")
 	assert.StringContainsT(t, err.Error(), "error while opening")
 	assert.Nil(t, buf, "Upon error, GenOpts.render() should return nil buffer")
 
+	// naming a template directory changes nothing here: it is read when the repository is built
 	opts.TemplateDir = filepath.Join(".", "myTemplateDir")
 	buf, err = newRenderer(opts).render(&tplOpts, nil)
 	require.Error(t, err, "Error should be handled here")
@@ -536,7 +543,7 @@ func TestShared_AppNameOrDefault(t *testing.T) {
 	require.NotNil(t, specDoc.Spec().Info)
 	specDoc.Spec().Info.Title = "    "
 
-	opts := testGenOpts()
+	opts := testGenOpts(t)
 	assert.EqualT(t, "Xyz", appNameOrDefault(opts.LanguageOpts, specDoc, "  ", "xyz"))
 	specDoc.Spec().Info.Title = "test"
 	assert.EqualT(t, "Xyz", appNameOrDefault(opts.LanguageOpts, specDoc, "  ", "xyz"))
@@ -649,8 +656,7 @@ func TestResolvePrincipal(t *testing.T) {
 		t.Run(fixture.Title, func(t *testing.T) {
 			t.Parallel()
 			opts := &GenOpts{Principal: fixture.Principal}
-			err := ensureMachinery(opts)
-			require.NoError(t, err)
+			require.NoError(t, ensureMachinery(opts))
 			alias, principal, target := resolvePrincipal(opts.Principal)
 			require.EqualT(t, fixture.Expected[0], alias)
 			require.EqualT(t, fixture.Expected[1], principal)
@@ -779,9 +785,7 @@ func TestDefaultImports(t *testing.T) {
 
 		t.Run(fixture.Title, func(t *testing.T) {
 			t.Parallel()
-			err := ensureMachinery(fixture.Opts)
-			require.NoError(t, err)
-
+			require.NoError(t, ensureMachinery(fixture.Opts))
 			imports, err := newImportsBuilder(fixture.Opts).defaultImports()
 			require.NoError(t, err)
 			require.Equalf(t, fixture.Expected, imports, "unexpected imports generated with fixture %q[%d]", fixture.Title, i)
@@ -797,7 +801,7 @@ func TestShared_Issue2113(t *testing.T) {
 	_, err := loads.Spec(specPath)
 	require.NoError(t, err)
 
-	opts := testGenOpts()
+	opts := testGenOpts(t)
 	opts.Spec = specPath
 	opts.ValidateSpec = true
 	_, err = newSpecAnalyzer(opts).validateAndFlattenSpec()
@@ -813,7 +817,7 @@ func TestShared_Issue2743(t *testing.T) {
 		_, err := loads.Spec(specPath)
 		require.NoError(t, err)
 
-		opts := testGenOpts()
+		opts := testGenOpts(t)
 		opts.Spec = specPath
 		opts.ValidateSpec = true
 		_, err = newSpecAnalyzer(opts).validateAndFlattenSpec()
@@ -825,7 +829,7 @@ func TestShared_Issue2743(t *testing.T) {
 		_, err := loads.Spec(specPath)
 		require.NoError(t, err)
 
-		opts := testGenOpts()
+		opts := testGenOpts(t)
 		opts.Spec = specPath
 		opts.ValidateSpec = true
 		_, err = newSpecAnalyzer(opts).validateAndFlattenSpec()

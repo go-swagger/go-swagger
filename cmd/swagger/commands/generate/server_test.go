@@ -59,7 +59,6 @@ func TestRegressionIssue2601(t *testing.T) {
 			m.ImplementationPackage = "github.com/go-swagger/go-swagger/testdata/codegen/impl"
 
 			// Load new copy of template
-			m.Shared.AllowTemplateOverride = true
 			m.Shared.TemplateDir = flags.Filename(filepath.Join(testBase(), "generator/templates"))
 
 			t.Run("go mod", gomodinit(generated))

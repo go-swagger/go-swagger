@@ -21,7 +21,7 @@ func TestModelAnalysis_SharedIsEquivalentToPerModelAnalysis(t *testing.T) {
 
 	const specPath = "../testdata/codegen/todolist.discriminators.yml"
 
-	opts := opts()
+	opts := opts(t)
 
 	sharedDoc, err := loads.Spec(specPath)
 	require.NoError(t, err)
@@ -62,7 +62,7 @@ func TestModelAnalysis_IsSnapshotNotAnalysis(t *testing.T) {
 	pristineDoc, err := loads.Analyzed(raw, "2.0")
 	require.NoError(t, err)
 
-	opts := opts()
+	opts := opts(t)
 	shared := newModelAnalysis(mutatedDoc, analysis.New(mutatedDoc.Spec()), opts)
 	pristine := newModelAnalysis(pristineDoc, analysis.New(pristineDoc.Spec()), opts)
 

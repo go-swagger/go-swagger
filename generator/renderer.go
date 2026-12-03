@@ -22,6 +22,9 @@ import (
 //
 // It embeds *GenOpts to reach the generation options (func map, templates
 // repository, language options, sections, target, include flags...).
+//
+// NOTE(maintainers): this feature will be delegated to the codegen harness go-openapi/codegen/genapp.
+// Until then, only basic maintenance is accepted there.
 type renderer struct {
 	*GenOpts
 }
@@ -35,14 +38,12 @@ func (g *renderer) location(t *TemplateOpts, data any) (string, string, error) {
 	fld := v.FieldByName("Name")
 	var name string
 	if fld.IsValid() {
-		log.Println("name field", fld.String())
 		name = fld.String()
 	}
 
 	fldpack := v.FieldByName("Package")
 	pkg := g.APIPackage
 	if fldpack.IsValid() {
-		log.Println("package field", fldpack.String())
 		pkg = fldpack.String()
 	}
 
@@ -109,6 +110,7 @@ func (g *renderer) location(t *TemplateOpts, data any) (string, string, error) {
 	return pthBuf.String(), g.fileName(fNameBuf.String()), nil
 }
 
+// render executes the code generation template named in a section, against the data of that section.
 func (g *renderer) render(t *TemplateOpts, data any) ([]byte, error) {
 	var templ *template.Template
 
@@ -198,18 +200,20 @@ func (g *renderer) write(t *TemplateOpts, data any) error {
 	var writeerr error
 
 	if !t.SkipFormat {
-		var baseImport string
+		const maxNumOptions = 2
+		formatOptions := make([]language.FormatOption, 0, maxNumOptions)
+		formatOptions = append(formatOptions, language.WithFormatOnly(g.LanguageOpts.FormatOnly))
+		if !g.skipImports {
+			var baseImport string
 
-		baseImport, err = g.LanguageOpts.BaseImport(g.Target)
-		if err != nil {
-			return errTarget(g.Target, err)
+			baseImport, err = g.LanguageOpts.BaseImport(g.Target)
+			if err != nil {
+				return errTarget(g.Target, err)
+			}
+			formatOptions = append(formatOptions, language.WithFormatLocalPrefixes(baseImport))
 		}
 
-		formatted, err = g.LanguageOpts.FormatContent(
-			filepath.Join(dir, fname), content,
-			language.WithFormatOnly(g.LanguageOpts.FormatOnly),
-			language.WithFormatLocalPrefixes(baseImport),
-		)
+		formatted, err = g.LanguageOpts.FormatContent(filepath.Join(dir, fname), content, formatOptions...)
 		if err != nil {
 			log.Printf("source formatting failed on template-generated source (%q for %s). Check that your template produces valid code", filepath.Join(dir, fname), t.Name)
 			writeerr = os.WriteFile(filepath.Join(dir, fname), content, readAllFile) // #nosec
@@ -225,6 +229,7 @@ func (g *renderer) write(t *TemplateOpts, data any) error {
 	if writeerr != nil {
 		return fmt.Errorf("failed to write file %q in %q: %w", fname, dir, writeerr)
 	}
+
 	return err
 }
 
@@ -288,6 +293,7 @@ func (g *renderer) renderOperationGroup(gg *GenOperationGroup) error {
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -303,6 +309,7 @@ func (g *renderer) renderOperation(gg *GenOperation) error {
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -318,5 +325,6 @@ func (g *renderer) renderDefinition(gg *GenDefinition) error {
 			return err
 		}
 	}
+
 	return nil
 }

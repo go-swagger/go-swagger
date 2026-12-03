@@ -25,6 +25,7 @@ func TestNewGenOpts_Presets(t *testing.T) {
 		assert.TrueT(t, g.IncludeHandler)
 		assert.TrueT(t, g.IncludeParameters)
 		assert.TrueT(t, g.IncludeResponses)
+		assert.TrueT(t, g.IncludeURLBuilder)
 		assert.TrueT(t, g.IncludeSupport)
 		assert.EqualT(t, defaultServerTarget, g.ServerPackage)
 		assert.EqualT(t, defaultModelsTarget, g.ModelPackage)
