@@ -12,8 +12,8 @@ import (
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 
+	templatesrepo "github.com/go-openapi/codegen/templates-repo"
 	golangfuncs "github.com/go-swagger/go-swagger/generator/internal/funcmaps/golang"
-	templatesrepo "github.com/go-swagger/go-swagger/generator/internal/templates-repo"
 )
 
 func TestIntegrationTemplates(t *testing.T) {
@@ -95,11 +95,6 @@ HasSecureHTTPS={{ hasSecure .SecureSchemes }}
 HasSecureWSS={{ hasSecure .WSSSchemes }}
 HasSecureHTTP={{ hasSecure .Schemes }}
 EscapeNone={{ escapeBackticks "no ticks" }}
-FlagName={{ flagNameVar "myField" }}
-FlagValue={{ flagValueVar "myField" }}
-FlagDefault={{ flagDefaultVar "myField" }}
-FlagModel={{ flagModelVar "myField" }}
-FlagDescription={{ flagDescriptionVar "myField" }}
 PrintGoLiteral={{ printGoLiteral "hello" }}
 `
 		data := map[string]any{
@@ -118,11 +113,6 @@ PrintGoLiteral={{ printGoLiteral "hello" }}
 		assert.StringContainsT(t, rendered, "HasSecureWSS=true\n")
 		assert.StringContainsT(t, rendered, "HasSecureHTTP=false\n")
 		assert.StringContainsT(t, rendered, "EscapeNone=no ticks\n")
-		assert.StringContainsT(t, rendered, "FlagName=flagMyFieldName\n")
-		assert.StringContainsT(t, rendered, "FlagValue=flagMyFieldValue\n")
-		assert.StringContainsT(t, rendered, "FlagDefault=flagMyFieldDefault\n")
-		assert.StringContainsT(t, rendered, "FlagModel=flagMyFieldModel\n")
-		assert.StringContainsT(t, rendered, "FlagDescription=flagMyFieldDescription\n")
 		assert.StringContainsT(t, rendered, `PrintGoLiteral="hello"`)
 	})
 }
@@ -131,8 +121,11 @@ func renderTemplateInRepo(fm template.FuncMap, tpl string, data any) func(*testi
 	return func(t *testing.T) (rendered string) {
 		t.Helper()
 
-		repo := templatesrepo.NewRepository(fm)
-		require.NoError(t, repo.AddFile("test", tpl))
+		repo, err := templatesrepo.New(
+			templatesrepo.FromTemplate("test", []byte(tpl)),
+			templatesrepo.WithFuncMap(fm),
+		)
+		require.NoError(t, err)
 
 		templ, err := repo.Get("test")
 		require.NoError(t, err)

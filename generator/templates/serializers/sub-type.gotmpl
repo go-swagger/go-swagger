@@ -1,4 +1,3 @@
-{{ define "hasDiscriminatedSerializer" }}
 // UnmarshalJSON unmarshals this object with a polymorphic type from a JSON structure
 func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   var data {{ template "withoutBaseTypeBody" . }}
@@ -10,7 +9,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   	return err
   }
   {{ if or .IsBaseType .IsSubType }}
-  var base {{ template "JustBaseTypeBody" . }}
+  var base {{ template "justBaseTypeBody" . }}
   buf = bytes.NewBuffer(raw)
   dec = json.NewDecoder(buf)
   dec.UseNumber()
@@ -169,4 +168,3 @@ func ({{.ReceiverName}} {{ .GoName }}) MarshalJSON() ([]byte, error) { {{ $recei
 
 	return jsonutils.ConcatJSON(b1, b2, b3), nil
 }
-{{- end }}

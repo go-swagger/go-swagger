@@ -388,7 +388,7 @@ func TestBuilder_Issue1703(t *testing.T) {
 		ClientPackage:     "client",
 		Target:            dr,
 	}
-	require.NoError(t, ensureMachinery(opts))
+	ensureMachinery(t, opts)
 
 	appGen, err := newAppGenerator("x-go-type-import-bug", nil, nil, opts)
 	require.NoError(t, err)
@@ -425,7 +425,7 @@ func TestBuilder_Issue287(t *testing.T) {
 		ClientPackage:     "client",
 		Target:            dr,
 	}
-	require.NoError(t, ensureMachinery(opts))
+	ensureMachinery(t, opts)
 
 	appGen, err := newAppGenerator("plainTexter", nil, nil, opts)
 	require.NoError(t, err)
@@ -461,7 +461,7 @@ func TestBuilder_Issue465(t *testing.T) {
 		Target:            dr,
 		IsClient:          true,
 	}
-	require.NoError(t, ensureMachinery(opts))
+	ensureMachinery(t, opts)
 
 	appGen, err := newAppGenerator("plainTexter", nil, nil, opts)
 	require.NoError(t, err)
@@ -496,7 +496,7 @@ func TestBuilder_Issue500(t *testing.T) {
 		ClientPackage:     "client",
 		Target:            dr,
 	}
-	require.NoError(t, ensureMachinery(opts))
+	ensureMachinery(t, opts)
 
 	appGen, err := newAppGenerator("multiTags", nil, nil, opts)
 	require.NoError(t, err)
@@ -580,7 +580,7 @@ func TestGenServerIssue890_ValidationTrueFlatteningTrue(t *testing.T) {
 	}
 
 	// Testing Server Generation
-	require.NoError(t, ensureMachinery(opts))
+	ensureMachinery(t, opts)
 
 	// Full flattening
 	opts.FlattenOpts.Expand = false
@@ -643,7 +643,7 @@ func TestGenServerIssue890_ValidationFalseFlattenTrue(t *testing.T) {
 	}
 
 	// Testing Server Generation
-	require.NoError(t, ensureMachinery(opts))
+	ensureMachinery(t, opts)
 
 	// full flattening
 	opts.FlattenOpts.Minimal = false
@@ -706,7 +706,7 @@ func TestGenServerIssue890_ValidationFalseFlattenFalse(t *testing.T) {
 	}
 
 	// Testing Server Generation
-	require.NoError(t, ensureMachinery(opts))
+	ensureMachinery(t, opts)
 
 	// minimal flattening
 	opts.FlattenOpts.Minimal = true
@@ -756,7 +756,7 @@ func TestGenServerIssue890_ValidationTrueFlattenFalse(t *testing.T) {
 	}
 
 	// Testing Server Generation
-	require.NoError(t, ensureMachinery(opts))
+	ensureMachinery(t, opts)
 
 	// minimal flattening
 	opts.FlattenOpts.Minimal = true
@@ -772,10 +772,10 @@ func TestGenServerWithTemplate(t *testing.T) {
 	dr := testCwd(t)
 
 	tests := []struct {
-		name      string
-		opts      *GenOpts
-		wantError bool
-		// wantFailEarly bool
+		name          string
+		opts          *GenOpts
+		wantError     bool
+		wantFailEarly bool
 	}{
 		{
 			name: "Non_existing_contributor_template",
@@ -795,8 +795,8 @@ func TestGenServerWithTemplate(t *testing.T) {
 				IsClient:          true,
 				Template:          "InvalidTemplate",
 			},
-			wantError: true,
-			// wantFailEarly: true,
+			wantError:     true,
+			wantFailEarly: true,
 		},
 		{
 			name: "Existing_contributor",
@@ -826,7 +826,12 @@ func TestGenServerWithTemplate(t *testing.T) {
 				t.Parallel()
 
 				// Testing Server Generation
-				require.NoError(t, ensureMachinery(tt.opts))
+				if tt.wantFailEarly {
+					require.Error(t, tt.opts.Prepare())
+
+					return
+				}
+				ensureMachinery(t, tt.opts)
 
 				// minimal flattening
 				tt.opts.FlattenOpts.Minimal = true
@@ -879,7 +884,7 @@ func TestBuilder_Issue1214(t *testing.T) {
 		Target:            dr,
 		IsClient:          false,
 	}
-	require.NoError(t, ensureMachinery(opts))
+	ensureMachinery(t, opts)
 
 	appGen, e := newAppGenerator("fixture-1214", nil, nil, opts)
 	require.NoError(t, e)
@@ -1044,7 +1049,7 @@ func TestGenerateServerOperation(t *testing.T) {
 		Target:            tgt,
 	}
 	t.Run("gen options should be valid", func(t *testing.T) {
-		require.NoError(t, ensureMachinery(o))
+		ensureMachinery(t, o)
 	})
 
 	t.Run("shoud init go.mod", gentest.GoModInit(tgt))
@@ -1133,7 +1138,7 @@ func TestBuilder_Issue1646(t *testing.T) {
 		Target:            dr,
 		IsClient:          false,
 	}
-	require.NoError(t, ensureMachinery(opts))
+	ensureMachinery(t, opts)
 	appGen, err := newAppGenerator("fixture-1646", nil, nil, opts)
 	require.NoError(t, err)
 
@@ -1172,7 +1177,7 @@ func TestGenServer_StrictAdditionalProperties(t *testing.T) {
 		Target:            dr,
 		IsClient:          false,
 	}
-	require.NoError(t, ensureMachinery(opts))
+	ensureMachinery(t, opts)
 
 	opts.StrictAdditionalProperties = true
 
@@ -1260,7 +1265,7 @@ func TestGenServer_2161_panic(t *testing.T) {
 		IsClient:                   false,
 		StrictAdditionalProperties: true,
 	}
-	require.NoError(t, ensureMachinery(opts))
+	ensureMachinery(t, opts)
 
 	t.Run("should construct an app generator", func(t *testing.T) {
 		appGen, err := newAppGenerator("inlinedSubtype", nil, nil, opts)
@@ -1568,8 +1573,8 @@ func TestGenServer_1659_Principal(t *testing.T) {
 			t.Parallel()
 
 			opts := fixture.Opts
-			require.NoError(t, ensureMachinery(opts))
-			require.NoError(t, opts.loadTemplates())
+			ensureMachinery(t, opts)
+			require.NoError(t, opts.buildTemplates(opts.scope()...))
 
 			appGen, err := newAppGenerator(fixture.Title, nil, nil, opts)
 			require.NoError(t, err)

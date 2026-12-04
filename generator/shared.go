@@ -19,6 +19,7 @@ import (
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
 
+	templatesrepo "github.com/go-openapi/codegen/templates-repo"
 	"github.com/go-swagger/go-swagger/generator/internal/language"
 )
 
@@ -43,244 +44,6 @@ const (
 	sensibleDefaultMapAlloc = 50
 )
 
-// DefaultSectionOpts for a given opts, this is used when no config file is passed
-// and uses the embedded templates when no local override can be found.
-//
-//nolint:gocognit // being refactored, this is indeed way to intricate to follow.
-func DefaultSectionOpts(gen *GenOpts) {
-	sec := gen.Sections
-	if len(sec.Models) == 0 {
-		opts := []TemplateOpts{
-			{
-				Name:     "definition",
-				Source:   "asset:model",
-				Target:   "{{ joinFilePath .Target (toPackagePath .ModelPackage) }}",
-				FileName: "{{ (snakize (pascalize .Name)) }}.go",
-			},
-		}
-		sec.Models = opts
-	}
-
-	const (
-		cliTarget       = "{{ joinFilePath .Target (toPackagePath .CliPackage) }}"
-		serverTarget    = "{{ joinFilePath .Target (toPackagePath .ServerPackage) }}"
-		operationTarget = "{{ if .UseTags }}" +
-			"{{ joinFilePath .Target (toPackagePath .ServerPackage) (toPackagePath .APIPackage) (toPackagePath .Package) }}" +
-			"{{ else }}" +
-			"{{ joinFilePath .Target (toPackagePath .ServerPackage) (toPackagePath .Package) }}" +
-			"{{ end }}"
-	)
-
-	if len(sec.PostModels) == 0 && gen.IncludeCLI {
-		// For CLI with default formatter (goimports), we needed to postpone the generation of model-supporting source,
-		// in order for go imports to run properly in all cases.
-		// If we completely migrate own custom formatter, we don't need to postpone.
-		opts := []TemplateOpts{
-			{
-				Name:     "clidefinitionhook",
-				Source:   "asset:cliModelcli",
-				Target:   cliTarget,
-				FileName: "{{ (snakize (pascalize .Name)) }}_model.go",
-			},
-		}
-		sec.PostModels = opts
-	}
-
-	if len(sec.Operations) == 0 {
-		if gen.IsClient {
-			opts := []TemplateOpts{
-				{
-					Name:     "parameters",
-					Source:   "asset:clientParameter",
-					Target:   "{{ joinFilePath .Target (toPackagePath .ClientPackage) (toPackagePath .Package) }}",
-					FileName: "{{ (snakize (pascalize .Name)) }}_parameters.go",
-				},
-				{
-					Name:     "responses",
-					Source:   "asset:clientResponse",
-					Target:   "{{ joinFilePath .Target (toPackagePath .ClientPackage) (toPackagePath .Package) }}",
-					FileName: "{{ (snakize (pascalize .Name)) }}_responses.go",
-				},
-			}
-			if gen.IncludeCLI {
-				opts = append(opts, TemplateOpts{
-					Name:     "clioperation",
-					Source:   "asset:cliOperation",
-					Target:   cliTarget,
-					FileName: "{{ (snakize (pascalize .Name)) }}_operation.go",
-				})
-			}
-			sec.Operations = opts
-		} else {
-			ops := []TemplateOpts{}
-			if gen.IncludeParameters {
-				ops = append(ops, TemplateOpts{
-					Name:     "parameters",
-					Source:   "asset:serverParameter",
-					Target:   operationTarget,
-					FileName: "{{ (snakize (pascalize .Name)) }}_parameters.go",
-				})
-			}
-			if gen.IncludeURLBuilder {
-				ops = append(ops, TemplateOpts{
-					Name:     "urlbuilder",
-					Source:   "asset:serverUrlbuilder",
-					Target:   operationTarget,
-					FileName: "{{ (snakize (pascalize .Name)) }}_urlbuilder.go",
-				})
-			}
-			if gen.IncludeResponses {
-				ops = append(ops, TemplateOpts{
-					Name:     "responses",
-					Source:   "asset:serverResponses",
-					Target:   operationTarget,
-					FileName: "{{ (snakize (pascalize .Name)) }}_responses.go",
-				})
-			}
-			if gen.IncludeHandler {
-				ops = append(ops, TemplateOpts{
-					Name:     "handler",
-					Source:   "asset:serverOperation",
-					Target:   operationTarget,
-					FileName: "{{ (snakize (pascalize .Name)) }}.go",
-				})
-			}
-			sec.Operations = ops
-		}
-	}
-
-	if len(sec.OperationGroups) == 0 {
-		if gen.IsClient {
-			sec.OperationGroups = []TemplateOpts{
-				{
-					Name:     "client",
-					Source:   "asset:clientClient",
-					Target:   "{{ joinFilePath .Target (toPackagePath .ClientPackage) (toPackagePath .Name)}}",
-					FileName: "{{ (snakize (pascalize .Name)) }}_client.go",
-				},
-			}
-		} else {
-			sec.OperationGroups = []TemplateOpts{}
-		}
-	}
-
-	if len(sec.Application) == 0 {
-		if gen.IsClient {
-			opts := []TemplateOpts{
-				{
-					Name:     "facade",
-					Source:   "asset:clientFacade",
-					Target:   "{{ joinFilePath .Target (toPackagePath .ClientPackage) }}",
-					FileName: "{{ snakize .Name }}Client.go",
-				},
-			}
-			if gen.IncludeCLI {
-				// include a commandline tool app
-				opts = append(opts, []TemplateOpts{{
-					Name:     "commandline",
-					Source:   "asset:cliCli",
-					Target:   cliTarget,
-					FileName: "cli.go",
-				}, {
-					Name:     "climain",
-					Source:   "asset:cliMain",
-					Target:   "{{ joinFilePath .Target \"cmd\" (toPackagePath .CliAppName) }}",
-					FileName: "main.go",
-				}, {
-					Name:     "cliAutoComplete",
-					Source:   "asset:cliCompletion",
-					Target:   cliTarget,
-					FileName: "autocomplete.go",
-				}, {
-					Name:     "cliAutoDocument",
-					Source:   "asset:cliDocumentation",
-					Target:   cliTarget,
-					FileName: "autodocument.go",
-				}}...)
-			}
-			sec.Application = opts
-		} else {
-			opts := []TemplateOpts{
-				{
-					Name:     "main",
-					Source:   "asset:serverMain",
-					Target:   "{{ joinFilePath .Target \"cmd\" .MainPackage }}",
-					FileName: "main.go",
-				},
-				{
-					Name:     "embedded_spec",
-					Source:   "asset:swaggerJsonEmbed",
-					Target:   serverTarget,
-					FileName: "embedded_spec.go",
-				},
-				{
-					Name:     "server",
-					Source:   "asset:serverServer",
-					Target:   serverTarget,
-					FileName: "server.go",
-				},
-				{
-					Name:     "builder",
-					Source:   "asset:serverBuilder",
-					Target:   "{{ joinFilePath .Target (toPackagePath .ServerPackage) (toPackagePath .APIPackage) }}",
-					FileName: "{{ snakize (pascalize .Name) }}_api.go",
-				},
-				{
-					Name:     "doc",
-					Source:   "asset:serverDoc",
-					Target:   serverTarget,
-					FileName: "doc.go",
-				},
-			}
-			if gen.ImplementationPackage != "" {
-				// Use auto configure template
-				opts = append(opts, TemplateOpts{
-					Name:     "autoconfigure",
-					Source:   "asset:serverAutoconfigureapi",
-					Target:   "{{ joinFilePath .Target (toPackagePath .ServerPackage) }}",
-					FileName: "auto_configure_{{ (snakize (pascalize .Name)) }}.go",
-				})
-			} else {
-				opts = append(opts, TemplateOpts{
-					Name:       "configure",
-					Source:     "asset:serverConfigureapi",
-					Target:     "{{ joinFilePath .Target (toPackagePath .ServerPackage) }}",
-					FileName:   "configure_{{ (snakize (pascalize .Name)) }}.go",
-					SkipExists: !gen.RegenerateConfigureAPI,
-				})
-			}
-			sec.Application = opts
-		}
-	}
-	gen.Sections = sec
-}
-
-// MarkdownOpts for rendering a spec as markdown.
-func MarkdownOpts() *language.Options {
-	opts := &language.Options{}
-	opts.Init()
-
-	return opts
-}
-
-// MarkdownSectionOpts for a given opts and output file.
-func MarkdownSectionOpts(gen *GenOpts, output string) {
-	gen.Sections.Models = nil
-	gen.Sections.PostModels = nil
-	gen.Sections.OperationGroups = nil
-	gen.Sections.Operations = nil
-	gen.LanguageOpts = MarkdownOpts()
-	gen.Sections.Application = []TemplateOpts{
-		{
-			Name:       "markdowndocs",
-			Source:     "asset:markdownDocs",
-			Target:     filepath.Dir(output),
-			FileName:   filepath.Base(output),
-			SkipFormat: true,
-		},
-	}
-}
-
 // TemplateOpts allows for codegen customization.
 type TemplateOpts struct {
 	Name       string `mapstructure:"name"`
@@ -291,51 +54,66 @@ type TemplateOpts struct {
 	SkipFormat bool   `mapstructure:"skip_format"` // not a feature, but for debugging. generated code before formatting might not work because of unused imports.
 }
 
-// SectionOpts allows for specifying options to customize the templates used for generation.
-type SectionOpts struct {
-	Application     []TemplateOpts `mapstructure:"application"`
-	Operations      []TemplateOpts `mapstructure:"operations"`
-	OperationGroups []TemplateOpts `mapstructure:"operation_groups"`
-	Models          []TemplateOpts `mapstructure:"models"`
-	PostModels      []TemplateOpts `mapstructure:"post_models"`
+// templateName is the key in the templates repository for a template to be rendered.
+func (t TemplateOpts) templateName() string {
+	return templatesrepo.TemplateName(t.Source)
 }
 
-// overrideWith returns the receiver with each section replaced by the
-// corresponding non-empty section from o.
+// Path templates.
 //
-// It layers a config-file `layout:` on top of the default render plan: the user
-// only specifies the sections they want to change, and the rest keep their
-// defaults.
-func (s SectionOpts) overrideWith(o SectionOpts) SectionOpts {
-	if len(o.Application) > 0 {
-		s.Application = o.Application
-	}
-	if len(o.Operations) > 0 {
-		s.Operations = o.Operations
-	}
-	if len(o.OperationGroups) > 0 {
-		s.OperationGroups = o.OperationGroups
-	}
-	if len(o.Models) > 0 {
-		s.Models = o.Models
-	}
-	if len(o.PostModels) > 0 {
-		s.PostModels = o.PostModels
+// One file holds both paths of the template it places, as two defines:
+// templates/filepaths/server/urlbuilder.gotmpl places templates/server/urlbuilder.gotmpl with
+// {{ define "target" }} and {{ define "fileName" }}, named filepathsServerUrlbuilderTarget and
+// filepathsServerUrlbuilderFileName.
+const (
+	pathTemplatesMount = "filepaths" // the shipped path templates are read under this prefix
+	targetDefine       = "target"    // the define giving the directory a section entry writes to
+	fileNameDefine     = "fileName"  // the define giving the name of the file it writes
+)
+
+// pathTemplates names the templates giving the directory and the file a section entry writes to.
+//
+// A template may be shipped in templates/filepaths, replaced from a template directory, named by
+// the configuration as a file of its own, or inlined in the configuration.
+func (t TemplateOpts) pathTemplates() (folder, fileName string) {
+	return pathTemplateName(t.Target, t.Source, targetDefine), pathTemplateName(t.FileName, t.Source, fileNameDefine)
+}
+
+// pathTemplateName returns the name of the define declaring one path of a section entry.
+//
+// A configured .gotmpl file holds the defines: "mypaths/model.gotmpl" yields mypathsModelTarget
+// and mypathsModelFileName. Otherwise the define is the shipped one, under the address of the
+// template it places: filepathsServerUrlbuilderTarget for serverUrlbuilder.
+//
+// configuredPaths declares inlined template text under the same name.
+func pathTemplateName(configured, source, define string) string {
+	if namesTemplateFile(configured) {
+		return templatesrepo.TemplateName(
+			path.Join(strings.TrimSuffix(configured, templatesrepo.DefaultExtension), define),
+		)
 	}
 
-	return s
+	return templatesrepo.TemplateName(path.Join(pathTemplatesMount, source, define))
+}
+
+// namesTemplateFile tells whether a configured path template points to a file or is inlined template text.
+func namesTemplateFile(configured string) bool {
+	return strings.HasSuffix(configured, templatesrepo.DefaultExtension)
 }
 
 // TargetPath returns the target generation path relative to the server package.
 //
 // This method is used by templates, e.g. with {{ .TargetPath }}
 //
-// Error cases are prevented by calling Prepare beforehand.
+// Error cases are prevented by calling Prepare beforehand: an unresolved target fails
+// when options are validated, so using this from within a template is safe.
 //
 // # Example
 //
-// Server is generated in ${PWD}/tmp/abc/efg
-// relative TargetPath returned: ../../../tmp.
+//	Target: ${PWD}/tmp
+//	ServerPackage: abc/efg
+//
+// The server is generated in ${PWD}/tmp/abc/efg and relative TargetPath returned: ../../../tmp.
 func (g *GenOpts) TargetPath() string {
 	var tgt string
 	if g.Target == "" {
@@ -355,7 +133,6 @@ func (g *GenOpts) TargetPath() string {
 }
 
 // SpecPath returns the path to the spec relative to the server package.
-// If the spec is remote keep this absolute location.
 //
 // If the spec is remote, it keeps this absolute location.
 //

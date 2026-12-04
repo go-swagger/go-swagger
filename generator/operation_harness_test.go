@@ -9,7 +9,6 @@ import (
 
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/spec"
-	"github.com/go-openapi/testify/v2/require"
 )
 
 // Helpers to test operations
@@ -199,7 +198,7 @@ func opBuildGetOpts(t *testing.T, specName string, withFlatten bool, withMinimal
 		Minimal: withMinimalFlatten,
 	}
 	opts.Spec = specName
-	require.NoError(t, ensureMachinery(opts))
+	ensureMachinery(t, opts)
 
 	return opts
 }

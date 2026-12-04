@@ -1,5 +1,3 @@
-{{ define "bindprimitiveparam" }}{{/* an empty test definition to test template repo dependencies resolution - DO NOT CHANGE THIS */}}
-{{ end }}
 {{ define "bodyvalidator" }}
   {{- if .HasModelBodyParams }}
   // validate body object{{/* delegate validation to model object */}}
@@ -188,11 +186,11 @@ if err := validate.EnumCase(
   if err := {{ .ValueExpression }}.Validate(formats) ; err != nil {
     ve := new(errors.Validation)
     if stderrors.As(err, &ve) {
-      return ve.ValidateName({{ path . }})
+      return ve.ValidateName({{ .ErrPath }})
     }
     ce := new(errors.CompositeError)
     if stderrors.As(err, &ce) {
-      return ce.ValidateName({{ path . }})
+      return ce.ValidateName({{ .ErrPath }})
     }
 
     return err

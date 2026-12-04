@@ -15,10 +15,11 @@ import (
 	"github.com/go-openapi/spec"
 )
 
-// GenCommon contains common properties needed across
-// definitions, app and operations
-// TargetImportPath may be used by templates to import other (possibly
-// generated) packages in the generation path (e.g. relative to GOPATH).
+// GenCommon contains common properties needed across definitions, app and operations.
+//
+// TargetImportPath may be used by templates to import other (possibly generated) packages in the generation path
+// (e.g. relative to GOPATH).
+//
 // TargetImportPath is NOT used by standard templates.
 type GenCommon struct {
 	Copyright        string
@@ -26,8 +27,7 @@ type GenCommon struct {
 	RootedErrorPath  bool // wants array and map types to have a path corresponding to their type in reported errors
 }
 
-// GenDefinition contains all the properties to generate a
-// definition from a swagger spec.
+// GenDefinition contains all the properties to generate a definition from a swagger spec.
 type GenDefinition struct {
 	GenCommon
 	GenSchema
@@ -41,8 +41,9 @@ type GenDefinition struct {
 	External       bool
 }
 
-// GenDefinitions represents a list of operations to generate
-// this implements a sort by operation id.
+// GenDefinitions represents a list of operations to generate.
+//
+// It supports sorting by definition name.
 type GenDefinitions []GenDefinition
 
 func (g GenDefinitions) Len() int           { return len(g) }
@@ -204,6 +205,21 @@ func (g GenSchema) ToString() string {
 	return g.resolvedType.ToString(g.ValueExpression)
 }
 
+// ErrPath returns a quoted error location.
+func (g GenSchema) ErrPath() string {
+	pth := g.Path
+
+	if pth == "" {
+		if g.WantsRootedErrorPath && (g.IsArray || g.IsMap) {
+			return strconv.Quote("[" + g.Name + "]")
+		}
+
+		return `""`
+	}
+
+	return pth
+}
+
 func (g GenSchema) renderMarshalTag() string {
 	if g.HasBaseType {
 		return "-"
@@ -289,6 +305,15 @@ type GenResponse struct {
 	ReturnErrors     bool
 }
 
+// ErrPath returns a quoted error location.
+func (g GenResponse) ErrPath() string {
+	if g.Path == "" {
+		return `""`
+	}
+
+	return g.Path
+}
+
 // GenResponseExamples is a sortable collection []GenResponseExample.
 type GenResponseExamples []GenResponseExample
 
@@ -343,6 +368,15 @@ func (h *GenHeader) ItemsDepth() string {
 // ToString returns a string conversion expression for the header.
 func (h GenHeader) ToString() string {
 	return h.resolvedType.ToString(h.ValueExpression)
+}
+
+// ErrPath returns a quoted error location.
+func (h GenHeader) ErrPath() string {
+	if h.Path == "" {
+		return `""`
+	}
+
+	return h.Path
 }
 
 // GenHeaders is a sorted collection of headers for codegen.
@@ -466,6 +500,15 @@ func (g GenParameter) ToString() string {
 	return g.resolvedType.ToString(g.ValueExpression)
 }
 
+// ErrPath returns a quoted error location.
+func (g GenParameter) ErrPath() string {
+	if g.Path == "" {
+		return `""`
+	}
+
+	return g.Path
+}
+
 // GenParameters represents a sorted parameter collection.
 type GenParameters []GenParameter
 
@@ -528,6 +571,15 @@ func (g GenItems) UnderlyingType() string {
 // ToString returns a string conversion expression for the item.
 func (g GenItems) ToString() string {
 	return g.resolvedType.ToString(g.ValueExpression)
+}
+
+// ErrPath returns a quoted error location.
+func (g GenItems) ErrPath() string {
+	if g.Path == "" {
+		return `""`
+	}
+
+	return g.Path
 }
 
 // GenOperationGroup represents a named (tagged) group of operations.
@@ -674,6 +726,15 @@ type GenOperation struct {
 	Produces         []string // original produces for operation (for doc)
 	Consumes         []string // original consumes for operation (for doc)
 	GenOpts          *GenOpts
+}
+
+// ErrPath returns a quoted error location.
+func (g GenOperation) ErrPath() string {
+	if g.Path == "" {
+		return `""`
+	}
+
+	return g.Path
 }
 
 // GenOperations represents a list of operations to generate
