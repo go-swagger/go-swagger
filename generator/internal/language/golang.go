@@ -4,6 +4,7 @@
 package language
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,15 +16,12 @@ import (
 	goruntime "runtime"
 	"sort"
 	"strings"
-	"sync"
 
-	"golang.org/x/tools/imports"
+	"github.com/go-openapi/codegen/formatting"
+	"github.com/go-openapi/codegen/formatting/enable/gofumpt"
 )
 
-var (
-	moduleRe  = regexp.MustCompile(`module[ \t]+([^\s]+)`)
-	importsMx sync.Mutex
-)
+var moduleRe = regexp.MustCompile(`module[ \t]+([^\s]+)`)
 
 // GolangOpts returns [Options] for rendering items as golang code.
 func GolangOpts(extraInitialisms ...string) *Options {
@@ -48,18 +46,50 @@ func GolangOpts(extraInitialisms ...string) *Options {
 	return opts
 }
 
+// defaultGoFormatFunc formats go code with [formatting.Format].
+//
+// It never adds an import: a template writes every import its code may need, and the formatter
+// drops those the code does not use. Pruning is forced, so a bare import is taken to bind the name
+// its path ends with. A template imports a package whose name differs from its path with an alias.
+//
+// A package may be imported under several names, since x-go-type lets a spec name the import of each
+// type. A name bound to two packages fails.
 func defaultGoFormatFunc() FormatterFunc {
-	return func(ffn string, content []byte, fmtOpts ...FormatOption) ([]byte, error) {
+	return func(_ string, content []byte, fmtOpts ...FormatOption) ([]byte, error) {
 		o := FormatOptsWithDefault(fmtOpts)
 
-		// package imports is governed by a global variables. During race tests this
-		// may arouse the race detector. Not significant during an execution from CLI.
-		importsMx.Lock()
-		defer importsMx.Unlock()
+		opts := []formatting.Option{
+			formatting.WithImportGroups(o.LocalPrefixes...),
+			formatting.WithForceImportsPruning(),
+			formatting.WithPackagesUnderSeveralNames(),
+		}
+		if o.GoFumpt {
+			opts = append(opts, formatting.WithGoFumpt())
+		}
 
-		imports.LocalPrefix = strings.Join(o.LocalPrefixes, ",") // regroup these packages
-		return imports.Process(ffn, content, &o.Options)
+		var buf bytes.Buffer
+		if _, err := formatting.Format(&buf, content, opts...); err != nil {
+			return nil, err
+		}
+
+		return buf.Bytes(), nil
 	}
+}
+
+// ConfigureGoFumpt sets the gofumpt rules [WithGoFumpt] applies.
+//
+// langVersion is the go version the generated code targets, as in "go1.25". Empty means go1,
+// which holds back the rules that need a newer language. extraRules names the rules gofumpt
+// leaves off, as its -extra flag does.
+//
+// The settings hold for the whole program: call it before formatting anything.
+func ConfigureGoFumpt(langVersion string, extraRules []string) error {
+	opts := []gofumpt.Option{gofumpt.WithLangVersion(langVersion)}
+	if len(extraRules) > 0 {
+		opts = append(opts, gofumpt.WithExtraRules(extraRules...))
+	}
+
+	return gofumpt.Configure(opts...)
 }
 
 func (o *Options) defaultGoFilenameFunc(reservedSuffixes map[string]bool) MangleFunc {

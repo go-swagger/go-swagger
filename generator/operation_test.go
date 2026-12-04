@@ -404,6 +404,7 @@ func TestBuilder_Issue1703(t *testing.T) {
 		require.NoErrorf(t, err, buf.String())
 
 		assertInCode(t, "jwk \"github.com/user/package\"", string(ff))
+		assert.EqualT(t, "jwkops", o.PackageAlias, "the tag package gives way to the x-go-type alias")
 	}
 }
 

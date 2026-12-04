@@ -9,7 +9,8 @@ require (
 	github.com/SladkyCitron/slogcolor v1.9.0
 	github.com/creack/pty v1.1.24
 	github.com/go-openapi/analysis v1.0.2
-	github.com/go-openapi/codegen v0.0.5
+	github.com/go-openapi/codegen v0.0.6
+	github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.6
 	github.com/go-openapi/codescan v0.36.7
 	github.com/go-openapi/errors v0.22.9
 	github.com/go-openapi/inflect v1.0.1
@@ -36,7 +37,6 @@ require (
 	github.com/toqueteos/webbrowser v1.2.1
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/sys v0.50.0
-	golang.org/x/tools v0.53.0
 	gopkg.in/yaml.v2 v2.4.0
 )
 
@@ -47,7 +47,7 @@ require (
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
-	github.com/go-openapi/codegen/mangling v0.0.5 // indirect
+	github.com/go-openapi/codegen/mangling v0.0.6 // indirect
 	github.com/go-openapi/jsonpointer v1.0.3 // indirect
 	github.com/go-openapi/jsonreference v1.0.3 // indirect
 	github.com/go-openapi/swag/fileutils v0.29.3 // indirect
@@ -74,4 +74,6 @@ require (
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/tools v0.53.0 // indirect
+	mvdan.cc/gofumpt v0.12.0 // indirect
 )

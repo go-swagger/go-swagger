@@ -78,6 +78,38 @@ by mirroring that file: a `filepaths/model.gotmpl` declaring only `{{ define "ta
 > Older configurations prefixed a built-in template with `asset:`, as in `source: asset:model`. The prefix no longer
 > means anything and is no longer accepted: write `source: model`.
 
+## Formatting generated code
+
+go-swagger formats every go file it writes with
+[`github.com/go-openapi/codegen/formatting`](https://pkg.go.dev/github.com/go-openapi/codegen/formatting).
+The formatter prints the code as `gofmt` does and sorts the imports into four groups: the standard library,
+`github.com/go-openapi`, the target module, then the rest.
+
+The formatter never adds an import. A template imports every package its code may use, and the formatter drops the
+imports the generated file does not use. It takes a bare import to declare the name its path ends with, so import a
+package whose name differs from its path with an alias, as in `jsoniter "github.com/json-iterator/go"`.
+
+> **NOTE**: up to v0.36, go-swagger formatted with `goimports`, which also added the imports a template had left out.
+> A custom template that relied on this now fails to build with "undefined: x". Add the missing imports to the template.
+
+A file that binds one name to two packages is not written: generation stops with an "inconsistent imports" error, and
+leaves the unformatted source in place for debugging.
+
+The config file may also enable [gofumpt](https://github.com/mvdan/gofumpt), a stricter `gofmt`:
+
+```yaml
+formatting:
+  gofumpt:
+    enabled: true
+    lang_version: go1.25         # the go version the generated code targets; default go1
+    extra_rules: [group_params]  # rules gofumpt leaves off unless asked, as its -extra flag
+```
+
+With `lang_version` empty, gofumpt holds back the rules that need a newer version of go. These options have no command
+line flag.
+
+The `--with-custom-formatter` flag is deprecated and ignored.
+
 ## Available filters in templates
 
 We use the [sprig](https://masterminds.github.io/sprig/) library to provide a large variety of template functions for creating custom templates.

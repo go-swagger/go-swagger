@@ -17,7 +17,34 @@ import (
 // Its Layout is applied as a set of overrides on top of the default render plan
 // during [GenOpts.Prepare] (see resolveSections).
 type LanguageDefinition struct {
-	Layout SectionOpts `mapstructure:"layout"`
+	Layout     SectionOpts    `mapstructure:"layout"`
+	Formatting FormattingOpts `mapstructure:"formatting"`
+}
+
+// FormattingOpts configures how the generated go code is formatted.
+//
+// In a configuration file:
+//
+//	formatting:
+//	  gofumpt:
+//	    enabled: true
+//	    lang_version: go1.25
+//	    extra_rules: [group_params]
+type FormattingOpts struct {
+	GoFumpt GoFumptOpts `mapstructure:"gofumpt"`
+}
+
+// GoFumptOpts applies the rules of gofumpt (mvdan.cc/gofumpt) on top of gofmt.
+type GoFumptOpts struct {
+	Enabled bool `mapstructure:"enabled"`
+
+	// LangVersion is the go version the generated code targets, as in "go1.25". gofumpt holds back
+	// the rules that need a newer language. Empty means go1, which holds back all of them.
+	LangVersion string `mapstructure:"lang_version"`
+
+	// ExtraRules turns on rules gofumpt leaves off, as named by its -extra flag: "group_params",
+	// "clothe_returns", "balance_calls".
+	ExtraRules []string `mapstructure:"extra_rules"`
 }
 
 // LanguageConfig structure that is obtained from parsing a config file.

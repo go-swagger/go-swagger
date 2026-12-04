@@ -34,11 +34,10 @@ const (
 
 	// run options
 
-	FullFlatten     = "--with-flatten=full"
-	MinimalFlatten  = "--with-flatten=minimal"
-	Expand          = "--with-flatten=expand"
-	SkipValidation  = "--skip-validation"
-	CustomFormatter = "--with-custom-formatter"
+	FullFlatten    = "--with-flatten=full"
+	MinimalFlatten = "--with-flatten=minimal"
+	Expand         = "--with-flatten=expand"
+	SkipValidation = "--skip-validation"
 )
 
 // skipT indicates known failures to skip in the test suite
@@ -61,8 +60,7 @@ type skipT struct {
 	SkipValidation  bool `yaml:"skipValidation,omitempty"`
 
 	// specific include settings
-	IncludeCLI      bool `yaml:"includeCLI,omitempty"`
-	CustomFormatter bool `yaml:"customFormatter,omitempty"`
+	IncludeCLI bool `yaml:"includeCLI,omitempty"`
 }
 
 // fixtureT describe a spec and what _not_ to do with it
@@ -331,10 +329,6 @@ func buildRuns(t *testing.T, spec string, skip, globalOpts skipT) []runT {
 		template.GenOpts = append(template.GenOpts, SkipValidation)
 	}
 
-	if globalOpts.CustomFormatter {
-		template.GenOpts = append(template.GenOpts, CustomFormatter)
-	}
-
 	if skip.KnownClientFailure {
 		warn(t, "known client generation failure: skipped for %s", spec)
 		template.GenClient = false
@@ -383,15 +377,14 @@ func buildRuns(t *testing.T, spec string, skip, globalOpts skipT) []runT {
 }
 
 var args struct {
-	skipModels      bool
-	skipClients     bool
-	skipServers     bool
-	skipFlatten     bool
-	skipExpand      bool
-	fixtureFile     string
-	runPattern      string
-	excludePattern  string
-	customFormatter bool
+	skipModels     bool
+	skipClients    bool
+	skipServers    bool
+	skipFlatten    bool
+	skipExpand     bool
+	fixtureFile    string
+	runPattern     string
+	excludePattern string
 }
 
 func TestMain(m *testing.M) {
@@ -403,7 +396,6 @@ func TestMain(m *testing.M) {
 	flag.StringVar(&args.fixtureFile, "fixture-file", defaultFixtureFile, "fixture configuration file")
 	flag.StringVar(&args.runPattern, "run", "", "regexp to include fixture")
 	flag.StringVar(&args.excludePattern, "exclude", "", "regexp to exclude fixture")
-	flag.BoolVar(&args.customFormatter, "custom-formatter", false, "use faster custom formatter")
 	flag.Parse()
 	status := m.Run()
 	if status == 0 {
@@ -451,7 +443,6 @@ func TestCodegen(t *testing.T) {
 		SkipModel:       args.skipModels,
 		SkipClient:      args.skipClients,
 		SkipServer:      args.skipServers,
-		CustomFormatter: args.customFormatter,
 	}
 
 	specMap := buildFixtures(t, testdata)

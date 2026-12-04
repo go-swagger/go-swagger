@@ -7,6 +7,9 @@
 package {{ .Package }}
 
 import (
+{{- template "importsStdlib" }}
+
+{{- template "importsOpenapi" }}
   "context"
   "fmt"
   "net/http"

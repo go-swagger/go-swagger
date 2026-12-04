@@ -92,8 +92,8 @@ func TestGolang_Imports(t *testing.T) {
 	assert.Empty(t, o.Imports(map[string]string{}))
 
 	// unaliased import (name matches last path component)
-	res := o.Imports(map[string]string{formatImport: formatImport})
-	assert.StringContainsT(t, res, `"`+formatImport+`"`)
+	res := o.Imports(map[string]string{"fmt": "fmt"})
+	assert.StringContainsT(t, res, `"fmt"`)
 
 	// aliased import (name differs from last path component)
 	res = o.Imports(map[string]string{"myalias": "github.com/example/pkg"})
@@ -103,11 +103,96 @@ func TestGolang_Imports(t *testing.T) {
 func TestDefaultGoFormatFunc(t *testing.T) {
 	o := GolangOpts()
 
-	src := []byte("package main\n\nimport \"fmt\"\n\nfunc main() { fmt.Println(\"hello\") }\n")
-	res, err := o.FormatContent("test.go", src)
-	require.NoError(t, err)
-	assert.StringContainsT(t, string(res), "package main")
-	assert.StringContainsT(t, string(res), `"`+formatImport+`"`)
+	t.Run("should drop the imports the code does not use, third-party ones included", func(t *testing.T) {
+		src := []byte(`package main
+
+import (
+	"bytes"
+	"fmt"
+
+	"github.com/go-openapi/strfmt"
+	"github.com/go-openapi/swag/conv"
+)
+
+func main() { fmt.Println(conv.Bool(true)) }
+`)
+		res, err := o.FormatContent("test.go", src)
+		require.NoError(t, err)
+
+		assert.StringContainsT(t, string(res), `"fmt"`)
+		assert.StringContainsT(t, string(res), `"github.com/go-openapi/swag/conv"`)
+		assert.StringNotContainsT(t, string(res), `"bytes"`)
+		assert.StringNotContainsT(t, string(res), `"github.com/go-openapi/strfmt"`)
+	})
+
+	t.Run("should never add an import", func(t *testing.T) {
+		src := []byte("package main\n\nfunc main() { fmt.Println() }\n")
+		res, err := o.FormatContent("test.go", src)
+		require.NoError(t, err)
+
+		assert.StringNotContainsT(t, string(res), "import")
+	})
+
+	t.Run("should group the standard library, go-openapi, local prefixes and the rest", func(t *testing.T) {
+		src := []byte(`package main
+
+import (
+	"github.com/spf13/cobra"
+	"example.com/api/models"
+	"github.com/go-openapi/runtime"
+	"fmt"
+)
+
+var _ = []any{cobra.Command{}, models.X, runtime.JSONMime, fmt.Sprint}
+`)
+		res, err := o.FormatContent("test.go", src, WithFormatLocalPrefixes("example.com/api"))
+		require.NoError(t, err)
+
+		assert.StringContainsT(t, string(res), `import (
+	"fmt"
+
+	"github.com/go-openapi/runtime"
+
+	"example.com/api/models"
+
+	"github.com/spf13/cobra"
+)`)
+	})
+
+	t.Run("should format a fragment", func(t *testing.T) {
+		res, err := o.FormatContent("fragment.go", []byte("func f()   {\nreturn\n}\n"))
+		require.NoError(t, err)
+
+		assert.EqualT(t, "func f() {\n\treturn\n}\n", string(res))
+	})
+
+	t.Run("should apply the gofumpt rules only when asked", func(t *testing.T) {
+		src := []byte("package main\n\nfunc f() {\n\n\tprintln()\n\n}\n")
+
+		plain, err := o.FormatContent("test.go", src)
+		require.NoError(t, err)
+		assert.StringContainsT(t, string(plain), "{\n\n\tprintln()", "gofmt keeps the empty line")
+
+		fumpt, err := o.FormatContent("test.go", src, WithGoFumpt(true))
+		require.NoError(t, err)
+		assert.StringContainsT(t, string(fumpt), "{\n\tprintln()\n}", "gofumpt drops the empty lines")
+	})
+
+	t.Run("should fail on code that does not parse", func(t *testing.T) {
+		_, err := o.FormatContent("test.go", []byte("package main\n\nfunc {\n"))
+		require.Error(t, err)
+	})
+}
+
+func TestConfigureGoFumpt(t *testing.T) {
+	t.Run("should take a language version and extra rules", func(t *testing.T) {
+		require.NoError(t, ConfigureGoFumpt("go1.25", []string{"group_params"}))
+		t.Cleanup(func() { _ = ConfigureGoFumpt("", nil) })
+	})
+
+	t.Run("should reject a rule gofumpt does not know", func(t *testing.T) {
+		require.Error(t, ConfigureGoFumpt("", []string{"no_such_rule"}))
+	})
 }
 
 func TestRelPathToRelGoPath(t *testing.T) {

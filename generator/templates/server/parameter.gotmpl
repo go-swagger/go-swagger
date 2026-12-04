@@ -297,9 +297,13 @@ for {{ if .Child.NeedsIndex }}{{ .IndexVar }}{{ else }}_{{ end }}, {{ varname .C
 package {{ .Package }}
 
 import (
+{{- template "importsStdlib" }}
+
+{{- template "importsOpenapi" }}
   stderrors "errors"
   "fmt"
   "io"
+  "mime/multipart"
   "net/http"
 
   "github.com/go-openapi/errors"

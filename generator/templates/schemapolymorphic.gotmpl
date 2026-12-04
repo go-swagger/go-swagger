@@ -1,5 +1,5 @@
 {{ define "schemaPolymorphic" }}
-  type {{ .GoName }} interface {
+type {{ .GoName }} interface {
   {{- if not (or .IsInterface .IsStream) }}{{/*
         A base type is always Validatable.
         Under normal conditions, we can't have a base type rendered a .IsStream or .IsInterface: this check is just for sanity check).

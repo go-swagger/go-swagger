@@ -226,6 +226,9 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}) {{ pascalize .OperationName }}
 package {{ .Package }}
 
 import (
+{{- template "importsStdlib" }}
+
+{{- template "importsOpenapi" }}
   "fmt"
   "net/http"
 

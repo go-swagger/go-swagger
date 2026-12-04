@@ -17,7 +17,7 @@ and conventions. That will save yourself much time and frustration.
 
 Before generating code, you should make sure your target is going to properly resolve dependencies.
 
-> **NOTE**: generation uses extensively the `goimports` tool and dependencies must be matched at code generation time.
+> **NOTE**: generated code imports these packages, and your target module must require them to build.
 
 If you have built `go-swagger` locally (e.g. from source), all dependencies are already installed.
 

@@ -9,21 +9,15 @@ package language
 import (
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
-
-	"golang.org/x/tools/imports"
 
 	"github.com/go-openapi/swag/mangling"
 
 	golangfuncs "github.com/go-swagger/go-swagger/generator/internal/funcmaps/golang"
 )
 
-// DefaultIndent is the default tab width used for Go source formatting.
-const DefaultIndent = 2
-
-// FormatterFunc is a function that processes go code to reformat it, e.g. [golang.org/x/tools/imports.Process]).
-//
-// Formatting options allow for injecting a custom formatter for the generated code. See [WithCustomFormatter].
+// FormatterFunc formats generated go code. See [Options.SetFormatFunc].
 type FormatterFunc func(filename string, src []byte, opts ...FormatOption) ([]byte, error)
 
 // MangleFunc is a function that transforms a name string.
@@ -34,9 +28,12 @@ type FormatOption func(*FormatOpts)
 
 // FormatOpts holds options for code formatting.
 type FormatOpts struct {
-	imports.Options
-
+	// LocalPrefixes are import path prefixes, each grouped on its own between the standard library
+	// and the other imports, in the order given.
 	LocalPrefixes []string
+
+	// GoFumpt applies the gofumpt rules. See [ConfigureGoFumpt].
+	GoFumpt bool
 }
 
 // WithFormatLocalPrefixes adds local prefixes to group imports.
@@ -46,27 +43,22 @@ func WithFormatLocalPrefixes(prefixes ...string) FormatOption {
 	}
 }
 
-// WithFormatOnly tells the formatter to skip imports processing.
-func WithFormatOnly(enabled bool) FormatOption {
+// WithGoFumpt applies the gofumpt rules on top of gofmt.
+func WithGoFumpt(enabled bool) FormatOption {
 	return func(o *FormatOpts) {
-		o.FormatOnly = enabled
+		o.GoFumpt = enabled
 	}
 }
 
 // DefaultFormatOpts is the default set of formatting options.
 var DefaultFormatOpts = FormatOpts{
-	Options: imports.Options{
-		TabIndent: true,
-		TabWidth:  DefaultIndent,
-		Fragment:  true,
-		Comments:  true,
-	},
 	LocalPrefixes: []string{"github.com/go-openapi"},
 }
 
 // FormatOptsWithDefault applies the given options on top of [DefaultFormatOpts].
 func FormatOptsWithDefault(opts []FormatOption) FormatOpts {
 	o := DefaultFormatOpts
+	o.LocalPrefixes = slices.Clone(o.LocalPrefixes) // an option appending to it never writes to the default
 
 	for _, apply := range opts {
 		apply(&o)
@@ -81,7 +73,6 @@ type Options struct {
 	BaseImportFunc       func(string) (string, error)   `json:"-"`
 	ImportsFunc          func(map[string]string) string `json:"-"`
 	ArrayInitializerFunc func(any) (string, error)      `json:"-"`
-	FormatOnly           bool
 	ExtraInitialisms     []string
 	Mangler              mangling.NameMangler
 

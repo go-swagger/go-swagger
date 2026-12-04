@@ -277,9 +277,8 @@ func operationGroupsSection(gen *GenOpts) []TemplateOpts {
 }
 
 func postModelsSection(gen *GenOpts) []TemplateOpts {
-	// NOTE(maintainers): for CLI with default formatter (goimports),
-	// we need to postpone the generation of model-supporting source, in order for go imports to run properly in all cases.
-	// When we migrate to own custom formatter, we won't need to postpone any longer.
+	// NOTE(maintainers): the CLI model hooks were rendered after the models so goimports could resolve the models
+	// package. The formatter no longer resolves imports, so this section could merge into the models section.
 	if gen.IsClient && gen.IncludeCLI {
 		return []TemplateOpts{
 			{

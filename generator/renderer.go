@@ -206,7 +206,7 @@ func (g *renderer) render(t *TemplateOpts, data any) ([]byte, error) {
 func (g *renderer) format(dir, fname, name string, content []byte) (formatted []byte, err error) {
 	const maxNumOptions = 2
 	formatOptions := make([]language.FormatOption, 0, maxNumOptions)
-	formatOptions = append(formatOptions, language.WithFormatOnly(g.LanguageOpts.FormatOnly))
+	formatOptions = append(formatOptions, language.WithGoFumpt(g.Formatting.GoFumpt.Enabled))
 
 	if !g.skipImports {
 		var baseImport string
