@@ -92,16 +92,16 @@ func TestFormatOptions(t *testing.T) {
 	})
 	assert.Equal(t, []string{"github.com/go-openapi", "github.com/myorg"}, opts.LocalPrefixes)
 
-	// WithFormatOnly
+	assert.Equal(t, []string{"github.com/go-openapi"}, DefaultFormatOpts.LocalPrefixes, "the default is never written to")
+
+	// WithGoFumpt
 	opts = FormatOptsWithDefault([]FormatOption{
-		WithFormatOnly(true),
+		WithGoFumpt(true),
 	})
-	assert.TrueT(t, opts.FormatOnly)
+	assert.TrueT(t, opts.GoFumpt)
 
 	// defaults preserved when no options
 	opts = FormatOptsWithDefault(nil)
-	assert.EqualT(t, DefaultIndent, opts.TabWidth)
-	assert.TrueT(t, opts.TabIndent)
-	assert.TrueT(t, opts.Fragment)
-	assert.TrueT(t, opts.Comments)
+	assert.FalseT(t, opts.GoFumpt)
+	assert.Equal(t, []string{"github.com/go-openapi"}, opts.LocalPrefixes)
 }

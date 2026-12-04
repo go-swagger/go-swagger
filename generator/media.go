@@ -77,8 +77,7 @@ var knownConsumers = map[string]string{
 
 // registerSerializerImports adds explicit imports for well-known serializer implementations.
 //
-// It ensures that code snippets such as "yamlpc.YAMLProducer()" have explicit imports and do
-// not solely rely on goimports to resolve, which is not guaranteed on the host running the generation.
+// Code such as "yamlpc.YAMLProducer()" needs its import written out: the formatter never adds one.
 func registerSerializerImports(imports map[string]string, groups GenSerGroups) {
 	for _, group := range groups {
 		for _, ser := range group.AllSerializers {

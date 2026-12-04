@@ -1,7 +1,7 @@
 {{- if and .IsBaseType .IsExported (not .IsSuperAlias) }}
   {{- template "schemaPolymorphic" . }}
 {{- else if .IsSuperAlias }}
-  type {{ .GoName }} {{ template "typeSchemaType" . }}{{/* For types declared as $ref on some other type, just declare the type as a golang _aliased_ type, e.g. type A = B. No method shall be redeclared.  */}}
+type {{ .GoName }} {{ template "typeSchemaType" . }}{{/* For types declared as $ref on some other type, just declare the type as a golang _aliased_ type, e.g. type A = B. No method shall be redeclared.  */}}
   {{- if .IsBaseType }}
     {{ template "serializersBaseType" . }}{{/* When the alias redeclares a polymorphic type, define factory methods with this alias. */}}
   {{- end }}
@@ -9,7 +9,7 @@
   {{- template "schemaEmbedded" . }}
 {{- else }}
   {{- if or .IsComplexObject .IsTuple .IsAdditionalProperties }}{{/* TODO(fred): handle case of subtype inheriting from base type with AdditionalProperties, issue #2220 */}}
-      {{ if .Name }}type {{ if not .IsExported }}{{ .Name }}{{ else }}{{ .GoName }}{{ end }}{{ end }} {{ template "schemaBody" . }}
+{{ if .Name }}type {{ if not .IsExported }}{{ .Name }}{{ else }}{{ .GoName }}{{ end }}{{ end }} {{ template "schemaBody" . }}
     {{- range .Properties }}
       {{- if .IsBaseType }}
         // {{ .GoName}} gets the {{ humanize .Name }} of this base type{{/* all properties which are of a base type propagate its interface */}}
@@ -44,7 +44,7 @@
       }
     {{- end }}
   {{- else }}
-    type {{ .GoName }} {{ template "typeSchemaType" . }}
+type {{ .GoName }} {{ template "typeSchemaType" . }}
   {{- end }}
   {{- if (and .IsPrimitive .IsAliased .IsCustomFormatter (not (stringContains .Zero "(\""))) }}
     {{ template "serializersAliased" . }}

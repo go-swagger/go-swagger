@@ -100,9 +100,9 @@ jobs:
         os: [ubuntu-latest]
         include:
           - fixture: codegen-testdata # <- complex API specs to torture the code generator
-            args: "-skip-models -skip-full-flatten -custom-formatter"
+            args: "-skip-models -skip-full-flatten"
           - fixture: canary-testdata # <- popular real-life API specs
-            args: "-skip-models -skip-full-flatten -skip-expand -custom-formatter"
+            args: "-skip-models -skip-full-flatten -skip-expand"
     runs-on: ${{ matrix.os }}
     env:
       GOCOVERDIR: /tmp/cov

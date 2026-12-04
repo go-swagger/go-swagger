@@ -89,15 +89,19 @@ type GenOpts struct {
 	WantsStringer          bool
 	WantsGetters           bool // generate a Get<Field> method for each field on models (--generate-getters)
 	ReturnErrors           bool
-	WithCustomFormatter    bool
 	WithExtraInitialisms   []string
 	Restricted             bool
 	Rooted                 string
 	EnsureTarget           bool // create the target directory when it does not exist
 	MarkdownOutput         string
 
+	// Formatting configures how the generated go code is formatted.
+	// A `formatting:` section of the configuration file replaces it during Prepare.
+	Formatting FormattingOpts
+
 	// Viper carries an optional configuration (typically a `.swagger.{yml,json}` file).
-	// Its `layout:` sections are applied as overrides on top of the default render plan during Prepare.
+	// Its `layout:` sections are applied as overrides on top of the default render plan during Prepare,
+	// and its `formatting:` section replaces [GenOpts.Formatting].
 	Viper *viper.Viper
 
 	templates   *templatesrepo.Repository

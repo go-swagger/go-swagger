@@ -61,6 +61,10 @@ func (g *GenOpts) Prepare() error {
 		return err
 	}
 
+	if err := g.configureFormatting(); err != nil {
+		return err
+	}
+
 	if err := g.normalizePath(); err != nil {
 		return err
 	}
@@ -163,13 +167,6 @@ func (g *GenOpts) buildMachinery() {
 		g.PrincipalCustomIface = false
 	}
 
-	if g.WithCustomFormatter {
-		// whenever opting for the custom formatter, we leave the basic formatting to the standard
-		// imports.Process and focus on a custom handling of imports.
-		g.LanguageOpts.FormatOnly = true
-		g.LanguageOpts.SetFormatFunc(language.FormatLite)
-	}
-
 	if len(g.WithExtraInitialisms) > 0 {
 		g.LanguageOpts.ExtraInitialisms = g.WithExtraInitialisms
 	}
@@ -207,9 +204,29 @@ func (g *GenOpts) resolveSections() error {
 		}
 
 		g.Sections = g.Sections.overrideWith(def.Layout)
+
+		if g.Viper.IsSet("formatting") {
+			g.Formatting = def.Formatting
+		}
 	}
 
 	g.sectionsResolved = true
+
+	return nil
+}
+
+// configureFormatting sets the gofumpt rules, when the run asks for them.
+//
+// gofumpt keeps its settings for the whole program, so a run configures them before it formats anything.
+func (g *GenOpts) configureFormatting() error {
+	fumpt := g.Formatting.GoFumpt
+	if !fumpt.Enabled {
+		return nil
+	}
+
+	if err := language.ConfigureGoFumpt(fumpt.LangVersion, fumpt.ExtraRules); err != nil {
+		return fmt.Errorf("invalid gofumpt configuration: %w", err)
+	}
 
 	return nil
 }

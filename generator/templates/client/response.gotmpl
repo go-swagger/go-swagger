@@ -226,7 +226,13 @@ func ({{ .ReceiverName }} *{{ pascalize $.Name }}) bindHeader{{ .ID }}(hdr strin
 package {{ .Package }}
 
 import (
+{{- template "importsStdlib" }}
+
+{{- template "importsOpenapi" }}
+  "context"
+  "encoding/json"
   stderrors "errors"
+  "fmt"
   "io"
   "net/http"
 

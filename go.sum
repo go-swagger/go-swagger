@@ -21,10 +21,12 @@ github.com/fsnotify/fsnotify v1.10.1 h1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx5
 github.com/fsnotify/fsnotify v1.10.1/go.mod h1:TLheqan6HD6GBK6PrDWyDPBaEV8LspOxvPSjC+bVfgo=
 github.com/go-openapi/analysis v1.0.2 h1:tw0F2PCPAg1MmLJT+wdn2F7h54VJKE3eY/lGTlkInP4=
 github.com/go-openapi/analysis v1.0.2/go.mod h1:u2Q/Pl+DHAIZ300r9QoWTHJ8MAPN7OwL2rKeEEKLz2I=
-github.com/go-openapi/codegen v0.0.5 h1:CMSIxrPpNyhmpWf12GbBy+Y862I7elpCD56DWS0U2vA=
-github.com/go-openapi/codegen v0.0.5/go.mod h1:+/1cJWfC/HP2y5AwF+JlPCYgkjFwz5mUuTAD7VD0dZ8=
-github.com/go-openapi/codegen/mangling v0.0.5 h1:ROidh6TIEeSwc8jBAniyCLaUcJdGU5fA8drL7V8Y/Q0=
-github.com/go-openapi/codegen/mangling v0.0.5/go.mod h1:rt5BVmRwTyynKb/X8wZWsRVkdM2Oe0GKEkirMUOBa8Y=
+github.com/go-openapi/codegen v0.0.6 h1:lgvHSmzihW7jqlj2QVREP4Vu0hpsnqE3Bb3g6ZIJHSU=
+github.com/go-openapi/codegen v0.0.6/go.mod h1:GDwWbxp7bOXH4uLpZzXVb+jrvDMQw8gzOo2tUGXSXhY=
+github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.6 h1:vcXBVd6c6Fqo+OL6mVRa+O7DMWIquccs6HkB3V51izA=
+github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.6/go.mod h1:qWWhE/tK4QLXRJdWfNj8e2whgOpj9wb1kV0FVM8bPRM=
+github.com/go-openapi/codegen/mangling v0.0.6 h1:RXp/jh2XlWjcwAyEHKiQ+Qw0+Z/Hy80irNuDIlYgzWQ=
+github.com/go-openapi/codegen/mangling v0.0.6/go.mod h1:rt5BVmRwTyynKb/X8wZWsRVkdM2Oe0GKEkirMUOBa8Y=
 github.com/go-openapi/codescan v0.36.7 h1:gMgv4Id3TbbYTsUbrp2IppCBsRRRWX5dnp3RfUV89uM=
 github.com/go-openapi/codescan v0.36.7/go.mod h1:YgIddHoll7NG3EvgZ/9YSLKnZnMh2bAxzIWMFctlVXY=
 github.com/go-openapi/errors v0.22.9 h1:HI9+SyVYiRzyeBQGv0CbWbQa+u2S0nny7G7AhY+UMiM=
@@ -73,6 +75,8 @@ github.com/go-openapi/testify/v2 v2.8.1 h1:zk3S6KaDY1iQW91vsOJc25Ql1xm5bhPrZKdnL
 github.com/go-openapi/testify/v2 v2.8.1/go.mod h1:4gUN8jC+RqOE2qjW/vDmfyTvl5BCht4qL7oca0odrak=
 github.com/go-openapi/validate v1.0.3 h1:07+o8E9v1LRSOO9iRxInfwFM8dfq4PKsPrKwj7+pnHM=
 github.com/go-openapi/validate v1.0.3/go.mod h1:BiEiYjD/jl+RVbk6wGF3vy+pQrnQLMBEzBvAoJ1U92o=
+github.com/go-quicktest/qt v1.102.0 h1:HSQxCeh5YZH3EL3W39ixjtyaEhcWSXQHtHnMBzSs474=
+github.com/go-quicktest/qt v1.102.0/go.mod h1:p4lGIVX+8Wa6ZPNDvqcxq36XpUDLh42FLetFU7odllI=
 github.com/go-viper/mapstructure/v2 v2.5.0 h1:vM5IJoUAy3d7zRSVtIwQgBj7BiWtMPfmPEgAXnvj1Ro=
 github.com/go-viper/mapstructure/v2 v2.5.0/go.mod h1:oJDH3BJKyqBA2TXFhDsKDGDTlndYOZ6rGS0BRZIxGhM=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
@@ -144,3 +148,5 @@ gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405 h1:yhCVgyC4o1eVCa2tZl7eS0r+
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
 gopkg.in/yaml.v2 v2.4.0 h1:D8xgwECY7CYvx+Y2n4sBz93Jn9JRvxdiyyo8CTfuKaY=
 gopkg.in/yaml.v2 v2.4.0/go.mod h1:RDklbk79AGWmwhnvt/jBztapEOGDOx6ZbXqjP6csGnQ=
+mvdan.cc/gofumpt v0.12.0 h1:1Lbudkz2kpM9Cjz2pL4M19u7q+GaEhCTNf7N9mfpcho=
+mvdan.cc/gofumpt v0.12.0/go.mod h1:SmBHHrljiZu/uoypeKup3rFzP6eoC9UwCp2iH5E3jZA=

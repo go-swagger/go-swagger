@@ -250,6 +250,45 @@ func renameOperationPackage(seenTags []string, pkg string) string {
 	return current
 }
 
+// aliasTagPackages renames the import of a tag package whose name an imported type already uses.
+//
+// A type mapped with x-go-type may import its package under the name of a tag, as jwk
+// "github.com/user/package" beside the tag package ".../restapi/jwk". The tag package then takes the
+// alias [renameOperationPackage] gives, in defaultImports and on every operation of that tag, so a
+// file importing both binds each name once.
+//
+// It runs once every operation is built, since an operation may add such an import to imports.
+func aliasTagPackages(ops GenOperations, defaultImports, imports map[string]string) {
+	renamed := make(map[string]string)
+
+	for i := range ops {
+		op := &ops[i]
+		alias := op.PackageAlias
+
+		tagPath, isImported := defaultImports[alias]
+		if !isImported {
+			continue // tag packages are skipped
+		}
+
+		if other, clashes := imports[alias]; !clashes || other == tagPath {
+			continue
+		}
+
+		newAlias, done := renamed[alias]
+		if !done {
+			newAlias = renameOperationPackage(op.Tags, alias)
+			renamed[alias] = newAlias
+			defaultImports[newAlias] = tagPath
+		}
+
+		op.PackageAlias = newAlias
+	}
+
+	for alias := range renamed {
+		delete(defaultImports, alias)
+	}
+}
+
 func renamePrincipalPackage(_ string) string {
 	// favors readability over perfect deconfliction
 	return "auth"

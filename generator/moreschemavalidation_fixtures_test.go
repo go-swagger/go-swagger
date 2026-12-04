@@ -2897,7 +2897,7 @@ func initFixtureItching() {
 
 	// load expectations for model: top_level_format_issue_my_alternate_file.go
 	flattenRun.AddExpectations("top_level_format_issue_my_alternate_file.go", []string{
-		`import "io"`,
+		`"io"`,
 		`type TopLevelFormatIssueMyAlternateFile io.ReadCloser`,
 	},
 		// not expected
@@ -2928,7 +2928,7 @@ func initFixtureItching() {
 
 	// load expectations for model: aliased_nullable_file.go
 	flattenRun.AddExpectations("aliased_nullable_file.go", []string{
-		`import "io"`,
+		`"io"`,
 		`type AliasedNullableFile io.ReadCloser`,
 	},
 		// not expected
@@ -3144,7 +3144,7 @@ func initFixtureItching() {
 
 	// load expectations for model: aliased_type_file.go
 	flattenRun.AddExpectations("aliased_type_file.go", []string{
-		`import "io"`,
+		`"io"`,
 		`type AliasedTypeFile io.ReadCloser`,
 	},
 		// not expected
@@ -3216,7 +3216,7 @@ func initFixtureItching() {
 
 	// load expectations for model: aliased_file.go
 	flattenRun.AddExpectations("aliased_file.go", []string{
-		`import "io"`,
+		`"io"`,
 		`type AliasedFile io.ReadCloser`,
 	},
 		// not expected
@@ -3286,7 +3286,7 @@ func initFixtureItching() {
 
 	// load expectations for model: good_old_format_issue_alternate_file.go
 	flattenRun.AddExpectations("good_old_format_issue_alternate_file.go", []string{
-		`import "io"`,
+		`"io"`,
 		`type GoodOldFormatIssueAlternateFile io.ReadCloser`,
 	},
 		// not expected
@@ -3349,7 +3349,7 @@ func initFixtureItching() {
 
 	// load expectations for model: aliased_type_nullable_file.go
 	flattenRun.AddExpectations("aliased_type_nullable_file.go", []string{
-		`import "io"`,
+		`"io"`,
 		`type AliasedTypeNullableFile io.ReadCloser`,
 	},
 		// not expected

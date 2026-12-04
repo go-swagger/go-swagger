@@ -14,6 +14,8 @@ import (
 
 	"github.com/spf13/viper"
 
+	"github.com/go-swagger/go-swagger/generator/internal/language"
+
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 )
@@ -118,6 +120,80 @@ layout:
 	// the sections NOT mentioned in the config keep their defaults (not wiped)
 	assert.NotEmpty(t, g.Sections.Operations)
 	assert.NotEmpty(t, g.Sections.Application)
+}
+
+func TestPrepare_ConfigFormatting(t *testing.T) {
+	defer discardOutput()()
+
+	prepared := func(t *testing.T, config string, opts ...Option) (*GenOpts, error) {
+		t.Helper()
+
+		cfg := viper.New()
+		cfg.SetConfigType("yaml")
+		require.NoError(t, cfg.ReadConfig(strings.NewReader(config)))
+
+		g := NewGenOpts(append([]Option{ForServer(), WithViper(cfg)}, opts...)...)
+		g.Spec = filepath.Join("..", "testdata", "codegen", "simplesearch.yml")
+		g.Target = "."
+		t.Cleanup(func() { _ = language.ConfigureGoFumpt("", nil) }) // gofumpt settings are global
+
+		return g, g.Prepare()
+	}
+
+	t.Run("should read the gofumpt settings of the formatting section", func(t *testing.T) {
+		g, err := prepared(t, `
+formatting:
+  gofumpt:
+    enabled: true
+    lang_version: go1.25
+    extra_rules: [group_params, clothe_returns]
+`)
+		require.NoError(t, err)
+
+		assert.TrueT(t, g.Formatting.GoFumpt.Enabled)
+		assert.EqualT(t, "go1.25", g.Formatting.GoFumpt.LangVersion)
+		assert.Equal(t, []string{"group_params", "clothe_returns"}, g.Formatting.GoFumpt.ExtraRules)
+	})
+
+	t.Run("should keep the settings given in code when the config has no formatting section", func(t *testing.T) {
+		g, err := prepared(t, "layout: {}\n", func(g *GenOpts) { g.Formatting.GoFumpt.Enabled = true })
+		require.NoError(t, err)
+
+		assert.TrueT(t, g.Formatting.GoFumpt.Enabled)
+	})
+
+	t.Run("should fail on a gofumpt rule that does not exist", func(t *testing.T) {
+		_, err := prepared(t, `
+formatting:
+  gofumpt:
+    enabled: true
+    extra_rules: [no_such_rule]
+`)
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "invalid gofumpt configuration")
+	})
+
+	t.Run("should apply gofumpt to what a run renders", func(t *testing.T) {
+		const src = "package main\n\nfunc f() {\n\n\tprintln()\n\n}\n"
+
+		for _, tc := range []struct {
+			config string
+			want   string
+		}{
+			{config: "formatting:\n  gofumpt:\n    enabled: false\n", want: "{\n\n\tprintln()\n\n}"},
+			{config: "formatting:\n  gofumpt:\n    enabled: true\n", want: "{\n\tprintln()\n}"},
+		} {
+			g, err := prepared(t, tc.config)
+			require.NoError(t, err)
+
+			r := newRenderer(g)
+			r.skipImports = true
+
+			formatted, err := r.format(t.TempDir(), "f.go", "f", []byte(src))
+			require.NoError(t, err)
+			assert.StringContainsT(t, string(formatted), tc.want)
+		}
+	})
 }
 
 // TestPrepare_ValidationFailsBeforeMutation asserts that a validation failure is

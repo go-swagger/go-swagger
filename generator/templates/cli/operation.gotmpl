@@ -5,11 +5,16 @@
 package cli {{/* TODO: do not hardcode cli pkg */}}
 
 import (
+{{- template "importsStdlib" }}
+
+{{- template "importsOpenapi" }}
+  "encoding/json"
   "fmt"
 
   httptransport "github.com/go-openapi/runtime/client"
   "github.com/spf13/cobra"
   "github.com/go-openapi/runtime"
+  "github.com/go-openapi/swag/typeutils"
   {{ imports .DefaultImports }}
   {{ imports .Imports }}
 )

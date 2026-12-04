@@ -407,6 +407,7 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 
 		genOps = append(genOps, op)
 	}
+	aliasTagPackages(genOps, defaultImports, imports)
 	sort.Sort(genOps)
 
 	opsGroupedByPackage := make(map[string]GenOperations, len(genOps))

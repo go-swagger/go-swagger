@@ -184,11 +184,11 @@ func (o *outputOptions) apply(opts *generator.GenOpts) {
 //
 // Commands that do not produce go source, such as "generate markdown", do not expose them.
 type goCodegenOptions struct {
-	Template            string         `choice:"stratoscale"                                                                         description:"load contributed templates" group:"shared"               long:"template"`
-	CopyrightFile       flags.Filename `description:"copyright file used to add copyright header"                                    group:"shared"                           long:"copyright-file"        short:"r"`
-	StrictResponders    bool           `description:"Use strict type for the handler return value"                                   long:"strict-responders"`
-	ReturnErrors        bool           `description:"handlers explicitly return an error as the second value"                        group:"shared"                           long:"return-errors"         short:"e"`
-	WithCustomFormatter bool           `description:"use faster custom contributed go import processing instead of the standard one" group:"shared"                           long:"with-custom-formatter"`
+	Template            string         `choice:"stratoscale"                                                          description:"load contributed templates" group:"shared"               long:"template"`
+	CopyrightFile       flags.Filename `description:"copyright file used to add copyright header"                     group:"shared"                           long:"copyright-file"        short:"r"`
+	StrictResponders    bool           `description:"Use strict type for the handler return value"                    long:"strict-responders"`
+	ReturnErrors        bool           `description:"handlers explicitly return an error as the second value"         group:"shared"                           long:"return-errors"         short:"e"`
+	WithCustomFormatter bool           `description:"use faster custom contributed go import processing (deprecated)" group:"shared"                           long:"with-custom-formatter"`
 }
 
 func (g goCodegenOptions) apply(opts *generator.GenOpts) {
@@ -196,7 +196,10 @@ func (g goCodegenOptions) apply(opts *generator.GenOpts) {
 	opts.Copyright = string(g.CopyrightFile)
 	opts.StrictResponders = g.StrictResponders
 	opts.ReturnErrors = g.ReturnErrors
-	opts.WithCustomFormatter = g.WithCustomFormatter
+
+	if g.WithCustomFormatter {
+		log.Printf("warning: deprecated option --with-custom-formatter is ignored")
+	}
 }
 
 // sharedOptions are the options common to all code generation commands.
