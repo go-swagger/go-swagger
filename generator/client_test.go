@@ -1089,7 +1089,7 @@ func testClientGenOpts(t *testing.T) *GenOpts {
 
 	g := NewGenOpts(ForClient())
 	g.Target = "."
-	require.NoErrorf(t, ensureMachinery(g), "internal error: options ensureMachinery should not fail in tests")
+	ensureMachinery(t, g)
 
 	return g
 }

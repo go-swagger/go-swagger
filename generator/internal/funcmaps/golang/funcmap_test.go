@@ -33,7 +33,6 @@ func TestFuncMap(t *testing.T) { //nolint:maintidx // false positive
 			"trimSpace", "mdBlock", "httpStatus",
 			"cleanupEnumVariant", "gt0",
 			"escapeBackticks", "escapeDoubleQuoted", "jsonFieldTag",
-			"flagNameVar", "flagValueVar", "flagDefaultVar", "flagModelVar", "flagDescriptionVar",
 			"printGoLiteral",
 		} {
 			assert.MapContainsTf(t, fm, key, "expected funcmap key %q", key)
@@ -381,32 +380,6 @@ func TestFuncMap(t *testing.T) { //nolint:maintidx // false positive
 			// the signature of the sprig version is: func (interface{}, ...interface{}) interface{}
 		})
 	})
-}
-
-func TestFuncMap_FlagVars(t *testing.T) {
-	fm := testMap()
-	const (
-		flagNameVar        = "flagNameVar"
-		flagValueVar       = "flagValueVar"
-		flagDefaultVar     = "flagDefaultVar"
-		flagModelVar       = "flagModelVar"
-		flagDescriptionVar = "flagDescriptionVar"
-	)
-
-	for _, tc := range []struct {
-		key      string
-		expected string
-	}{
-		{flagNameVar, "flagMyFieldName"},
-		{flagValueVar, "flagMyFieldValue"},
-		{flagDefaultVar, "flagMyFieldDefault"},
-		{flagModelVar, "flagMyFieldModel"},
-		{flagDescriptionVar, "flagMyFieldDescription"},
-	} {
-		fn, ok := fm[tc.key].(func(string) string)
-		require.TrueT(t, ok)
-		assert.EqualT(t, tc.expected, fn("myField"))
-	}
 }
 
 func TestFuncMap_PrintGoLiteral(t *testing.T) {

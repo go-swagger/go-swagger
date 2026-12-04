@@ -139,6 +139,8 @@ func (a *appGenerator) Generate() error {
 	//
 	// IPC removed concurrent execution because of the FuncMap that is being shared
 	// templates are now lazy loaded so there is concurrent map access I can't guard
+	//
+	// This constraint is now relieved with templates that resolve eagerly and are immutable.
 	if a.GenOpts.IncludeModel {
 		log.Printf("rendering %d models", len(app.Models))
 		for _, md := range app.Models {

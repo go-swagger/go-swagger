@@ -4,6 +4,7 @@
 package generator
 
 import (
+	"embed"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -12,24 +13,36 @@ import (
 	"strings"
 
 	"github.com/go-openapi/analysis"
+	templatesrepo "github.com/go-openapi/codegen/templates-repo"
 	"github.com/go-openapi/runtime"
 
+	codegenfuncs "github.com/go-openapi/codegen/funcmaps"
+	"github.com/go-swagger/go-swagger/generator/internal/funcmaps"
 	"github.com/go-swagger/go-swagger/generator/internal/language"
 	"github.com/go-swagger/go-swagger/generator/internal/machinery"
-	templatesrepo "github.com/go-swagger/go-swagger/generator/internal/templates-repo"
+	"github.com/go-swagger/go-swagger/generator/internal/plugins"
 )
+
+// templateAssets holds the templates shipped with the generator.
+//
+// The whole tree is embedded, contrib sets included.
+// Which one is used by a run is decided when the template repository is built, not here.
+//
+// The templates that define file target names live in a separate folder that does not conflict
+// with regular code generation templates.
+//
+//go:embed all:templates
+var templateAssets embed.FS
 
 // Prepare finalizes a set of generation options so they are ready for use.
 //
-// It is the single entry point that turns a freshly populated GenOpts into a
-// fully usable one: it validates the inputs, builds the derived machinery
-// (language options, template func map, templates repository), resolves the
-// render plan (sections), normalizes paths, checks the generation target
-// and loads any user-provided templates.
+// It is the single entry point that turns a freshly populated GenOpts into a fully usable one:
+// it validates the inputs, builds the derived machinery (language options, template func map),
+// resolves the render plan (sections), normalizes paths, checks the generation target
+// the builds the templates repository to work with.
 //
-// Because every input is known by the time Prepare runs, the derived state is
-// built exactly once, in a deterministic order — which removes the historical
-// ordering pitfalls of the EnsureDefaults / CheckOpts / setTemplates sequence.
+// Because every input is known by the time Prepare runs, the derived state is built exactly once,
+// in a deterministic order.
 //
 // Prepare is idempotent: calling it again is a no-op.
 func (g *GenOpts) Prepare() error {
@@ -58,7 +71,7 @@ func (g *GenOpts) Prepare() error {
 		return err
 	}
 
-	if err := g.loadTemplates(); err != nil {
+	if err := g.buildTemplates(g.scope()...); err != nil {
 		return err
 	}
 
@@ -101,16 +114,14 @@ func (g *GenOpts) validate() error {
 	return nil
 }
 
-// buildMachinery builds the deterministic, infallible derived state from the
-// options: language options (including custom formatter and extra initialisms),
-// the template func map and the templates repository preloaded with the
-// embedded default assets.
+// buildMachinery builds a derived state from the options:
+// language options (including custom formatter and extra initialisms) and the template func map.
 //
-// It is guarded so the machinery is built exactly once, regardless of how many
-// times it is reached (the second call is a no-op).
+// It is guarded so the machinery is built exactly once, regardless of how many times it is called:
+// the second call is a no-op.
 //
-// Failure to load the embedded default assets is a build-time impossibility and
-// is treated as a panic, hence the absence of an error return.
+// Templates are not built yet: a render plan is needed and we initialize the templates repository only once
+// this plan is known.
 func (g *GenOpts) buildMachinery() {
 	if g.machineryBuilt {
 		return
@@ -120,14 +131,7 @@ func (g *GenOpts) buildMachinery() {
 		g.LanguageOpts = language.GolangOpts(g.WithExtraInitialisms...)
 	}
 
-	g.funcMap = DefaultFuncMap(g.LanguageOpts)
-	g.templates = templatesrepo.NewRepository(g.funcMap)
-	if err := g.templates.LoadDefaults(defaultAssets()); err != nil {
-		panic(
-			fmt.Errorf("cannot load default assets: %w", err),
-		)
-	}
-	g.templates.SetProtectedTemplates(defaultProtectedTemplates())
+	g.funcMap = funcmaps.DefaultFuncMap(g.LanguageOpts) // extra features for specific scopes may be merged later
 
 	// set defaults for flattening options
 	if g.FlattenOpts == nil {
@@ -170,6 +174,15 @@ func (g *GenOpts) buildMachinery() {
 		g.LanguageOpts.ExtraInitialisms = g.WithExtraInitialisms
 	}
 
+	if g.IncludeCLI {
+		// supplement default funcmap with extra features for CLI
+		codegenfuncs.Coalesce(g.funcMap, cliFuncMap(g.LanguageOpts.Mangler))
+	}
+
+	if g.IsMarkdown {
+		codegenfuncs.Coalesce(g.funcMap, markdownFuncMap())
+	}
+
 	g.machineryBuilt = true
 }
 
@@ -185,7 +198,7 @@ func (g *GenOpts) resolveSections() error {
 		return nil
 	}
 
-	DefaultSectionOpts(g)
+	defaultSectionOpts(g)
 
 	if g.Viper != nil {
 		var def LanguageDefinition
@@ -234,6 +247,73 @@ func (g *GenOpts) normalizePath() error {
 	g.specNormalized = true
 
 	return nil
+}
+
+// buildTemplates builds the repository of templates for this run, in one pass.
+//
+// Every source is declared here and read once:
+//   - the templates shipped with the generator,
+//   - those saying where each section writes,
+//   - the selected contrib set,
+//   - a template directory of the user's own,
+//   - paths declared in the configuration declares
+//
+// They are declared in that order, and template overrides apply (last wins).
+func (g *GenOpts) buildTemplates(extra ...templatesrepo.Option) error {
+	sources, err := g.templateSources()
+	if err != nil {
+		return fmt.Errorf("could not prepare sources: %w", err)
+	}
+
+	templates, err := templatesrepo.New(append(sources, extra...)...)
+	if err != nil {
+		return fmt.Errorf("could not prepare templates: %w", err)
+	}
+
+	g.templates = templates
+
+	return nil
+}
+
+// templateSources declares the sources templates are collected from, by order of precedence (last wins).
+func (g *GenOpts) templateSources() ([]templatesrepo.Option, error) {
+	// a plugin contributes functions, and functions are bound when templates are parsed, so they
+	// are gathered before anything is read.
+	if g.TemplatePlugin != "" {
+		funcs, err := plugins.LoadFuncMap(g.TemplatePlugin)
+		if err != nil {
+			return nil, err
+		}
+
+		codegenfuncs.Merge(g.funcMap, funcs) // allow funcmap overrides from a plugin
+	}
+
+	sources := append(shippedTemplates(), templatesrepo.WithFuncMap(g.funcMap))
+
+	if g.Template != "" {
+		contrib, err := contribTemplates(g.Template)
+		if err != nil {
+			return nil, err
+		}
+
+		sources = append(sources, templatesrepo.FromFS(contrib, ""))
+	}
+
+	if g.TemplateDir != "" {
+		sources = append(sources, templatesrepo.FromDir(g.TemplateDir, ""))
+	}
+
+	return append(sources, g.configuredPaths()...), nil
+}
+
+// contribTemplates returns the templates of a contrib set, rooted so that they may override the defaults.
+func contribTemplates(name string) (fs.FS, error) {
+	rooted, err := fs.Sub(templateAssets, "templates/contrib/"+name)
+	if err != nil {
+		return nil, fmt.Errorf("unknown contrib template set %q: %w", name, err)
+	}
+
+	return rooted, nil
 }
 
 // ensureTarget checks that the generation target is a writable directory.
@@ -295,4 +375,117 @@ func (g *GenOpts) ensureTarget() error {
 	g.targetEnsured = true
 
 	return nil
+}
+
+// scope narrows the repository to the templates that the run needs to render.
+func (g *GenOpts) scope() []templatesrepo.Option {
+	roots := g.templateRoots()
+	if len(roots) == 0 {
+		return nil
+	}
+
+	return []templatesrepo.Option{templatesrepo.WithRoots(roots...)}
+}
+
+// shippedTemplates declares the templates shipped by default with the generator.
+//
+// A contrib set is only read when a run selects it. Hence the default is to skip the contrib folder.
+//
+// Paths constitute a source of their own, read under the filepaths prefix.
+func shippedTemplates() []templatesrepo.Option {
+	return []templatesrepo.Option{
+		// Alternate sets are stacked by name, and not read wholesale
+		templatesrepo.FromFS(embeddedTemplates(), "", templatesrepo.SkipDirectories("contrib", pathTemplatesMount)),
+		templatesrepo.FromFS(embeddedPaths(), pathTemplatesMount),
+	}
+}
+
+// templateRoots identifies the templates called by the run as "root" templates.
+// The repository is scoped to these and their dependencies, nothing else.
+//
+// No dynamic change is allowed moving forward: all needed templates are loaded, their dependencies resolved
+// and compiled, the funcmaps resolved.
+func (g *GenOpts) templateRoots() []string {
+	var roots []string
+
+	for _, section := range [][]TemplateOpts{
+		g.Sections.Application,
+		g.Sections.Operations,
+		g.Sections.OperationGroups,
+		g.Sections.Models,
+		g.Sections.PostModels,
+	} {
+		for _, entry := range section {
+			target, fileName := entry.pathTemplates()
+			roots = append(roots, entry.templateName(), target, fileName)
+		}
+	}
+
+	return roots
+}
+
+// configuredPaths turns the paths declared in a configuration into templates.
+//
+// A section entry may say where it writes, with a target directory and a file name that are themselves templates.
+//
+// Configured entries may replace the ones shipped with the generator.
+// A path template that does not parse will fail early when initializing options and not during the run.
+func (g *GenOpts) configuredPaths() []templatesrepo.Option {
+	var declared []templatesrepo.Option
+
+	for _, section := range [][]TemplateOpts{
+		g.Sections.Application,
+		g.Sections.Operations,
+		g.Sections.OperationGroups,
+		g.Sections.Models,
+		g.Sections.PostModels,
+	} {
+		for _, entry := range section {
+			target, fileName := entry.pathTemplates()
+
+			if entry.Target != "" && !namesTemplateFile(entry.Target) {
+				declared = append(declared, definedAs(target, entry.Target))
+			}
+
+			if entry.FileName != "" && !namesTemplateFile(entry.FileName) {
+				declared = append(declared, definedAs(fileName, entry.FileName))
+			}
+		}
+	}
+
+	return declared
+}
+
+// definedAs declares a template under a name of our choosing, injecting its text body.
+//
+// This allows to inject inlined templates in the configuration file: these will override embedded defaults.
+func definedAs(name, body string) templatesrepo.Option {
+	return templatesrepo.FromTemplate(name, []byte(`{{ define "`+name+`" }}`+body+`{{ end }}`))
+}
+
+// embeddedTemplates returns the default templates, rooted at the templates directory.
+func embeddedTemplates() fs.FS {
+	return rootedAt("templates")
+}
+
+// embeddedPaths returns the templates giving where each section writes.
+//
+// templates/filepaths mirrors the tree of templates, with one file per template a section renders.
+// The file holds two defines: "target" gives the directory, "fileName" the name of the file.
+// Read under the filepaths prefix, filepaths/server/urlbuilder.gotmpl declares
+// filepathsServerUrlbuilderTarget and filepathsServerUrlbuilderFileName.
+//
+// The prefix keeps the empty top-level template of each file apart from the template it places.
+func embeddedPaths() fs.FS {
+	return rootedAt("templates/filepaths")
+}
+
+// rootedAt returns a subtree of the embedded templates, as a file system of its own.
+func rootedAt(dir string) fs.FS {
+	rooted, err := fs.Sub(templateAssets, dir)
+	if err != nil {
+		panic(fmt.Errorf("internal error: embedded templates are not readable: %w", err))
+	}
+
+	return rooted
 }

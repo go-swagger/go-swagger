@@ -6,11 +6,11 @@ package generator
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
-	"text/template"
 
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/testify/v2/assert"
@@ -19,7 +19,9 @@ import (
 
 type templateTest struct {
 	t        testing.TB
-	template *template.Template
+	template interface {
+		Execute(w io.Writer, data any) error
+	}
 }
 
 func (tt *templateTest) assertRender(data any, expected string) (success bool) {
@@ -67,9 +69,7 @@ func TestGenerateModel_Sanity(t *testing.T) {
 
 func TestGenerateModel_DocString(t *testing.T) {
 	opts := opts(t)
-	assets := defaultAssets()
-	templ := template.Must(template.New("docstring").Funcs(opts.funcMap).Parse(string(assets["docstring.gotmpl"])))
-	tt := templateTest{t, templ}
+	tt := templateTest{t, opts.templates.MustGet("docstring")}
 	const (
 		title = "The title of the property"
 		desc  = "The description of the property"
@@ -95,14 +95,13 @@ func TestGenerateModel_DocString(t *testing.T) {
 
 func TestGenerateModel_PropertyValidation(t *testing.T) {
 	opts := opts(t)
-	assets := defaultAssets()
-	templ := template.Must(template.New("propertyValidationDocString").Funcs(opts.funcMap).Parse(string(assets["validation/structfield.gotmpl"])))
-	tt := templateTest{t, templ}
+	tt := templateTest{t, opts.templates.MustGet("validationStructfield")}
 
 	var gmp GenSchema
 	gmp.Required = true
 	tt.assertRender(gmp, `
-// Required: true`)
+// Required: true
+`)
 	var fl float64 = 10
 	var in1 int64 = 20
 	var in2 int64 = 30
@@ -126,7 +125,8 @@ func TestGenerateModel_PropertyValidation(t *testing.T) {
 // Pattern: \w[\w- ]+
 // Max Items: 30
 // Min Items: 30
-// Unique: true`)
+// Unique: true
+`)
 
 	gmp.Required = false
 	gmp.ExclusiveMaximum = false
@@ -139,12 +139,13 @@ func TestGenerateModel_PropertyValidation(t *testing.T) {
 // Pattern: \w[\w- ]+
 // Max Items: 30
 // Min Items: 30
-// Unique: true`)
+// Unique: true
+`)
 }
 
 func TestGenerateModel_SchemaField(t *testing.T) {
 	opts := opts(t)
-	tt := templateTest{t, opts.templates.MustGet("model").Lookup("structfield")}
+	tt := templateTest{t, opts.templates.MustGet("structfield")}
 
 	var gmp GenSchema
 	gmp.Name = "some name"
@@ -252,7 +253,7 @@ var schTypeGenDataSimple = []struct {
 
 func TestGenSchemaType(t *testing.T) {
 	opts := opts(t)
-	tt := templateTest{t, opts.templates.MustGet("model").Lookup("schemaType")}
+	tt := templateTest{t, opts.templates.MustGet("schematypeSchemaType")}
 	for _, v := range schTypeGenDataSimple {
 		tt.assertRender(v.Value, v.Expected)
 	}
@@ -260,7 +261,7 @@ func TestGenSchemaType(t *testing.T) {
 
 func TestGenerateModel_Primitives(t *testing.T) {
 	opts := opts(t)
-	tt := templateTest{t, opts.templates.MustGet("model").Lookup("schema")}
+	tt := templateTest{t, opts.templates.MustGet("schema")}
 	for _, v := range schTypeGenDataSimple {
 		v.Value.IncludeValidator = true
 		v.Value.IncludeModel = true
@@ -273,10 +274,10 @@ func TestGenerateModel_Primitives(t *testing.T) {
 		val.GoName = exportGoName("theType", false, opts.LanguageOpts.Mangler)
 		exp := v.Expected
 		if val.IsInterface || val.IsStream {
-			tt.assertRender(&val, "type TheType "+exp+"\n  \n")
+			tt.assertRender(&val, "type TheType "+exp+"\n\n")
 			continue
 		}
-		tt.assertRender(&val, "type TheType "+exp+"\n  \n// Validate validates this the type\nfunc (o theType) Validate(_ strfmt.Registry) error {\n  return nil\n}\n// ContextValidate validates this the type based on context it is used \nfunc (o theType) ContextValidate(_ context.Context, _ strfmt.Registry) error {\n  return nil\n}\n")
+		tt.assertRender(&val, "type TheType "+exp+"\n\n// Validate validates this the type\nfunc (o theType) Validate(_ strfmt.Registry) error {\n  return nil\n}\n// ContextValidate validates this the type based on context it is used \nfunc (o theType) ContextValidate(_ context.Context, _ strfmt.Registry) error {\n  return nil\n}\n")
 	}
 }
 
@@ -832,7 +833,7 @@ func TestGenerateModel_WithAdditional(t *testing.T) {
 
 func TestGenerateModel_JustRef(t *testing.T) {
 	opts := opts(t)
-	tpl := opts.templates.MustGet("model").Lookup("schema")
+	tpl := opts.templates.MustGet("schema")
 	specDoc, err := loads.Spec("../testdata/codegen/todolist.models.yml")
 	require.NoError(t, err)
 
@@ -855,7 +856,7 @@ func TestGenerateModel_JustRef(t *testing.T) {
 
 func TestGenerateModel_WithRef(t *testing.T) {
 	opts := opts(t)
-	tpl := opts.templates.MustGet("model").Lookup("schema")
+	tpl := opts.templates.MustGet("schema")
 	specDoc, err := loads.Spec("../testdata/codegen/todolist.models.yml")
 	require.NoError(t, err)
 
@@ -877,7 +878,7 @@ func TestGenerateModel_WithRef(t *testing.T) {
 
 func TestGenerateModel_WithNullableRef(t *testing.T) {
 	opts := opts(t)
-	tpl := opts.templates.MustGet("model").Lookup("schema")
+	tpl := opts.templates.MustGet("schema")
 	specDoc, err := loads.Spec("../testdata/codegen/todolist.models.yml")
 	require.NoError(t, err)
 
@@ -1037,7 +1038,7 @@ func TestGenerateModel_WithItems(t *testing.T) {
 	definitions := specDoc.Spec().Definitions
 	schema := definitions["WithItems"]
 	opts := opts(t)
-	tpl := opts.templates.MustGet("model").Lookup("schema")
+	tpl := opts.templates.MustGet("schema")
 
 	genModel, err := makeGenDefinition("WithItems", "models", schema, specDoc, opts)
 	require.NoError(t, err)

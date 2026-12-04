@@ -9,23 +9,18 @@ import (
 	"github.com/spf13/viper"
 
 	"github.com/go-openapi/analysis"
+	templatesrepo "github.com/go-openapi/codegen/templates-repo"
 	"github.com/go-swagger/go-swagger/generator/internal/language"
-
-	templatesrepo "github.com/go-swagger/go-swagger/generator/internal/templates-repo"
 )
 
 // Option configures a [GenOpts] when building it with [NewGenOpts].
 //
-// The option surface is intentionally small: presets ([ForServer], [ForClient],
-// ...) plus a few ubiquitous setters. Anything else is set directly on the
-// exported [GenOpts] fields before the options are finalized by [GenOpts.Prepare].
+// The option surface is intentionally small: presets ([ForServer], [ForClient], ...) plus a few ubiquitous setters.
+//
+// Anything else is set directly on the exported [GenOpts] fields before the options are finalized by [GenOpts.Prepare].
 type Option func(*GenOpts)
 
 // GenOpts encapsulates the generator options.
-//
-// TemplatePlugin names an optional Go plugin that injects extra template
-// functions. Go plugins are only supported on non-Windows platforms; on
-// Windows the option is accepted but ignored (see [repo.Repository.LoadPlugin]).
 type GenOpts struct {
 	IncludeModel               bool
 	IncludeValidator           bool
@@ -41,7 +36,8 @@ type GenOpts struct {
 	ValidateSpec               bool
 	FlattenOpts                *analysis.FlattenOpts
 	IsClient                   bool
-	machineryBuilt             bool // guards buildMachinery (language opts, func map, templates repo)
+	IsMarkdown                 bool
+	machineryBuilt             bool // guards buildMachinery (language opts, func map)
 	sectionsResolved           bool // guards resolveSections (default render plan)
 	specNormalized             bool // guards normalize (spec path resolution)
 	targetEnsured              bool // guards ensureTarget (target directory checks)
@@ -71,8 +67,8 @@ type GenOpts struct {
 	DefaultConsumes        string
 	WithXML                bool
 	TemplateDir            string
-	Template               string
-	TemplatePlugin         string
+	Template               string // use registered contrib template
+	TemplatePlugin         string // TemplatePlugin names an optional Go plugin contributing template functions (not available on windows).
 	RegenerateConfigureAPI bool
 	Operations             []string
 	Models                 []string
@@ -118,8 +114,11 @@ type GenOpts struct {
 // A typical caller selects a preset, sets the spec and target, tweaks any exported fields it needs
 // then hands the result to a Generate* function, like so:
 //
-//	opts := generator.NewGenOpts(generator.ForServer(),
-//		generator.WithSpec("swagger.yml"), generator.WithTarget("./gen"))
+//	opts := generator.NewGenOpts(
+//		generator.ForServer(),
+//		generator.WithSpec("swagger.yml"),
+//		generator.WithTarget("./gen"),
+//	)
 //	err := generator.GenerateServer("MyAPI", models, operations, opts)
 func NewGenOpts(opts ...Option) *GenOpts {
 	g := &GenOpts{}
@@ -195,6 +194,8 @@ func ForModel() Option {
 	return func(g *GenOpts) {
 		applyStandardLayout(g)
 		g.IncludeModel = true
+		g.IsClient = false
+		g.IsMarkdown = false
 	}
 }
 
@@ -204,6 +205,7 @@ func ForCli() Option {
 		applyStandardLayout(g)
 		g.IsClient = true
 		g.IncludeCLI = true
+		g.IsMarkdown = false
 		g.CliPackage = defaultCliTarget
 		g.CliAppName = defaultCliTarget
 		g.IncludeModel = true
@@ -218,6 +220,8 @@ func ForCli() Option {
 func ForMarkdown() Option {
 	return func(g *GenOpts) {
 		applyStandardLayout(g)
+		g.IsClient = false
+		g.IsMarkdown = true
 		g.IncludeModel = true
 		g.skipImports = true
 	}

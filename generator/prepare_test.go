@@ -44,9 +44,9 @@ func TestPrepare_EquivalentToLegacySequence(t *testing.T) {
 
 	// historical sequence, as the generator entry points still drive it
 	legacy := mk()
-	require.NoError(t, ensureMachinery(legacy))
+	ensureMachinery(t, legacy)
 	require.NoError(t, validateOpts(legacy))
-	require.NoError(t, legacy.loadTemplates())
+	require.NoError(t, legacy.buildTemplates(legacy.scope()...))
 
 	// new single, idempotent entry point
 	prep := mk()
@@ -92,7 +92,7 @@ func TestPrepare_ConfigLayoutOverridesDefaults(t *testing.T) {
 layout:
   models:
     - name: custom-model
-      source: asset:model
+      source: model
       target: "{{ joinFilePath .Target (toPackagePath .ModelPackage) }}"
       file_name: "{{ (snakize (pascalize .Name)) }}.go"
 `
