@@ -20,6 +20,14 @@ You may need to set CGO disabled, see [#3171](https://github.com/go-swagger/go-s
 CGO_ENABLED=0 go install github.com/go-swagger/go-swagger/cmd/swagger@latest
 ```
 
+The `swagger` binary is installed in `$(go env GOPATH)/bin`. Add that directory to `PATH` if the
+shell reports `swagger: command not found`, then verify the installation:
+
+```sh
+export PATH="$(go env GOPATH)/bin:$PATH"
+swagger version
+```
+
 ## Alternative methods
 
 #### Using a released source tarball

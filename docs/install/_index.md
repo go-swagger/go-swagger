@@ -20,5 +20,5 @@ with source tarballs, RPM and DEB packages, a docker image and a `brew` recipe.
 {{</hint>}}
 
 {{<hint warning>}}
-After a successful installation, make sure that your development environment meets [the prerequisites](generate/requirements.md).
+After a successful installation, make sure that your development environment meets [the prerequisites](../generate/requirements.md).
 {{</hint>}}
