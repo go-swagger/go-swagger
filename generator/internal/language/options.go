@@ -12,9 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/go-openapi/swag/mangling"
-
-	golangfuncs "github.com/go-swagger/go-swagger/generator/internal/funcmaps/golang"
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
 // FormatterFunc formats generated go code. See [Options.SetFormatFunc].
@@ -74,13 +72,18 @@ type Options struct {
 	ImportsFunc          func(map[string]string) string `json:"-"`
 	ArrayInitializerFunc func(any) (string, error)      `json:"-"`
 	ExtraInitialisms     []string
-	Mangler              mangling.NameMangler
+	Mangler              naming.Mangler
 
 	reservedWordsSet map[string]struct{}
 	initialized      bool
 	formatFunc       FormatterFunc
 	fileNameFunc     MangleFunc // language specific source file naming rules
 	dirNameFunc      MangleFunc // language specific directory naming rules
+}
+
+// UseLegacyNaming names things as go-swagger did up to v0.36. See [naming.NewLegacy].
+func (l *Options) UseLegacyNaming() {
+	l.Mangler = naming.NewLegacy(l.ExtraInitialisms...)
 }
 
 // SetFormatFunc sets the formatting function for this language.
@@ -94,10 +97,7 @@ func (l *Options) Init() {
 		return
 	}
 
-	l.Mangler = mangling.NewNameMangler(
-		mangling.WithGoNamePrefixFunc(golangfuncs.PrefixForName),
-		mangling.WithAdditionalInitialisms(l.ExtraInitialisms...),
-	)
+	l.Mangler = naming.New(l.ExtraInitialisms...)
 
 	l.initialized = true
 	l.reservedWordsSet = make(map[string]struct{})
@@ -109,7 +109,7 @@ func (l *Options) Init() {
 
 // MangleName makes sure a reserved word gets a safe name.
 func (l *Options) MangleName(name, suffix string) string {
-	if _, ok := l.reservedWordsSet[l.Mangler.ToFileName(name)]; !ok {
+	if _, ok := l.reservedWordsSet[l.Mangler.FileName(name)]; !ok {
 		return name
 	}
 
@@ -118,7 +118,7 @@ func (l *Options) MangleName(name, suffix string) string {
 
 // MangleVarName makes sure a reserved word gets a safe name.
 func (l *Options) MangleVarName(name string) string {
-	nm := l.Mangler.ToVarName(name)
+	nm := l.Mangler.VarName(name)
 	if _, ok := l.reservedWordsSet[nm]; !ok {
 		return nm
 	}
@@ -132,7 +132,7 @@ func (l *Options) MangleFileName(name string) string {
 		return l.fileNameFunc(name)
 	}
 
-	return l.Mangler.ToFileName(name)
+	return l.Mangler.FileName(name)
 }
 
 // ManglePackageName makes sure a package gets a safe name.
@@ -146,7 +146,7 @@ func (l *Options) ManglePackageName(name, suffix string) string {
 	}
 	pth := filepath.ToSlash(filepath.Clean(name)) // preserve path
 	pkg := importAlias(pth)                       // drop path
-	return l.MangleName(l.Mangler.ToFileName(golangfuncs.PrefixForName(pkg)+pkg), suffix)
+	return l.MangleName(l.Mangler.PackageName(pkg), suffix)
 }
 
 // ManglePackagePath makes sure a full package path gets a safe name.

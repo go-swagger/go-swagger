@@ -37,11 +37,12 @@ type GenOpts struct {
 	FlattenOpts                *analysis.FlattenOpts
 	IsClient                   bool
 	IsMarkdown                 bool
-	machineryBuilt             bool // guards buildMachinery (language opts, func map)
-	sectionsResolved           bool // guards resolveSections (default render plan)
-	specNormalized             bool // guards normalize (spec path resolution)
-	targetEnsured              bool // guards ensureTarget (target directory checks)
-	prepared                   bool // guards Prepare
+	machineryBuilt             bool               // guards buildMachinery (language opts, func map)
+	sectionsResolved           bool               // guards resolveSections (default render plan)
+	config                     LanguageDefinition // the configuration file, read once by readConfig
+	specNormalized             bool               // guards normalize (spec path resolution)
+	targetEnsured              bool               // guards ensureTarget (target directory checks)
+	prepared                   bool               // guards Prepare
 	PropertiesSpecOrder        bool
 	StrictAdditionalProperties bool
 	WithGoRunGoGenerate        bool
@@ -99,9 +100,16 @@ type GenOpts struct {
 	// A `formatting:` section of the configuration file replaces it during Prepare.
 	Formatting FormattingOpts
 
+	// LegacyNaming names things as go-swagger did up to v0.36 (--legacy-naming, or `naming: {legacy: true}`).
+	LegacyNaming bool
+
+	// WithSprig adds the sprig functions to the templates (--with-sprig, or `templates: {sprig: true}`).
+	WithSprig bool
+
 	// Viper carries an optional configuration (typically a `.swagger.{yml,json}` file).
 	// Its `layout:` sections are applied as overrides on top of the default render plan during Prepare,
-	// and its `formatting:` section replaces [GenOpts.Formatting].
+	// its `formatting:` section replaces [GenOpts.Formatting], and its `naming:` and `templates:` sections may turn
+	// on [GenOpts.LegacyNaming] and [GenOpts.WithSprig].
 	Viper *viper.Viper
 
 	templates   *templatesrepo.Repository

@@ -8,7 +8,7 @@ import (
 	"text/template"
 
 	// "github.com/go-openapi/codegen/mangling".
-	"github.com/go-openapi/swag/mangling"
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
 // Additional data model methods for CLI client templates.
@@ -17,21 +17,21 @@ import (
 func (g GenOperation) CmdName() string {
 	mangler := g.GenOpts.LanguageOpts.Mangler
 
-	return "Operation" + mangler.ToGoName(g.Package+" "+g.Name+" Cmd")
+	return "Operation" + mangler.GoName(g.Package+" "+g.Name+" Cmd")
 }
 
 // CmdGroupName builds a group name within a command.
 func (g GenOperationGroup) CmdGroupName() string {
 	mangler := g.GenOpts.LanguageOpts.Mangler
 
-	return "GroupOfOperations" + mangler.ToGoName(g.Name+" Cmd")
+	return "GroupOfOperations" + mangler.GoName(g.Name+" Cmd")
 }
 
 // Additional funcmap function for CLI client templates.
 
 // cliFuncMap defines several funcmap shorthands to build variable names to hold CLI flags.
-func cliFuncMap(mangler mangling.NameMangler) template.FuncMap {
-	pascalize := mangler.ToGoName
+func cliFuncMap(mangler naming.Mangler) template.FuncMap {
+	pascalize := mangler.GoName
 
 	return template.FuncMap{
 		"flagNameVar": func(in string) string {

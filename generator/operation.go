@@ -18,6 +18,8 @@ import (
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/runtime"
 	"github.com/go-openapi/spec"
+
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
 const (
@@ -387,7 +389,7 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 		ReturnErrors:     b.GenOpts.ReturnErrors,
 	}
 
-	mangle := b.GenOpts.LanguageOpts.Mangler.ToGoName
+	mangle := b.GenOpts.LanguageOpts.Mangler.GoName
 
 	// prepare response headers
 	for hName, header := range resp.Headers {
@@ -453,7 +455,7 @@ func (b *codeGenOpBuilder) MakeHeader(receiver, name string, hdr spec.Header) (G
 
 	hasChildValidations := false
 	if hdr.Items != nil {
-		pi, err := b.MakeHeaderItem(receiver, name+" "+res.IndexVar, res.IndexVar+"i", "fmt.Sprintf(\"%s.%v\", \"header\", "+res.IndexVar+")", res.Name+"I", hdr.Items, nil)
+		pi, err := b.MakeHeaderItem(receiver, name+" "+res.IndexVar, res.IndexVar+"i", "fmt.Sprintf(\"%s.%v\", \"header\", "+res.IndexVar+")", itemVarName(b.GenOpts.LanguageOpts.Mangler, res.Name), hdr.Items, nil)
 		if err != nil {
 			return GenHeader{}, err
 		}
@@ -468,9 +470,16 @@ func (b *codeGenOpBuilder) MakeHeader(receiver, name string, hdr spec.Header) (G
 	return res, nil
 }
 
+// itemVarName returns the variable name of the items of the array parameter or header name.
+//
+// The name is mangled once, then gets "I". Each deeper level appends another "I" without mangling again, so the
+// templates build the same names by concatenation: "workspace_id" gives "workspaceIDI", then "workspaceIDII".
+func itemVarName(mangler naming.Mangler, name string) string {
+	return mangler.VarName(name) + "I"
+}
+
 func (b *codeGenOpBuilder) MakeHeaderItem(receiver, paramName, indexVar, path, valueExpression string, items, _ *spec.Items) (GenItems, error) {
 	var res GenItems
-	mangler := b.GenOpts.LanguageOpts.Mangler
 	res.resolvedType = simpleResolvedType(items.Type, items.Format, items.Items, &items.CommonValidations)
 	res.sharedValidations = sharedValidations{
 		Required:          false,
@@ -479,7 +488,7 @@ func (b *codeGenOpBuilder) MakeHeaderItem(receiver, paramName, indexVar, path, v
 	res.Name = paramName
 	res.Path = path
 	res.Location = "header"
-	res.ValueExpression = mangler.ToVarName(valueExpression)
+	res.ValueExpression = valueExpression
 	res.CollectionFormat = items.CollectionFormat
 	res.Converter = stringConverters[res.GoType]
 	res.Formatter = stringFormatters[res.GoType]
@@ -517,7 +526,6 @@ func (b *codeGenOpBuilder) HasValidations(sh spec.CommonValidations, rt resolved
 
 func (b *codeGenOpBuilder) MakeParameterItem(receiver, paramName, indexVar, path, valueExpression, location string, resolver *typeResolver, items, _ *spec.Items) (GenItems, error) {
 	var res GenItems
-	mangler := b.GenOpts.LanguageOpts.Mangler
 	res.resolvedType = simpleResolvedType(items.Type, items.Format, items.Items, &items.CommonValidations)
 
 	res.sharedValidations = sharedValidations{
@@ -527,7 +535,7 @@ func (b *codeGenOpBuilder) MakeParameterItem(receiver, paramName, indexVar, path
 	res.Name = paramName
 	res.Path = path
 	res.Location = location
-	res.ValueExpression = mangler.ToVarName(valueExpression)
+	res.ValueExpression = valueExpression
 	res.CollectionFormat = items.CollectionFormat
 	res.Converter = stringConverters[res.GoType]
 	res.Formatter = stringFormatters[res.GoType]
@@ -629,7 +637,7 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 		hasChildValidations := false
 		if param.Items != nil {
 			// Follow Items definition for array parameters
-			pi, err := b.MakeParameterItem(receiver, param.Name+" "+res.IndexVar, res.IndexVar+"i", "fmt.Sprintf(\"%s.%v\", "+res.Path+", "+res.IndexVar+")", res.Name+"I", param.In, resolver, param.Items, nil)
+			pi, err := b.MakeParameterItem(receiver, param.Name+" "+res.IndexVar, res.IndexVar+"i", "fmt.Sprintf(\"%s.%v\", "+res.Path+", "+res.IndexVar+")", itemVarName(b.GenOpts.LanguageOpts.Mangler, res.Name), param.In, resolver, param.Items, nil)
 			if err != nil {
 				return GenParameter{}, err
 			}
@@ -653,7 +661,7 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 
 // MakeBodyParameter constructs a body parameter schema.
 func (b *codeGenOpBuilder) MakeBodyParameter(res *GenParameter, resolver *typeResolver, sch *spec.Schema) error {
-	mangle := b.GenOpts.LanguageOpts.Mangler.ToGoName
+	mangle := b.GenOpts.LanguageOpts.Mangler.GoName
 	// resolve schema model
 	schema, ers := b.buildOperationSchema(res.Path, b.Operation.ID+"ParamsBody", mangle(b.Operation.ID+" Body"), res.ReceiverName, res.IndexVar, sch, resolver)
 	if ers != nil {
@@ -709,7 +717,7 @@ func (b *codeGenOpBuilder) MakeBodyParameterItemsAndMaps(res *GenParameter, it *
 		next.Name = res.Name + " " + res.Schema.IndexVar
 		next.IndexVar = res.Schema.IndexVar + "i"
 		next.KeyVar = res.Schema.KeyVar + "k"
-		next.ValueExpression = mangler.ToVarName(res.Name + "I")
+		next.ValueExpression = itemVarName(mangler, res.Name)
 		next.Location = "body"
 
 		for it != nil {
@@ -733,7 +741,7 @@ func (b *codeGenOpBuilder) MakeBodyParameterItemsAndMaps(res *GenParameter, it *
 				next.Name = prev.Name + prev.IndexVar
 				next.IndexVar = prev.IndexVar + "i"
 				next.KeyVar = prev.KeyVar + "k"
-				next.ValueExpression = mangler.ToVarName(prev.ValueExpression + "I")
+				next.ValueExpression = prev.ValueExpression + "I"
 				prev.Child = next
 			}
 
@@ -1476,7 +1484,7 @@ func (f *responseFlags) handleResponse(v respSort) error {
 	}
 
 	mangler := f.builder.GenOpts.LanguageOpts.Mangler
-	name = mangler.ToJSONName(f.builder.Name + " " + name)
+	name = mangler.CamelName(f.builder.Name + " " + name)
 	const (
 		httpStatusCodeDivider = 100
 		httpStatusCodeSuccess = 2

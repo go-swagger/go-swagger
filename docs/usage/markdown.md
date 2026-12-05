@@ -58,6 +58,8 @@ Help Options:
       -T, --template-dir=                                                                    alternative template override directory
       -C, --config-file=                                                                     configuration file to use for overriding template options
           --additional-initialism=                                                           consecutive capitals that should be considered intialisms
+          --legacy-naming                                                                    name things as go-swagger did up to v0.36
+          --with-sprig                                                                       add the sprig functions to the templates
           --allow-template-override                                                          allows overriding protected templates (deprecated)
           --dump-data                                                                        when present dumps the json for the template generator
                                                                                              instead of generating files

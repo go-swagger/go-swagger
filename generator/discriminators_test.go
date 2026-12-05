@@ -110,7 +110,7 @@ func TestGenerateModel_Discriminators(t *testing.T) {
 		assertInCode(t, "if base.PetType != result.PetType() {", res)
 		assertInCode(t, "return errors.New(422, \"invalid petType value: %q\", base.PetType)", res)
 
-		kk := opts.LanguageOpts.Mangler.ToGoName(k)
+		kk := opts.LanguageOpts.Mangler.GoName(k)
 		assertInCode(t, "func (m *"+kk+") Name() *string", res)
 		assertInCode(t, "func (m *"+kk+") SetName(val *string)", res)
 		assertInCode(t, "func (m *"+kk+") PetType() string", res)
@@ -515,8 +515,8 @@ func TestGenerateModel_Issue743(t *testing.T) {
 	assertInCode(t, "m.Bar.Validate(formats)", res)
 	assertInCode(t, "jsonutils.WriteJSON(m.Foo)", res)
 	assertInCode(t, "jsonutils.WriteJSON(m.Bar)", res)
-	assertInCode(t, "jsonutils.ReadJSON(raw, &aO0)", res)
-	assertInCode(t, "jsonutils.ReadJSON(raw, &aO1)", res)
-	assertInCode(t, "m.Foo = aO0", res)
-	assertInCode(t, "m.Bar = aO1", res)
+	assertInCode(t, "jsonutils.ReadJSON(raw, &ao0)", res)
+	assertInCode(t, "jsonutils.ReadJSON(raw, &ao1)", res)
+	assertInCode(t, "m.Foo = ao0", res)
+	assertInCode(t, "m.Bar = ao1", res)
 }

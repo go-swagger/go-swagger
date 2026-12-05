@@ -87,7 +87,7 @@ type modelTestRun struct {
 // AddExpectations adds expected / not expected sets of lines of code to the current run.
 func (r *modelTestRun) AddExpectations(file string, expectedCode, notExpectedCode, expectedLogs, notExpectedLogs []string) {
 	mangler := r.FixtureOpts.LanguageOpts.Mangler
-	k := strings.ToLower(mangler.ToJSONName(strings.TrimSuffix(file, ".go")))
+	k := strings.ToLower(mangler.CamelName(strings.TrimSuffix(file, ".go")))
 	if def, ok := r.Definitions[k]; ok {
 		def.ExpectedLines = append(def.ExpectedLines, expectedCode...)
 		def.NotExpectedLines = append(def.NotExpectedLines, notExpectedCode...)
@@ -471,7 +471,7 @@ func findTestDefinition(k string, definitions spec.Definitions, opts *GenOpts) (
 		// please do not inject testdata with case conflicts on defs...
 		// this one is just easier to retrieve model back from file names when capturing
 		// the generated code.
-		mangled := opts.LanguageOpts.Mangler.ToJSONName(def)
+		mangled := opts.LanguageOpts.Mangler.CamelName(def)
 		if strings.EqualFold(mangled, k) {
 			definition := s
 			schema = &definition
@@ -524,7 +524,7 @@ func checkDefinitionCodegen(t *testing.T, definitionName, fixtureSpec string, sc
 
 	outputName := fixtureExpectations.GeneratedFile
 	if outputName == "" {
-		outputName = opts.LanguageOpts.Mangler.ToFileName(definitionName) + ".go"
+		outputName = opts.LanguageOpts.Mangler.FileName(definitionName) + ".go"
 	}
 
 	// run goimport, gofmt on the generated code

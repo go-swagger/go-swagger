@@ -128,7 +128,7 @@ func (a *appGenerator) makeSerializers(mediaTypes []string, known func(string) (
 			// keep this serializer named, even though its implementation is empty (cf. #1557)
 			nm = key
 		}
-		name := a.mangler.ToJSONName(nm)
+		name := a.mangler.CamelName(nm)
 		impl, _ := known(name)
 
 		ser, ok := uniqueSerializers[key]

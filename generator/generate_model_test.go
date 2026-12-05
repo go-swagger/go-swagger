@@ -99,7 +99,7 @@ func generateModelFixtures() map[string]generateFixture {
 					require.TrueT(t, fileExists(target, "schema.go"))
 					content, err := os.ReadFile(filepath.Join(target, "schema.go"))
 					require.NoError(t, err)
-					assert.StringContainsT(t, string(content), "getDollarRefField string")
+					assert.StringContainsT(t, string(content), "getRefField string")
 				}
 			},
 		},

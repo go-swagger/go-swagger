@@ -17,7 +17,7 @@ import (
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
-	"github.com/go-openapi/swag/mangling"
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
 // GenerateServer generates a server application.
@@ -60,7 +60,7 @@ type appGenerator struct {
 	DefaultConsumes   string
 	GenOpts           *GenOpts
 
-	mangler   mangling.NameMangler
+	mangler   naming.Mangler
 	mediaMime func(string) string
 }
 
@@ -95,7 +95,7 @@ func newAppGenerator(name string, modelNames, operationIDs []string, opts *GenOp
 
 	if opts.IncludeMain && opts.MainPackage == "" {
 		// default target for the generated main
-		opts.MainPackage = mangler.ToCommandName(mainNameOrDefault(opts.LanguageOpts, specDoc, name, defaultServerName) + "-server")
+		opts.MainPackage = mangler.CommandName(mainNameOrDefault(opts.LanguageOpts, specDoc, name, defaultServerName) + "-server")
 	}
 
 	apiPackage := opts.LanguageOpts.ManglePackagePath(opts.APIPackage, defaultOperationsTarget)

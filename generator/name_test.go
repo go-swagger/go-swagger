@@ -7,17 +7,13 @@ import (
 	"testing"
 
 	"github.com/go-openapi/spec"
-	"github.com/go-openapi/swag/mangling"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
-
-	golangfuncs "github.com/go-swagger/go-swagger/generator/internal/funcmaps/golang"
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
-func testNameMangler() mangling.NameMangler {
-	return mangling.NewNameMangler(
-		mangling.WithGoNamePrefixFunc(golangfuncs.PrefixForName),
-	)
+func testNameMangler() naming.Mangler {
+	return naming.NewLegacy()
 }
 
 func TestExportGoName_Explicit(t *testing.T) {
@@ -65,7 +61,7 @@ func TestExportGoName_Explicit(t *testing.T) {
 			name:     "special prefix uses PrefixForName",
 			raw:      "-myField",
 			explicit: true,
-			want:     golangfuncs.PrefixForName("-myField"),
+			want:     naming.PrefixForName("-myField"),
 		},
 	}
 
@@ -95,7 +91,7 @@ func TestExportGoName_Implicit(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			want := mangler.ToGoName(mangler.ToGoName(tc.raw))
+			want := mangler.GoName(mangler.GoName(tc.raw))
 			got := exportGoName(tc.raw, false, mangler)
 			assert.EqualT(t, want, got)
 		})
@@ -149,7 +145,7 @@ func TestSchemaGoName(t *testing.T) {
 			schema: func() *spec.Schema {
 				return &spec.Schema{}
 			},
-			want: mangler.ToGoName(mangler.ToGoName("backend_tls_skip_verify")),
+			want: mangler.GoName(mangler.GoName("backend_tls_skip_verify")),
 		},
 	}
 
@@ -181,7 +177,7 @@ func TestExtensionGoName_InvalidTypeFallsBack(t *testing.T) {
 
 	mangler := testNameMangler()
 	ext := spec.Extensions{xGoName: []any{"not", "a", "string"}}
-	want := mangler.ToGoName(mangler.ToGoName("backend_tls_skip_verify"))
+	want := mangler.GoName(mangler.GoName("backend_tls_skip_verify"))
 
 	got := extensionGoName(ext, "backend_tls_skip_verify", mangler)
 	assert.EqualT(t, want, got)
@@ -193,7 +189,7 @@ func TestSchemaGoName_InvalidTypeFallsBack(t *testing.T) {
 	mangler := testNameMangler()
 	sch := spec.Schema{}
 	sch.AddExtension(xGoName, 42)
-	want := mangler.ToGoName(mangler.ToGoName("plain_tls_flag"))
+	want := mangler.GoName(mangler.GoName("plain_tls_flag"))
 
 	got := schemaGoName(&sch, "plain_tls_flag", mangler)
 	assert.EqualT(t, want, got)

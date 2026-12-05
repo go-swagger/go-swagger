@@ -94,7 +94,7 @@ func ConfigureGoFumpt(langVersion string, extraRules []string) error {
 
 func (o *Options) defaultGoFilenameFunc(reservedSuffixes map[string]bool) MangleFunc {
 	return func(name string) string {
-		parts := strings.Split(o.Mangler.ToFileName(name), "_")
+		parts := strings.Split(o.Mangler.FileName(name), "_")
 		if reservedSuffixes[parts[len(parts)-1]] {
 			parts = append(parts, "swagger")
 		}

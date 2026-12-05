@@ -8,13 +8,11 @@ import (
 	"unicode"
 
 	"github.com/go-openapi/spec"
-	"github.com/go-openapi/swag/mangling"
-
-	golangfuncs "github.com/go-swagger/go-swagger/generator/internal/funcmaps/golang"
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
 // exportGoName returns the Go identifier to emit in generated code.
-func exportGoName(rawName string, explicit bool, mangler mangling.NameMangler) string {
+func exportGoName(rawName string, explicit bool, mangler naming.Mangler) string {
 	if rawName == "" {
 		return "Empty"
 	}
@@ -22,22 +20,21 @@ func exportGoName(rawName string, explicit bool, mangler mangling.NameMangler) s
 		runes := []rune(rawName)
 		switch runes[0] {
 		case '+', '-', '#', '_', '*', '/', '=':
-			return golangfuncs.PrefixForName(rawName)
+			return naming.PrefixForName(rawName)
 		}
 		runes[0] = unicode.ToUpper(runes[0])
 		return string(runes)
 	}
-	// Double ToGoName matches legacy behavior.
-	return mangler.ToGoName(mangler.ToGoName(rawName))
+	return mangler.ExportedName(rawName)
 }
 
-func schemaGoName(sch *spec.Schema, fallback string, mangler mangling.NameMangler) string {
+func schemaGoName(sch *spec.Schema, fallback string, mangler naming.Mangler) string {
 	return extensionGoName(sch.Extensions, fallback, mangler)
 }
 
 // extensionGoName returns the exported Go identifier for an object that may carry x-go-name.
 // When x-go-name is present but invalid, the fallback is mangled normally (no error).
-func extensionGoName(ext spec.Extensions, fallback string, mangler mangling.NameMangler) string {
+func extensionGoName(ext spec.Extensions, fallback string, mangler naming.Mangler) string {
 	name, err := extensionGoNameOrError(ext, fallback, mangler)
 	if err != nil {
 		return exportGoName(fallback, false, mangler)
@@ -45,7 +42,7 @@ func extensionGoName(ext spec.Extensions, fallback string, mangler mangling.Name
 	return name
 }
 
-func extensionGoNameOrError(ext spec.Extensions, fallback string, mangler mangling.NameMangler) (string, error) {
+func extensionGoNameOrError(ext spec.Extensions, fallback string, mangler naming.Mangler) (string, error) {
 	if raw, exists := ext[xGoName]; exists {
 		gn, ok := raw.(string)
 		if !ok {

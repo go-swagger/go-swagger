@@ -15,8 +15,8 @@ import (
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/swag/conv"
-	"github.com/go-openapi/swag/mangling"
 	"github.com/go-openapi/swag/typeutils"
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
 const (
@@ -62,7 +62,7 @@ type typeResolver struct {
 	keepDefinitionsPkg string
 	knownDefsKept      map[string]struct{}
 	definitionPkg      string // pkg alias to fill in GenSchema.Pkg
-	mangler            mangling.NameMangler
+	mangler            naming.Mangler
 	pkgMangler         func(string, string) string
 	noDefaultOmitEmpty bool
 }
@@ -607,17 +607,17 @@ func (t *typeResolver) goTypeName(nm string) string {
 		// current package.
 		// This allows complex anonymous extra schemas to reuse known definitions generated in another package.
 		if _, ok := t.knownDefsKept[nm]; ok {
-			return strings.Join([]string{t.keepDefinitionsPkg, t.mangler.ToGoName(nm)}, ".")
+			return strings.Join([]string{t.keepDefinitionsPkg, t.mangler.GoName(nm)}, ".")
 		}
 	}
 
 	if t.ModelsPackage == "" {
-		return t.mangler.ToGoName(nm)
+		return t.mangler.GoName(nm)
 	}
 	if _, ok := t.KnownDefs[nm]; ok {
-		return strings.Join([]string{t.ModelsPackage, t.mangler.ToGoName(nm)}, ".")
+		return strings.Join([]string{t.ModelsPackage, t.mangler.GoName(nm)}, ".")
 	}
-	return t.mangler.ToGoName(nm)
+	return t.mangler.GoName(nm)
 }
 
 //nolint:gocognit // TODO(fredbi): refactor

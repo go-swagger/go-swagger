@@ -6,13 +6,14 @@ package generator
 import (
 	"testing"
 
-	"github.com/go-openapi/swag/mangling"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
 func TestCLIFuncMap_FlagVars(t *testing.T) {
-	m := mangling.NewNameMangler()
+	m := naming.NewLegacy()
 	fm := cliFuncMap(m)
 	const (
 		flagNameVar        = "flagNameVar"
