@@ -486,7 +486,6 @@ func testAppGeneratorWithOptions(t *testing.T, specPath, name string, opts *GenO
 
 	opts.Spec = specPath
 	apiPackage := opts.LanguageOpts.MangleName(mangler.FileName(opts.APIPackage), apiPkg)
-	mediaMime := mustGetMediaMime(t)
 
 	return &appGenerator{
 		Name:            appNameOrDefault(opts.LanguageOpts, specDoc, name, "swagger"),
@@ -508,7 +507,6 @@ func testAppGeneratorWithOptions(t *testing.T, specPath, name string, opts *GenO
 		DefaultConsumes: runtime.JSONMime,
 		GenOpts:         opts,
 		mangler:         mangler,
-		mediaMime:       mediaMime,
 	}, nil
 }
 

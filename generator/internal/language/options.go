@@ -67,12 +67,10 @@ func FormatOptsWithDefault(opts []FormatOption) FormatOpts {
 
 // Options describes a target language to the code generator.
 type Options struct {
-	ReservedWords        []string
-	BaseImportFunc       func(string) (string, error)   `json:"-"`
-	ImportsFunc          func(map[string]string) string `json:"-"`
-	ArrayInitializerFunc func(any) (string, error)      `json:"-"`
-	ExtraInitialisms     []string
-	Mangler              naming.Mangler
+	ReservedWords    []string
+	BaseImportFunc   func(string) (string, error) `json:"-"`
+	ExtraInitialisms []string
+	Mangler          naming.Mangler
 
 	reservedWordsSet map[string]struct{}
 	initialized      bool
@@ -170,24 +168,6 @@ func (l *Options) FormatContent(name string, content []byte, opts ...FormatOptio
 
 	// unformatted content
 	return content, nil
-}
-
-// Imports generates the code to import some external packages, possibly aliased.
-func (l *Options) Imports(imports map[string]string) string {
-	if l.ImportsFunc != nil {
-		return l.ImportsFunc(imports)
-	}
-
-	return ""
-}
-
-// ArrayInitializer builds a literal array.
-func (l *Options) ArrayInitializer(data any) (string, error) {
-	if l.ArrayInitializerFunc != nil {
-		return l.ArrayInitializerFunc(data)
-	}
-
-	return "", nil
 }
 
 // BaseImport figures out the base path to generate import statements.

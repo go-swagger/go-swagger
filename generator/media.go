@@ -107,6 +107,11 @@ func wellKnownMime(tn string) (string, bool) {
 
 const mimeParamParts = 2
 
+// mediaMime returns the MIME type of a media type, without its parameters.
+func mediaMime(orig string) string {
+	return strings.SplitN(orig, ";", mimeParamParts)[0]
+}
+
 func mediaParameters(orig string) string {
 	parts := strings.SplitN(orig, ";", mimeParamParts)
 	if len(parts) < mimeParamParts {
@@ -122,7 +127,7 @@ func (a *appGenerator) makeSerializers(mediaTypes []string, known func(string) (
 
 	// build all required serializers
 	for _, media := range mediaTypes {
-		key := a.mediaMime(media)
+		key := mediaMime(media)
 		nm, ok := wellKnownMime(key)
 		if !ok {
 			// keep this serializer named, even though its implementation is empty (cf. #1557)

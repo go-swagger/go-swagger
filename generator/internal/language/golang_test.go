@@ -122,53 +122,6 @@ func TestGolang_ManglePackage(t *testing.T) {
 	}
 }
 
-// Go literal initializer func.
-func TestGolang_SliceInitializer(t *testing.T) {
-	o := GolangOpts()
-	goSliceInitializer := o.ArrayInitializerFunc
-
-	a0 := []any{"a", "b"}
-	res, err := goSliceInitializer(a0)
-	require.NoError(t, err)
-	assert.EqualT(t, `{"a","b",}`, res)
-
-	a1 := []any{[]any{"a", "b"}, []any{"c", "d"}}
-	res, err = goSliceInitializer(a1)
-	require.NoError(t, err)
-	assert.EqualT(t, `{{"a","b",},{"c","d",},}`, res)
-
-	a2 := map[string]any{"a": "y", "b": "z"}
-	res, err = goSliceInitializer(a2)
-	require.NoError(t, err)
-	assert.EqualT(t, `{"a":"y","b":"z",}`, res)
-
-	_, err = goSliceInitializer(struct {
-		A string `json:"a"`
-		B func() string
-	}{A: "good", B: func() string { return "" }})
-	require.Error(t, err)
-
-	a3 := []any{}
-	res, err = goSliceInitializer(a3)
-	require.NoError(t, err)
-	assert.EqualT(t, `{}`, res)
-}
-
-func TestGolang_Imports(t *testing.T) {
-	o := GolangOpts()
-
-	// empty map: returns ""
-	assert.Empty(t, o.Imports(map[string]string{}))
-
-	// unaliased import (name matches last path component)
-	res := o.Imports(map[string]string{"fmt": "fmt"})
-	assert.StringContainsT(t, res, `"fmt"`)
-
-	// aliased import (name differs from last path component)
-	res = o.Imports(map[string]string{"myalias": "github.com/example/pkg"})
-	assert.StringContainsT(t, res, `myalias "github.com/example/pkg"`)
-}
-
 func TestDefaultGoFormatFunc(t *testing.T) {
 	o := GolangOpts()
 

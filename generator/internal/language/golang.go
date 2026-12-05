@@ -5,16 +5,13 @@ package language
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	goruntime "runtime"
-	"sort"
 	"strings"
 
 	"github.com/go-openapi/codegen/formatting"
@@ -37,8 +34,6 @@ func GolangOpts(extraInitialisms ...string) *Options {
 	opts.formatFunc = defaultGoFormatFunc() // this default may be overridden by [GenOpts]
 	opts.fileNameFunc = opts.defaultGoFilenameFunc(goOtherReservedSuffixes())
 	opts.dirNameFunc = defaultGoDirnameFunc()
-	opts.ImportsFunc = defaultGoImportsFunc()
-	opts.ArrayInitializerFunc = defaultGoArrayInitializerFunc()
 	opts.BaseImportFunc = defaultGoBaseImportErr
 
 	opts.Init()
@@ -109,35 +104,6 @@ func defaultGoDirnameFunc() MangleFunc {
 			return strings.Join([]string{name, "swagger"}, "_")
 		}
 		return name
-	}
-}
-
-func defaultGoImportsFunc() func(map[string]string) string {
-	return func(imports map[string]string) string {
-		if len(imports) == 0 {
-			return ""
-		}
-		result := make([]string, 0, len(imports))
-		for k, v := range imports {
-			_, name := path.Split(v)
-			if name != k {
-				result = append(result, fmt.Sprintf("\t%s %q", k, v))
-			} else {
-				result = append(result, fmt.Sprintf("\t%q", v))
-			}
-		}
-		sort.Strings(result)
-		return strings.Join(result, "\n")
-	}
-}
-
-func defaultGoArrayInitializerFunc() func(any) (string, error) {
-	return func(data any) (string, error) {
-		b, err := json.Marshal(data)
-		if err != nil {
-			return "", err
-		}
-		return strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(string(b), "}", ",}"), "[", "{"), "]", ",}"), "{,}", "{}"), nil
 	}
 }
 

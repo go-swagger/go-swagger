@@ -9,9 +9,9 @@ require (
 	github.com/SladkyCitron/slogcolor v1.9.0
 	github.com/creack/pty v1.1.24
 	github.com/go-openapi/analysis v1.0.2
-	github.com/go-openapi/codegen v0.0.7
-	github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.7
-	github.com/go-openapi/codegen/mangling v0.0.7
+	github.com/go-openapi/codegen v0.0.8
+	github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.8
+	github.com/go-openapi/codegen/mangling v0.0.8
 	github.com/go-openapi/codescan v0.36.7
 	github.com/go-openapi/errors v0.22.9
 	github.com/go-openapi/loads v0.25.4

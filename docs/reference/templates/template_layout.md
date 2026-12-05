@@ -117,6 +117,21 @@ Templates get the functions of
 plus a few that only go-swagger uses. The functions that build names (`pascalize`, `camelize`, `snakize`,
 `humanize`, ...) follow the [naming rules](../../generate/naming.md).
 
+go-swagger adds or replaces these functions:
+
+Function | Description
+---|---
+`pascalize`, `camelize`, `humanize`, `dasherize`, `snakize` | build names with go-swagger's mangler, so `--legacy-naming` applies to them
+`varname` | an unexported variable name; a go keyword gets `Var` appended
+`toPackageName`, `toPackagePath` | the name and the path of a generated package
+`mediaGoName` | a go name for a media type: `*/*` gives `StarStar`
+`imports` | the same as `import`: the lines of an import block, from a map of alias to package path
+`cleanupEnumVariant` | spells out the symbols of an enum value before `pascalize`: `2.4Ghz` gives `2-Dot-4Ghz`
+`hasSecure`, `hasInsecure` | whether a list of schemes has `https`/`wss`, or `http`/`ws`
+`httpStatus` | the text of an HTTP status code: `404` gives `Not Found`
+`assert` | fails the template with a message when its condition is false: `{{ assert "no name" (ne .Name "") }}`
+`inspect` | renders a value with its type and fields, to explore the data a template gets
+
 > **NOTE**: up to v0.36, templates also got every [sprig](https://masterminds.github.io/sprig/) function. They no
 > longer do. A custom template that calls a sprig function fails with "function not defined". Pass `--with-sprig`, or
 > set `templates: {sprig: true}` in the config file, to add them back. A go-swagger or codegen function of the same

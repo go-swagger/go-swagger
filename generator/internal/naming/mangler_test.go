@@ -325,3 +325,20 @@ func TestGoMangler(t *testing.T) {
 		assert.EqualT(t, "GetACMEPets", g.IdentExported("get acme /pets"))
 	})
 }
+
+func TestPrefixForName(t *testing.T) {
+	for in, want := range map[string]string{
+		"":      "",
+		"hello": "",
+		"+1":    "Plus",
+		"-1":    "Minus",
+		"#tag":  "HashTag",
+		"*":     "Asterisk",
+		"/":     "ForwardSlash",
+		"=":     "EqualSign",
+		"8":     "Nr",
+		"@":     "Nr",
+	} {
+		assert.EqualTf(t, want, PrefixForName(in), "PrefixForName(%q)", in)
+	}
+}

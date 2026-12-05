@@ -23,10 +23,6 @@ Snakize={{ snakize "WeArePonies_Of_the_round table" }}
 Snakize1={{ snakize "endingInOsNameLinux" }}
 Snakize2={{ snakize "endingInArchNameLinuxAmd64" }}
 Snakize3={{ snakize "endingInTest" }}
-toPackage1={{ toPackage "a/b-c/d-e" }}
-toPackage2={{ toPackage "a.a/b_c/d_e" }}
-toPackage3={{ toPackage "d_e" }}
-toPackage4={{ toPackage "d-e" }}
 toPackageName={{ toPackageName "d-e/f-g" }}
 `
 
@@ -48,9 +44,5 @@ toPackageName={{ toPackageName "d-e/f-g" }}
 	assert.StringContainsT(t, rendered, "Snakize1=ending_in_os_name_linux_swagger\n")
 	assert.StringContainsT(t, rendered, "Snakize2=ending_in_arch_name_linux_amd64_swagger\n")
 	assert.StringContainsT(t, rendered, "Snakize3=ending_in_test_swagger\n")
-	assert.StringContainsT(t, rendered, "toPackage1=a/b-c/d_e\n")
-	assert.StringContainsT(t, rendered, "toPackage2=a.a/b_c/d_e\n")
-	assert.StringContainsT(t, rendered, "toPackage3=d_e\n")
-	assert.StringContainsT(t, rendered, "toPackage4=d_e\n")
 	assert.StringContainsT(t, rendered, "toPackageName=f_g\n")
 }

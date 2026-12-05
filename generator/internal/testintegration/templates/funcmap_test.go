@@ -10,17 +10,18 @@ import (
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
-	"github.com/go-swagger/go-swagger/generator/internal/naming"
 
 	templatesrepo "github.com/go-openapi/codegen/templates-repo"
-	golangfuncs "github.com/go-swagger/go-swagger/generator/internal/funcmaps/golang"
+	"github.com/go-swagger/go-swagger/generator/internal/funcmaps"
+	"github.com/go-swagger/go-swagger/generator/internal/language"
 )
 
 func TestIntegrationTemplates(t *testing.T) {
 	t.Parallel()
 
-	m := naming.NewLegacy()
-	fm := golangfuncs.FuncMap(m, true)
+	lang := language.GolangOpts()
+	lang.UseLegacyNaming()
+	fm := funcmaps.DefaultFuncMap(lang, true)
 
 	t.Run("pascalize and camelize should handle $ in names", func(t *testing.T) {
 		t.Parallel()
@@ -86,7 +87,7 @@ Dict={{ template "dictTemplate" dict "Animal" "Pony" "Shape" "round" "Furniture"
 		t.Parallel()
 
 		// Exercises the inline closure functions defined
-		// in [golangfuncs.FuncMap] via template execution.
+		// in [funcmaps.DefaultFuncMap] via template execution.
 		const tpl = `
 HasInsecureHTTP={{ hasInsecure .Schemes }}
 HasInsecureWS={{ hasInsecure .WSSchemes }}

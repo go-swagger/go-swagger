@@ -54,22 +54,6 @@ func TestOptions_SetFormatFunc(t *testing.T) {
 	assert.Equal(t, []byte("formatted:hello"), res)
 }
 
-func TestOptions_Imports_Nil(t *testing.T) {
-	// nil ImportsFunc: returns ""
-	o := &Options{}
-	o.Init()
-	assert.Empty(t, o.Imports(map[string]string{"fmt": "fmt"}))
-}
-
-func TestOptions_ArrayInitializer_Nil(t *testing.T) {
-	// nil func: returns "", nil
-	o := &Options{}
-	o.Init()
-	res, err := o.ArrayInitializer([]string{"a"})
-	require.NoError(t, err)
-	assert.Empty(t, res)
-}
-
 func TestOptions_BaseImport(t *testing.T) {
 	// nil func: returns ""
 	o := &Options{}
