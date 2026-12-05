@@ -36,7 +36,6 @@ func TestMediaWellKnownMime(t *testing.T) {
 func TestMediaMime(t *testing.T) {
 	params := "param=1;param=2"
 	withParams := runtime.JSONMime + ";" + params
-	mediaMime := mustGetMediaMime(t)
 	assert.EqualT(t, runtime.JSONMime, mediaMime(runtime.JSONMime))
 	assert.EqualT(t, runtime.JSONMime, mediaMime(withParams))
 
@@ -52,10 +51,9 @@ func TestMediaGoName(t *testing.T) {
 func TestMediaMakeSerializers(t *testing.T) {
 	o := opts(t)
 	app := appGenerator{
-		Name:      "myapp",
-		Receiver:  "myReceiver",
-		mangler:   o.LanguageOpts.Mangler,
-		mediaMime: mustGetMediaMime(t),
+		Name:     "myapp",
+		Receiver: "myReceiver",
+		mangler:  o.LanguageOpts.Mangler,
 	}
 
 	res, supportsJSON := app.makeSerializers([]string{
@@ -178,18 +176,6 @@ func TestMediaMakeSerializers(t *testing.T) {
 	assert.TrueT(t, sort.IsSorted(res))
 	require.Len(t, res, 1)
 	assert.EqualT(t, expectedMime, res[0].Name)
-}
-
-func mustGetMediaMime(t *testing.T) func(string) string {
-	t.Helper()
-
-	opts := opts(t)
-	funcMap := opts.funcMap
-	mediaMime, ok := funcMap["mediaTypeName"].(func(string) string)
-	require.TrueTf(t, ok, "internal error: mediaTypeName function expected to be func(string) string, but got %T", mediaMime)
-	require.NotNil(t, mediaMime)
-
-	return mediaMime
 }
 
 func mustGetMediaGoName(t *testing.T) func(string) string {

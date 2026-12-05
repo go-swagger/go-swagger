@@ -433,13 +433,11 @@ func TestShared_BadFormatTemplate(t *testing.T) {
 				withSectionTemplate(t, opts, tplOpts, badFormat)
 
 				mangler := opts.LanguageOpts.Mangler
-				mediaMime := mustGetMediaMime(t)
 
 				data := appGenerator{
-					Name:      "badtest",
-					Package:   "wrongpkg",
-					mangler:   mangler,
-					mediaMime: mediaMime,
+					Name:    "badtest",
+					Package: "wrongpkg",
+					mangler: mangler,
 				}
 				err := newRenderer(opts).write(&tplOpts, data)
 				require.Errorf(t, err, "with formatting, write should error on bad formatting but got: %v", err)

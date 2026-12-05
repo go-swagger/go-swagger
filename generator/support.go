@@ -60,8 +60,7 @@ type appGenerator struct {
 	DefaultConsumes   string
 	GenOpts           *GenOpts
 
-	mangler   naming.Mangler
-	mediaMime func(string) string
+	mangler naming.Mangler
 }
 
 func newAppGenerator(name string, modelNames, operationIDs []string, opts *GenOpts) (*appGenerator, error) {
@@ -87,11 +86,6 @@ func newAppGenerator(name string, modelNames, operationIDs []string, opts *GenOp
 
 	opts.Name = appNameOrDefault(opts.LanguageOpts, specDoc, name, defaultServerName)
 	mangler := opts.LanguageOpts.Mangler
-	funcMap := opts.funcMap
-	mediaMime, ok := funcMap["mediaTypeName"].(func(string) string)
-	if !ok {
-		return nil, errors.New("internal error: mediaTypeName function expected to be func(string) string")
-	}
 
 	if opts.IncludeMain && opts.MainPackage == "" {
 		// default target for the generated main
@@ -121,7 +115,6 @@ func newAppGenerator(name string, modelNames, operationIDs []string, opts *GenOp
 		DefaultConsumes:   opts.DefaultConsumes,
 		GenOpts:           opts,
 		mangler:           mangler,
-		mediaMime:         mediaMime,
 	}, nil
 }
 

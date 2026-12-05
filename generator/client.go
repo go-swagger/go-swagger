@@ -33,11 +33,6 @@ func GenerateClient(name string, modelNames, operationIDs []string, opts *GenOpt
 	}
 
 	mangler := opts.LanguageOpts.Mangler
-	funcMap := opts.funcMap
-	mediaMime, ok := funcMap["mediaTypeName"].(func(string) string)
-	if !ok {
-		return errors.New("internal error: mediaTypeName function expected to be func(string) string")
-	}
 
 	generator := appGenerator{
 		Name:              appNameOrDefault(opts.LanguageOpts, specDoc, name, defaultClientName),
@@ -59,7 +54,6 @@ func GenerateClient(name string, modelNames, operationIDs []string, opts *GenOpt
 		DefaultConsumes:   opts.DefaultConsumes,
 		GenOpts:           opts,
 		mangler:           mangler,
-		mediaMime:         mediaMime,
 	}
 	generator.Receiver = "o"
 	return (&clientGenerator{generator}).Generate()
