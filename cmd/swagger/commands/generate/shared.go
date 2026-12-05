@@ -165,6 +165,8 @@ type outputOptions struct {
 	AllowTemplateOverride bool           `description:"allows overriding protected templates (deprecated)"                                 group:"shared"                                            long:"allow-template-override"`
 	DumpData              bool           `description:"when present dumps the json for the template generator instead of generating files" group:"shared"                                            long:"dump-data"`
 	EnsureTarget          bool           `description:"Create the target directory if it does not already exist"                           group:"shared"                                            long:"ensure-target"`
+	LegacyNaming          bool           `description:"name things as go-swagger did up to v0.36"                                          group:"shared"                                            long:"legacy-naming"`
+	WithSprig             bool           `description:"add the sprig functions to the templates"                                           group:"shared"                                            long:"with-sprig"`
 }
 
 func (o *outputOptions) apply(opts *generator.GenOpts) {
@@ -178,6 +180,8 @@ func (o *outputOptions) apply(opts *generator.GenOpts) {
 	opts.DumpData = o.DumpData
 	opts.WithExtraInitialisms = o.AdditionalInitialisms
 	opts.EnsureTarget = o.EnsureTarget
+	opts.LegacyNaming = o.LegacyNaming
+	opts.WithSprig = o.WithSprig
 }
 
 // goCodegenOptions only bear on the go code that is generated.

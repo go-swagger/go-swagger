@@ -238,7 +238,7 @@ func (g *renderer) format(dir, fname, name string, content []byte) (formatted []
 
 func (g *renderer) fileName(in string) string {
 	ext := filepath.Ext(in)
-	return g.LanguageOpts.Mangler.ToFileName(strings.TrimSuffix(in, ext)) + ext
+	return g.LanguageOpts.Mangler.FileName(strings.TrimSuffix(in, ext)) + ext
 }
 
 func (g *renderer) shouldRenderOperations() bool {

@@ -206,12 +206,12 @@ func fixtureServerPackageMangling() generateFixture {
 					"abc_linux", "abc_test",
 					apiPkg,
 					"custom",
-					"hash_tag_donuts",
-					"nr123abc", "nr_at_donuts", "plus_donuts",
+					"hash_donuts",
+					"one_hundred_and_twenty_three_abc", "at_donuts", "plus_donuts",
 					"strfmt",
 					"forced",
 					"gtl",
-					"nr12nasty",
+					"twelve_nasty",
 					"override",
 					"get_notag.go",
 					"operationsops",
@@ -258,11 +258,11 @@ func fixtureServerPackageMangling() generateFixture {
 				assertInCode(t, `PlusDonutsGetOtherUnsafeHandler plus_donuts.GetOtherUnsafeHandler`, api)
 				assertInCode(t, `AbcTestGetReservedHandler abc_test.GetReservedHandler`, api)
 				assertInCode(t, `GtlGetTestOverrideHandler gtl.GetTestOverrideHandler`, api)
-				assertInCode(t, `HashTagDonutsGetUnsafeHandler hash_tag_donuts.GetUnsafeHandler`, api)
-				assertInCode(t, `NrAtDonutsGetYetAnotherUnsafeHandler nr_at_donuts.GetYetAnotherUnsafeHandler`, api)
+				assertInCode(t, `HashDonutsGetUnsafeHandler hash_donuts.GetUnsafeHandler`, api)
+				assertInCode(t, `AtDonutsGetYetAnotherUnsafeHandler at_donuts.GetYetAnotherUnsafeHandler`, api)
 				assertInCode(t, `ForcedPostTestOverrideHandler forced.PostTestOverrideHandler`, api)
-				assertInCode(t, `Nr12nastyPutTestOverrideHandler nr12nasty.PutTestOverrideHandler`, api)
-				assertInCode(t, `Nr123abcTestIDHandler nr123abc.TestIDHandler`, api)
+				assertInCode(t, `TwelveNastyPutTestOverrideHandler twelve_nasty.PutTestOverrideHandler`, api)
+				assertInCode(t, `OneHundredAndTwentyThreeAbcTestIDHandler one_hundred_and_twenty_three_abc.TestIDHandler`, api)
 			}
 		},
 	}
@@ -290,12 +290,12 @@ func fixtureServerPackageFlattening() generateFixture {
 					"abc_linux", "abc_test",
 					apiPkg,
 					"custom",
-					"hash_tag_donuts",
-					"nr123abc", "nr_at_donuts", "plus_donuts",
+					"hash_donuts",
+					"one_hundred_and_twenty_three_abc", "at_donuts", "plus_donuts",
 					"strfmt",
 					"forced",
 					"gtl",
-					"nr12nasty",
+					"twelve_nasty",
 					"override",
 					"operationsops",
 				} {

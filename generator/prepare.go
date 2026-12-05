@@ -55,6 +55,10 @@ func (g *GenOpts) Prepare() error {
 		return nil
 	}
 
+	if err := g.readConfig(); err != nil {
+		return err
+	}
+
 	g.buildMachinery()
 
 	if err := g.resolveSections(); err != nil {
@@ -135,7 +139,11 @@ func (g *GenOpts) buildMachinery() {
 		g.LanguageOpts = language.GolangOpts(g.WithExtraInitialisms...)
 	}
 
-	g.funcMap = funcmaps.DefaultFuncMap(g.LanguageOpts) // extra features for specific scopes may be merged later
+	if g.LegacyNaming {
+		g.LanguageOpts.UseLegacyNaming()
+	}
+
+	g.funcMap = funcmaps.DefaultFuncMap(g.LanguageOpts, g.WithSprig) // extra features for specific scopes may be merged later
 
 	// set defaults for flattening options
 	if g.FlattenOpts == nil {
@@ -196,21 +204,31 @@ func (g *GenOpts) resolveSections() error {
 	}
 
 	defaultSectionOpts(g)
+	g.Sections = g.Sections.overrideWith(g.config.Layout)
+	g.sectionsResolved = true
 
-	if g.Viper != nil {
-		var def LanguageDefinition
-		if err := g.Viper.Unmarshal(&def); err != nil {
-			return err
-		}
+	return nil
+}
 
-		g.Sections = g.Sections.overrideWith(def.Layout)
-
-		if g.Viper.IsSet("formatting") {
-			g.Formatting = def.Formatting
-		}
+// readConfig reads the configuration file, if any, before anything depends on it.
+//
+// A `formatting:` section replaces [GenOpts.Formatting]. A `naming:` or `templates:` section may turn on
+// [GenOpts.LegacyNaming] or [GenOpts.WithSprig]; it never turns off what a flag turned on.
+func (g *GenOpts) readConfig() error {
+	if g.Viper == nil {
+		return nil
 	}
 
-	g.sectionsResolved = true
+	if err := g.Viper.Unmarshal(&g.config); err != nil {
+		return err
+	}
+
+	if g.Viper.IsSet("formatting") {
+		g.Formatting = g.config.Formatting
+	}
+
+	g.LegacyNaming = g.LegacyNaming || g.config.Naming.Legacy
+	g.WithSprig = g.WithSprig || g.config.Templates.Sprig
 
 	return nil
 }

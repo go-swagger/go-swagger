@@ -7,9 +7,10 @@ import (
 	"testing"
 	"text/template"
 
-	"github.com/go-openapi/swag/mangling"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
 func TestFuncMap(t *testing.T) { //nolint:maintidx // false positive
@@ -98,11 +99,11 @@ func TestFuncMap(t *testing.T) { //nolint:maintidx // false positive
 
 		asJSON, ok := fm["json"].(func(any) (string, error))
 		require.TrueT(t, ok)
-		require.NotNil(t, pascalize)
+		require.NotNil(t, asJSON)
 
 		asPrettyJSON, ok := fm["prettyjson"].(func(any) (string, error))
 		require.TrueT(t, ok)
-		require.NotNil(t, pascalize)
+		require.NotNil(t, asPrettyJSON)
 
 		for _, jsonFunc := range []func(any) (string, error){
 			asJSON,
@@ -203,7 +204,7 @@ func TestFuncMap(t *testing.T) { //nolint:maintidx // false positive
 	t.Run("gt0 should work with any *int64", func(t *testing.T) {
 		t.Parallel()
 
-		gt0, ok := fm["gt0"].(func(*int64) bool)
+		gt0, ok := fm["gt0"].(func(any) bool)
 		require.TrueT(t, ok)
 		require.NotNil(t, gt0)
 
@@ -394,7 +395,7 @@ func TestFuncMap_PrintGoLiteral(t *testing.T) {
 
 func TestPrefixForName_Letter(t *testing.T) {
 	// unicode.IsLetter branch: returns ""
-	assert.EqualT(t, "", PrefixForName("hello"))
+	assert.EqualT(t, "", naming.PrefixForName("hello"))
 }
 
 func TestReplaceSpecialChar(t *testing.T) {
@@ -413,7 +414,7 @@ func TestReplaceSpecialChar(t *testing.T) {
 }
 
 func testMap() template.FuncMap {
-	m := mangling.NewNameMangler(mangling.WithGoNamePrefixFunc(PrefixForName))
+	m := naming.NewLegacy()
 
-	return FuncMap(m)
+	return FuncMap(m, true)
 }

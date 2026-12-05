@@ -19,6 +19,30 @@ import (
 type LanguageDefinition struct {
 	Layout     SectionOpts    `mapstructure:"layout"`
 	Formatting FormattingOpts `mapstructure:"formatting"`
+	Naming     NamingOpts     `mapstructure:"naming"`
+	Templates  TemplatesOpts  `mapstructure:"templates"`
+}
+
+// NamingOpts configures how names from the spec become go identifiers and file names.
+//
+// In a configuration file:
+//
+//	naming:
+//	  legacy: true
+type NamingOpts struct {
+	// Legacy names things as go-swagger did up to v0.36, with github.com/go-openapi/swag/mangling.
+	Legacy bool `mapstructure:"legacy"`
+}
+
+// TemplatesOpts configures the functions the templates may call.
+//
+// In a configuration file:
+//
+//	templates:
+//	  sprig: true
+type TemplatesOpts struct {
+	// Sprig adds the functions of github.com/Masterminds/sprig/v3. A go-swagger function of the same name wins.
+	Sprig bool `mapstructure:"sprig"`
 }
 
 // FormattingOpts configures how the generated go code is formatted.

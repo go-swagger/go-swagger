@@ -1643,7 +1643,7 @@ func TestNumericKeys(t *testing.T) {
 	require.NoError(t, err)
 
 	res := string(ct)
-	assertInCode(t, "Nr16x16 string `json:\"16x16,omitempty\"`", res)
+	assertInCode(t, "SixteenX16 string `json:\"16x16,omitempty\"`", res)
 }
 
 func TestGenModel_Issue196(t *testing.T) {
@@ -1739,7 +1739,7 @@ func TestGenModel_Issue251(t *testing.T) {
 	definitions := specDoc.Spec().Definitions
 	k := "example"
 	opts := opts(t)
-	mangle := opts.LanguageOpts.Mangler.ToGoName
+	mangle := opts.LanguageOpts.Mangler.GoName
 	genModel, err := makeGenDefinition(k, "models", definitions[k], specDoc, opts)
 	require.NoError(t, err)
 
@@ -1766,7 +1766,7 @@ func TestGenModel_Issue257(t *testing.T) {
 	definitions := specDoc.Spec().Definitions
 	k := "HasSpecialCharProp"
 	opts := opts(t)
-	mangle := opts.LanguageOpts.Mangler.ToGoName
+	mangle := opts.LanguageOpts.Mangler.GoName
 	genModel, err := makeGenDefinition(k, "models", definitions[k], specDoc, opts)
 	require.NoError(t, err)
 
@@ -1790,7 +1790,7 @@ func TestGenModel_Issue340(t *testing.T) {
 	definitions := specDoc.Spec().Definitions
 	k := "ImageTar"
 	opts := opts(t)
-	mangle := opts.LanguageOpts.Mangler.ToGoName
+	mangle := opts.LanguageOpts.Mangler.GoName
 	genModel, err := makeGenDefinition(k, "models", definitions[k], specDoc, opts)
 	require.NoError(t, err)
 
@@ -2012,8 +2012,8 @@ func TestGenModel_Issue811_Emojis(t *testing.T) {
 	require.NoError(t, err)
 
 	res := string(ct)
-	assertInCode(t, "Plus1 string `json:\"+1,omitempty\"`", res)
-	assertInCode(t, "Minus1 string `json:\"-1,omitempty\"`", res)
+	assertInCode(t, "PlusOne string `json:\"+1,omitempty\"`", res)
+	assertInCode(t, "MinusOne string `json:\"-1,omitempty\"`", res)
 }
 
 func TestGenModel_Issue752_EOFErr(t *testing.T) {
@@ -2563,15 +2563,15 @@ func TestGenModel_Pr2464(t *testing.T) {
 		"withDot": {
 			model: "band",
 			expected: []string{
-				`BandNr2Dot4Ghz Band = "2.4Ghz"`,
-				`BandNr24Ghz Band = "24Ghz"`,
+				`BandTwoDot4Ghz Band = "2.4Ghz"`,
+				`BandTwentyFourGhz Band = "24Ghz"`,
 			},
 		},
 		"withSigns": {
 			model: "change",
 			expected: []string{
 				`ChangeDash1 Change = "-1"`,
-				`ChangeNr0 Change = "0"`,
+				`ChangeZero Change = "0"`,
 				`ChangePlus1 Change = "+1"`,
 			},
 		},

@@ -245,14 +245,14 @@ func TestServer_OperationGroups(t *testing.T) {
 	withSectionTemplate(t, gen.GenOpts, opGroupSection, opGroupTpl)
 	require.NoError(t, gen.Generate())
 
-	genContent, err := os.ReadFile("./search/search_opgroup_test.gol")
+	genContent, err := os.ReadFile("./search/search_opgroup_test_swagger.gol")
 	require.NoError(t, err, "Generator should have written a file")
 
 	assert.StringContainsT(t, string(genContent), "// OperationGroupName=search")
 	assert.StringContainsT(t, string(genContent), "// RootPackage=operations")
 	assert.StringContainsT(t, string(genContent), "// OperationName=search")
 
-	genContent, err = os.ReadFile("./tasks/tasks_opgroup_test.gol")
+	genContent, err = os.ReadFile("./tasks/tasks_opgroup_test_swagger.gol")
 	require.NoError(t, err, "Generator should have written a file")
 
 	assert.StringContainsT(t, string(genContent), "// OperationGroupName=tasks")
@@ -485,7 +485,7 @@ func testAppGeneratorWithOptions(t *testing.T, specPath, name string, opts *GenO
 	}
 
 	opts.Spec = specPath
-	apiPackage := opts.LanguageOpts.MangleName(mangler.ToFileName(opts.APIPackage), apiPkg)
+	apiPackage := opts.LanguageOpts.MangleName(mangler.FileName(opts.APIPackage), apiPkg)
 	mediaMime := mustGetMediaMime(t)
 
 	return &appGenerator{
@@ -499,9 +499,9 @@ func testAppGeneratorWithOptions(t *testing.T, specPath, name string, opts *GenO
 		DumpData:        opts.DumpData,
 		Package:         apiPackage,
 		APIPackage:      apiPackage,
-		ModelsPackage:   opts.LanguageOpts.MangleName(mangler.ToFileName(opts.ModelPackage), "definitions"),
-		ServerPackage:   opts.LanguageOpts.MangleName(mangler.ToFileName(opts.ServerPackage), "server"),
-		ClientPackage:   opts.LanguageOpts.MangleName(mangler.ToFileName(opts.ClientPackage), "client"),
+		ModelsPackage:   opts.LanguageOpts.MangleName(mangler.FileName(opts.ModelPackage), "definitions"),
+		ServerPackage:   opts.LanguageOpts.MangleName(mangler.FileName(opts.ServerPackage), "server"),
+		ClientPackage:   opts.LanguageOpts.MangleName(mangler.FileName(opts.ClientPackage), "client"),
 		Principal:       opts.Principal,
 		DefaultScheme:   "http",
 		DefaultProduces: runtime.JSONMime,

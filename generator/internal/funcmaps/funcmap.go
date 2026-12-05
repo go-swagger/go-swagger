@@ -17,8 +17,10 @@ import (
 
 // DefaultFuncMap yields a map with default functions for use in the templates.
 // These are available in every template.
-func DefaultFuncMap(lang *language.Options) template.FuncMap {
-	f := golangfuncs.FuncMap(lang.Mangler)
+//
+// With withSprig, the sprig functions come underneath the others.
+func DefaultFuncMap(lang *language.Options, withSprig bool) template.FuncMap {
+	f := golangfuncs.FuncMap(lang.Mangler, withSprig)
 
 	// Language-specific entries that depend on *LanguageOpts.
 	// TODO: move to go-openapi/codegen/funcmaps/GoFuncMaps(mangler)

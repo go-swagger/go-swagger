@@ -8,9 +8,9 @@ import (
 	"testing"
 	"text/template"
 
-	"github.com/go-openapi/swag/mangling"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 
 	templatesrepo "github.com/go-openapi/codegen/templates-repo"
 	golangfuncs "github.com/go-swagger/go-swagger/generator/internal/funcmaps/golang"
@@ -19,8 +19,8 @@ import (
 func TestIntegrationTemplates(t *testing.T) {
 	t.Parallel()
 
-	m := mangling.NewNameMangler(mangling.WithGoNamePrefixFunc(golangfuncs.PrefixForName))
-	fm := golangfuncs.FuncMap(m)
+	m := naming.NewLegacy()
+	fm := golangfuncs.FuncMap(m, true)
 
 	t.Run("pascalize and camelize should handle $ in names", func(t *testing.T) {
 		t.Parallel()

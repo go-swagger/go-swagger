@@ -11,45 +11,114 @@ import (
 	"github.com/go-openapi/testify/v2/require"
 )
 
-func TestGolang_MangleFileName(t *testing.T) {
-	o := &Options{}
-	o.Init()
-	res := o.MangleFileName("aFileEndingInOsNameWindows")
-	assert.TrueT(t, strings.HasSuffix(res, "_windows"))
+// manglers builds the go language options once per mangler, so a test runs the same cases with each of them.
+func manglers() []struct {
+	name   string
+	legacy bool
+	opts   func() *Options
+} {
+	return []struct {
+		name   string
+		legacy bool
+		opts   func() *Options
+	}{
+		{name: "codegen", opts: func() *Options { return GolangOpts() }},
+		{name: "legacy", legacy: true, opts: func() *Options {
+			o := GolangOpts()
+			o.UseLegacyNaming()
 
-	o = GolangOpts()
-	res = o.MangleFileName("aFileEndingInOsNameWindows")
-	assert.TrueT(t, strings.HasSuffix(res, "_windows_swagger"))
-	res = o.MangleFileName("aFileEndingInOsNameWindowsAmd64")
-	assert.TrueT(t, strings.HasSuffix(res, "_windows_amd64_swagger"))
-	res = o.MangleFileName("aFileEndingInTest")
-	assert.TrueT(t, strings.HasSuffix(res, "_test_swagger"))
+			return o
+		}},
+	}
+}
+
+// expected holds what each mangler gives for a case.
+type expected struct {
+	codegen, legacy string
+}
+
+func (e expected) of(legacy bool) string {
+	if legacy {
+		return e.legacy
+	}
+
+	return e.codegen
+}
+
+func TestGolang_MangleFileName(t *testing.T) {
+	t.Parallel()
+
+	for _, m := range manglers() {
+		t.Run(m.name, func(t *testing.T) {
+			t.Parallel()
+
+			o := m.opts()
+			for _, v := range []struct {
+				tested string
+				want   expected
+			}{
+				{tested: "aFileEndingInOsNameWindows", want: expected{
+					codegen: "a_file_ending_in_os_name_windows_swagger", legacy: "a_file_ending_in_os_name_windows_swagger",
+				}},
+				{tested: "aFileEndingInOsNameWindowsAmd64", want: expected{
+					codegen: "a_file_ending_in_os_name_windows_amd64_swagger", legacy: "a_file_ending_in_os_name_windows_amd64_swagger",
+				}},
+				{tested: "aFileEndingInTest", want: expected{
+					codegen: "a_file_ending_in_test_swagger", legacy: "a_file_ending_in_test_swagger",
+				}},
+				{tested: "get pet by ID", want: expected{codegen: "get_pet_by_id", legacy: "get_pet_by_id"}},
+				{tested: "v1.Pod", want: expected{codegen: "v1_pod", legacy: "v1_pod"}},
+				{tested: "../x", want: expected{codegen: "dot_dot_slash_x", legacy: "x"}},
+			} {
+				assert.EqualTf(t, v.want.of(m.legacy), o.MangleFileName(v.tested), "MangleFileName(%q)", v.tested)
+			}
+		})
+	}
+
+	t.Run("without the go file name rules", func(t *testing.T) {
+		t.Parallel()
+
+		o := &Options{}
+		o.Init()
+		o.UseLegacyNaming()
+		res := o.MangleFileName("aFileEndingInOsNameWindows")
+		assert.TrueT(t, strings.HasSuffix(res, "_windows"))
+	})
 }
 
 func TestGolang_ManglePackage(t *testing.T) {
-	const defaultPackage = "default"
-	o := GolangOpts()
+	t.Parallel()
 
-	for _, v := range []struct {
-		tested       string
-		expectedPath string
-		expectedName string
-	}{
-		{tested: "", expectedPath: defaultPackage, expectedName: defaultPackage},
-		{tested: "select", expectedPath: "select_default", expectedName: "select_default"},
-		{tested: "x", expectedPath: "x", expectedName: "x"},
-		{tested: "a/b/c-d/e_f/g", expectedPath: "a/b/c-d/e_f/g", expectedName: "g"},
-		{tested: "a/b/c-d/e_f/g-h", expectedPath: "a/b/c-d/e_f/g_h", expectedName: "g_h"},
-		{tested: "a/b/c-d/e_f/2A", expectedPath: "a/b/c-d/e_f/nr2_a", expectedName: "nr2_a"},
-		{tested: "a/b/c-d/e_f/#", expectedPath: "a/b/c-d/e_f/hash_tag", expectedName: "hash_tag"},
-		{tested: "#help", expectedPath: "hash_tag_help", expectedName: "hash_tag_help"},
-		{tested: "vendor", expectedPath: "vendor_swagger", expectedName: "vendor_swagger"},
-		{tested: "internal", expectedPath: "internal_swagger", expectedName: "internal_swagger"},
-	} {
-		res := o.ManglePackagePath(v.tested, defaultPackage)
-		assert.EqualT(t, v.expectedPath, res)
-		res = o.ManglePackageName(v.tested, defaultPackage)
-		assert.EqualT(t, v.expectedName, res)
+	const defaultPackage = "default"
+
+	for _, m := range manglers() {
+		t.Run(m.name, func(t *testing.T) {
+			t.Parallel()
+
+			o := m.opts()
+			for _, v := range []struct {
+				tested string
+				path   expected
+				name   expected
+			}{
+				{tested: "", path: expected{defaultPackage, defaultPackage}, name: expected{defaultPackage, defaultPackage}},
+				{tested: "select", path: expected{"select_swagger", "select_default"}, name: expected{"select_swagger", "select_default"}},
+				{tested: "x", path: expected{"x", "x"}, name: expected{"x", "x"}},
+				{tested: "a/b/c-d/e_f/g", path: expected{"a/b/c-d/e_f/g", "a/b/c-d/e_f/g"}, name: expected{"g", "g"}},
+				{tested: "a/b/c-d/e_f/g-h", path: expected{"a/b/c-d/e_f/g_h", "a/b/c-d/e_f/g_h"}, name: expected{"g_h", "g_h"}},
+				{tested: "a/b/c-d/e_f/2A", path: expected{"a/b/c-d/e_f/two_a", "a/b/c-d/e_f/nr2_a"}, name: expected{"two_a", "nr2_a"}},
+				{tested: "a/b/c-d/e_f/#", path: expected{"a/b/c-d/e_f/hash", "a/b/c-d/e_f/hash_tag"}, name: expected{"hash", "hash_tag"}},
+				{tested: "#help", path: expected{"hash_help", "hash_tag_help"}, name: expected{"hash_help", "hash_tag_help"}},
+				{tested: "vendor", path: expected{"vendor_swagger", "vendor_swagger"}, name: expected{"vendor_swagger", "vendor_swagger"}},
+				{tested: "internal", path: expected{"internal_swagger", "internal_swagger"}, name: expected{"internal_swagger", "internal_swagger"}},
+				{tested: "main", path: expected{"main_swagger", "main"}, name: expected{"main_swagger", "main"}},
+				{tested: "v2", path: expected{"version2", "v2"}, name: expected{"version2", "v2"}},
+				{tested: "abc_linux", path: expected{"abc_linux", "abc_linux"}, name: expected{"abc_linux", "abc_linux"}},
+			} {
+				assert.EqualTf(t, v.path.of(m.legacy), o.ManglePackagePath(v.tested, defaultPackage), "ManglePackagePath(%q)", v.tested)
+				assert.EqualTf(t, v.name.of(m.legacy), o.ManglePackageName(v.tested, defaultPackage), "ManglePackageName(%q)", v.tested)
+			}
+		})
 	}
 }
 

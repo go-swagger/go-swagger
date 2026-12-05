@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/go-openapi/loads"
-	"github.com/go-openapi/swag/mangling"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
 func TestSchemaValidation_RequiredProps(t *testing.T) {
@@ -1010,7 +1010,7 @@ func TestSchemaValidation_SimpleZeroAllowed(t *testing.T) {
 	assertInCode(t, "typeutils.IsZero(m.ID)", res)
 	assertInCode(t, "validate.Required(\"name\", \"body\", m.Name)", res)
 	assertInCode(t, "validate.MinLength(\"id\", \"body\", m.ID, 2)", res)
-	assertInCode(t, "validate.Required(\"urls\", \"body\", m.Urls)", res)
+	assertInCode(t, "validate.Required(\"urls\", \"body\", m.URLs)", res)
 	assertInCode(t, "errors.CompositeValidationError(res...)", res)
 }
 
@@ -1036,7 +1036,7 @@ func TestSchemaValidation_Pet(t *testing.T) {
 	assertInCode(t, "typeutils.IsZero(m.Status)", res)
 	assertInCode(t, "typeutils.IsZero(m.Tags)", res)
 	assertInCode(t, "validate.Required(\"name\", \"body\", m.Name)", res)
-	assertInCode(t, "validate.Required(\"photoUrls\", \"body\", m.PhotoUrls)", res)
+	assertInCode(t, "validate.Required(\"photoUrls\", \"body\", m.PhotoURLs)", res)
 	assertInCode(t, "errors.CompositeValidationError(res...)", res)
 }
 
@@ -1065,7 +1065,7 @@ func TestSchemaValidation_UpdateOrg(t *testing.T) {
 	assertInCode(t, "errors.CompositeValidationError(res...)", res)
 }
 
-func fromTestOpts(t *testing.T, opts *GenOpts) (mangler mangling.NameMangler, pascalize func(string) string, jsonify func(any) (string, error)) {
+func fromTestOpts(t *testing.T, opts *GenOpts) (mangler naming.Mangler, pascalize func(string) string, jsonify func(any) (string, error)) {
 	var ok bool
 
 	mangler = opts.LanguageOpts.Mangler

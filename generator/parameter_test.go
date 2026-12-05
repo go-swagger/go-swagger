@@ -741,7 +741,7 @@ func TestGenParameter_Issue1111(t *testing.T) {
 	ff, err := opts.LanguageOpts.FormatContent("post_clusters_elasticsearch_cluster_id_instances_instance_ids_start_parameters.go", buf.Bytes())
 	require.NoErrorf(t, err, "unexpected format error: %s\n%s", err, buf.String())
 
-	assertInCode(t, `r.SetPathParam("instance_ids", joinedInstanceIds[0])`, string(ff))
+	assertInCode(t, `r.SetPathParam("instance_ids", joinedInstanceIDs[0])`, string(ff))
 }
 
 func TestGenParameter_Issue1462(t *testing.T) {
@@ -758,7 +758,7 @@ func TestGenParameter_Issue1462(t *testing.T) {
 	ff, err := opts.LanguageOpts.FormatContent("post_clusters_elasticsearch_cluster_id_instances_instance_ids_start_parameters.go", buf.Bytes())
 	require.NoErrorf(t, err, "unexpected format error: %s\n%s", err, buf.String())
 
-	assertInCode(t, `if len(joinedInstanceIds) > 0 {`, string(ff))
+	assertInCode(t, `if len(joinedInstanceIDs) > 0 {`, string(ff))
 }
 
 func TestGenParameter_Issue1199(t *testing.T) {
@@ -4115,8 +4115,8 @@ func TestGenClientParameter_1937(t *testing.T) {
 		// load expectations for parameters
 		"getRecords": { // fixture index
 			"serverParameter": { // executed template
-				`Nr101param *string`,
-				`Records models.Nr400Schema`,
+				`OneHundredAndOneParam *string`,
+				`Records models.FourHundredSchema`,
 			},
 		},
 	}
@@ -4227,16 +4227,16 @@ func TestGenParameter_Issue2448_Integers(t *testing.T) {
 	assertInCode(t, `if err := validate.MaximumInt("i3", "query", int64(*o.I3), 100, true); err != nil {`, res)
 	assertInCode(t, `if err := validate.MultipleOfInt("i3", "query", int64(*o.I3), 10); err != nil {`, res)
 	assertInCode(t, `if err := validate.MultipleOf("i4", "query", float64(*o.I4), 10.5); err != nil {`, res)
-	assertInCode(t, `if err := validate.MinimumUint("ui1", "query", uint64(*o.Ui1), 10, true); err != nil {`, res)
-	assertInCode(t, `if err := validate.MaximumUint("ui1", "query", uint64(*o.Ui1), 100, true); err != nil {`, res)
-	assertInCode(t, `if err := validate.MultipleOfUint("ui1", "query", uint64(*o.Ui1), 10); err != nil {`, res)
-	assertInCode(t, `if err := validate.MinimumUint("ui2", "query", *o.Ui2, 10, true); err != nil {`, res)
-	assertInCode(t, `if err := validate.MaximumUint("ui2", "query", *o.Ui2, 100, true); err != nil {`, res)
-	assertInCode(t, `if err := validate.MultipleOfUint("ui2", "query", *o.Ui2, 10); err != nil {`, res)
-	assertInCode(t, `if err := validate.MinimumUint("ui3", "query", uint64(*o.Ui3), 10, true); err != nil {`, res)
-	assertInCode(t, `if err := validate.MaximumUint("ui3", "query", uint64(*o.Ui3), 100, true); err != nil {`, res)
-	assertInCode(t, `if err := validate.MultipleOfUint("ui3", "query", uint64(*o.Ui3), 10); err != nil {`, res)
-	assertInCode(t, `if err := validate.MultipleOf("ui4", "query", float64(*o.Ui4), 10.5); err != nil {`, res)
+	assertInCode(t, `if err := validate.MinimumUint("ui1", "query", uint64(*o.UI1), 10, true); err != nil {`, res)
+	assertInCode(t, `if err := validate.MaximumUint("ui1", "query", uint64(*o.UI1), 100, true); err != nil {`, res)
+	assertInCode(t, `if err := validate.MultipleOfUint("ui1", "query", uint64(*o.UI1), 10); err != nil {`, res)
+	assertInCode(t, `if err := validate.MinimumUint("ui2", "query", *o.UI2, 10, true); err != nil {`, res)
+	assertInCode(t, `if err := validate.MaximumUint("ui2", "query", *o.UI2, 100, true); err != nil {`, res)
+	assertInCode(t, `if err := validate.MultipleOfUint("ui2", "query", *o.UI2, 10); err != nil {`, res)
+	assertInCode(t, `if err := validate.MinimumUint("ui3", "query", uint64(*o.UI3), 10, true); err != nil {`, res)
+	assertInCode(t, `if err := validate.MaximumUint("ui3", "query", uint64(*o.UI3), 100, true); err != nil {`, res)
+	assertInCode(t, `if err := validate.MultipleOfUint("ui3", "query", uint64(*o.UI3), 10); err != nil {`, res)
+	assertInCode(t, `if err := validate.MultipleOf("ui4", "query", float64(*o.UI4), 10.5); err != nil {`, res)
 }
 
 func TestGenParameter_StreamingMultipartForm(t *testing.T) {

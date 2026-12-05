@@ -313,7 +313,7 @@ func TestGenResponses_Issue892(t *testing.T) {
 	ff, err := b.GenOpts.LanguageOpts.FormatContent("get_media_search_responses.go", buf.Bytes())
 	require.NoErrorf(t, err, buf.String())
 
-	assertInCode(t, "o.Media = aO0", string(ff))
+	assertInCode(t, "o.Media = ao0", string(ff))
 }
 
 func TestGenResponses_Issue1013(t *testing.T) {

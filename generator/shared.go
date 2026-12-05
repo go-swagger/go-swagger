@@ -192,7 +192,7 @@ func titleOrDefault(lang *language.Options, specDoc *loads.Document, name, defau
 		}
 	}
 
-	return lang.Mangler.ToGoName(name)
+	return lang.Mangler.GoName(name)
 }
 
 // mainNameOrDefault infers a name for a the server binary command (main package).
@@ -205,7 +205,7 @@ func appNameOrDefault(lang *language.Options, specDoc *loads.Document, name, def
 	// *_test won't do as app names
 	name = strings.TrimSuffix(titleOrDefault(lang, specDoc, name, defaultName), "Test")
 	if name == "" {
-		name = lang.Mangler.ToGoName(defaultName)
+		name = lang.Mangler.GoName(defaultName)
 	}
 
 	return name
@@ -271,7 +271,7 @@ func gatherOperations(opts *GenOpts, specDoc *analysis.Spec, operationIDs []stri
 		for path, operation := range pathItem {
 			vv := *operation
 			oprefs = append(oprefs, opRef{
-				Key:    mangler.ToGoName(strings.ToLower(method) + " " + mangler.ToHumanNameTitle(path)),
+				Key:    mangler.GoName(strings.ToLower(method) + " " + mangler.TitleName(strings.TrimLeft(path, "/"))),
 				Method: method,
 				Path:   path,
 				ID:     vv.ID,

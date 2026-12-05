@@ -20,7 +20,7 @@ import (
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/swag/jsonutils"
-	"github.com/go-openapi/swag/mangling"
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
 const asMethod = "()"
@@ -528,7 +528,7 @@ type schemaGenContext struct {
 	// indicates is the schema is part of a struct
 	IsProperty bool
 
-	mangler   mangling.NameMangler
+	mangler   naming.Mangler
 	pascalize func(string) string
 	jsonify   func(any) (string, error)
 }
@@ -546,7 +546,7 @@ func (sg *schemaGenContext) NewSliceBranch(schema *spec.Schema) *schemaGenContex
 		_, rewriteValueExpr := sg.Discrimination.Discriminators["#/definitions/"+sg.TypeResolver.ModelName]
 		if (pg.IndexVar == "i" && rewriteValueExpr) || sg.GenSchema.ElemType.IsBaseType {
 			if !sg.GenSchema.IsAliased {
-				pg.ValueExpr = sg.Receiver + "." + sg.mangler.ToJSONName(sg.GenSchema.Name) + "Field"
+				pg.ValueExpr = sg.Receiver + "." + sg.mangler.CamelName(sg.GenSchema.Name) + "Field"
 			} else {
 				pg.ValueExpr = sg.Receiver
 			}
@@ -746,7 +746,7 @@ func (sg *schemaGenContext) buildProperties() error {
 		var hasValidation bool
 		if tpe.IsComplexObject && tpe.IsAnonymous && len(v.Properties) > 0 {
 			// this is an anonymous complex construct: build a new type for it
-			pg := sg.makeNewStruct(sg.makeRefName()+sg.mangler.ToGoName(k), v)
+			pg := sg.makeNewStruct(sg.makeRefName()+sg.mangler.GoName(k), v)
 			pg.IsTuple = sg.IsTuple
 			if sg.Path != "" {
 				pg.Path = sg.Path + "+ \".\"+" + fmt.Sprintf("%q", k)
@@ -825,7 +825,7 @@ func (sg *schemaGenContext) buildProperties() error {
 			// set property name
 			nm := filepath.Base(emprop.Schema.Ref.GetURL().Fragment)
 
-			tr := sg.TypeResolver.NewWithModelName(goName(&emprop.Schema, sg.mangler.ToGoName(nm)))
+			tr := sg.TypeResolver.NewWithModelName(goName(&emprop.Schema, sg.mangler.GoName(nm)))
 			ttpe, err := tr.ResolveSchema(sch, false, true)
 			if err != nil {
 				return err
@@ -937,7 +937,7 @@ func (sg *schemaGenContext) buildAllOf() error {
 			// - nested allOf: this one is itself a AllOf: build a new type for it
 			// - anonymous simple types for edge cases: array, primitive, any
 			// NOTE: when branches are aliased or anonymous, the nullable property in the branch type is lost.
-			name := sg.mangler.ToVarName(goName(&sch, sg.makeRefName()+"AllOf"+strconv.Itoa(i)))
+			name := sg.mangler.VarName(goName(&sch, sg.makeRefName()+"AllOf"+strconv.Itoa(i)))
 			ng := sg.makeNewStruct(name, sch)
 			if err := ng.makeGenSchema(); err != nil {
 				return err
@@ -1047,7 +1047,7 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 			sg.GenSchema.IsMap = true
 
 			if !sg.IsElem && !sg.IsProperty {
-				sg.GenSchema.ValueExpression += "." + sg.mangler.ToGoName(sg.Name+" additionalProperties")
+				sg.GenSchema.ValueExpression += "." + sg.mangler.GoName(sg.Name+" additionalProperties")
 			}
 			cp := sg.NewAdditionalProperty(*addp.Schema)
 			cp.Name += "AdditionalProperties"
@@ -1189,9 +1189,9 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 
 func (sg *schemaGenContext) makeNewStruct(name string, schema spec.Schema) *schemaGenContext {
 	sp := sg.TypeResolver.Doc.Spec()
-	name = sg.mangler.ToGoName(name)
+	name = sg.mangler.GoName(name)
 	if sg.TypeResolver.ModelName != sg.Name {
-		name = sg.mangler.ToGoName(sg.TypeResolver.ModelName + " " + name)
+		name = sg.mangler.GoName(sg.TypeResolver.ModelName + " " + name)
 	}
 	if sp.Definitions == nil {
 		sp.Definitions = make(spec.Definitions)
@@ -1658,7 +1658,7 @@ func (sg schemaGenContext) makeRefName() string {
 	// figure out a longer name for deconflicting anonymous models.
 	// This is used when makeNewStruct() is followed by the creation of a new ref to definitions
 	if sg.UseContainerInName && sg.Container != sg.Name {
-		return sg.Container + sg.mangler.ToGoName(sg.Name)
+		return sg.Container + sg.mangler.GoName(sg.Name)
 	}
 	return sg.Name
 }

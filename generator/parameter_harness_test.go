@@ -160,7 +160,7 @@ func (ctx *paramTestContext) assertGenParamInternals(t *testing.T, param spec.Pa
 	if !assert.EqualT(t, "a", gp.ReceiverName) {
 		return false
 	}
-	mangle := ctx.B.GenOpts.LanguageOpts.Mangler.ToGoName
+	mangle := ctx.B.GenOpts.LanguageOpts.Mangler.GoName
 	if !assert.EqualT(t, "a."+mangle(param.Name), gp.ValueExpression) {
 		return false
 	}

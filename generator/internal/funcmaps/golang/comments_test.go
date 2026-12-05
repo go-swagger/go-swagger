@@ -34,7 +34,7 @@ func TestLineComment(t *testing.T) {
 		{"breakout becomes comment", "x\nfunc init(){}", "// x\n// func init(){}"},
 	}
 	for _, tc := range cases {
-		assert.Equalf(t, tc.want, lineComment(tc.in), "lineComment(%q)", tc.in)
+		assert.Equalf(t, tc.want, lineComment()(tc.in), "lineComment(%q)", tc.in)
 	}
 }
 
@@ -61,7 +61,7 @@ func TestLineCommentVariadic(t *testing.T) {
 		{"composed multiline", []any{"Pattern: ", "a\nfunc init(){}"}, "// Pattern: a\n// func init(){}"},
 	}
 	for _, tc := range cases {
-		assert.Equalf(t, tc.want, lineComment(tc.in...), "lineComment(%v)", tc.in)
+		assert.Equalf(t, tc.want, lineComment()(tc.in...), "lineComment(%v)", tc.in)
 	}
 }
 
@@ -86,7 +86,7 @@ func TestLinePadComment(t *testing.T) {
 		{"nil arg skipped", "  ", []any{"k: ", nil, "v"}, "//  k: v"},
 	}
 	for _, tc := range cases {
-		assert.Equalf(t, tc.want, linePadComment(tc.pad, tc.in...), "linePadComment(%q, %v)", tc.pad, tc.in)
+		assert.Equalf(t, tc.want, linePadComment()(tc.pad, tc.in...), "linePadComment(%q, %v)", tc.pad, tc.in)
 	}
 }
 
@@ -106,7 +106,7 @@ func TestWrapBlockComment(t *testing.T) {
 		{"terminator neutralized multiline", "a\n*/\nb", "/*\na\n[*]/\nb\n*/"},
 	}
 	for _, tc := range cases {
-		assert.Equalf(t, tc.want, wrapBlockComment(tc.in), "wrapBlockComment(%q)", tc.in)
+		assert.Equalf(t, tc.want, wrapBlockComment()(tc.in), "wrapBlockComment(%q)", tc.in)
 	}
 }
 
@@ -117,4 +117,18 @@ func TestCommentHelpersRegistered(t *testing.T) {
 	assert.Contains(t, fm, "lineComment")
 	assert.Contains(t, fm, "linePadComment")
 	assert.Contains(t, fm, "blockComment")
+}
+
+// The comment helpers come from codegen: the tests reach them through the funcmap, as the templates do.
+
+func lineComment() func(...any) string {
+	return testMap()["lineComment"].(func(...any) string) //nolint:forcetypeassert // fails the test if wrong
+}
+
+func linePadComment() func(string, ...any) string {
+	return testMap()["linePadComment"].(func(string, ...any) string) //nolint:forcetypeassert // fails the test if wrong
+}
+
+func wrapBlockComment() func(string) string {
+	return testMap()["blockComment"].(func(string) string) //nolint:forcetypeassert // fails the test if wrong
 }

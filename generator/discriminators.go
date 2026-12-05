@@ -31,7 +31,7 @@ type discee struct {
 
 func discriminatorInfo(doc *analysis.Spec, opts *GenOpts) *discInfo {
 	baseTypes := make(map[string]discor)
-	mangle := opts.LanguageOpts.Mangler.ToGoName
+	mangle := opts.LanguageOpts.Mangler.GoName
 
 	for _, sch := range doc.AllDefinitions() {
 		if sch.Schema.Discriminator != "" {

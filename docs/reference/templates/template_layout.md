@@ -112,7 +112,15 @@ The `--with-custom-formatter` flag is deprecated and ignored.
 
 ## Available filters in templates
 
-We use the [sprig](https://masterminds.github.io/sprig/) library to provide a large variety of template functions for creating custom templates.
+Templates get the functions of
+[`github.com/go-openapi/codegen/funcmaps/golang`](https://pkg.go.dev/github.com/go-openapi/codegen/funcmaps/golang),
+plus a few that only go-swagger uses. The functions that build names (`pascalize`, `camelize`, `snakize`,
+`humanize`, ...) follow the [naming rules](../../generate/naming.md).
+
+> **NOTE**: up to v0.36, templates also got every [sprig](https://masterminds.github.io/sprig/) function. They no
+> longer do. A custom template that calls a sprig function fails with "function not defined". Pass `--with-sprig`, or
+> set `templates: {sprig: true}` in the config file, to add them back. A go-swagger or codegen function of the same
+> name takes precedence over the sprig one.
 
 In addition to this there are a number of added filters you can use inside a template to manipulate values:
 

@@ -32,7 +32,7 @@ toPackageName={{ toPackageName "d-e/f-g" }}
 
 	repo, err := templatesrepo.New(
 		templatesrepo.FromTemplate("test", []byte(tpl)),
-		templatesrepo.WithFuncMap(DefaultFuncMap(language.GolangOpts())),
+		templatesrepo.WithFuncMap(DefaultFuncMap(language.GolangOpts(), true)),
 	)
 	require.NoError(t, err)
 
