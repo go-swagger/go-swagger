@@ -36,14 +36,12 @@ The server sends CORS headers, so a page on another domain can load `/swagger.js
 | a fixed port | `--port 8080`, or the `PORT` environment variable |
 | everything under a prefix, such as `/v2/docs` and `/v2/swagger.json` | `--base-path /v2` |
 | the UI at another path, such as `/api-docs` | `--path api-docs` |
-| a spec split across several files | `--flatten`: it inlines every `$ref`, because the server only serves the main document |
+| a spec split across several files | `--flatten`: it copies the schemas of remote `$ref`s into `definitions`, because the server only serves the main document |
 | only the spec, for your own UI | `--no-ui` |
 | no browser window | `--no-open` |
 
 The page loads the UI scripts from a CDN: `cdn.jsdelivr.net` for ReDoc 3, `unpkg.com` for Swagger UI. The browser
 needs internet access. Use `--assets-url` to point at a copy you host. For ReDoc, it must be a ReDoc 3 bundle.
-
-With ReDoc, `--path` moves the UI but the command still prints and opens `/docs`. Open the path you chose instead.
 
 See [`swagger serve`](../../usage/serve.md) for every flag.
 

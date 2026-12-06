@@ -22,7 +22,7 @@ Help Options:
 [serve command options]
           --base-path=                the base path to serve the spec and UI at
       -F, --flavor=[redoc|swagger]    the flavor of docs, can be swagger or redoc (default: redoc)
-          --doc-url=                  override the url which takes a url query param to render the doc ui
+          --doc-url=                  override the url which takes a url query param to render the doc ui (deprecated)
           --assets-url=               override the js assets url for the given doc flavor
           --no-open                   when present won't open the browser to show the url
           --no-ui                     when present, only the swagger spec will be served
