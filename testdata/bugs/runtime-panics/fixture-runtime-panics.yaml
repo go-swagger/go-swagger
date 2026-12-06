@@ -12,6 +12,19 @@ paths:
           schema:
             $ref: '#/definitions/Kennel'
 definitions:
+  # an embedded external type with the nullable hint: the zero value used to panic
+  # in MarshalJSON and UnmarshalJSON promoted from the nil embedded pointer
+  Stamp:
+    type: string
+    format: date-time
+    x-go-type:
+      type: Time
+      import:
+        package: time
+      embedded: true
+      hints:
+        nullable: true
+
   # an array of a base type: Validate used to panic on a nil element
   Pet:
     type: object
@@ -35,3 +48,5 @@ definitions:
         type: array
         items:
           $ref: '#/definitions/Pet'
+      stamp:
+        $ref: '#/definitions/Stamp'
