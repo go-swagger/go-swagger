@@ -68,6 +68,37 @@ func generateClientFixtures() map[string]generateFixture {
 		"issue1083":                       fixtureClientRoundTrip1083(),
 		"conflict_name_client_issue_2730": fixtureClientNameConflict2730(),
 		"type conversions":                fixtureClientTypeConversions(),
+		"cli_enum_completion":             fixtureCliEnumCompletion(),
+	}
+}
+
+// fixtureCliEnumCompletion runs the shell completion of enum flags in a generated CLI:
+// an integer enum used to panic.
+func fixtureCliEnumCompletion() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/runtime-panics/fixture-cli-enum-completion.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			return NewGenOpts(ForCli(), WithSpec(spec), WithTarget(target))
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/runtime-panics/cli_completion_test.go")
+				require.NoError(t, err)
+				cliTarget := filepath.Join(target, defaultCliTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(cliTarget, "cli_completion_test.go"),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should complete enum flags",
+					gentest.GoExecInDir(cliTarget, "test", "."),
+				)
+			}
+		},
 	}
 }
 

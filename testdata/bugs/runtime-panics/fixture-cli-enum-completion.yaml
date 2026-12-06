@@ -1,0 +1,20 @@
+swagger: "2.0"
+info:
+  title: cli probe
+  version: "1.0"
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - name: level
+          in: query
+          type: integer
+          enum: [1, 2]
+        - name: mode
+          in: query
+          type: string
+          enum: [fast, slow]
+      responses:
+        200:
+          description: ok
