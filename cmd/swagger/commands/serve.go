@@ -28,7 +28,7 @@ const defaultSpecDoc = "swagger.json"
 type ServeCmd struct {
 	BasePath  string `description:"the base path to serve the spec and UI at"                           long:"base-path"`
 	Flavor    string `choice:"redoc"                                                                    choice:"swagger"                                                    default:"redoc" description:"the flavor of docs, can be swagger or redoc" long:"flavor" short:"F"`
-	DocURL    string `description:"override the url which takes a url query param to render the doc ui" long:"doc-url"`
+	DocURL    string `description:"override the url which takes a url query param to render the doc ui (deprecated)" long:"doc-url"`
 	AssetsURL string `description:"override the js assets url for the given doc flavor"                 long:"assets-url"`
 	NoOpen    bool   `description:"when present won't open the browser to show the url"                 long:"no-open"`
 	NoUI      bool   `description:"when present, only the swagger spec will be served"                  long:"no-ui"`
@@ -42,6 +42,10 @@ type ServeCmd struct {
 func (s *ServeCmd) Execute(args []string) error {
 	if len(args) == 0 {
 		return errors.New("specify the spec to serve as argument to the serve command")
+	}
+
+	if s.DocURL != "" {
+		log.Printf("warning: deprecated option --doc-url is ignored")
 	}
 
 	specJSON, err := s.loadSpec(args[0])

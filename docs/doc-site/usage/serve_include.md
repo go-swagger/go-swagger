@@ -11,7 +11,7 @@ To serve a documentation site:
 ```cmd
           --base-path=                the base path to serve the spec and UI at
       -F, --flavor=[redoc|swagger]    the flavor of docs, can be swagger or redoc (default: redoc)
-          --doc-url=                  override the url which takes a url query param to render the doc ui
+          --doc-url=                  override the url which takes a url query param to render the doc ui (deprecated)
           --assets-url=               override the js assets url for the given doc flavor
           --no-open                   when present won't open the browser to show the url
           --no-ui                     when present, only the swagger spec will be served
@@ -48,9 +48,8 @@ You can use your own UI by pointing it to the spec served by this command.
 
 With `--no-ui`, the spec is served at `/swagger.json` (under `--base-path`, if set), and the command prints its URL.
 
-You can also use the `--doc-url` to provide another url as base, for example
-the url to your documentation site, which would need to recognize the query param URL to load the swagger spec from,
-through the browser.
+`--doc-url` is deprecated and ignored. To open the spec in a UI hosted elsewhere, serve it with `--no-ui` and
+pass the printed URL to that UI, for example as its `?url=` query parameter.
 
 ### Example 
 

@@ -4,6 +4,8 @@
 package commands
 
 import (
+	"bytes"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -71,6 +73,17 @@ func TestServeHandler(t *testing.T) {
 			assert.Equal(t, http.StatusNotFound, rec.Code)
 		})
 	}
+}
+
+func TestServeDeprecatedDocURL(t *testing.T) {
+	var buf bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(previous) })
+
+	cmd := ServeCmd{DocURL: "http://petstore.swagger.io/"}
+	require.Error(t, cmd.Execute([]string{filepath.Join(t.TempDir(), "missing.yaml")}))
+	assert.Contains(t, buf.String(), "warning: deprecated option --doc-url is ignored")
 }
 
 func TestServeLoadSpec(t *testing.T) {
