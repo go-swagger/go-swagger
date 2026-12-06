@@ -79,6 +79,37 @@ func TestGenerateMarkdown(t *testing.T) {
 		require.Containsf(t, string(code), requirement, "expected security requirements in %q", opts.MarkdownOutput)
 	})
 
+	t.Run("should write to the output path as given", func(t *testing.T) {
+		const spec = "../testdata/enhancements/184/fixture-184.yaml"
+
+		t.Run("with an absolute output and another target", func(t *testing.T) {
+			target := t.TempDir()
+			output := filepath.Join(t.TempDir(), "x-old.md")
+			opts := markdownOpts(t, spec, target, output)
+
+			require.NoError(t, GenerateMarkdown(nil, nil, opts))
+			require.FileExists(t, output)
+		})
+
+		t.Run("with a relative output under the target", func(t *testing.T) {
+			target := t.TempDir()
+			opts := markdownOpts(t, spec, target, "rel-old.md")
+
+			require.NoError(t, GenerateMarkdown(nil, nil, opts))
+			require.FileExists(t, filepath.Join(target, "rel-old.md"))
+		})
+
+		t.Run("with template delimiters in the path", func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "{{ .Name }}")
+			require.NoError(t, os.Mkdir(dir, readAllDir))
+			output := filepath.Join(dir, "{{ x }}.md")
+			opts := markdownOpts(t, spec, "", output)
+
+			require.NoError(t, GenerateMarkdown(nil, nil, opts))
+			require.FileExists(t, output)
+		})
+	})
+
 	t.Run("should handle new lines in descriptions", func(t *testing.T) {
 		opts := markdownOpts(t,
 			"../testdata/bugs/2700/2700.yaml",

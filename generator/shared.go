@@ -53,6 +53,10 @@ type TemplateOpts struct {
 	FileName   string `mapstructure:"file_name"` // file name construction: this either points to a path template or contains the inlined template text
 	SkipExists bool   `mapstructure:"skip_exists"`
 	SkipFormat bool   `mapstructure:"skip_format"` // not a feature, but for debugging. generated code before formatting might not work because of unused imports.
+
+	// literalPaths makes Target and FileName plain paths, written as given: they are not executed
+	// as templates, and the file name is not mangled. The markdown section sets it for --output.
+	literalPaths bool
 }
 
 // templateName is the key in the templates repository for a template to be rendered.

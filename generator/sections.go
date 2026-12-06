@@ -128,11 +128,12 @@ func cliApplicationSection(gen *GenOpts) []TemplateOpts {
 func markdownSection(gen *GenOpts) []TemplateOpts {
 	return []TemplateOpts{
 		{
-			Name:       "markdowndocs",
-			Source:     "markdownDocs",
-			Target:     filepath.Dir(gen.MarkdownOutput),
-			FileName:   filepath.Base(gen.MarkdownOutput),
-			SkipFormat: true,
+			Name:         "markdowndocs",
+			Source:       "markdownDocs",
+			Target:       filepath.Dir(gen.MarkdownOutput),
+			FileName:     filepath.Base(gen.MarkdownOutput),
+			SkipFormat:   true,
+			literalPaths: true,
 		},
 	}
 }
