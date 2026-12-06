@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	"github.com/go-openapi/analysis"
@@ -436,9 +437,14 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 			op.ExtraSchemas = uniqueExtraSchemas
 			vv = append(vv, op)
 
-			consumesInGroup = concatUnique(consumesInGroup, consumesIndex[op.Name])
-			producesInGroup = concatUnique(producesInGroup, producesIndex[op.Name])
+			consumesInGroup = append(consumesInGroup, consumesIndex[op.Name]...)
+			producesInGroup = append(producesInGroup, producesIndex[op.Name]...)
 		}
+		slices.Sort(consumesInGroup)
+		consumesInGroup = slices.Compact(consumesInGroup)
+		slices.Sort(producesInGroup)
+		producesInGroup = slices.Compact(producesInGroup)
+
 		var pkg string
 		if len(vv) > 0 {
 			pkg = vv[0].Package
@@ -463,8 +469,6 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		if a.GenOpts.IsClient {
 			// generating extra options to switch media type in client
 			if len(consumesInGroup) > 1 || len(producesInGroup) > 1 {
-				sort.Strings(producesInGroup)
-				sort.Strings(consumesInGroup)
 				options := &GenClientOptions{
 					ProducesMediaTypes: producesInGroup,
 					ConsumesMediaTypes: consumesInGroup,
@@ -480,11 +484,13 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 
 	var collectedSchemes, extraSchemes []string
 	for _, op := range genOps {
-		collectedSchemes = concatUnique(collectedSchemes, op.Schemes)
-		extraSchemes = concatUnique(extraSchemes, op.ExtraSchemes)
+		collectedSchemes = append(collectedSchemes, op.Schemes...)
+		extraSchemes = append(extraSchemes, op.ExtraSchemes...)
 	}
-	sort.Strings(collectedSchemes)
-	sort.Strings(extraSchemes)
+	slices.Sort(collectedSchemes)
+	collectedSchemes = slices.Compact(collectedSchemes)
+	slices.Sort(extraSchemes)
+	extraSchemes = slices.Compact(extraSchemes)
 
 	host := "localhost"
 	if sw.Host != "" {

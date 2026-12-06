@@ -361,20 +361,3 @@ func dumpData(w io.Writer, data any) error {
 
 	return nil
 }
-
-// concatUnique concatenate collections of strings with deduplication.
-func concatUnique(collections ...[]string) []string {
-	resultSet := make(map[string]struct{})
-	for _, c := range collections {
-		for _, i := range c {
-			if _, ok := resultSet[i]; !ok {
-				resultSet[i] = struct{}{}
-			}
-		}
-	}
-	result := make([]string, 0, len(resultSet))
-	for k := range resultSet {
-		result = append(result, k)
-	}
-	return result
-}
