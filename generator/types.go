@@ -17,6 +17,7 @@ import (
 	"github.com/go-openapi/swag/conv"
 	"github.com/go-openapi/swag/typeutils"
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
+	"github.com/go-swagger/go-swagger/generator/internal/goident"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
@@ -321,7 +322,7 @@ func (t typeResolver) knownDefGoType(def string, schema spec.Schema, clearFunc f
 	// x-go-name tells the Go identifier here, verbatim. Ignore a value that is not
 	// a plain identifier so it cannot break out and inject unwanted declarations downstream.
 	if hasGoName {
-		if nm = sanitizeGoNameOverride(nm); nm != "" {
+		if nm = goident.SanitizeNameOverride(nm); nm != "" {
 			def = nm
 		}
 	}
@@ -1283,11 +1284,11 @@ func hasExternalType(ext spec.Extensions) (*externalTypeDefinition, bool) {
 	// The import package is rendered as a %q string literal and is left as-is —
 	// its capability (importing an arbitrary package) is documented, not a
 	// syntactic injection.
-	if extType.Type != "" && !isGoQualifiedType(extType.Type) {
+	if extType.Type != "" && !goident.IsQualifiedType(extType.Type) {
 		log.Printf("warning: %s type %q is not a valid Go type name. Skipped for security reasons", extensions.GoType, extType.Type)
 		return nil, false
 	}
-	if extType.Import.Alias != "" && !isGoIdentifier(extType.Import.Alias) {
+	if extType.Import.Alias != "" && !goident.IsIdentifier(extType.Import.Alias) {
 		log.Printf("warning: %s import alias %q is not a valid Go identifier. Skipped for security reasons", extensions.GoType, extType.Import.Alias)
 		return nil, false
 	}

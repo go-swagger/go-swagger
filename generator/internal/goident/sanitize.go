@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2026 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package generator
+package goident
 
 import (
 	"fmt"
@@ -27,28 +27,28 @@ import (
 // We validate-and-reject rather than silently mangle: a legitimate override is a valid Go identifier
 // and passes unchanged, while a hostile value fails generation with a clear error instead of being quietly rewritten.
 
-// isGoIdentifier reports whether s is a single, valid, non-blank Go identifier.
+// IsIdentifier reports whether s is a single, valid, non-blank Go identifier.
 //
 // go/token.IsIdentifier already rejects keywords, the empty string and any
 // string containing non-identifier runes (whitespace, punctuation, …). We also
 // reject the blank identifier "_", which is never a meaningful override.
-func isGoIdentifier(s string) bool {
+func IsIdentifier(s string) bool {
 	return s != "_" && token.IsIdentifier(s)
 }
 
-// isGoQualifiedType reports whether s is a valid Go type-name reference: a
+// IsQualifiedType reports whether s is a valid Go type-name reference: a
 // dotted sequence of identifiers, e.g. "MyType" or "pkg.MyType".
 //
 // It deliberately rejects anything carrying whitespace, brackets, operators or
 // statement separators — exactly what an injection payload needs to escape the
 // type-reference position.
-func isGoQualifiedType(s string) bool {
+func IsQualifiedType(s string) bool {
 	if s == "" {
 		return false
 	}
 
 	for part := range strings.SplitSeq(s, ".") {
-		if !isGoIdentifier(part) {
+		if !IsIdentifier(part) {
 			return false
 		}
 	}
@@ -60,33 +60,22 @@ func isGoQualifiedType(s string) bool {
 // Go identifier. It returns a descriptive error when the value is not a plain Go
 // identifier.
 func validateGoIdentifierExtension(value string) error {
-	if isGoIdentifier(value) {
+	if IsIdentifier(value) {
 		return nil
 	}
 
 	return fmt.Errorf("%s value %q is not a valid Go identifier: a spec-supplied Go name is emitted verbatim into generated source and must match the Go identifier syntax", extensions.GoName, value)
 }
 
-// validateGoTypeExtension validates an x-go-type "type" value that is emitted as a
-// Go type reference. It accepts a (possibly qualified) identifier and returns a
-// descriptive error otherwise.
-func validateGoTypeExtension(value string) error {
-	if isGoQualifiedType(value) {
-		return nil
-	}
-
-	return fmt.Errorf("%s value %q is not a valid Go type name: a spec-supplied type is emitted verbatim into generated source and must be a (possibly qualified) Go identifier", extensions.GoType, value)
-}
-
-// sanitizeGoNameOverride returns an x-go-name override when it is a valid Go
+// SanitizeNameOverride returns an x-go-name override when it is a valid Go
 // identifier (or empty), and "" with a warning otherwise.
 //
 // It is used at the call sites that consume x-go-name raw and cannot return an
 // error: returning "" makes the caller fall back to its default, mangled name,
 // so a hostile value can neither break out of an identifier position nor leak
 // into a comment.
-func sanitizeGoNameOverride(value string) string {
-	if value == "" || isGoIdentifier(value) {
+func SanitizeNameOverride(value string) string {
+	if value == "" || IsIdentifier(value) {
 		return value
 	}
 

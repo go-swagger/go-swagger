@@ -1,0 +1,73 @@
+// SPDX-FileCopyrightText: Copyright 2015-2026 go-swagger maintainers
+// SPDX-License-Identifier: Apache-2.0
+
+package goident
+
+import (
+	"testing"
+
+	"github.com/go-openapi/testify/v2/assert"
+	"github.com/go-openapi/testify/v2/require"
+	"github.com/go-swagger/go-swagger/generator/internal/gentest"
+)
+
+func TestIsIdentifier(t *testing.T) {
+	valid := []string{"Foo", "foo", "_foo", "fooBar", "Föö", "ID", "f1"}
+	for _, s := range valid {
+		assert.Truef(t, IsIdentifier(s), "expected %q to be a valid Go identifier", s)
+	}
+
+	invalid := []string{
+		"",                      // empty
+		"_",                     // blank identifier
+		"1foo",                  // leading digit
+		"foo bar",               // space
+		"foo.bar",               // dotted
+		"foo-bar",               // dash
+		"func",                  // keyword
+		"type",                  // keyword
+		"foo\nbar",              // newline
+		"foo`bar",               // backtick
+		"}; func init(){}; var", // injection payload
+	}
+	for _, s := range invalid {
+		assert.Falsef(t, IsIdentifier(s), "expected %q to be rejected", s)
+	}
+}
+
+func TestIsQualifiedType(t *testing.T) {
+	valid := []string{"MyType", "pkg.MyType", "strfmt.DateTime"}
+	for _, s := range valid {
+		assert.Truef(t, IsQualifiedType(s), "expected %q to be a valid qualified type", s)
+	}
+
+	invalid := []string{
+		"",
+		".",
+		"pkg.",
+		".Type",
+		"pkg..Type",
+		"[]byte",                        // composite is not a bare qualified ident
+		"map[string]int",                // composite
+		"Type } ; func init(){} ; type", // injection payload
+		"Type\n}\nfunc init(){}",        // newline breakout
+	}
+	for _, s := range invalid {
+		assert.Falsef(t, IsQualifiedType(s), "expected %q to be rejected", s)
+	}
+}
+
+func TestValidateGoIdentifierExtension(t *testing.T) {
+	require.NoError(t, validateGoIdentifierExtension("MyName"))
+	require.Error(t, validateGoIdentifierExtension("My Name"))
+	require.Error(t, validateGoIdentifierExtension("`; func init(){}"))
+}
+
+func TestSanitizeNameOverride(t *testing.T) {
+	defer gentest.DiscardOutput()()
+
+	assert.Equal(t, "", SanitizeNameOverride(""))
+	assert.Equal(t, "MyName", SanitizeNameOverride("MyName"))
+	assert.Equal(t, "", SanitizeNameOverride("My Name"))
+	assert.Equal(t, "", SanitizeNameOverride("`; func init(){}"))
+}

@@ -19,6 +19,7 @@ import (
 	"github.com/go-openapi/runtime"
 	"github.com/go-openapi/spec"
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
+	"github.com/go-swagger/go-swagger/generator/internal/goident"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
@@ -428,7 +429,7 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 func (b *codeGenOpBuilder) MakeHeader(receiver, name string, hdr spec.Header) (GenHeader, error) {
 	tpe := simpleResolvedType(hdr.Type, hdr.Format, hdr.Items, &hdr.CommonValidations)
 
-	id := extensionGoName(hdr.Extensions, name, b.GenOpts.LanguageOpts.Mangler)
+	id := goident.ExtensionName(hdr.Extensions, name, b.GenOpts.LanguageOpts.Mangler)
 	res := GenHeader{
 		sharedValidations: sharedValidations{
 			Required:          true,
@@ -581,7 +582,7 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 		}
 	} else {
 		var err error
-		id, err = extensionGoNameOrError(param.Extensions, param.Name, b.GenOpts.LanguageOpts.Mangler)
+		id, err = goident.ExtensionNameOrError(param.Extensions, param.Name, b.GenOpts.LanguageOpts.Mangler)
 		if err != nil {
 			return GenParameter{}, fmt.Errorf(`%s %s, parameter %q: %w`, b.Method, b.Path, param.Name, err)
 		}
@@ -869,11 +870,11 @@ func (b *codeGenOpBuilder) paramMappings(params map[string]spec.Parameter) (map[
 
 			prevParam := params[previous.id]
 
-			goID, err := extensionGoNameOrError(p.Extensions, id, mangler)
+			goID, err := goident.ExtensionNameOrError(p.Extensions, id, mangler)
 			if err != nil {
 				return nil, "", "", fmt.Errorf("%s %s, parameter %q: %w", b.Method, b.Path, p.Name, err)
 			}
-			prevGoID, err := extensionGoNameOrError(prevParam.Extensions, previous.id, mangler)
+			prevGoID, err := goident.ExtensionNameOrError(prevParam.Extensions, previous.id, mangler)
 			if err != nil {
 				return nil, "", "", fmt.Errorf("%s %s, parameter %q: %w", b.Method, b.Path, prevParam.Name, err)
 			}
@@ -882,7 +883,7 @@ func (b *codeGenOpBuilder) paramMappings(params map[string]spec.Parameter) (map[
 			// rewrite the previously found one
 			idMapping[previous.in][p.Name] = prevGoID
 		} else {
-			goID, err := extensionGoNameOrError(p.Extensions, p.Name, mangler)
+			goID, err := goident.ExtensionNameOrError(p.Extensions, p.Name, mangler)
 			if err != nil {
 				return nil, "", "", fmt.Errorf("%s %s, parameter %q: %w", b.Method, b.Path, p.Name, err)
 			}

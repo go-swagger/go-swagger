@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package generator
+package goident
 
 import (
 	"testing"
@@ -17,7 +17,7 @@ func testNameMangler() naming.Mangler {
 	return naming.NewLegacy()
 }
 
-func TestExportGoName_Explicit(t *testing.T) {
+func TestExportName_Explicit(t *testing.T) {
 	t.Parallel()
 
 	mangler := testNameMangler()
@@ -69,13 +69,13 @@ func TestExportGoName_Explicit(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := exportGoName(tc.raw, tc.explicit, mangler)
+			got := ExportName(tc.raw, tc.explicit, mangler)
 			assert.EqualT(t, tc.want, got)
 		})
 	}
 }
 
-func TestExportGoName_Implicit(t *testing.T) {
+func TestExportName_Implicit(t *testing.T) {
 	t.Parallel()
 
 	mangler := testNameMangler()
@@ -93,13 +93,13 @@ func TestExportGoName_Implicit(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			want := mangler.GoName(mangler.GoName(tc.raw))
-			got := exportGoName(tc.raw, false, mangler)
+			got := ExportName(tc.raw, false, mangler)
 			assert.EqualT(t, want, got)
 		})
 	}
 }
 
-func TestSchemaGoName(t *testing.T) {
+func TestSchemaName(t *testing.T) {
 	t.Parallel()
 
 	mangler := testNameMangler()
@@ -156,35 +156,35 @@ func TestSchemaGoName(t *testing.T) {
 			sch := tc.schema()
 			require.NotNil(t, sch)
 
-			got := schemaGoName(sch, tc.fallback, mangler)
+			got := SchemaName(sch, tc.fallback, mangler)
 			assert.EqualT(t, tc.want, got)
 		})
 	}
 }
 
-func TestExtensionGoNameOrError_InvalidType(t *testing.T) {
+func TestExtensionNameOrError_InvalidType(t *testing.T) {
 	t.Parallel()
 
 	param := spec.Parameter{}
 	param.Extensions = spec.Extensions{extensions.GoName: []any{"not", "a", "string"}}
 
-	_, err := extensionGoNameOrError(param.Extensions, "fallback", testNameMangler())
+	_, err := ExtensionNameOrError(param.Extensions, "fallback", testNameMangler())
 	require.Error(t, err)
 	assert.StringContainsT(t, err.Error(), `must be a string`)
 }
 
-func TestExtensionGoName_InvalidTypeFallsBack(t *testing.T) {
+func TestExtensionName_InvalidTypeFallsBack(t *testing.T) {
 	t.Parallel()
 
 	mangler := testNameMangler()
 	ext := spec.Extensions{extensions.GoName: []any{"not", "a", "string"}}
 	want := mangler.GoName(mangler.GoName("backend_tls_skip_verify"))
 
-	got := extensionGoName(ext, "backend_tls_skip_verify", mangler)
+	got := ExtensionName(ext, "backend_tls_skip_verify", mangler)
 	assert.EqualT(t, want, got)
 }
 
-func TestSchemaGoName_InvalidTypeFallsBack(t *testing.T) {
+func TestSchemaName_InvalidTypeFallsBack(t *testing.T) {
 	t.Parallel()
 
 	mangler := testNameMangler()
@@ -192,6 +192,6 @@ func TestSchemaGoName_InvalidTypeFallsBack(t *testing.T) {
 	sch.AddExtension(extensions.GoName, 42)
 	want := mangler.GoName(mangler.GoName("plain_tls_flag"))
 
-	got := schemaGoName(&sch, "plain_tls_flag", mangler)
+	got := SchemaName(&sch, "plain_tls_flag", mangler)
 	assert.EqualT(t, want, got)
 }

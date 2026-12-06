@@ -7,6 +7,7 @@ import (
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/spec"
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
+	"github.com/go-swagger/go-swagger/generator/internal/goident"
 )
 
 type discInfo struct {
@@ -37,7 +38,7 @@ func discriminatorInfo(doc *analysis.Spec, opts *GenOpts) *discInfo {
 	for _, sch := range doc.AllDefinitions() {
 		if sch.Schema.Discriminator != "" {
 			tpe, _ := sch.Schema.Extensions.GetString(extensions.GoName)
-			tpe = sanitizeGoNameOverride(tpe) // x-go-name must be a valid identifier or be mangled
+			tpe = goident.SanitizeNameOverride(tpe) // x-go-name must be a valid identifier or be mangled
 			if tpe == "" {
 				tpe = mangle(sch.Name)
 			}
@@ -62,7 +63,7 @@ func discriminatorInfo(doc *analysis.Spec, opts *GenOpts) *discInfo {
 						name = sch.Name
 					}
 					tpe, _ := sch.Schema.Extensions.GetString(extensions.GoName)
-					tpe = sanitizeGoNameOverride(tpe) // x-go-name must be a valid identifier or be mangled
+					tpe = goident.SanitizeNameOverride(tpe) // x-go-name must be a valid identifier or be mangled
 					if tpe == "" {
 						tpe = mangle(sch.Name)
 					}
