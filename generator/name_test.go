@@ -9,6 +9,7 @@ import (
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
@@ -114,7 +115,7 @@ func TestSchemaGoName(t *testing.T) {
 			fallback: "backendTlsSkipVerify",
 			schema: func() *spec.Schema {
 				sch := spec.Schema{}
-				sch.AddExtension(xGoName, "NoTls")
+				sch.AddExtension(extensions.GoName, "NoTls")
 				return &sch
 			},
 			want: "NoTls",
@@ -124,7 +125,7 @@ func TestSchemaGoName(t *testing.T) {
 			fallback: "vmId",
 			schema: func() *spec.Schema {
 				sch := spec.Schema{}
-				sch.AddExtension(xGoName, "VmId")
+				sch.AddExtension(extensions.GoName, "VmId")
 				return &sch
 			},
 			want: "VmId",
@@ -134,7 +135,7 @@ func TestSchemaGoName(t *testing.T) {
 			fallback: "recordId",
 			schema: func() *spec.Schema {
 				sch := spec.Schema{}
-				sch.AddExtension(xGoName, "ID")
+				sch.AddExtension(extensions.GoName, "ID")
 				return &sch
 			},
 			want: "ID",
@@ -165,7 +166,7 @@ func TestExtensionGoNameOrError_InvalidType(t *testing.T) {
 	t.Parallel()
 
 	param := spec.Parameter{}
-	param.Extensions = spec.Extensions{xGoName: []any{"not", "a", "string"}}
+	param.Extensions = spec.Extensions{extensions.GoName: []any{"not", "a", "string"}}
 
 	_, err := extensionGoNameOrError(param.Extensions, "fallback", testNameMangler())
 	require.Error(t, err)
@@ -176,7 +177,7 @@ func TestExtensionGoName_InvalidTypeFallsBack(t *testing.T) {
 	t.Parallel()
 
 	mangler := testNameMangler()
-	ext := spec.Extensions{xGoName: []any{"not", "a", "string"}}
+	ext := spec.Extensions{extensions.GoName: []any{"not", "a", "string"}}
 	want := mangler.GoName(mangler.GoName("backend_tls_skip_verify"))
 
 	got := extensionGoName(ext, "backend_tls_skip_verify", mangler)
@@ -188,7 +189,7 @@ func TestSchemaGoName_InvalidTypeFallsBack(t *testing.T) {
 
 	mangler := testNameMangler()
 	sch := spec.Schema{}
-	sch.AddExtension(xGoName, 42)
+	sch.AddExtension(extensions.GoName, 42)
 	want := mangler.GoName(mangler.GoName("plain_tls_flag"))
 
 	got := schemaGoName(&sch, "plain_tls_flag", mangler)

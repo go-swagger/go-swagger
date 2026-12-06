@@ -431,9 +431,9 @@ func TestGenerateModel_Issue303(t *testing.T) {
 		extension := genModel.Extensions["x-go-enum-ci"]
 		require.NotNil(t, extension)
 
-		xGoEnumCI, ok := extension.(bool)
+		enumCI, ok := extension.(bool)
 		assert.TrueT(t, ok)
-		assert.TrueT(t, xGoEnumCI)
+		assert.TrueT(t, enumCI)
 
 		buf := bytes.NewBuffer(nil)
 		require.NoError(t, tpl.Execute(buf, genModel))

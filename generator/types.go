@@ -16,6 +16,7 @@ import (
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/swag/conv"
 	"github.com/go-openapi/swag/typeutils"
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
@@ -31,24 +32,6 @@ const (
 	binary  = "binary"
 	body    = "body"
 	b64     = "byte"
-)
-
-// Extensions supported by go-swagger.
-const (
-	xClass              = "x-class"               // class name used by discriminator
-	xDiscriminatorValue = "x-discriminator-value" // explicit value used by discriminator
-	xGoCustomTag        = "x-go-custom-tag"       // additional tag for serializers on struct fields
-	xGoName             = "x-go-name"             // name of the generated go variable
-	xGoType             = "x-go-type"             // reuse existing type (do not generate)
-	xIsNullable         = "x-isnullable"
-	xNullable           = "x-nullable" // turns the schema into a pointer
-	xOmitEmpty          = "x-omitempty"
-	xSchemes            = "x-schemes" // additional schemes supported for operations (server generation)
-	xOrder              = "x-order"   // sort order for properties (or any schema)
-	xGoJSONString       = "x-go-json-string"
-	xGoEnumCI           = "x-go-enum-ci"          // make string enumeration case-insensitive
-	xGoServerStreaming  = "x-go-server-streaming" // stream multipart form payloads directly to server handlers
-	xGoOperationTag     = "x-go-operation-tag"    // additional tag to override generation in operation groups
 )
 
 type typeResolver struct {
@@ -333,7 +316,7 @@ func (t typeResolver) resolveExternalType(ext spec.Extensions) (*externalTypeDef
 // knownDefGoType returns go type, package and package alias for definition.
 func (t typeResolver) knownDefGoType(def string, schema spec.Schema, clearFunc func(string) string) (string, string, string) {
 	ext := schema.Extensions
-	nm, hasGoName := ext.GetString(xGoName)
+	nm, hasGoName := ext.GetString(extensions.GoName)
 
 	// x-go-name tells the Go identifier here, verbatim. Ignore a value that is not
 	// a plain identifier so it cannot break out and inject unwanted declarations downstream.
@@ -504,11 +487,11 @@ func (t *typeResolver) isNullableOverride(schema *spec.Schema) (bool, bool) {
 		return nullable, found && cast
 	}
 
-	if nullable, ok := check(xIsNullable); ok {
+	if nullable, ok := check(extensions.IsNullable); ok {
 		return nullable, ok
 	}
 
-	if nullable, ok := check(xNullable); ok {
+	if nullable, ok := check(extensions.Nullable); ok {
 		return nullable, ok
 	}
 
@@ -861,11 +844,11 @@ func nullableExtension(ext spec.Extensions) *bool {
 		return nil
 	}
 
-	if boolPtr := boolExtension(ext, xNullable); boolPtr != nil {
+	if boolPtr := boolExtension(ext, extensions.Nullable); boolPtr != nil {
 		return boolPtr
 	}
 
-	return boolExtension(ext, xIsNullable)
+	return boolExtension(ext, extensions.IsNullable)
 }
 
 func boolExtension(ext spec.Extensions, key string) *bool {
@@ -878,7 +861,7 @@ func boolExtension(ext spec.Extensions, key string) *bool {
 }
 
 func hasEnumCI(ve spec.Extensions) bool {
-	v, ok := ve[xGoEnumCI]
+	v, ok := ve[extensions.GoEnumCI]
 	if !ok {
 		return false
 	}
@@ -1148,16 +1131,16 @@ func (rt *resolvedType) setExtensions(schema *spec.Schema, origType string, noDe
 	rt.setIsEmptyOmitted(schema, origType, noDefaultOmitEmpty)
 	rt.setIsJSONString(schema, origType)
 
-	if customTag, found := schema.Extensions[xGoCustomTag]; found {
+	if customTag, found := schema.Extensions[extensions.GoCustomTag]; found {
 		if rt.Extensions == nil {
 			rt.Extensions = make(spec.Extensions)
 		}
-		rt.Extensions[xGoCustomTag] = customTag
+		rt.Extensions[extensions.GoCustomTag] = customTag
 	}
 }
 
 func (rt *resolvedType) setIsEmptyOmitted(schema *spec.Schema, tpe string, noDefaultOmitEmpty bool) {
-	if v, found := schema.Extensions[xOmitEmpty]; found {
+	if v, found := schema.Extensions[extensions.OmitEmpty]; found {
 		omitted, cast := v.(bool)
 		rt.IsEmptyOmitted = omitted && cast
 		return
@@ -1174,7 +1157,7 @@ func (rt *resolvedType) setIsEmptyOmitted(schema *spec.Schema, tpe string, noDef
 }
 
 func (rt *resolvedType) setIsJSONString(schema *spec.Schema, _ string) {
-	_, found := schema.Extensions[xGoJSONString]
+	_, found := schema.Extensions[extensions.GoJSONString]
 	if !found {
 		rt.IsJSONString = false
 		return
@@ -1278,7 +1261,7 @@ type externalTypeDefinition struct {
 }
 
 func hasExternalType(ext spec.Extensions) (*externalTypeDefinition, bool) {
-	v, ok := ext[xGoType]
+	v, ok := ext[extensions.GoType]
 	if !ok {
 		return nil, false
 	}
@@ -1301,11 +1284,11 @@ func hasExternalType(ext spec.Extensions) (*externalTypeDefinition, bool) {
 	// its capability (importing an arbitrary package) is documented, not a
 	// syntactic injection.
 	if extType.Type != "" && !isGoQualifiedType(extType.Type) {
-		log.Printf("warning: %s type %q is not a valid Go type name. Skipped for security reasons", xGoType, extType.Type)
+		log.Printf("warning: %s type %q is not a valid Go type name. Skipped for security reasons", extensions.GoType, extType.Type)
 		return nil, false
 	}
 	if extType.Import.Alias != "" && !isGoIdentifier(extType.Import.Alias) {
-		log.Printf("warning: %s import alias %q is not a valid Go identifier. Skipped for security reasons", xGoType, extType.Import.Alias)
+		log.Printf("warning: %s import alias %q is not a valid Go identifier. Skipped for security reasons", extensions.GoType, extType.Import.Alias)
 		return nil, false
 	}
 

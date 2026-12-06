@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/spec"
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 )
 
 // GenCommon contains common properties needed across definitions, app and operations.
@@ -243,8 +244,8 @@ func (g GenSchema) renderMarshalTag() string {
 func (g GenSchemaList) Len() int      { return len(g) }
 func (g GenSchemaList) Swap(i, j int) { g[i], g[j] = g[j], g[i] }
 func (g GenSchemaList) Less(i, j int) bool {
-	a, okA := g[i].Extensions[xOrder].(float64)
-	b, okB := g[j].Extensions[xOrder].(float64)
+	a, okA := g[i].Extensions[extensions.Order].(float64)
+	b, okB := g[j].Extensions[extensions.Order].(float64)
 
 	// If both properties have x-order defined, then the one with lower x-order is smaller
 	if okA && okB {

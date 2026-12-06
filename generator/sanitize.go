@@ -8,6 +8,8 @@ import (
 	"go/token"
 	"log"
 	"strings"
+
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 )
 
 // Failsafe codegen & Security helpers for spec-supplied identifier overrides.
@@ -62,7 +64,7 @@ func validateGoIdentifierExtension(value string) error {
 		return nil
 	}
 
-	return fmt.Errorf("%s value %q is not a valid Go identifier: a spec-supplied Go name is emitted verbatim into generated source and must match the Go identifier syntax", xGoName, value)
+	return fmt.Errorf("%s value %q is not a valid Go identifier: a spec-supplied Go name is emitted verbatim into generated source and must match the Go identifier syntax", extensions.GoName, value)
 }
 
 // validateGoTypeExtension validates an x-go-type "type" value that is emitted as a
@@ -73,7 +75,7 @@ func validateGoTypeExtension(value string) error {
 		return nil
 	}
 
-	return fmt.Errorf("%s value %q is not a valid Go type name: a spec-supplied type is emitted verbatim into generated source and must be a (possibly qualified) Go identifier", xGoType, value)
+	return fmt.Errorf("%s value %q is not a valid Go type name: a spec-supplied type is emitted verbatim into generated source and must be a (possibly qualified) Go identifier", extensions.GoType, value)
 }
 
 // sanitizeGoNameOverride returns an x-go-name override when it is a valid Go
@@ -88,7 +90,7 @@ func sanitizeGoNameOverride(value string) string {
 		return value
 	}
 
-	log.Printf("warning: %s value %q is not a valid Go identifier. Skipped for security reasons", xGoName, value)
+	log.Printf("warning: %s value %q is not a valid Go identifier. Skipped for security reasons", extensions.GoName, value)
 
 	return ""
 }

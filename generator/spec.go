@@ -19,6 +19,7 @@ import (
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/swag/loading"
 	"github.com/go-openapi/validate"
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 
 	yamlv2 "gopkg.in/yaml.v2"
 )
@@ -240,16 +241,16 @@ func WithAutoXOrder(specPath string) string {
 						if v.Key == "type" && v.Value == object {
 							isObject = true
 						}
-						if v.Key == xOrder {
+						if v.Key == extensions.Order {
 							xOrderIndex = i
 							break
 						}
 					}
 
 					if xOrderIndex > -1 { // override existing x-order
-						pSlice[xOrderIndex] = yamlv2.MapItem{Key: xOrder, Value: i}
+						pSlice[xOrderIndex] = yamlv2.MapItem{Key: extensions.Order, Value: i}
 					} else { // append new x-order
-						pSlice = append(pSlice, yamlv2.MapItem{Key: xOrder, Value: i})
+						pSlice = append(pSlice, yamlv2.MapItem{Key: extensions.Order, Value: i})
 					}
 					prop.Value = pSlice
 					props[i] = prop

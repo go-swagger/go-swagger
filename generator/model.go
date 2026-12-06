@@ -20,6 +20,7 @@ import (
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/swag/jsonutils"
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
@@ -889,12 +890,12 @@ func (sg *schemaGenContext) buildProperties() error {
 		emprop.GenSchema.Extensions = emprop.Schema.Extensions
 
 		// set custom serializer tag
-		if customTag, found := tpe.Extensions[xGoCustomTag]; found {
+		if customTag, found := tpe.Extensions[extensions.GoCustomTag]; found {
 			tagAsStr, ok := customTag.(string)
 			if ok {
 				emprop.GenSchema.CustomTag = tagAsStr
 			} else {
-				log.Printf("warning: expect %s extension to be a string, got: %v. Skipped", xGoCustomTag, customTag)
+				log.Printf("warning: expect %s extension to be a string, got: %v. Skipped", extensions.GoCustomTag, customTag)
 			}
 		}
 		sg.GenSchema.Properties = append(sg.GenSchema.Properties, emprop.GenSchema)
@@ -1725,9 +1726,9 @@ func (sg *schemaGenContext) buildMapOfNullable(sch *GenSchema) {
 					case !it.IsPrimitive && !it.IsArray && it.IsComplexObject && it.IsNullable:
 						// structs in map are not rendered as pointer by default
 						// unless some x-nullable overrides says so
-						_, forced := it.Extensions[xNullable]
+						_, forced := it.Extensions[extensions.Nullable]
 						if !forced {
-							_, forced = it.Extensions[xIsNullable]
+							_, forced = it.Extensions[extensions.IsNullable]
 						}
 						if !forced {
 							sg.derefMapElement(outer, sch, it)
@@ -1940,7 +1941,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 }
 
 func goName(sch *spec.Schema, orig string) string {
-	name, _ := sch.Extensions.GetString(xGoName)
+	name, _ := sch.Extensions.GetString(extensions.GoName)
 	if name != "" {
 		return name
 	}

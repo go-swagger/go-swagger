@@ -10,6 +10,7 @@ import (
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/swag/jsonutils"
 	"github.com/go-openapi/swag/stringutils"
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 )
 
 type respSort struct {
@@ -87,7 +88,7 @@ func intersectTags(left, right []string) []string {
 }
 
 func hasStreamingFormEnabled(param spec.Parameter, method, path string) (bool, error) {
-	raw, found := param.Extensions[xGoServerStreaming]
+	raw, found := param.Extensions[extensions.GoServerStreaming]
 	if !found {
 		return false, nil
 	}
@@ -96,7 +97,7 @@ func hasStreamingFormEnabled(param spec.Parameter, method, path string) (bool, e
 	if !ok {
 		return false, fmt.Errorf(
 			`%s %s, parameter %q: %q must be a boolean, not a %T`,
-			method, path, param.Name, xGoServerStreaming, raw,
+			method, path, param.Name, extensions.GoServerStreaming, raw,
 		)
 	}
 	if !streaming {
@@ -106,7 +107,7 @@ func hasStreamingFormEnabled(param spec.Parameter, method, path string) (bool, e
 	if param.In != formData || param.Type != file {
 		return false, fmt.Errorf(
 			`%s %s, parameter %q: %q may only be enabled on a formData file parameter`,
-			method, path, param.Name, xGoServerStreaming,
+			method, path, param.Name, extensions.GoServerStreaming,
 		)
 	}
 

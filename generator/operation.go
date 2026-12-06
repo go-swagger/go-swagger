@@ -18,7 +18,7 @@ import (
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/runtime"
 	"github.com/go-openapi/spec"
-
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
@@ -1201,7 +1201,7 @@ func (b *codeGenOpBuilder) analyzeTags() (string, []string, bool) {
 		// tag = b.inferTagFromExt(intersected)
 		//
 		// override generation with: x-go-operation-tag
-		tag, hasTagOverride = b.Operation.Extensions.GetString(xGoOperationTag)
+		tag, hasTagOverride = b.Operation.Extensions.GetString(extensions.GoOperationTag)
 		if !hasTagOverride {
 			// TODO(fred): this part should be delegated to some new TagsFor(operation) in go-openapi/analysis
 			tag = intersected[0]
@@ -1211,7 +1211,7 @@ func (b *codeGenOpBuilder) analyzeTags() (string, []string, bool) {
 					continue
 				}
 				//  honor x-go-name in tag
-				if name, hasGoName := gtag.Extensions.GetString(xGoName); hasGoName {
+				if name, hasGoName := gtag.Extensions.GetString(extensions.GoName); hasGoName {
 					// NOTE: the tag always run through ManglePackageName below
 					// (and the returned value likewise feeds package mangling), which neutralises any potential breakout
 					// from non-legit values.
@@ -1223,7 +1223,7 @@ func (b *codeGenOpBuilder) analyzeTags() (string, []string, bool) {
 				}
 
 				//  honor x-go-operation-tag in tag
-				if name, hasOpName := gtag.Extensions.GetString(xGoOperationTag); hasOpName {
+				if name, hasOpName := gtag.Extensions.GetString(extensions.GoOperationTag); hasOpName {
 					tag = name
 					break
 				}
@@ -1473,7 +1473,7 @@ func (f *responseFlags) handleResponses(responses *spec.Responses) error {
 
 func (f *responseFlags) handleResponse(v respSort) error {
 	// honor x-go-name in response.
-	name, ok := v.Response.Extensions.GetString(xGoName)
+	name, ok := v.Response.Extensions.GetString(extensions.GoName)
 	if !ok {
 		// look for name of well-known codes.
 		name = runtime.Statuses[v.Code]

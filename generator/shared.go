@@ -20,6 +20,8 @@ import (
 	"github.com/go-openapi/spec"
 
 	templatesrepo "github.com/go-openapi/codegen/templates-repo"
+
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/language"
 )
 
@@ -402,7 +404,7 @@ func gatherExtraSchemas(extraMap map[string]GenSchema) (extras GenSchemaList) {
 }
 
 func getExtraSchemes(ext spec.Extensions) []string {
-	if ess, ok := ext.GetStringSlice(xSchemes); ok {
+	if ess, ok := ext.GetStringSlice(extensions.Schemes); ok {
 		return ess
 	}
 	return nil

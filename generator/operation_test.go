@@ -15,6 +15,7 @@ import (
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/gentest"
 )
 
@@ -119,7 +120,7 @@ func TestMakeHeader_XGoNamePreserveExplicitCasing(t *testing.T) {
 
 	hdr := spec.Header{}
 	hdr.Typed("boolean", "")
-	hdr.AddExtension(xGoName, "NoTls")
+	hdr.AddExtension(extensions.GoName, "NoTls")
 
 	gh, er := b.MakeHeader("o", "X-Tls-Skip-Verify", hdr)
 	require.NoError(t, er)
@@ -133,7 +134,7 @@ func TestMakeHeader_XGoNameInvalidTypeFallsBack(t *testing.T) {
 
 	hdr := spec.Header{}
 	hdr.Typed("boolean", "")
-	hdr.AddExtension(xGoName, []any{"bad"})
+	hdr.AddExtension(extensions.GoName, []any{"bad"})
 
 	gh, er := b.MakeHeader("o", "X-Tls-Skip-Verify", hdr)
 	require.NoError(t, er)

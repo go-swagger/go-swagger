@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/go-openapi/spec"
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
@@ -43,7 +44,7 @@ func extensionGoName(ext spec.Extensions, fallback string, mangler naming.Mangle
 }
 
 func extensionGoNameOrError(ext spec.Extensions, fallback string, mangler naming.Mangler) (string, error) {
-	if raw, exists := ext[xGoName]; exists {
+	if raw, exists := ext[extensions.GoName]; exists {
 		gn, ok := raw.(string)
 		if !ok {
 			return "", fmt.Errorf(`"x-go-name" field must be a string, not a %T`, raw)
