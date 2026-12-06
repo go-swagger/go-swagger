@@ -23,7 +23,7 @@ func methodPathOpBuilder(t *testing.T, method, path, fname string) (codeGenOpBui
 	}
 	o := opts(t)
 	o.Spec = fname
-	specDoc, analyzed, err := newSpecAnalyzer(o).analyzeSpec()
+	specDoc, analyzed, err := analyzeSpec(o)
 	if err != nil {
 		return codeGenOpBuilder{}, err
 	}
@@ -60,7 +60,7 @@ func methodPathClientOpBuilder(t *testing.T, method, path, fname string) (codeGe
 	}
 	o := testClientGenOpts(t)
 	o.Spec = fname
-	specDoc, analyzed, err := newSpecAnalyzer(o).analyzeSpec()
+	specDoc, analyzed, err := analyzeSpec(o)
 	if err != nil {
 		return codeGenOpBuilder{}, err
 	}
@@ -99,7 +99,7 @@ func methodPathOpBuilderWithFlatten(t *testing.T, method, path, fname string) (c
 
 	o := opBuildGetOpts(t, fname, true, false) // flatten: true, minimal: false
 	o.Spec = fname
-	specDoc, analyzed, err := newSpecAnalyzer(o).analyzeSpec()
+	specDoc, analyzed, err := analyzeSpec(o)
 	if err != nil {
 		return codeGenOpBuilder{}, err
 	}
@@ -159,7 +159,7 @@ func opBuilderWithOpts(name, fname string, o *GenOpts) (codeGenOpBuilder, error)
 	}
 
 	o.Spec = fname
-	specDoc, analyzed, err := newSpecAnalyzer(o).analyzeSpec()
+	specDoc, analyzed, err := analyzeSpec(o)
 	if err != nil {
 		return codeGenOpBuilder{}, err
 	}

@@ -20,7 +20,10 @@ import (
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/swag/jsonutils"
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
+	"github.com/go-swagger/go-swagger/generator/internal/goident"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
+	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
 )
 
 const asMethod = "()"
@@ -63,7 +66,7 @@ func GenerateDefinition(modelNames []string, opts *GenOpts) error {
 		return err
 	}
 
-	specDoc, analyzed, err := newSpecAnalyzer(opts).analyzeSpec()
+	specDoc, analyzed, err := analyzeSpec(opts)
 	if err != nil {
 		return err
 	}
@@ -404,7 +407,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 	}
 
 	imports := findImports(&pg.GenSchema)
-	if err := ensureDedupedImports(defaultImports, imports); err != nil {
+	if err := pkgnames.EnsureDedupedImports(defaultImports, imports); err != nil {
 		// guard against internal dev errors
 		return nil, err
 	}
@@ -617,7 +620,7 @@ func (sg *schemaGenContext) NewStructBranch(name string, schema spec.Schema) *sc
 		pg.Path = pg.Path + "+\".\"+" + fmt.Sprintf("%q", name)
 	}
 	pg.Name = name
-	pg.ValueExpr = pg.ValueExpr + "." + schemaGoName(&schema, name, sg.mangler)
+	pg.ValueExpr = pg.ValueExpr + "." + goident.SchemaName(&schema, name, sg.mangler)
 	pg.Schema = schema
 	pg.IsProperty = true
 	if slices.Contains(sg.Schema.Required, name) {
@@ -889,12 +892,12 @@ func (sg *schemaGenContext) buildProperties() error {
 		emprop.GenSchema.Extensions = emprop.Schema.Extensions
 
 		// set custom serializer tag
-		if customTag, found := tpe.Extensions[xGoCustomTag]; found {
+		if customTag, found := tpe.Extensions[extensions.GoCustomTag]; found {
 			tagAsStr, ok := customTag.(string)
 			if ok {
 				emprop.GenSchema.CustomTag = tagAsStr
 			} else {
-				log.Printf("warning: expect %s extension to be a string, got: %v. Skipped", xGoCustomTag, customTag)
+				log.Printf("warning: expect %s extension to be a string, got: %v. Skipped", extensions.GoCustomTag, customTag)
 			}
 		}
 		sg.GenSchema.Properties = append(sg.GenSchema.Properties, emprop.GenSchema)
@@ -1363,7 +1366,7 @@ func (sg *schemaGenContext) buildItems() error {
 			sg.MergeResult(elProp, false)
 
 			elProp.GenSchema.Name = "p" + strconv.Itoa(i)
-			elProp.GenSchema.GoName = exportGoName("P"+strconv.Itoa(i), false, sg.mangler)
+			elProp.GenSchema.GoName = goident.ExportName("P"+strconv.Itoa(i), false, sg.mangler)
 			sg.GenSchema.Properties = append(sg.GenSchema.Properties, elProp.GenSchema)
 			sg.GenSchema.IsTuple = true
 		}
@@ -1725,9 +1728,9 @@ func (sg *schemaGenContext) buildMapOfNullable(sch *GenSchema) {
 					case !it.IsPrimitive && !it.IsArray && it.IsComplexObject && it.IsNullable:
 						// structs in map are not rendered as pointer by default
 						// unless some x-nullable overrides says so
-						_, forced := it.Extensions[xNullable]
+						_, forced := it.Extensions[extensions.Nullable]
 						if !forced {
-							_, forced = it.Extensions[xIsNullable]
+							_, forced = it.Extensions[extensions.IsNullable]
 						}
 						if !forced {
 							sg.derefMapElement(outer, sch, it)
@@ -1777,7 +1780,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	sg.GenSchema.WantsGetters = sg.WantsGetters
 	sg.GenSchema.IsElem = sg.IsElem
 	sg.GenSchema.IsProperty = sg.IsProperty
-	sg.GenSchema.GoName = schemaGoName(&sg.Schema, sg.Name, sg.mangler)
+	sg.GenSchema.GoName = goident.SchemaName(&sg.Schema, sg.Name, sg.mangler)
 	sg.GenSchema.ValueExpression = sg.ValueExpr
 
 	var err error
@@ -1940,7 +1943,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 }
 
 func goName(sch *spec.Schema, orig string) string {
-	name, _ := sch.Extensions.GetString(xGoName)
+	name, _ := sch.Extensions.GetString(extensions.GoName)
 	if name != "" {
 		return name
 	}

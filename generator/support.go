@@ -12,12 +12,15 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
+	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
+	"github.com/go-swagger/go-swagger/generator/internal/specs"
 )
 
 // GenerateServer generates a server application.
@@ -68,12 +71,12 @@ func newAppGenerator(name string, modelNames, operationIDs []string, opts *GenOp
 		return nil, err
 	}
 
-	specDoc, analyzed, err := newSpecAnalyzer(opts).analyzeSpec()
+	specDoc, analyzed, err := analyzeSpec(opts)
 	if err != nil {
 		return nil, err
 	}
 
-	models, err := gatherModels(specDoc, modelNames)
+	models, err := specs.GatherModels(specDoc, modelNames)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +112,7 @@ func newAppGenerator(name string, modelNames, operationIDs []string, opts *GenOp
 		ServerPackage:     opts.LanguageOpts.ManglePackagePath(opts.ServerPackage, defaultServerTarget),
 		ClientPackage:     opts.LanguageOpts.ManglePackagePath(opts.ClientPackage, defaultClientTarget),
 		OperationsPackage: filepath.Join(opts.LanguageOpts.ManglePackagePath(opts.ServerPackage, defaultServerTarget), apiPackage),
-		Principal:         principalAlias(opts.Principal),
+		Principal:         pkgnames.PrincipalAlias(opts.Principal),
 		DefaultScheme:     opts.DefaultScheme,
 		DefaultProduces:   opts.DefaultProduces,
 		DefaultConsumes:   opts.DefaultConsumes,
@@ -192,7 +195,7 @@ func (a *appGenerator) GenerateSupport(ap *GenApp) error {
 	serverPath := path.Join(baseImport,
 		a.GenOpts.LanguageOpts.ManglePackagePath(a.ServerPackage, defaultServerTarget))
 
-	pkgAlias := deconflictPkg(importAlias(serverPath), renameServerPackage)
+	pkgAlias := pkgnames.Deconflict(pkgnames.ImportAlias(serverPath), pkgnames.RenameServer)
 	app.DefaultImports[pkgAlias] = serverPath
 	app.ServerPackageAlias = pkgAlias
 
@@ -200,7 +203,7 @@ func (a *appGenerator) GenerateSupport(ap *GenApp) error {
 		// add client import for cli generation
 		clientPath := path.Join(baseImport,
 			a.GenOpts.LanguageOpts.ManglePackagePath(a.ClientPackage, defaultClientTarget))
-		clientPkgAlias := importAlias(clientPath)
+		clientPkgAlias := pkgnames.ImportAlias(clientPath)
 		app.DefaultImports[clientPkgAlias] = clientPath
 	}
 
@@ -214,7 +217,7 @@ func (a *appGenerator) makeSecuritySchemes() GenSecuritySchemes {
 			requiredSecuritySchemes[scheme] = *req
 		}
 	}
-	return gatherSecuritySchemes(requiredSecuritySchemes, a.Name, a.Principal, a.Receiver, principalIsNullable(a.GenOpts.Principal, a.GenOpts.PrincipalCustomIface))
+	return gatherSecuritySchemes(requiredSecuritySchemes, a.Name, a.Principal, a.Receiver, pkgnames.PrincipalIsNullable(a.GenOpts.Principal, a.GenOpts.PrincipalCustomIface))
 }
 
 //nolint:gocognit,gocyclo,cyclop,maintidx // TODO(fredbi): refactor
@@ -255,7 +258,7 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 	imports := make(map[string]string, sensibleDefaultMapAlloc)
 	registerSerializerImports(imports, consumes)
 	registerSerializerImports(imports, produces)
-	alias := deconflictPkg(a.GenOpts.LanguageOpts.ManglePackageName(a.OperationsPackage, defaultOperationsTarget), renameAPIPackage)
+	alias := pkgnames.Deconflict(a.GenOpts.LanguageOpts.ManglePackageName(a.OperationsPackage, defaultOperationsTarget), pkgnames.RenameAPI)
 	if !a.GenOpts.IsClient { // we don't want to inject this import for clients
 		imports[alias] = path.Join(
 			baseImport,
@@ -264,7 +267,7 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 
 	implAlias := ""
 	if a.GenOpts.ImplementationPackage != "" {
-		implAlias = deconflictPkg(a.GenOpts.LanguageOpts.ManglePackageName(a.GenOpts.ImplementationPackage, defaultImplementationTarget), renameImplementationPackage)
+		implAlias = pkgnames.Deconflict(a.GenOpts.LanguageOpts.ManglePackageName(a.GenOpts.ImplementationPackage, defaultImplementationTarget), pkgnames.RenameImplementation)
 		imports[implAlias] = a.GenOpts.ImplementationPackage
 	}
 
@@ -300,7 +303,7 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		}
 	}
 
-	if err := ensureDedupedImports(defaultImports, imports); err != nil {
+	if err := pkgnames.EnsureDedupedImports(defaultImports, imports); err != nil {
 		// guard against internal dev errors
 		return GenApp{}, err
 	}
@@ -320,7 +323,7 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 
 		bldr := codeGenOpBuilder{
 			ModelsPackage:    a.ModelsPackage,
-			Principal:        principalAlias(a.GenOpts.Principal),
+			Principal:        pkgnames.PrincipalAlias(a.GenOpts.Principal),
 			Target:           a.Target,
 			DefaultImports:   defaultImports,
 			Imports:          imports,
@@ -392,7 +395,7 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 			if (a.GenOpts.IsClient && bldr.APIPackageAlias == a.GenOpts.ClientPackage) || // we don't want import to shadow the current package
 				(a.GenOpts.IncludeCLI && bldr.APIPackageAlias == a.GenOpts.CliPackage) ||
 				(aliasUsed && pth != importPath) { // was already imported with a different target
-				op.PackageAlias = renameOperationPackage(tags, bldr.APIPackageAlias)
+				op.PackageAlias = pkgnames.RenameOperation(tags, bldr.APIPackageAlias)
 				bldr.APIPackageAlias = op.PackageAlias
 			}
 			defaultImports[bldr.APIPackageAlias] = importPath
@@ -434,9 +437,14 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 			op.ExtraSchemas = uniqueExtraSchemas
 			vv = append(vv, op)
 
-			consumesInGroup = concatUnique(consumesInGroup, consumesIndex[op.Name])
-			producesInGroup = concatUnique(producesInGroup, producesIndex[op.Name])
+			consumesInGroup = append(consumesInGroup, consumesIndex[op.Name]...)
+			producesInGroup = append(producesInGroup, producesIndex[op.Name]...)
 		}
+		slices.Sort(consumesInGroup)
+		consumesInGroup = slices.Compact(consumesInGroup)
+		slices.Sort(producesInGroup)
+		producesInGroup = slices.Compact(producesInGroup)
+
 		var pkg string
 		if len(vv) > 0 {
 			pkg = vv[0].Package
@@ -461,8 +469,6 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		if a.GenOpts.IsClient {
 			// generating extra options to switch media type in client
 			if len(consumesInGroup) > 1 || len(producesInGroup) > 1 {
-				sort.Strings(producesInGroup)
-				sort.Strings(consumesInGroup)
 				options := &GenClientOptions{
 					ProducesMediaTypes: producesInGroup,
 					ConsumesMediaTypes: consumesInGroup,
@@ -478,11 +484,13 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 
 	var collectedSchemes, extraSchemes []string
 	for _, op := range genOps {
-		collectedSchemes = concatUnique(collectedSchemes, op.Schemes)
-		extraSchemes = concatUnique(extraSchemes, op.ExtraSchemes)
+		collectedSchemes = append(collectedSchemes, op.Schemes...)
+		extraSchemes = append(extraSchemes, op.ExtraSchemes...)
 	}
-	sort.Strings(collectedSchemes)
-	sort.Strings(extraSchemes)
+	slices.Sort(collectedSchemes)
+	collectedSchemes = slices.Compact(collectedSchemes)
+	slices.Sort(extraSchemes)
+	extraSchemes = slices.Compact(extraSchemes)
 
 	host := "localhost"
 	if sw.Host != "" {
@@ -528,17 +536,17 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		DefaultImports:             defaultImports,
 		Imports:                    imports,
 		SecurityDefinitions:        security,
-		SecurityRequirements:       securityRequirements(a.SpecDoc.Spec().Security), // top level securityRequirements
+		SecurityRequirements:       specs.SecurityRequirements(a.SpecDoc.Spec().Security), // top level securityRequirements
 		Models:                     genModels,
 		Operations:                 genOps,
 		OperationGroups:            opGroups,
-		Principal:                  principalAlias(a.GenOpts.Principal),
+		Principal:                  pkgnames.PrincipalAlias(a.GenOpts.Principal),
 		SwaggerJSON:                generateReadableSpec(jsonb),
 		FlatSwaggerJSON:            generateReadableSpec(flatjsonb),
 		ExcludeSpec:                a.GenOpts.ExcludeSpec,
 		GenOpts:                    a.GenOpts,
 
-		PrincipalIsNullable: principalIsNullable(a.GenOpts.Principal, a.GenOpts.PrincipalCustomIface),
+		PrincipalIsNullable: pkgnames.PrincipalIsNullable(a.GenOpts.Principal, a.GenOpts.PrincipalCustomIface),
 	}, nil
 }
 

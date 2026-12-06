@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/go-openapi/loads"
+	"github.com/go-openapi/spec"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 
@@ -89,4 +91,9 @@ func testCwd(tb testing.TB) string {
 	require.NoError(tb, os.MkdirAll(testDir, 0o700))
 
 	return testDir
+}
+
+// makeGenDefinition is the per-model variant used by tests: it analyzes the spec afresh at each call.
+func makeGenDefinition(name, pkg string, schema spec.Schema, specDoc *loads.Document, opts *GenOpts) (*GenDefinition, error) {
+	return makeGenDefinitionWithAnalysis(name, pkg, schema, specDoc, opts, nil)
 }

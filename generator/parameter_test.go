@@ -436,9 +436,9 @@ func TestGenParameter_Issue303(t *testing.T) {
 			extension := param.Extensions["x-go-enum-ci"]
 			assert.NotNil(t, extension)
 
-			xGoEnumCI, ok := extension.(bool)
+			enumCI, ok := extension.(bool)
 			assert.TrueT(t, ok)
-			assert.TrueT(t, xGoEnumCI)
+			assert.TrueT(t, enumCI)
 
 			buf := bytes.NewBuffer(nil)
 			opts := opts(t)

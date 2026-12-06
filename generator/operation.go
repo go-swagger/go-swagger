@@ -18,8 +18,11 @@ import (
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/runtime"
 	"github.com/go-openapi/spec"
-
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
+	"github.com/go-swagger/go-swagger/generator/internal/goident"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
+	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
+	"github.com/go-swagger/go-swagger/generator/internal/specs"
 )
 
 const (
@@ -67,7 +70,7 @@ func GenerateServerOperation(operationNames []string, opts *GenOpts) error {
 		return err
 	}
 
-	specDoc, analyzed, err := newSpecAnalyzer(opts).analyzeSpec()
+	specDoc, analyzed, err := analyzeSpec(opts)
 	if err != nil {
 		return err
 	}
@@ -151,7 +154,7 @@ func (o *operationGenerator) Generate() error {
 		return err
 	}
 
-	if err = ensureDedupedImports(defaultImports, imports); err != nil {
+	if err = pkgnames.EnsureDedupedImports(defaultImports, imports); err != nil {
 		// check the imports map against internal mistakes, e.g. 2 aliases pointing to the same package, same alias
 		// pointing to different package. Errors detected here are necessarily go-swagger bugs.
 		return err
@@ -197,7 +200,7 @@ func (o *operationGenerator) applyOptions(opts *GenOpts) {
 	o.APIPackage = opts.LanguageOpts.ManglePackagePath(opts.APIPackage, defaultOperationsTarget)
 	o.ModelsPackage = opts.LanguageOpts.ManglePackagePath(opts.ModelPackage, defaultModelsTarget)
 	o.ClientPackage = opts.LanguageOpts.ManglePackagePath(opts.ClientPackage, defaultClientTarget)
-	o.Principal = principalAlias(opts.Principal)
+	o.Principal = pkgnames.PrincipalAlias(opts.Principal)
 	o.Base = opts.Target
 	o.Tags = opts.Tags
 	o.IncludeHandler = opts.IncludeHandler
@@ -283,9 +286,9 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 	}
 
 	swaggerSpec := resolver.Doc.Spec()
-	schemes, extraSchemes := gatherURISchemes(swaggerSpec, operation)
+	schemes, extraSchemes := specs.URISchemes(swaggerSpec, operation)
 	originalSchemes := operation.Schemes
-	originalExtraSchemes := getExtraSchemes(operation.Extensions)
+	originalExtraSchemes := specs.ExtraSchemes(operation.Extensions)
 	produces := producesOrDefault(operation.Produces, swaggerSpec.Produces, b.DefaultProduces)
 	consumes := producesOrDefault(operation.Consumes, swaggerSpec.Consumes, b.DefaultConsumes)
 
@@ -335,7 +338,7 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		Authorized:           b.Authed,
 		Security:             b.makeSecurityRequirements(receiver), // resolved security requirements, for codegen
 		SecurityDefinitions:  b.makeSecuritySchemes(receiver),
-		SecurityRequirements: securityRequirements(operation.Security), // raw security requirements, for doc
+		SecurityRequirements: specs.SecurityRequirements(operation.Security), // raw security requirements, for doc
 		Principal:            b.Principal,
 		Responses:            splitResponses.responses,
 		DefaultResponse:      splitResponses.defaultResponse,
@@ -354,7 +357,7 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		ContextName:          ctxName,
 		Extensions:           operation.Extensions,
 		StrictResponders:     b.GenOpts.StrictResponders,
-		PrincipalIsNullable:  principalIsNullable(b.GenOpts.Principal, b.GenOpts.PrincipalCustomIface),
+		PrincipalIsNullable:  pkgnames.PrincipalIsNullable(b.GenOpts.Principal, b.GenOpts.PrincipalCustomIface),
 		ExternalDocs:         trimExternalDoc(operation.ExternalDocs),
 		ReturnErrors:         b.GenOpts.ReturnErrors,
 		WantsGetters:         b.GenOpts.WantsGetters,
@@ -428,7 +431,7 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 func (b *codeGenOpBuilder) MakeHeader(receiver, name string, hdr spec.Header) (GenHeader, error) {
 	tpe := simpleResolvedType(hdr.Type, hdr.Format, hdr.Items, &hdr.CommonValidations)
 
-	id := extensionGoName(hdr.Extensions, name, b.GenOpts.LanguageOpts.Mangler)
+	id := goident.ExtensionName(hdr.Extensions, name, b.GenOpts.LanguageOpts.Mangler)
 	res := GenHeader{
 		sharedValidations: sharedValidations{
 			Required:          true,
@@ -581,7 +584,7 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 		}
 	} else {
 		var err error
-		id, err = extensionGoNameOrError(param.Extensions, param.Name, b.GenOpts.LanguageOpts.Mangler)
+		id, err = goident.ExtensionNameOrError(param.Extensions, param.Name, b.GenOpts.LanguageOpts.Mangler)
 		if err != nil {
 			return GenParameter{}, fmt.Errorf(`%s %s, parameter %q: %w`, b.Method, b.Path, param.Name, err)
 		}
@@ -813,7 +816,7 @@ func (b *codeGenOpBuilder) MakeBodyParameterItemsAndMaps(res *GenParameter, it *
 // applyGeneratorSettings inherits the generator settings into the operation builder.
 func (b *codeGenOpBuilder) applyGeneratorSettings(o *operationGenerator) {
 	b.ModelsPackage = o.ModelsPackage
-	b.Principal = principalAlias(o.GenOpts.Principal)
+	b.Principal = pkgnames.PrincipalAlias(o.GenOpts.Principal)
 	b.Target = o.Target
 	b.DefaultScheme = o.DefaultScheme
 	b.Doc = o.Doc
@@ -869,11 +872,11 @@ func (b *codeGenOpBuilder) paramMappings(params map[string]spec.Parameter) (map[
 
 			prevParam := params[previous.id]
 
-			goID, err := extensionGoNameOrError(p.Extensions, id, mangler)
+			goID, err := goident.ExtensionNameOrError(p.Extensions, id, mangler)
 			if err != nil {
 				return nil, "", "", fmt.Errorf("%s %s, parameter %q: %w", b.Method, b.Path, p.Name, err)
 			}
-			prevGoID, err := extensionGoNameOrError(prevParam.Extensions, previous.id, mangler)
+			prevGoID, err := goident.ExtensionNameOrError(prevParam.Extensions, previous.id, mangler)
 			if err != nil {
 				return nil, "", "", fmt.Errorf("%s %s, parameter %q: %w", b.Method, b.Path, prevParam.Name, err)
 			}
@@ -882,7 +885,7 @@ func (b *codeGenOpBuilder) paramMappings(params map[string]spec.Parameter) (map[
 			// rewrite the previously found one
 			idMapping[previous.in][p.Name] = prevGoID
 		} else {
-			goID, err := extensionGoNameOrError(p.Extensions, p.Name, mangler)
+			goID, err := goident.ExtensionNameOrError(p.Extensions, p.Name, mangler)
 			if err != nil {
 				return nil, "", "", fmt.Errorf("%s %s, parameter %q: %w", b.Method, b.Path, p.Name, err)
 			}
@@ -946,7 +949,7 @@ func (b *codeGenOpBuilder) setBodyParamValidation(p *GenParameter) {
 
 // makeSecuritySchemes produces a sorted list of security schemes for this operation.
 func (b *codeGenOpBuilder) makeSecuritySchemes(receiver string) GenSecuritySchemes {
-	return gatherSecuritySchemes(b.SecurityDefinitions, b.Name, b.Principal, receiver, principalIsNullable(b.GenOpts.Principal, b.GenOpts.PrincipalCustomIface))
+	return gatherSecuritySchemes(b.SecurityDefinitions, b.Name, b.Principal, receiver, pkgnames.PrincipalIsNullable(b.GenOpts.Principal, b.GenOpts.PrincipalCustomIface))
 }
 
 // makeSecurityRequirements produces a sorted list of security requirements for this operation.
@@ -1201,7 +1204,7 @@ func (b *codeGenOpBuilder) analyzeTags() (string, []string, bool) {
 		// tag = b.inferTagFromExt(intersected)
 		//
 		// override generation with: x-go-operation-tag
-		tag, hasTagOverride = b.Operation.Extensions.GetString(xGoOperationTag)
+		tag, hasTagOverride = b.Operation.Extensions.GetString(extensions.GoOperationTag)
 		if !hasTagOverride {
 			// TODO(fred): this part should be delegated to some new TagsFor(operation) in go-openapi/analysis
 			tag = intersected[0]
@@ -1211,7 +1214,7 @@ func (b *codeGenOpBuilder) analyzeTags() (string, []string, bool) {
 					continue
 				}
 				//  honor x-go-name in tag
-				if name, hasGoName := gtag.Extensions.GetString(xGoName); hasGoName {
+				if name, hasGoName := gtag.Extensions.GetString(extensions.GoName); hasGoName {
 					// NOTE: the tag always run through ManglePackageName below
 					// (and the returned value likewise feeds package mangling), which neutralises any potential breakout
 					// from non-legit values.
@@ -1223,7 +1226,7 @@ func (b *codeGenOpBuilder) analyzeTags() (string, []string, bool) {
 				}
 
 				//  honor x-go-operation-tag in tag
-				if name, hasOpName := gtag.Extensions.GetString(xGoOperationTag); hasOpName {
+				if name, hasOpName := gtag.Extensions.GetString(extensions.GoOperationTag); hasOpName {
 					tag = name
 					break
 				}
@@ -1233,7 +1236,7 @@ func (b *codeGenOpBuilder) analyzeTags() (string, []string, bool) {
 
 	if tag == b.APIPackage {
 		// conflict with "operations" package is handled separately
-		tag = renameOperationPackage(intersected, tag)
+		tag = pkgnames.RenameOperation(intersected, tag)
 	}
 
 	const boundMatchSubExpressions = 2
@@ -1243,7 +1246,7 @@ func (b *codeGenOpBuilder) analyzeTags() (string, []string, bool) {
 	}
 
 	b.APIPackage = b.GenOpts.LanguageOpts.ManglePackageName(tag, b.APIPackage) // actual package name
-	b.APIPackageAlias = deconflictTag(intersected, b.APIPackage)               // deconflicted import alias
+	b.APIPackageAlias = pkgnames.DeconflictTag(intersected, b.APIPackage)      // deconflicted import alias
 
 	return tag, intersected, len(filter) == 0 || len(filter) > 0 && len(intersected) > 0
 }
@@ -1473,7 +1476,7 @@ func (f *responseFlags) handleResponses(responses *spec.Responses) error {
 
 func (f *responseFlags) handleResponse(v respSort) error {
 	// honor x-go-name in response.
-	name, ok := v.Response.Extensions.GetString(xGoName)
+	name, ok := v.Response.Extensions.GetString(extensions.GoName)
 	if !ok {
 		// look for name of well-known codes.
 		name = runtime.Statuses[v.Code]

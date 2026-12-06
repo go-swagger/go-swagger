@@ -20,6 +20,7 @@ import (
 	"github.com/go-openapi/spec"
 
 	templatesrepo "github.com/go-openapi/codegen/templates-repo"
+
 	"github.com/go-swagger/go-swagger/generator/internal/language"
 )
 
@@ -216,38 +217,6 @@ func fileExists(target, name string) bool {
 	return !os.IsNotExist(err)
 }
 
-func gatherModels(specDoc *loads.Document, modelNames []string) (map[string]spec.Schema, error) {
-	modelNames = pruneEmpty(modelNames)
-	models, mnc := make(map[string]spec.Schema), len(modelNames)
-	defs := specDoc.Spec().Definitions
-
-	if mnc > 0 {
-		var unknownModels []string
-		for _, m := range modelNames {
-			_, ok := defs[m]
-			if !ok {
-				unknownModels = append(unknownModels, m)
-			}
-		}
-		if len(unknownModels) != 0 {
-			return nil, fmt.Errorf("unknown models: %s", strings.Join(unknownModels, ", "))
-		}
-	}
-
-	for k, v := range defs {
-		if mnc == 0 {
-			models[k] = v
-		}
-		for _, nm := range modelNames {
-			if k == nm {
-				models[k] = v
-			}
-		}
-	}
-
-	return models, nil
-}
-
 type opRef struct {
 	Method string
 	Path   string
@@ -365,24 +334,6 @@ func gatherSecuritySchemes(securitySchemes map[string]spec.SecurityScheme, appNa
 	return security
 }
 
-// securityRequirements just clones the original SecurityRequirements from either the spec
-// or an operation, without any modification. This is used to generate documentation.
-func securityRequirements(orig []map[string][]string) (result []analysis.SecurityRequirement) {
-	for _, r := range orig {
-		ordered := make([]analysis.SecurityRequirement, 0, len(r))
-		for k, v := range r {
-			ordered = append(ordered, analysis.SecurityRequirement{Name: k, Scopes: v})
-		}
-		sort.Slice(ordered, func(i, j int) bool {
-			return ordered[i].Name < ordered[j].Name
-		})
-		ordered = slices.Grow(result, len(ordered))
-		result = append(result, ordered...)
-	}
-
-	return result
-}
-
 // gatherExtraSchemas produces a sorted list of extra schemas.
 //
 // ExtraSchemas are inlined types rendered in the same model file.
@@ -401,98 +352,12 @@ func gatherExtraSchemas(extraMap map[string]GenSchema) (extras GenSchemaList) {
 	return extras
 }
 
-func getExtraSchemes(ext spec.Extensions) []string {
-	if ess, ok := ext.GetStringSlice(xSchemes); ok {
-		return ess
-	}
-	return nil
-}
-
-func gatherURISchemes(swsp *spec.Swagger, operation spec.Operation) ([]string, []string) {
-	var extraSchemes []string
-	extraSchemes = append(extraSchemes, getExtraSchemes(operation.Extensions)...)
-	extraSchemes = concatUnique(getExtraSchemes(swsp.Extensions), extraSchemes)
-	sort.Strings(extraSchemes)
-
-	schemes := concatUnique(swsp.Schemes, operation.Schemes)
-	sort.Strings(schemes)
-
-	return schemes, extraSchemes
-}
-
 func dumpData(w io.Writer, data any) error {
 	bb, err := json.MarshalIndent(data, "", "  ")
 	if err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintln(w, string(bb))
-
-	return nil
-}
-
-func importAlias(pkg string) string {
-	_, k := path.Split(pkg)
-	return k
-}
-
-// concatUnique concatenate collections of strings with deduplication.
-func concatUnique(collections ...[]string) []string {
-	resultSet := make(map[string]struct{})
-	for _, c := range collections {
-		for _, i := range c {
-			if _, ok := resultSet[i]; !ok {
-				resultSet[i] = struct{}{}
-			}
-		}
-	}
-	result := make([]string, 0, len(resultSet))
-	for k := range resultSet {
-		result = append(result, k)
-	}
-	return result
-}
-
-// ensureDedupedImports ensures that extra imports are not already in default imports.
-//
-// Besides it also check that:
-//
-//   - the same package is not imported twice with a different alias
-//   - the same alias found in default imports point to the same package
-//
-// It prunes redundant keys from extraImports, or errors if checks don't pass.
-func ensureDedupedImports(defaultImports, extraImports map[string]string) error {
-	pkgIndex := make(map[string]string, len(extraImports))
-	for alias, pkg := range defaultImports {
-		pkgIndex[pkg] = alias
-	}
-
-	for alias, pkg := range extraImports {
-		seenAlias, foundAlias := defaultImports[alias]
-		seenPackage, alreadyImported := pkgIndex[pkg]
-
-		if !foundAlias && !alreadyImported {
-			continue
-		}
-
-		if foundAlias && alias != seenAlias {
-			return fmt.Errorf(
-				"dev error: the same package %q imported with different aliases: %q and %q",
-				pkg, alias, seenAlias,
-			)
-		}
-
-		if alreadyImported && pkg != seenPackage {
-			return fmt.Errorf(
-				"dev error: package aliased as %q points to different packages: %q and %q",
-				alias, pkg, seenPackage,
-			)
-		}
-
-		// true duplicate, consistent with defaultImports: may be safely pruned
-		pkgIndex[pkg] = alias
-
-		delete(extraImports, alias)
-	}
 
 	return nil
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+	"github.com/go-swagger/go-swagger/generator/internal/goident"
 )
 
 type templateTest struct {
@@ -149,7 +150,7 @@ func TestGenerateModel_SchemaField(t *testing.T) {
 
 	var gmp GenSchema
 	gmp.Name = "some name"
-	gmp.GoName = exportGoName("some name", false, opts.LanguageOpts.Mangler)
+	gmp.GoName = goident.ExportName("some name", false, opts.LanguageOpts.Mangler)
 	gmp.OriginalName = "some name"
 	gmp.resolvedType = resolvedType{GoType: "string", IsPrimitive: true, IsEmptyOmitted: true}
 	gmp.Title = "The title of the property"
@@ -271,7 +272,7 @@ func TestGenerateModel_Primitives(t *testing.T) {
 			continue
 		}
 		val.Name = "theType"
-		val.GoName = exportGoName("theType", false, opts.LanguageOpts.Mangler)
+		val.GoName = goident.ExportName("theType", false, opts.LanguageOpts.Mangler)
 		exp := v.Expected
 		if val.IsInterface || val.IsStream {
 			tt.assertRender(&val, "type TheType "+exp+"\n\n")

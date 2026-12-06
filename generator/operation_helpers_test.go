@@ -18,17 +18,6 @@ func TestRenameTimeout(t *testing.T) {
 	}
 }
 
-func TestDeconflictTag(t *testing.T) {
-	assert.EqualT(t, "runtimeops", deconflictTag(nil, "runtime"))
-	assert.EqualT(t, "apiops", deconflictTag([]string{"tag1"}, apiPkg))
-	assert.EqualT(t, "apiops1", deconflictTag([]string{"tag1", "apiops"}, apiPkg))
-	assert.EqualT(t, "tlsops", deconflictTag([]string{"tag1"}, "tls"))
-	assert.EqualT(t, "mytag", deconflictTag([]string{"tag1", "apiops"}, "mytag"))
-
-	assert.EqualT(t, "operationsops", renameOperationPackage([]string{"tag1"}, "operations"))
-	assert.EqualT(t, "operationsops11", renameOperationPackage([]string{"tag1", "operationsops1", "operationsops"}, "operations"))
-}
-
 func makeClientTimeoutNameTest() []struct {
 	seenIDs  map[string]any
 	name     string

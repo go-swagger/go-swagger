@@ -559,7 +559,7 @@ func TestShared_AppNameOrDefault(t *testing.T) {
 	assert.EqualT(t, "Xyz", appNameOrDefault(opts.LanguageOpts, specDoc, "  ", "xyz"))
 
 	opts.Spec = specPath
-	_, err = newSpecAnalyzer(opts).validateAndFlattenSpec()
+	_, err = newSpecAnalyzer(opts).ValidateAndFlatten()
 	require.NoError(t, err)
 
 	// more aggressive fixture on $refs, with validation errors, but flatten ok
@@ -579,28 +579,6 @@ func TestShared_AppNameOrDefault(t *testing.T) {
 	opts.FlattenOpts.Minimal = false
 	err = analysis.Flatten(*opts.FlattenOpts)
 	require.NoError(t, err)
-}
-
-func TestShared_GatherModel(t *testing.T) {
-	specPath := filepath.Join("..", "testdata", "codegen", "shipyard.yml")
-
-	specDoc, err := loads.Spec(specPath)
-	require.NoError(t, err)
-
-	_, err = gatherModels(specDoc, []string{"unknown"})
-	require.Error(t, err)
-
-	res, err := gatherModels(specDoc, []string{"Image", "Application"})
-	require.NoError(t, err)
-	assert.Len(t, res, 2)
-
-	res, err = gatherModels(specDoc, []string{"Image", "Application"})
-	require.NoError(t, err)
-	assert.Len(t, res, 2)
-
-	res, err = gatherModels(specDoc, []string{})
-	require.NoError(t, err)
-	assert.Len(t, res, 4)
 }
 
 func TestShared_DumpWrongData(t *testing.T) {
@@ -633,46 +611,6 @@ func TestShared_DumpWrongData(t *testing.T) {
 			B: "xyz",
 		}))
 	})
-}
-
-func TestResolvePrincipal(t *testing.T) {
-	for _, toPin := range []struct {
-		Title     string
-		Principal string
-		Expected  []string
-	}{
-		{
-			Title: "defaults", Principal: "",
-			Expected: []string{"", "any", ""},
-		},
-		{
-			Title: "with base import", Principal: "auth.Principal",
-			Expected: []string{"auth", "auth.Principal", "auth"},
-		},
-		{
-			Title: "with full import", Principal: "github.com/myproject/auth.Principal",
-			Expected: []string{"auth", "auth.Principal", "github.com/myproject/auth"},
-		},
-		{
-			Title: "with name conflict", Principal: "github.com/myproject/middleware.Principal",
-			Expected: []string{"auth", "auth.Principal", "github.com/myproject/middleware"},
-		},
-		{
-			Title: "with name conflict (2)", Principal: "github.com/myproject/principal.Principal",
-			Expected: []string{"auth", "auth.Principal", "github.com/myproject/principal"},
-		},
-	} {
-		fixture := toPin
-		t.Run(fixture.Title, func(t *testing.T) {
-			t.Parallel()
-			opts := &GenOpts{Principal: fixture.Principal}
-			ensureMachinery(t, opts)
-			alias, principal, target := resolvePrincipal(opts.Principal)
-			require.EqualT(t, fixture.Expected[0], alias)
-			require.EqualT(t, fixture.Expected[1], principal)
-			require.EqualT(t, fixture.Expected[2], target)
-		})
-	}
 }
 
 func TestDefaultImports(t *testing.T) {
@@ -801,48 +739,4 @@ func TestDefaultImports(t *testing.T) {
 			require.Equalf(t, fixture.Expected, imports, "unexpected imports generated with fixture %q[%d]", fixture.Title, i)
 		})
 	}
-}
-
-func TestShared_Issue2113(t *testing.T) {
-	defer discardOutput()()
-
-	// acknowledge fix in go-openapi/spec
-	specPath := filepath.Join("..", "testdata", "bugs", "2113", "base.yaml")
-	_, err := loads.Spec(specPath)
-	require.NoError(t, err)
-
-	opts := testGenOpts(t)
-	opts.Spec = specPath
-	opts.ValidateSpec = true
-	_, err = newSpecAnalyzer(opts).validateAndFlattenSpec()
-	require.NoError(t, err)
-}
-
-func TestShared_Issue2743(t *testing.T) {
-	defer discardOutput()()
-
-	// acknowledge fix in go-openapi/spec
-	t.Run("should NOT flatten invalid spec that used to work", func(t *testing.T) {
-		specPath := filepath.Join("..", "testdata", "bugs", "2743", "working", "spec.yaml")
-		_, err := loads.Spec(specPath)
-		require.NoError(t, err)
-
-		opts := testGenOpts(t)
-		opts.Spec = specPath
-		opts.ValidateSpec = true
-		_, err = newSpecAnalyzer(opts).validateAndFlattenSpec()
-		require.Error(t, err)
-	})
-
-	t.Run("should flatten valid spec that used NOT to work", func(t *testing.T) {
-		specPath := filepath.Join("..", "testdata", "bugs", "2743", "not-working", "spec.yaml")
-		_, err := loads.Spec(specPath)
-		require.NoError(t, err)
-
-		opts := testGenOpts(t)
-		opts.Spec = specPath
-		opts.ValidateSpec = true
-		_, err = newSpecAnalyzer(opts).validateAndFlattenSpec()
-		require.NoError(t, err)
-	})
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
@@ -125,7 +126,7 @@ func TestTypeResolver_BasicTypes(t *testing.T) {
 		assert.FalseT(t, rt.IsEmptyOmitted)
 
 		s := new(spec.Schema).CollectionOf(sch)
-		s.AddExtension(xOmitEmpty, false)
+		s.AddExtension(extensions.OmitEmpty, false)
 		rt, err = resolver.ResolveSchema(s, true, true)
 		require.NoError(t, err)
 
@@ -133,7 +134,7 @@ func TestTypeResolver_BasicTypes(t *testing.T) {
 		assert.FalseT(t, rt.IsEmptyOmitted)
 
 		s = new(spec.Schema).CollectionOf(sch)
-		s.AddExtension(xOmitEmpty, true)
+		s.AddExtension(extensions.OmitEmpty, true)
 		rt, err = resolver.ResolveSchema(s, true, true)
 		require.NoError(t, err)
 
@@ -146,7 +147,7 @@ func TestTypeResolver_BasicTypes(t *testing.T) {
 		sch := new(spec.Schema)
 		sch.Typed(val.Type, val.Format)
 		sch.Extensions = make(spec.Extensions)
-		sch.Extensions[xIsNullable] = true
+		sch.Extensions[extensions.IsNullable] = true
 
 		rt, err := resolver.ResolveSchema(sch, true, false)
 		require.NoError(t, err)
@@ -159,8 +160,8 @@ func TestTypeResolver_BasicTypes(t *testing.T) {
 		assertPrimitiveResolve(t, val.Type, val.Format, val.Expected, rt)
 
 		// Test x-nullable overrides x-isnullable
-		sch.Extensions[xIsNullable] = false
-		sch.Extensions[xNullable] = true
+		sch.Extensions[extensions.IsNullable] = false
+		sch.Extensions[extensions.Nullable] = true
 		rt, err = resolver.ResolveSchema(sch, true, true)
 		require.NoError(t, err)
 
@@ -172,8 +173,8 @@ func TestTypeResolver_BasicTypes(t *testing.T) {
 		assertPrimitiveResolve(t, val.Type, val.Format, val.Expected, rt)
 
 		// Test x-nullable without x-isnullable
-		delete(sch.Extensions, xIsNullable)
-		sch.Extensions[xNullable] = true
+		delete(sch.Extensions, extensions.IsNullable)
+		sch.Extensions[extensions.Nullable] = true
 		rt, err = resolver.ResolveSchema(sch, true, true)
 		require.NoError(t, err)
 
@@ -189,7 +190,7 @@ func TestTypeResolver_BasicTypes(t *testing.T) {
 	for _, val := range schTypeVals() {
 		var sch spec.Schema
 		sch.Typed(val.Type, val.Format)
-		sch.AddExtension(xIsNullable, true)
+		sch.AddExtension(extensions.IsNullable, true)
 
 		rt, err := resolver.ResolveSchema(new(spec.Schema).CollectionOf(sch), true, true)
 		require.NoError(t, err)
@@ -420,13 +421,13 @@ func basicTaskListResolver(t *testing.T) (*loads.Document, *typeResolver, error)
 	}
 	swsp := tlb.Spec()
 	uc := swsp.Definitions["UserCard"]
-	uc.AddExtension(xGoName, "UserItem")
+	uc.AddExtension(extensions.GoName, "UserItem")
 	swsp.Definitions["UserCard"] = uc
 	resolver := newTypeResolver("models", tlb, opts)
 	resolver.KnownDefs = make(map[string]struct{})
 	for k, sch := range swsp.Definitions {
 		resolver.KnownDefs[k] = struct{}{}
-		if nm, ok := sch.Extensions[xGoName]; ok {
+		if nm, ok := sch.Extensions[extensions.GoName]; ok {
 			str, ok := nm.(string)
 			if !ok {
 				return nil, nil, fmt.Errorf("expected x-go-name extension to be a string, but got %T", nm)
@@ -481,7 +482,7 @@ func TestTypeResolver_AnonymousStructs(t *testing.T) {
 	assert.TrueT(t, rt.IsComplexObject)
 
 	parent.Extensions = make(spec.Extensions)
-	parent.Extensions[xIsNullable] = true
+	parent.Extensions[extensions.IsNullable] = true
 
 	rt, err = resolver.ResolveSchema(parent, true, true)
 	require.NoError(t, err)
@@ -491,8 +492,8 @@ func TestTypeResolver_AnonymousStructs(t *testing.T) {
 	assert.TrueT(t, rt.IsComplexObject)
 
 	// Also test that it's nullable with just x-nullable
-	parent.Extensions[xIsNullable] = false
-	parent.Extensions[xNullable] = false
+	parent.Extensions[extensions.IsNullable] = false
+	parent.Extensions[extensions.Nullable] = false
 
 	rt, err = resolver.ResolveSchema(parent, true, true)
 	require.NoError(t, err)

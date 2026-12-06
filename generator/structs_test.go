@@ -4,7 +4,11 @@
 package generator
 
 import (
+	"strconv"
+	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 
 	"github.com/go-openapi/testify/v2/require"
 )
@@ -191,4 +195,40 @@ func mustGetAsJSON(t *testing.T) func(any) (string, error) {
 	require.NotNil(t, asJSON)
 
 	return asJSON
+}
+
+// TestPrintTagsCustomTagContained verifies that an x-go-custom-tag value cannot
+// break out of the generated struct-tag literal, whichever literal form is used.
+//
+// The whole tag (payload included) must render as a single, valid Go string
+// literal. A backtick is the only terminator of a raw `...` literal, and
+// strconv.Quote escapes everything (including ") in the double-quoted fallback,
+// so neither a backtick nor an inner double quote can escape.
+func TestPrintTagsCustomTagContained(t *testing.T) {
+	for _, payload := range []string{
+		`db:"a,b"`, // benign custom tag with inner double quotes
+		"`; }; func init(){ println(\"PWNED\") }; type _ struct { _ string `", // backtick breakout attempt
+		`"; }; func init(){}; var _ = "`,                                      // double-quote breakout attempt (no backtick)
+		"db:\"x\" `nested` \"y\"",                                             // mix of backticks and double quotes
+	} {
+		s := GenSchema{OriginalName: "field"}
+		s.CustomTag = payload
+
+		tag := s.PrintTags()
+
+		// Must parse as exactly one Go string literal (raw or interpreted): the
+		// payload cannot have terminated the literal early.
+		unq, err := strconv.Unquote(tag)
+		require.NoErrorf(t, err, "PrintTags must emit a single valid Go string literal for %q, got: %s", payload, tag)
+
+		// The payload is retained verbatim inside that single literal.
+		assert.Containsf(t, unq, payload, "custom tag payload must be contained inside the literal: %s", tag)
+
+		// A backtick in the payload forces the double-quoted form (a raw literal
+		// cannot contain a backtick).
+		if strings.Contains(payload, "`") {
+			assert.Falsef(t, strings.HasPrefix(tag, "`"),
+				"a custom tag containing a backtick must not render as a raw-backtick literal: %s", tag)
+		}
+	}
 }

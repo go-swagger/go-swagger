@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package generator
+package specs
 
 import (
 	"os"
@@ -10,20 +10,21 @@ import (
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+	"github.com/go-swagger/go-swagger/generator/internal/gentest"
 )
 
 // TestSpec_RootedLoader verifies that the "-Rooted" codegen option produces a document loader that
 // confines local reads to the root directory: in-root documents load, anything escaping the root
 // (traversal or an absolute path outside it) is rejected.
 func TestSpec_RootedLoader(t *testing.T) {
-	defer discardOutput()()
+	defer gentest.DiscardOutput()()
 
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "child.json"), []byte(`{"type":"string"}`), 0o600))
 	parent := filepath.Dir(root)
 	require.NoError(t, os.WriteFile(filepath.Join(parent, "secret.json"), []byte(`{"secret":true}`), 0o600))
 
-	sa := newSpecAnalyzer(&GenOpts{Rooted: root})
+	sa := NewAnalyzer(Options{Rooted: root})
 	sa.setLoaderOptions()
 	require.NotNil(t, sa.loader)
 
@@ -48,9 +49,9 @@ func TestSpec_RootedLoader(t *testing.T) {
 // loader that refuses remote fetches to forbidden (loopback / private / link-local) addresses,
 // including cloud-metadata endpoints.
 func TestSpec_RestrictedLoader(t *testing.T) {
-	defer discardOutput()()
+	defer gentest.DiscardOutput()()
 
-	sa := newSpecAnalyzer(&GenOpts{Restricted: true})
+	sa := NewAnalyzer(Options{Restricted: true})
 	sa.setLoaderOptions()
 	require.NotNil(t, sa.loader)
 
@@ -70,7 +71,7 @@ func TestSpec_RestrictedLoader(t *testing.T) {
 // (validate + flatten) refuses to resolve a $ref escaping the root when run in rooted mode, while
 // the same spec processes normally without confinement.
 func TestSpec_RootedModeBlocksEscapingRef(t *testing.T) {
-	defer discardOutput()()
+	defer gentest.DiscardOutput()()
 
 	root := t.TempDir()
 	parent := filepath.Dir(root)
@@ -83,17 +84,17 @@ func TestSpec_RootedModeBlocksEscapingRef(t *testing.T) {
 	require.NoError(t, os.WriteFile(specPath, []byte(doc), 0o600))
 
 	t.Run("unconfined resolves the escaping $ref", func(t *testing.T) {
-		opts := testGenOpts(t)
+		opts := testOptions()
 		opts.Spec = specPath
-		_, err := newSpecAnalyzer(opts).validateAndFlattenSpec()
+		_, err := NewAnalyzer(opts).ValidateAndFlatten()
 		require.NoError(t, err)
 	})
 
 	t.Run("rooted mode blocks the escaping $ref", func(t *testing.T) {
-		opts := testGenOpts(t)
+		opts := testOptions()
 		opts.Spec = specPath
 		opts.Rooted = root
-		_, err := newSpecAnalyzer(opts).validateAndFlattenSpec()
+		_, err := NewAnalyzer(opts).ValidateAndFlatten()
 		require.Error(t, err)
 	})
 }
