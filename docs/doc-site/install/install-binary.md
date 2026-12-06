@@ -52,3 +52,11 @@ curl -o "$dir"/swagger.tar.gz -L'#' "$download_url"
 sudo install "$dir"/swagger /usr/local/bin
 /usr/local/bin/swagger version
 ```
+
+## Uninstall
+
+The binary is a single file. Delete it from where you installed it:
+
+```cmd
+sudo rm /usr/local/bin/swagger
+```

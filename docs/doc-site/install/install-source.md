@@ -65,3 +65,14 @@ cd "$dir"
 git checkout {{< param goswagger.latestRelease >}}
 go install -ldflags "-X github.com/go-swagger/go-swagger/cmd/swagger/commands.Version=$(git describe --tags) -X github.com/go-swagger/go-swagger/cmd/swagger/commands.Commit=$(git rev-parse HEAD)" ./cmd/swagger
 ```
+
+## Uninstall
+
+`go install` writes a single file, `swagger`, in `$(go env GOBIN)`, or in `$(go env GOPATH)/bin` when `GOBIN` is
+not set. Delete it:
+
+```sh
+rm "$(go env GOPATH)/bin/swagger"    # or "$(go env GOBIN)/swagger"
+```
+
+To also drop the downloaded sources, `go clean -modcache` empties the whole module cache, for every project.

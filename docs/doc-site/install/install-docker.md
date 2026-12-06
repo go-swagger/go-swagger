@@ -41,30 +41,61 @@ docker pull ghcr.io/go-swagger/go-swagger
 {{% tab title="MacOS/Linux" %}}
 #### For Mac and Linux users
 
-```cmd
-REPO="quay.io"    #<- or "ghcr.io"
-alias swagger='docker run --rm -it  --user $(id -u):$(id -g) -v $HOME:$HOME -w $PWD $REPO/goswagger/swagger'
+```sh
+IMAGE="quay.io/goswagger/swagger"    # or "ghcr.io/go-swagger/go-swagger"
+alias swagger='docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" '"$IMAGE"
 swagger version
 ```
+
+The alias mounts the current directory at the same path in the container, and runs `swagger` there. The container
+sees nothing outside that directory. Run the alias from the directory that holds everything the command reads or
+writes:
+
+* the spec, and the files its `$ref`s point to (`../common.yaml` is not visible);
+* the target of generation, and its `go.mod`: run code generation from the root of your module.
+
+An older version of this alias mounted `$HOME` instead. It fails in any directory outside `$HOME`: the working
+directory is empty in the container, and `swagger` cannot find the spec.
+
 {{% /tab %}}
 {{% tab title="Windows" %}}
 #### For windows users
 
 ```cmd
-REM <- or "ghcr.io"
-set REPO=quay.io
-docker run --rm -it  -v %CD%:/app -w /app %REPO%/goswagger/swagger
+REM or ghcr.io/go-swagger/go-swagger
+set IMAGE=quay.io/goswagger/swagger
+docker run --rm -it -v %CD%:/app -w /app %IMAGE%
 ```
 
 You can put the following in a file called **swagger.bat** and include it in your path environment variable to act as an alias.
 
 ```cmd
 @echo off
-REM <- or "ghcr.io"
-set REPO=quay.io
+REM or ghcr.io/go-swagger/go-swagger
+set IMAGE=quay.io/goswagger/swagger
 echo.
-docker run --rm -it -v %CD%:/app -w /app %REPO%/goswagger/swagger %*
+docker run --rm -it -v %CD%:/app -w /app %IMAGE% %*
 ```
 {{% /tab %}}
 
 {{< /tabs >}}
+
+## Serve a spec from the container
+
+`swagger serve` opens a browser, and fails in a container with `no screen found`. Pass `--no-open` and a fixed port,
+and publish that port:
+
+```sh
+docker run --rm -p 8080:8080 -v "$PWD:$PWD" -w "$PWD" quay.io/goswagger/swagger \
+  serve --no-open --port 8080 ./swagger.yaml
+```
+
+Then open `http://localhost:8080/docs`.
+
+## Uninstall
+
+Remove the alias from your shell profile, or the `swagger.bat` file from your path, then remove the image:
+
+```sh
+docker rmi quay.io/goswagger/swagger          # or ghcr.io/go-swagger/go-swagger
+```

@@ -7,7 +7,7 @@ description: What you need to install to build a project.
 
 ### First time with golang?
 
-Golang is a powerful and enticing language, but it may sometimes confuse first time users.
+Go modules and generated code can confuse first-time users.
 
 Before engaging further with `go-swagger`, please take a while to get comfortable with golang basics and conventions.
 
@@ -15,46 +15,58 @@ That will save yourself much time and frustration.
 
 ### About dependencies
 
-Before generating code, you should make sure your target is going to properly resolve dependencies.
+Generate code into a Go module: the target directory, or one of its parents, must have a `go.mod`.
 
 > **NOTE**: generated code imports these packages, and your target module must require them to build.
 
-If you have built `go-swagger` locally (e.g. from source), all dependencies are already installed.
+The generated code imports modules of the [`go-openapi`](https://github.com/go-openapi) toolkit. Generation ends
+with the list of modules it needs, for example for a server:
 
-The following required dependencies may be fetched by using `go get`:
+```
+For this generation to compile you need to have some packages in your go.mod.
+	* github.com/go-openapi/errors
+	* github.com/go-openapi/loads
+	* github.com/go-openapi/runtime
+	* github.com/go-openapi/spec
+	* github.com/go-openapi/strfmt
+	* github.com/go-openapi/swag/cmdutils
+	* github.com/go-openapi/swag/conv
+	* github.com/go-openapi/swag/jsonutils
+	* github.com/go-openapi/swag/netutils
+	* github.com/go-openapi/swag/stringutils
+	* github.com/go-openapi/swag/typeutils
+	* github.com/jessevdk/go-flags
 
-- [`github.com/go-openapi/errors`](https://github.com/go-openapi/errors)
-- [`github.com/go-openapi/loads`](https://github.com/go-openapi/loads)
-- [`github.com/go-openapi/runtime`](https://github.com/go-openapi/runtime)
-- [`github.com/go-openapi/spec`](https://github.com/go-openapi/spec)
-- [`github.com/go-openapi/strfmt`](https://github.com/go-openapi/strfmt)
-- [`github.com/go-openapi/swag`](https://github.com/go-openapi/swag)
-- [`github.com/go-openapi/validate`](https://github.com/go-openapi/validate)
+You can get these now with: go mod tidy
+```
+
+Run `go mod tidy` in your module after generation. It adds every module the generated code imports to `go.mod` and
+`go.sum`. Run it again when a new generation imports new packages.
 
 {{% notice style="info" %}}
-The code generation process ends with a message indicating the packages required for your generated code.
+A build error such as `no required module provides package github.com/go-openapi/strfmt` means that `go.mod` lacks
+a module: run `go mod tidy`. See [the FAQ](../../faq/faq_setup.md#building-generated-code).
 {{% /notice %}}
-
 
 #### What are the dependencies required by the generated server?
 
-There are some additional packages required by the (default) generated server.
-This depends on your generation options, a command line flags handling package:
+The modules above, and a command line flags package, picked with `--flag-strategy`:
 
-- [`github.com/jessevdk/go-flags`](https://www.github.com/jessevdk/go-flags), or
-- [`github.com/spf13/pflag`](https://www.github.com/spf13/pflag)
+- [`github.com/jessevdk/go-flags`](https://www.github.com/jessevdk/go-flags) (the default), or
+- [`github.com/spf13/pflag`](https://www.github.com/spf13/pflag), or
+- the standard library `flag` package.
 
 #### What are the dependencies required by the generated client?
 
-Same as above.
+The same `go-openapi` modules as the server. The client needs no flags package.
 
 ### What are the dependencies required by the generated models?
 
-The generated models only depend on:
+The generated models import:
 
 - [`github.com/go-openapi/errors`](https://www.github.com/go-openapi/errors)
 - [`github.com/go-openapi/strfmt`](https://www.github.com/go-openapi/strfmt)
-- [`github.com/go-openapi/swag`](https://www.github.com/go-openapi/swag)
+- [`github.com/go-openapi/swag`](https://www.github.com/go-openapi/swag) sub-modules, such as `swag/jsonutils`
 - [`github.com/go-openapi/validate`](https://www.github.com/go-openapi/validate)
 
 ### How about generating specs?

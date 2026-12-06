@@ -9,6 +9,8 @@ description: Questions about documenting and serving your API
 See [Documenting your API](../../use-cases/docgen/_index.md) for the full picture: `swagger serve`, the docs page of
 a generated server, and `swagger generate markdown`.
 
+## The docs page of a generated server
+
 ### API Browser (SwaggerUI/ReDoc) on Generated Servers
 
 **Answer**: a generated server serves its documentation with no extra work:
@@ -95,3 +97,77 @@ func setupGlobalMiddleware(handler http.Handler) http.Handler {
 See [Injecting middleware](../../use-cases/codegen/customization/middleware.md).
 
 Originally from issue [#1375](https://github.com/go-swagger/go-swagger/issues/1375).
+
+### How do I set the favicon of the docs page?
+_Use-Case_: is there any option to add a favicon? If yes, which file should I edit?
+
+**Answer**: only Swagger UI has a favicon option. Set `Favicon16` and `Favicon32` in `docui.SwaggerUIOptions`
+(`github.com/go-openapi/runtime/server-middleware/docui`). Set both: if either is empty, the page uses the default
+icons from `unpkg.com`. ReDoc and RapiDoc have no favicon option: give them your own page with `docui.WithUITemplate`.
+
+The generated `api.UseSwaggerUI()` takes no options. Serve your own Swagger UI page in `setupGlobalMiddleware`
+instead, at the same path: it answers before the generated one.
+
+```go
+import "github.com/go-openapi/runtime/server-middleware/docui"
+
+func setupGlobalMiddleware(handler http.Handler) http.Handler {
+	swaggerUI := docui.UseSwaggerUI(
+		docui.WithUIBasePath("/api"), // the basePath of your spec
+		docui.WithUITitle("My API"),
+		docui.WithSwaggerUIOptions(docui.SwaggerUIOptions{
+			Favicon16: "/static/favicon-16x16.png",
+			Favicon32: "/static/favicon-32x32.png",
+		}),
+	)
+
+	return swaggerUI(handler)
+}
+```
+
+The page at `/api/docs` then links your icons. Serve the image files yourself, or use absolute URLs.
+
+See [Doc UIs & spec serving](https://go-openapi.github.io/runtime/usage/standalone/doc-ui/#common-options) on the
+runtime doc site.
+
+Originally from issue [#2668](https://github.com/go-swagger/go-swagger/issues/2668).
+
+## Serving docs with `swagger serve`
+
+### Can I generate static docs instead of serving them?
+_Use-Case_: I see that I can serve docs. But I don't see any method to generate static files to serve them separately
+from the service.
+
+**Answer**: `swagger generate markdown` writes a static document. `swagger serve` and the `/docs` page of a generated
+server are not static: they serve a small HTML page that loads ReDoc or Swagger UI from a CDN, and the browser renders
+the spec.
+
+```cmd
+swagger generate markdown -f ./swagger.yaml --output docs/api.md
+```
+
+go-swagger does not export HTML. To host the UI on a static web server, put `swagger.json` next to an HTML page that
+loads the UI script and points it at the spec.
+
+See [Generate a markdown document](../../use-cases/docgen/_index.md#generate-a-markdown-document).
+
+Originally from issue [#1634](https://github.com/go-swagger/go-swagger/issues/1634).
+
+### `swagger serve` fails with "no screen found"
+_Use-Case_: `swagger serve` fails with `webbrowser: tried to open "http://localhost:39971/docs", no screen found`. I
+run it from the docker image, or in a container on Kubernetes.
+
+**Answer**: `swagger serve` opens a browser on the docs page, and stops with this error when it cannot. A container or
+a headless host has no browser. Pass `--no-open`, and a fixed `--port` that you publish:
+
+```cmd
+docker run --rm -p 8080:8080 -v "$PWD:$PWD" -w "$PWD" quay.io/goswagger/swagger \
+  serve --no-open --port 8080 ./swagger.yaml
+```
+
+The server listens on `0.0.0.0` by default, so the published port reaches it. Open `http://localhost:8080/docs`.
+
+See [Browse a spec with `swagger serve`](../../use-cases/docgen/_index.md#browse-a-spec-with-swagger-serve).
+
+Originally from issues [#1923](https://github.com/go-swagger/go-swagger/issues/1923) and
+[#2656](https://github.com/go-swagger/go-swagger/issues/2656).
