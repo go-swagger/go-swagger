@@ -134,7 +134,12 @@ func fixtureServerContextValidationArrayItem3278() generateFixture {
 func fixtureServerRuntimePanics() generateFixture {
 	return generateFixture{
 		spec: "../testdata/bugs/runtime-panics/fixture-runtime-panics.yaml",
-		prepare: defaultServerOpts,
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			g := defaultServerOpts(t, spec, target)
+			g.StructTags = []string{"yaml"}
+
+			return g
+		},
 		verify: func(target string) func(*testing.T) {
 			return func(t *testing.T) {
 				input, err := os.ReadFile("../testdata/bugs/runtime-panics/runtime_panics_test.go")

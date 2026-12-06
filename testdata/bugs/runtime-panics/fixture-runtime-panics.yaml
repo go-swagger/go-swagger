@@ -50,3 +50,16 @@ definitions:
           $ref: '#/definitions/Pet'
       stamp:
         $ref: '#/definitions/Stamp'
+
+  # x-go-json-string with --struct-tags yaml: the ",string" option used to be copied
+  # to the yaml tag, and yaml.Marshal panicked on it
+  Account:
+    type: object
+    required: [balance]
+    properties:
+      balance:
+        type: integer
+        x-go-json-string: true
+      rate:
+        type: number
+        x-go-json-string: true

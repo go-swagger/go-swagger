@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	yaml "go.yaml.in/yaml/v3"
 )
 
 func TestNullableEmbeddedExternalType(t *testing.T) {
@@ -54,5 +56,31 @@ func TestBaseTypeArrayWithNilElement(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "pets.1 in body is required") {
 		t.Fatalf("unexpected validation error: %v", err)
+	}
+}
+
+func TestJSONStringWithYAMLTags(t *testing.T) {
+	balance := int64(42)
+	a := Account{Balance: &balance, Rate: 1.5}
+
+	j, err := json.Marshal(a)
+	if err != nil {
+		t.Fatalf("json marshal: %v", err)
+	}
+	if string(j) != `{"balance":"42","rate":"1.5"}` {
+		t.Fatalf("unexpected json: %s", j)
+	}
+
+	y, err := yaml.Marshal(a)
+	if err != nil {
+		t.Fatalf("yaml marshal: %v", err)
+	}
+
+	var back Account
+	if err := yaml.Unmarshal(y, &back); err != nil {
+		t.Fatalf("yaml unmarshal: %v", err)
+	}
+	if back.Balance == nil || *back.Balance != 42 || back.Rate != 1.5 {
+		t.Fatalf("yaml round trip lost values: %s", y)
 	}
 }

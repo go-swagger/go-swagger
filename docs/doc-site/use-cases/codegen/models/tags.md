@@ -137,8 +137,8 @@ The extension adds the `,string` option: `balance` gets `json:"balance,string"`,
 On a string property, `encoding/json` encodes the value twice: `name` is written as `"\"Jane\""`, and `"Jane"` fails
 to decode. The generator does not stop you. Do not set the extension on strings.
 
-`--struct-tags` copies `,string` to the extra tags. yaml.v3 (`go.yaml.in/yaml/v3`) does not know that option: with
-`--struct-tags yaml`, `yaml.Marshal` panics with `unsupported flag "string"`.
+`--struct-tags` does not copy `,string` to the extra tags: with `--struct-tags yaml`, `balance` gets
+`json:"balance,string" yaml:"balance"`, and YAML writes `balance: 42`.
 
 ## XML tags
 
