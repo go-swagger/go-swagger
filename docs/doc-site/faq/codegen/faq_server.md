@@ -5,76 +5,172 @@ weight: 40
 description: Questions about generated servers
 ---
 <!-- Questions about server generation -->
-## Server generation and customization
+
+See also [Configuring a server](../../use-cases/codegen/server/server-configuration.md),
+[Securing a server](../../use-cases/codegen/server/authentication.md),
+[Injecting middleware](../../use-cases/codegen/customization/middleware.md) and [About authentication](../faq_auth.md).
+
+## Wiring the server
+
+### My handlers are not called: the server answers "has not yet been implemented"
+_Use-Case_: I have just upgraded and noticed that the `configure_xxx.go` file now has `if api.*Handler == nil` guards.
+However, `xxx_api.go` sets these handlers to return "operation has not yet been implemented".
+I used to simply add my handler into the configure file, but this no longer works as my code isn't called.
+
+**Answer**: the guard never fires. `NewXxxAPI` already sets every handler to the "not implemented" stub, so
+`api.XxxHandler == nil` is always false. Assign your handler outside the `if`, or remove the block:
+
+```go
+api.TasksListTasksHandler = tasks.ListTasksHandlerFunc(listTasks)
+```
+
+See [Assign your handlers](../../use-cases/codegen/server/server-configuration.md#assign-your-handlers).
+
+Originally from issues [#1930](https://github.com/go-swagger/go-swagger/issues/1930) and
+[#2380](https://github.com/go-swagger/go-swagger/issues/2380).
+
+### How do I pass dependencies (a database, a logger) to my handlers?
+_Use-Case_: I'm trying to avoid globals and pass dependencies into the objects that require them.
+The examples mostly land with `NotImplemented` stubs, and `configureAPI` receives only the API.
+How do I give a handler its database connection?
+
+**Answer**: make the handlers methods of a struct that holds the dependencies, and assign the methods to the API.
+Build that struct in your own `main` (generate with `--exclude-main`), assign the handlers, then call
+`server.ConfigureAPI()`. A full example is in
+[Give handlers their dependencies](../../use-cases/codegen/server/server-configuration.md#give-handlers-their-dependencies).
+
+Originally from issues [#1412](https://github.com/go-swagger/go-swagger/issues/1412) and
+[#1678](https://github.com/go-swagger/go-swagger/issues/1678).
+
+### How to access the API struct inside an operation handler?
+_Use-Case_:
+my question is how can I access the generated API interface from within an operation handler function?
+Can I pass it somehow via context or any other way to do that?
+
+>I created a module like apache access module ACL based on IP address for different URLs.
+>Instead of URL for lookup key I decided to use Operation.ID.
+
+**Answer**: the handler does not receive the API. Two ways to reach the matched operation:
+
+- in a middleware installed by `setupMiddlewares`, which runs after routing:
+  `middleware.MatchedRouteFrom(r)` returns the route. `route.Operation.ID` is the spec's `operationId`, empty when the
+  spec has none: use `route.PathPattern` and `r.Method` then;
+- in an authenticator or authorizer: `api.APIAuthorizer` gets the `*http.Request`, so the same call works there.
+
+For dependencies such as a database, see the previous question.
+
+Originally from issue [#661](https://github.com/go-swagger/go-swagger/issues/661).
+
+### How do I pass a value (a logger, a request id) from a middleware to a handler?
+_Use-Case_: I would like the middleware to inject a zap logger in the context, that I can later re-use in the handlers.
+
+**Answer**: store it in the request context in the middleware, and read it from `params.HTTPRequest.Context()` in the
+handler:
+
+```go
+type loggerKey struct{}
+
+func setupGlobalMiddleware(handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), loggerKey{}, logger.With(zap.String("path", r.URL.Path)))
+		handler.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func getPets(params pet_operations.GetPetsParams) middleware.Responder {
+	log := params.HTTPRequest.Context().Value(loggerKey{}).(*zap.Logger)
+	// ...
+}
+```
+
+Originally from issue [#2406](https://github.com/go-swagger/go-swagger/issues/2406).
+
+### Can I group the handlers of a tag into a single interface?
+_Use-Case_: instead of assigning `api.GetV1EntityHandler` and `api.PostV1EntityPathHandler` one by one, I'd like a
+single interface for the tag "Entity". Right now I have 50 different routes.
+
+**Answer**: no. Each operation has its own handler interface. Two things help:
+
+- `tags` on operations: each tag gets its own package under `restapi/operations`;
+- one struct can implement many handler interfaces. Make its methods the handlers, and assign
+  `api.XxxHandler = tag.XxxHandlerFunc(h.Xxx)` for each.
+
+`operationId` sets the handler names: pick short ones.
+
+Originally from issue [#2408](https://github.com/go-swagger/go-swagger/issues/2408).
+
+### Can I remove the `//go:generate` line from `configure_xxx.go`?
+_Use-Case_: we would like to disable the creation of the `go:generate` comment. It conflicts with our CI flows.
+
+**Answer**: yes, delete it. `configure_xxx.go` is written once and never overwritten, unless you pass
+`--regenerate-configureapi`.
+
+Originally from issue [#2318](https://github.com/go-swagger/go-swagger/issues/2318).
 
 ### What are the dependencies required by the generated server?
 The code generation process ends with a message indicating package dependencies for your generated code.
 
-Basically, here are the required packages:
-- [`github.com/go-openapi/errors`](https://www.github.com/go-openapi/errors)
-- [`github.com/go-openapi/loads`](https://www.github.com/go-openapi/loads)
-- [`github.com/go-openapi/runtime`](https://www.github.com/go-openapi/runtime)
-- [`github.com/go-openapi/spec`](https://www.github.com/go-openapi/spec)
-- [`github.com/go-openapi/strfmt`](https://www.github.com/go-openapi/strfmt)
-- [`github.com/go-openapi/swag`](https://www.github.com/go-openapi/swag)
-- [`github.com/go-openapi/validate`](https://www.github.com/go-openapi/validate)
+The required packages are:
+- [`github.com/go-openapi/errors`](https://github.com/go-openapi/errors)
+- [`github.com/go-openapi/loads`](https://github.com/go-openapi/loads)
+- [`github.com/go-openapi/runtime`](https://github.com/go-openapi/runtime)
+- [`github.com/go-openapi/spec`](https://github.com/go-openapi/spec)
+- [`github.com/go-openapi/strfmt`](https://github.com/go-openapi/strfmt)
+- [`github.com/go-openapi/swag`](https://github.com/go-openapi/swag)
+- [`github.com/go-openapi/validate`](https://github.com/go-openapi/validate)
 
-And depending on your generation options, a command line flags handling package:
-- [`github.com/jessevdk/go-flags`](https://www.github.com/jessevdk/go-flags), or
-- [`github.com/spf13/pflag`](https://www.github.com/spf13/pflag)
-- `flag`
+And depending on `--flag-strategy`, a command line flags package:
+- [`github.com/jessevdk/go-flags`](https://github.com/jessevdk/go-flags) (default), or
+- [`github.com/spf13/pflag`](https://github.com/spf13/pflag), or
+- `flag` from the standard library.
 
-This dependency used to be necessary up to release 0.14:
-- [`github.com/tylerb/graceful`](https://www.github.com/tylerb/graceful)
-
-These packages may of course be *vendored* with your own source.
+See [Build requirements](../../use-cases/codegen/requirements.md).
 
 Originally from issue [#1085](https://github.com/go-swagger/go-swagger/issues/1085).
 
+## Flags
+
 ### How to add custom flags?
-`go-swagger` ships with an option to select a flag management package: `swagger generate server --flag-strategy=[go-flags|pflag|flag]`
+**Answer**: with the default `--flag-strategy go-flags`, register a flag group in `configureFlags`. See
+[Add flags](../../use-cases/codegen/server/server-configuration.md#add-flags).
 
-You may of course customize your server to accept arbitrary flags the way you prefer.
-This should be normally done with the generated main.go. For customization, you may either skip the generation of the main package (`--exclude-main`)
-and provide your own, or customize template generation to generate a custom main.
-
-Here's an example: [kv store example](https://github.com/go-openapi/kvstore/blob/master/cmd/kvstored/main.go#L50-L57)
+You may also skip the generation of the main package (`--exclude-main`) and provide your own.
+Example: [kv store](https://github.com/go-openapi/kvstore/blob/master/cmd/kvstored/main.go).
 
 Originally from issue [#1036](https://github.com/go-swagger/go-swagger/issues/1036).
+
+### How do I add a `--version` flag?
+_Use-Case_: I want to print a version number with the flag `--version`, before the server starts.
+If I take the normal route, `--version` fails with:
+`the required flags '--tls-certificate' and '--tls-key' were not specified`.
+
+**Answer**: generate with `--exclude-main` and write your own `main`. Check `--version` in `os.Args` before
+`parser.Parse()`, print and exit. `configureFlags` and the middleware hooks run too late for this.
+
+Originally from issue [#1831](https://github.com/go-swagger/go-swagger/issues/1831).
 
 ### How do you integrate the flag sets of go-swagger and other packages, in particular, glog?
 _Use-case_: logger
 >I am trying to integrate a package into a go-swagger generated API that is using the `github.com/golang/glog` logger.
 >When I initialize the glog logger it appears to shield the flags defined in the go-swagger runtime.
 
-**Answer**: the generated API has a Logger property that is a function with signature: `func(string, ...interface{})`
-
-You can configure it with any logger that exposes the signature.
-
-e.g.: <https://github.com/go-swagger/examples/blob/master/authentication/restapi/configure_auth_sample.go#L33>
+**Answer**: the generated API has a `Logger` field, a function with signature `func(string, ...any)`.
+You can set it to any logger that exposes this signature.
 
 _Use-case_: logger flags
 >Still having a problem with how and where to initialize glog so that both sets of flags are honored:
 >the runtime flags, such as `--tls-certificate` and the glog flags like `-log_dir` and `-stderrthreshold`.
 
->If I initialize glog in the config_xxx.go I don't get the go-swagger runtime flags, and if I initialize glog in the engine, I get the error: `logging before flag.Parse`.
->I realize that this question is not so much about logging *per se*, but more about how to merge the flag sets defined by different packages.
-
-**Answer**: you can generate a server with `--flag-strategy pflag`
-
-After that you can use its integration to add goflags. You would do this in the main file.
-Subsequently it's probably a good idea to generate code with `--exclude-main` so the update is preserved.
+**Answer**: generate the server with `--flag-strategy pflag`, then add the standard library flags in your `main`.
+Generate with `--exclude-main` so your `main` is kept.
 
 See also: https://github.com/spf13/pflag#supporting-go-flags-when-using-pflag
 
-Example:
 ```go
 import (
     goflag "flag"
     flag "github.com/spf13/pflag"
 )
-
-var ip *int = flag.Int("flagname", 1234, "help message for flagname")
 
 func main() {
     flag.CommandLine.AddGoFlagSet(goflag.CommandLine)
@@ -84,196 +180,216 @@ func main() {
 
 Originally from issue [#762](https://github.com/go-swagger/go-swagger/issues/762).
 
+## Middleware, routes and errors
+
+### How do I add middleware without editing `configure_xxx.go`?
+_Use-Case_: I need to add CORS middleware, such as `github.com/rs/cors`. The docs tell me to modify
+`setupMiddlewares()` or `setupGlobalMiddleware()`. Because I regenerate the server on every build, this will not work
+for me.
+
+**Answer**: `configure_xxx.go` is not regenerated: your edits stay. If you still prefer to keep it untouched, wrap the
+handler yourself in your own `main`, after `server.ConfigureAPI()`:
+
+```go
+server.ConfigureAPI()
+server.SetHandler(cors.Default().Handler(server.GetHandler()))
+```
+
+For one route only, use `api.AddMiddlewareFor(method, path, builder)`.
+
+Originally from issue [#2259](https://github.com/go-swagger/go-swagger/issues/2259).
+
+### How do I serve routes that are not in the spec?
+_Use-Case_: we want to introduce additional paths and handlers without disturbing the swagger spec.
+
+**Answer**: the generated router returns 404 for any path not in the spec. Dispatch your extra paths in
+`setupGlobalMiddleware`, before the generated handler:
+
+```go
+func setupGlobalMiddleware(handler http.Handler) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/healthz", healthz)
+	mux.Handle("/", handler) // everything else goes to the API
+
+	return mux
+}
+```
+
+Originally from issue [#2712](https://github.com/go-swagger/go-swagger/issues/2712).
+
+### How do I set a timeout on requests?
+_Use-Case_: if the server cannot get the database response in a certain amount of time, I want it to return an error.
+I call `context.WithTimeout` in `setupMiddlewares`, but how do I use the cancel function?
+
+**Answer**: a context deadline does not stop your handler. The handler must pass `params.HTTPRequest.Context()` to its
+database calls, which then fail with `context.DeadlineExceeded`. Return an error response when they do.
+
+For a hard limit on the whole request, wrap the handler with `http.TimeoutHandler` in `setupGlobalMiddleware`. To limit
+reads and writes on the connection, set `ReadTimeout` and `WriteTimeout` in `configureServer`, or use the generated
+`--read-timeout` and `--write-timeout` flags.
+
+Originally from issue [#1644](https://github.com/go-swagger/go-swagger/issues/1644).
+
+### How do I change the error format?
+_Use-Case_: is there any code sample to override the `ServeError` function in `configure_xxx.go`, to change the error
+messages?
+
+**Answer**: assign your own function to `api.ServeError` in `configureAPI`. It has the signature
+`func(http.ResponseWriter, *http.Request, error)`. Start from a copy of `errors.ServeError` in
+[`github.com/go-openapi/errors`](https://github.com/go-openapi/errors/blob/master/api.go): it unwraps the error types
+the runtime raises (`*errors.CompositeError`, `*errors.MethodNotAllowedError`, `errors.Error`).
+
+`ServeError` handles the errors raised before your handler runs: routing, authentication, validation. Errors from your
+handler are responses: declare them in the spec and return the generated responder. See
+[Errors](../../use-cases/codegen/server/server-configuration.md#errors).
+
+Originally from issue [#1651](https://github.com/go-swagger/go-swagger/issues/1651).
+
+### How do I set headers, or handle validation errors, for one operation only?
+_Use-Case_: I cannot define specific HTTP headers (CORS, caching) for every service individually, since I have no
+access to the HTTP response in the handler. And I want to handle parameter validation failures differently for each
+service.
+
+**Answer**: for headers, declare them in the spec under the response: the generated responder gets a setter, such as
+`NewGetPetsOK().WithXExpires(...)`. For headers not in the spec, use
+`api.AddMiddlewareFor(method, path, builder)`, which wraps a single route.
+
+Validation errors go through `api.ServeError`. Inside it, `middleware.MatchedRouteFrom(r)` returns the matched route,
+so `route.Operation.ID` (the spec's `operationId`) or `route.PathPattern` tells you which operation failed.
+
+Originally from issue [#2102](https://github.com/go-swagger/go-swagger/issues/2102).
+
+### Can I override how parameters are bound and validated?
+_Use-Case_: please show me how to override `BindRequest` in `xxx_parameters.go`, because I want to implement my own
+validation process.
+
+**Answer**: `BindRequest` is generated from the `serverParameter` template. Copy
+`generator/templates/server/parameter.gotmpl`, edit it, and pass its directory with `--template-dir`. See
+[Customizing templates](../../use-cases/codegen/customization/templates/templates.md).
+
+To add checks on top of the generated ones, keep the template and validate in your handler.
+
+Originally from issue [#2820](https://github.com/go-swagger/go-swagger/issues/2820).
+
+### Can I use another router than the generated one?
+_Use-Case_: the generated server looks tightly coupled with the denco router. Can I use some other server and still
+use this tool for routes and validation?
+
+**Answer**: yes. Each operation is a plain `http.Handler`, with binding, validation and authentication.
+`api.HandlerFor(method, path)` returns it, for a spec path such as `/pets/{id}`. Mount it in any `net/http` router:
+
+```go
+_ = api.Serve(nil) // builds the routes the operation handlers rely on
+
+getPets, _ := api.HandlerFor("GET", "/pets")
+mux := http.NewServeMux()
+mux.Handle("GET /api/pets", getPets)
+```
+
+Call `api.Serve(nil)` first: without it, the handler panics on the first request. The handler still matches the
+request against the spec to read path parameters, so mount it at `basePath` plus the spec path.
+
+Originally from issue [#1594](https://github.com/go-swagger/go-swagger/issues/1594).
+
 ### How to serve two or more swagger specs from one server?
 _Use-case_: I want a go-swagger generated server to serve 2 swagger specs that have no overlap on paths.
-One is a generic metadata api that is implemented by many services and the other is a
-service-specific api. The built-in server.go template Server struct, by having exactly
-one API & handler, appears to prevent this.
+The built-in `server.go` template Server struct, by having exactly one API & handler, appears to prevent this.
 
 **Suggestions**:
-1. Use go-swagger `mixin` command to merge specs into a single one
-2. Create yourself a top-level swagger file that just includes the two lower-level ones (using `$ref`).
-You may use go-swagger `flatten` to flatten the resulting spec
-3. You can also make your own main function and use the code from the generation
-of both spec (with `--skip-main`).
-This allows for customization like using a different middleware stack, which in turn gives you
-the ability to serve 2 swagger specs at different paths.
+1. Use `swagger mixin` to merge the specs into a single one.
+2. Write a top-level spec that includes the two others with `$ref`, and use `swagger flatten` on it.
+3. Generate both servers with `--exclude-main` and write your own `main`. It mounts each `api.Serve(nil)` under its own
+   path.
 
-Originally from issue [#1005](https://github.com/go-swagger/go-swagger/issues/1005). *(comes with a sample main.go for spec composition)*.
+Originally from issue [#1005](https://github.com/go-swagger/go-swagger/issues/1005). *(comes with a sample main.go for
+spec composition)*.
 
-### How to access access API struct inside operator handler?
-_Use-Case_:
-my question is how can I access the generated API interface from within an operation handler function ?
-Can i pass it somehow via context or any other way to do that?
+## Media types
 
-**Answer**: **No**. It's not reachable from within the handler anywhere.
+### How do I accept any content type?
+_Use-Case_: I'm trying to define an endpoint that accepts any arbitrary Content-Type as input.
+I am stumped on the correct way to make `ByteStreamConsumer` the default consumer.
 
+**Answer**: list the media types you accept in `consumes`. The generated server wires a consumer for each one:
 
->I created a module like apache access module ACL based on IP address for different URLs.
->Instead of URL for lookup key I decided to use Operation.ID.
->Lookup would be faster in that way because each operation has a unique id according to swagger specification.
->The problem comes when I want to check against that ACL of mine...
-
-**Suggestions**:
-This is possible in 2 ways.
-- first way is by using an authenticator,
-- the second way is making a middleware (not global)
-
-Example with Authenticator:
-```go
-// Authenticator represents an authentication strategy
-// implementations of Authenticator know how to authenticate the
-// request data and translate that into a valid principal object or an error
-type Authenticator interface {
-    Authenticate(interface{}) (bool, interface{}, error)
-}
-```
-You may see the schemes currently supported here: https://github.com/go-openapi/runtime/tree/master/security
-
-Example with Middleware:
-```go
-// The middleware configuration is for the handler executors. These do not apply to the swagger.json document.
-// The middleware executes after routing but before authentication, binding and validation.
-func setupMiddlewares(handler http.Handler) http.Handler {
-    return handler
-}
-```
-to get to the matched route in one of those you can:
-```go
-import "github.com/gorilla/context"
-context.Get(3, request)
-```
-That gets you a matched route.
-
->Note: it might be worth it to expose `Context` as an exported method on the API builder.
->That would be a simple PR to add the following code in go-swagger
-```go
-func (o *LifecycleManagerAPI) Context() *middleware.Context {
-    if o.context == nil {
-        o.context = middleware.NewRoutableContext(o.spec, o, nil)
-    }
-    return o.context
-}
-```
-then your middleware could take a context in and use `RouteInfo(request)` like this one: https://github.com/go-openapi/runtime/blob/master/middleware/security.go.
-
-_Similar use-case_:
-I have some domain objects I need access to in the handlers (db connection, telemetry client, etc).
-
-*What is the recommended way/place to define these and access them in the handlers?*
-
->Would I define them in configure_xxx() and make wrapper functions for the handlers to make them accessible?
->Or is there a nice way to add them to the context?
->I was looking for some examples of this but couldn't find anything.
-
-**Hint**: look at this one: https://github.com/go-openapi/kvstore
-
-The important takeaway is that main and the handlers have to be pulled outside of the generated code since only configure_xxx() is protected.
-And main() doesn't call configureAPI() ...
-that was a little confusing looking through the other examples and not seeing any changes to the vanilla config code.
-
-_Similar use-case_: dependency injection
-
-Wouldn't it be better to have all the handlers automatically be part of a default struct that simply has a Context member variable or empty interface?
-
->That would save everyone a lot of copy/paste when we need to inject some info.
->I mean, a different context than the one available on params.HTTPRequest.Context(),
->more like an application level context, e.g. something I can stuff a database reference or other business state into.
-
-**Hint**: remember that the generated packages are made of a series of files that you can extend and tailor to your own needs by adding more files.
-
-For instance, a new (non generated) file in the operations package could bring to life the applicative context/dependencies injection and be called from the configure_xxx.
-You may alternatively modify the generation by providing your own templates, and possibly extend the interface of the Server struct.
-
-Originally from issue [#661](https://github.com/go-swagger/go-swagger/issues/661).
-
-### Use go-swagger to generate different client or servers
-_Use-Case_:
-I am using go-swagger to generate some part of a server application automatically
-and I would love to reuse our code by transforming the code in go templates.
-
->It would be  enough to export the `appGenerator` type and have a function that returns it (maybe generator.GenerateServer itself?).
->I would then use `appGenerator` to execute the templates.
->How could I realize this? Is it possible with go-swagger?
-
-**Answer**: you can provide your own templates for go-swagger.
-
-The client and server generators allow you to specify a directory on disk to add custom templates.
-
-Here are some docs: [Code generation templates](../../use-cases/codegen/customization/templates/_index.md).
-
->In VIC they do this: https://github.com/vmware/vic/tree/master/lib/apiservers/templates
->https://github.com/vmware/vic/blob/master/Makefile#L274-L281
-
-**Hint**: you can also override templates by using the same names:
-https://github.com/go-swagger/go-swagger/blob/master/generator/templates.go#L61-L73
-
-*Wouldn't this generate roughly the same structure of the server?*
-
->I don't want to change minor details, I want to have code that looks totally different
->(but only for the server part, models and clients are more than okay) while using code the parsing and validation from go-swagger.
->This means different number of files and different functionalities.
-
-**Answer**: yes, it would generate a similar structure.
-
-Note: customizing templates already brings many options to the table, including generating artifacts in other languages than go.
-
-There is some documentation on the config file format here: [Template layout](../../use-cases/codegen/customization/templates/template_layout.md).
-
-Also keep in mind that `go-openapi` and `go-swagger` constitute a _toolkit_
-and provide you the *tools* to adapt to your own use case.
-The `swagger` command line and standard templates only covers general purpose use-cases.
-
-If you think your use-case would benefit to many people, feel free to make the necessary changes for your case to work and submitting a PR.
-
-Example config file for generation:
 ```yaml
-layout:
-  application:
-    - name: configure
-      source: serverConfigureapi
-      target: "{{ joinFilePath .Target .ServerPackage }}"
-      file_name: "{{ .Name }}_client.go"
-      skip_exists: true
-    - name: main
-      source: serverMain
-      target: "{{ joinFilePath .Target \"cmd\" (dasherize (pascalize .Name)) }}-server"
-      file_name: "main.go"
-    - name: embedded_spec
-      source: swaggerJsonEmbed
-      target: "{{ joinFilePath .Target .ServerPackage }}"
-      file_name: "embedded_spec.go"
-    - name: server
-      source: serverServer
-      target: "{{ joinFilePath .Target .ServerPackage }}"
-      file_name: "server.go"
-    - name: builder
-      source: serverBuilder
-      target: "{{ joinFilePath .Target .ServerPackage .Package }}"
-      file_name: "{{ snakize (pascalize .Name) }}_api.go"
-    - name: doc
-      source: serverDoc
-      target: "{{ joinFilePath .Target .ServerPackage }}"
-      file_name: "doc.go"
-  models:
-   - name: definition
-     source: model
-     target: "{{ joinFilePath .Target .ModelPackage }}"
-     file_name: "{{ (snakize (pascalize .Name)) }}.go"
-  operations:
-   - name: parameters
-     source: serverParameter
-     target: "{{ joinFilePath .Target .ServerPackage .APIPackage .Package }}"
-     file_name: "{{ (snakize (pascalize .Name)) }}_parameters.go"
-   - name: responses
-     source: serverResponses
-     target: "{{ joinFilePath .Target .ServerPackage .APIPackage .Package }}"
-     file_name: "{{ (snakize (pascalize .Name)) }}_responses.go"
-   - name: handler
-     source: serverOperation
-     target: "{{ joinFilePath .Target .ServerPackage .APIPackage .Package }}"
-     file_name: "{{ (snakize (pascalize .Name)) }}.go"
+consumes:
+  - application/zip
+  - application/x-zip-compressed
+  - application/octet-stream
 ```
+
+`consumes: ["*/*"]` does not work today: the request passes the `Content-Type` check, then fails with
+`500 no consumer registered for application/zip`. Registering a consumer, under `*/*` or under the concrete media type,
+does not change this. This is a defect in the runtime.
+
+Originally from issues [#1086](https://github.com/go-swagger/go-swagger/issues/1086) and
+[#2267](https://github.com/go-swagger/go-swagger/issues/2267).
+
+### How do I choose the response format from a query parameter?
+_Use-Case_: I'd like my API to respond in both json and xml, depending on a query parameter.
+The producer is set by the `WriteResponse` function, but how do I pass a producer to it?
+
+**Answer**: the server picks the producer from the `Accept` header, among the operation's `produces`. Rewrite `Accept`
+from the query parameter in `setupGlobalMiddleware`:
+
+```go
+func setupGlobalMiddleware(handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("format") == "xml" {
+			r.Header.Set("Accept", "application/xml")
+		}
+		handler.ServeHTTP(w, r)
+	})
+}
+```
+
+The operation must list both `application/json` and `application/xml` in `produces`.
+
+Originally from issue [#1389](https://github.com/go-swagger/go-swagger/issues/1389).
+
+### How do I return a file?
+_Use-Case_: I'd like an API to respond with a file. The response schema is `type: file`, and the generated `Payload` is
+an `io.ReadCloser`. Is there any example showing how to use it?
+
+**Answer**: open the file and pass it as the payload:
+
+```go
+f, err := os.Open(path)
+if err != nil {
+	return files.NewGetDownloadFileNotFound()
+}
+
+return files.NewGetDownloadFileOK().WithPayload(f)
+```
+
+The operation must produce a binary media type, such as `application/octet-stream`. With `application/json`, the JSON
+producer encodes the `*os.File` as `{}`.
+
+Originally from issue [#2262](https://github.com/go-swagger/go-swagger/issues/2262).
+
+### My error response panics when the operation produces CSV or binary
+_Use-Case_: I return a file (`text/csv`) for 200 OK, and JSON for errors. When I return a 400 error, I get:
+`http: panic serving: csv producer has not yet been implemented`.
+
+**Answer**: every response of an operation, errors included, goes through the producer negotiated from the request's
+`Accept` header among the operation's `produces`. Two fixes:
+
+- register a producer for every media type in `produces`: `api.RegisterProducer("text/csv", myCSVProducer)`;
+- write the error with an explicit producer, whatever was negotiated:
+
+```go
+return middleware.ResponderFunc(func(w http.ResponseWriter, _ runtime.Producer) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusBadRequest)
+	_ = runtime.JSONProducer().Produce(w, &models.Error{Message: "bad request"})
+})
+```
+
+An operation-level `produces` replaces the global one: add `application/json` to it if some responses are JSON.
+
+Originally from issues [#2275](https://github.com/go-swagger/go-swagger/issues/2275) and
+[#2290](https://github.com/go-swagger/go-swagger/issues/2290).
 
 ### Support streaming responses
 _Use-Case_: Docker client expects a stream of JSON structs from daemon to show a progress bar, as in:
@@ -282,35 +398,55 @@ curl -i -X POST http://IP:PORT/images/create?fromImage=alpine&tag=latest
 ```
 *How could I write a server providing a streaming response?*
 
-**Answer**: Operations in the generated server are expected to return a responder.
+**Answer**: handlers return a `middleware.Responder`:
 
-This interface is defined as:
 ```go
-// Responder is an interface for types to implement
-// when they want to be considered for writing HTTP responses
 type Responder interface {
-    WriteResponse(http.ResponseWriter, httpkit.Producer)
+    WriteResponse(http.ResponseWriter, runtime.Producer)
 }
 ```
 
-With the `middleware.ResponderFunc` helper construct, you can just write a `func(http.ResponseWriter, httpkit.Producer)`
-where you want a streaming response.
-
-This should be sufficient. However:
-
->I've toyed with a channel based stream where you send struct objects to a channel, which then gets streamed to the browser.
->I decided against this because it seemed to just add complexity for little benefit.
->I can be persuaded to implement such a responder though, and should somebody send a PR like that I would not say no to it.
+Return a `middleware.ResponderFunc`, a `func(http.ResponseWriter, runtime.Producer)`, and write to the
+`http.ResponseWriter` as the data comes. Call `Flush` on it (through `http.NewResponseController`) after each chunk.
 
 Originally from issue [#305](https://github.com/go-swagger/go-swagger/issues/305).
 
+## Templates
+
+### Use go-swagger to generate different client or servers
+_Use-Case_:
+I am using go-swagger to generate some part of a server application automatically
+and I would love to reuse our code by transforming the code in go templates.
+
+**Answer**: you can provide your own templates for go-swagger.
+
+The client and server generators allow you to specify a directory on disk to add custom templates: `--template-dir`.
+A template with the same name as a built-in one replaces it.
+
+Here are some docs: [Code generation templates](../../use-cases/codegen/customization/templates/_index.md).
+
+>In VIC they do this: https://github.com/vmware/vic/tree/master/lib/apiservers/templates
+
+*Wouldn't this generate roughly the same structure of the server?*
+
+>I don't want to change minor details, I want to have code that looks totally different
+>(but only for the server part, models and clients are more than okay) while using code the parsing and validation from go-swagger.
+>This means different number of files and different functionalities.
+
+**Answer**: the config file sets which templates run and which files they write: see
+[Template layout](../../use-cases/codegen/customization/templates/template_layout.md). Templates can generate
+artifacts in other languages than Go.
+
+`go-openapi` and `go-swagger` are a _toolkit_. The `swagger` command line and standard templates cover general
+purpose use-cases.
+
 ### OAuth authentication does not redirect to the authorization server
-_Use-Case_: oauth2 accessCode flow does not redirect to the authorization server
+_Use-Case_: oauth2 accessCode flow does not redirect to the authorization server.
 
-> In my understanding, if the accessCode flow is used for oauth2 securitydefinition, the generated server could redirect the authentication to the oauth2 server, e.g., https://accounts.google.com/o/oauth2/v2/auth. However, my generated code does not perform the redirection. Could anyone help on this? Thanks.
+> In my understanding, if the accessCode flow is used for oauth2 securitydefinition, the generated server could
+> redirect the authentication to the oauth2 server, e.g., https://accounts.google.com/o/oauth2/v2/auth.
+> However, my generated code does not perform the redirection.
 
-Like in:
-```yaml
-```
-
-Back to [all contributions](/faq)
+**Answer**: the generated server does not implement the OAuth2 flow. It only checks the bearer token on each request,
+with the `api.XxxAuth` function you provide. Add the login and callback routes yourself. See the runtime example
+[OAuth2 access code](https://go-openapi.github.io/runtime/usage/examples/auth/oauth2-access-code/).

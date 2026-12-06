@@ -1,5 +1,150 @@
 ---
 title: Configuring a server
 weight: 50
-description: API server configuration.
+description: Which generated files are yours, the hooks in configure_{name}.go, and how to give handlers their dependencies.
 ---
+
+## Which files are yours
+
+`swagger generate server` writes three kinds of files:
+
+| File | Regenerated? | What to do with it |
+|---|---|---|
+| `restapi/configure_{name}.go` | No: written once, kept on later runs | Edit it. `--regenerate-configureapi` overwrites it. |
+| `cmd/{name}-server/main.go` | Yes | Leave it, or generate with `--exclude-main` and write your own. |
+| everything else (`restapi/server.go`, `restapi/operations/...`, `models/...`) | Yes | Do not edit. Add your own files to these packages if you need to. |
+
+`configure_{name}.go` starts with a `//go:generate swagger generate server ...` line. Delete it if you do not
+want `go generate` to run the generator.
+
+## The hooks in `configure_{name}.go`
+
+| Function or field | Called | Use it to |
+|---|---|---|
+| `configureFlags(api)` | before the command line is parsed | add flag groups to `api.CommandLineOptionsGroups` |
+| `configureAPI(api)` | once, after the flags are parsed | assign handlers, consumers, producers, authenticators, `api.ServeError`, `api.Logger` |
+| `configureTLS(tlsConfig)` | before the HTTPS listener starts | change the `*tls.Config` |
+| `configureServer(server, scheme, addr)` | once per listener (`http`, `https`, `unix`) | change the `*http.Server`: timeouts, `ErrorLog` |
+| `setupMiddlewares(handler)` | wraps each operation handler | middleware that needs the matched route |
+| `setupGlobalMiddleware(handler)` | wraps everything, `/swagger.json` and `/docs` included | logging, CORS, panics, extra routes |
+| `api.PreServerShutdown`, `api.ServerShutdown` | before and after the listeners stop | close connections, flush buffers |
+
+`setupMiddlewares` runs after routing and before authentication, binding and validation. `setupGlobalMiddleware` runs
+before routing. See [Injecting middleware](../customization/middleware.md).
+
+## Assign your handlers
+
+`configureAPI` assigns each handler inside a guard:
+
+```go
+if api.PetOperationsGetPetsHandler == nil {
+	api.PetOperationsGetPetsHandler = pet_operations.GetPetsHandlerFunc(func(params pet_operations.GetPetsParams) middleware.Responder {
+		return middleware.NotImplemented("operation pet_operations.GetPets has not yet been implemented")
+	})
+}
+```
+
+The guard never fires: `NewPetstoreAPI` already sets every handler to the same "not implemented" stub. Replace the
+whole block with your assignment, outside any `if`:
+
+```go
+api.PetOperationsGetPetsHandler = pet_operations.GetPetsHandlerFunc(getPets)
+```
+
+## Give handlers their dependencies
+
+`configureAPI` receives only the API. To pass a database, a client or a logger to your handlers, make the handlers
+methods of a struct that holds them, and assign the methods to the API.
+
+Generate with `--exclude-main` and write your own `main`. It builds the dependencies, assigns the handlers, then lets
+the generated server do the rest:
+
+```go
+// Store is whatever your handlers need: a database, a client, a logger.
+type Store interface {
+	ListPets(ctx context.Context) ([]*models.Pet, error)
+}
+
+// App holds the dependencies. Its methods are the handlers.
+type App struct {
+	Store Store
+}
+
+func (a *App) GetPets(params pet_operations.GetPetsParams) middleware.Responder {
+	pets, err := a.Store.ListPets(params.HTTPRequest.Context())
+	if err != nil {
+		return pet_operations.NewGetPetsDefault(500)
+	}
+
+	return pet_operations.NewGetPetsOK().WithPayload(pets)
+}
+
+func main() {
+	swaggerSpec, err := loads.Embedded(restapi.SwaggerJSON, restapi.FlatSwaggerJSON)
+	if err != nil {
+		log.Fatalln(err)
+	}
+
+	app := &App{Store: newStore()}
+
+	api := operations.NewPetstoreAPI(swaggerSpec)
+	api.PetOperationsGetPetsHandler = pet_operations.GetPetsHandlerFunc(app.GetPets)
+
+	server := restapi.NewServer(api)
+	defer func() { _ = server.Shutdown() }()
+
+	server.Port = 8080
+	server.ConfigureAPI()
+
+	if err := server.Serve(); err != nil {
+		log.Fatalln(err)
+	}
+}
+```
+
+`server.ConfigureAPI()` still calls your `configureAPI`. Keep the generated guards there, or remove the handler
+assignments from it: an unconditional assignment in `configureAPI` replaces the one made in `main`.
+
+Pass `params.HTTPRequest.Context()` to your calls, so that they stop when the client goes away.
+
+This `main` skips the command line. To keep the generated flags (`--port`, `--tls-certificate`, ...), copy the
+generated `main.go` and add your code between `NewPetstoreAPI` and `server.ConfigureAPI()`.
+
+## Add flags
+
+With the default `--flag-strategy go-flags`, put your flags in a struct with `go-flags` tags, and register it in
+`configureFlags`:
+
+```go
+var appFlags struct {
+	DSN string `long:"dsn" description:"database connection string" env:"APP_DSN"`
+}
+
+func configureFlags(api *operations.PetstoreAPI) {
+	api.CommandLineOptionsGroups = []cmdutils.CommandLineOptionsGroup{
+		{ShortDescription: "Application", LongDescription: "Application options", Options: &appFlags},
+	}
+}
+```
+
+`configureAPI` runs after parsing, so it can read `appFlags.DSN`.
+
+`--flag-strategy pflag` or `--flag-strategy flag` changes the flag package of the generated `main`. With these,
+`CommandLineOptionsGroups` is not used: add your flags to the flag set in your own `main`.
+
+A flag that must act before the server checks its own options, such as `--version`, needs your own `main`: handle it
+before `parser.Parse()`.
+
+## Errors
+
+`api.ServeError` writes every error the runtime raises: route not found, method not allowed, invalid parameters, failed
+authentication. The default, `errors.ServeError` from `github.com/go-openapi/errors`, writes a JSON body
+`{"code":...,"message":"..."}`. Assign your own function with the same signature to change the format.
+
+Errors from your own code are responses: declare them in the spec (a `default` response, or a status code) and return
+the generated responder, such as `NewGetPetsDefault(500)`.
+
+## Logging
+
+`api.Logger` takes any `func(string, ...any)`, such as `log.Printf`. The server uses it for its own messages:
+listening addresses, shutdown.
