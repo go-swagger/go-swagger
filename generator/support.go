@@ -19,6 +19,7 @@ import (
 	"github.com/go-openapi/spec"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
 	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
+	"github.com/go-swagger/go-swagger/generator/internal/specs"
 )
 
 // GenerateServer generates a server application.
@@ -69,12 +70,12 @@ func newAppGenerator(name string, modelNames, operationIDs []string, opts *GenOp
 		return nil, err
 	}
 
-	specDoc, analyzed, err := newSpecAnalyzer(opts).analyzeSpec()
+	specDoc, analyzed, err := analyzeSpec(opts)
 	if err != nil {
 		return nil, err
 	}
 
-	models, err := gatherModels(specDoc, modelNames)
+	models, err := specs.GatherModels(specDoc, modelNames)
 	if err != nil {
 		return nil, err
 	}
@@ -529,7 +530,7 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		DefaultImports:             defaultImports,
 		Imports:                    imports,
 		SecurityDefinitions:        security,
-		SecurityRequirements:       securityRequirements(a.SpecDoc.Spec().Security), // top level securityRequirements
+		SecurityRequirements:       specs.SecurityRequirements(a.SpecDoc.Spec().Security), // top level securityRequirements
 		Models:                     genModels,
 		Operations:                 genOps,
 		OperationGroups:            opGroups,

@@ -445,7 +445,7 @@ func TestMoreModelValidations(t *testing.T) {
 				opts := fixtureRun.FixtureOpts
 				opts.Spec = fixtureSpec
 				// this is the expanded or flattened spec
-				newSpecDoc, err := newSpecAnalyzer(opts).validateAndFlattenSpec()
+				newSpecDoc, err := newSpecAnalyzer(opts).ValidateAndFlatten()
 				require.NoErrorf(t, err, "could not expand/flatten fixture %s: %v", fixtureSpec, err)
 
 				definitions := newSpecDoc.Spec().Definitions

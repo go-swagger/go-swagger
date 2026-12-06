@@ -66,7 +66,7 @@ func GenerateDefinition(modelNames []string, opts *GenOpts) error {
 		return err
 	}
 
-	specDoc, analyzed, err := newSpecAnalyzer(opts).analyzeSpec()
+	specDoc, analyzed, err := analyzeSpec(opts)
 	if err != nil {
 		return err
 	}

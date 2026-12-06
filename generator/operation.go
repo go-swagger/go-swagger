@@ -22,6 +22,7 @@ import (
 	"github.com/go-swagger/go-swagger/generator/internal/goident"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
 	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
+	"github.com/go-swagger/go-swagger/generator/internal/specs"
 )
 
 const (
@@ -69,7 +70,7 @@ func GenerateServerOperation(operationNames []string, opts *GenOpts) error {
 		return err
 	}
 
-	specDoc, analyzed, err := newSpecAnalyzer(opts).analyzeSpec()
+	specDoc, analyzed, err := analyzeSpec(opts)
 	if err != nil {
 		return err
 	}
@@ -285,9 +286,9 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 	}
 
 	swaggerSpec := resolver.Doc.Spec()
-	schemes, extraSchemes := gatherURISchemes(swaggerSpec, operation)
+	schemes, extraSchemes := specs.URISchemes(swaggerSpec, operation)
 	originalSchemes := operation.Schemes
-	originalExtraSchemes := getExtraSchemes(operation.Extensions)
+	originalExtraSchemes := specs.ExtraSchemes(operation.Extensions)
 	produces := producesOrDefault(operation.Produces, swaggerSpec.Produces, b.DefaultProduces)
 	consumes := producesOrDefault(operation.Consumes, swaggerSpec.Consumes, b.DefaultConsumes)
 
@@ -337,7 +338,7 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		Authorized:           b.Authed,
 		Security:             b.makeSecurityRequirements(receiver), // resolved security requirements, for codegen
 		SecurityDefinitions:  b.makeSecuritySchemes(receiver),
-		SecurityRequirements: securityRequirements(operation.Security), // raw security requirements, for doc
+		SecurityRequirements: specs.SecurityRequirements(operation.Security), // raw security requirements, for doc
 		Principal:            b.Principal,
 		Responses:            splitResponses.responses,
 		DefaultResponse:      splitResponses.defaultResponse,

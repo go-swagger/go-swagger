@@ -18,6 +18,7 @@ import (
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 	"github.com/go-swagger/go-swagger/generator/internal/gentest"
+	"github.com/go-swagger/go-swagger/generator/internal/specs"
 )
 
 const (
@@ -475,7 +476,7 @@ func testAppGeneratorWithOptions(t *testing.T, specPath, name string, opts *GenO
 	require.NoError(t, err)
 	analyzed := analysis.New(specDoc.Spec())
 
-	models, err := gatherModels(specDoc, nil)
+	models, err := specs.GatherModels(specDoc, nil)
 	require.NoError(t, err)
 
 	mangler := opts.LanguageOpts.Mangler

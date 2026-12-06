@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-openapi/swag/jsonutils"
 	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
+	"github.com/go-swagger/go-swagger/generator/internal/specs"
 )
 
 // GenerateClient generates a client library for a swagger spec document.
@@ -18,12 +19,12 @@ func GenerateClient(name string, modelNames, operationIDs []string, opts *GenOpt
 		return err
 	}
 
-	specDoc, analyzed, err := newSpecAnalyzer(opts).analyzeSpec()
+	specDoc, analyzed, err := analyzeSpec(opts)
 	if err != nil {
 		return err
 	}
 
-	models, err := gatherModels(specDoc, modelNames)
+	models, err := specs.GatherModels(specDoc, modelNames)
 	if err != nil {
 		return err
 	}
