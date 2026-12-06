@@ -6,6 +6,8 @@ package commands
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/go-openapi/testify/v2/assert"
@@ -69,4 +71,48 @@ func TestServeHandler(t *testing.T) {
 			assert.Equal(t, http.StatusNotFound, rec.Code)
 		})
 	}
+}
+
+func TestServeLoadSpec(t *testing.T) {
+	dir := t.TempDir()
+	const main = `swagger: "2.0"
+info: {title: t, version: "1"}
+paths:
+  /pets:
+    get:
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: "#/definitions/Pets"
+definitions:
+  Pets:
+    type: array
+    items:
+      $ref: "other.yaml#/definitions/Pet"
+`
+	const other = `definitions:
+  Pet:
+    type: object
+    properties:
+      name: {type: string}
+`
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.yaml"), []byte(main), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "other.yaml"), []byte(other), 0o600))
+
+	t.Run("serves the spec as written", func(t *testing.T) {
+		b, err := (&ServeCmd{}).loadSpec(filepath.Join(dir, "main.yaml"))
+		require.NoError(t, err)
+		assert.Contains(t, string(b), `"$ref": "other.yaml#/definitions/Pet"`)
+	})
+
+	t.Run("with --flatten, imports remote $ref's and keeps local ones", func(t *testing.T) {
+		b, err := (&ServeCmd{Flatten: true}).loadSpec(filepath.Join(dir, "main.yaml"))
+		require.NoError(t, err)
+
+		spec := string(b)
+		assert.NotContains(t, spec, "other.yaml")
+		assert.Contains(t, spec, `"$ref": "#/definitions/pet"`) // named as swagger flatten names it
+		assert.Contains(t, spec, `"$ref": "#/definitions/Pets"`)
+	})
 }

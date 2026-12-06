@@ -23,8 +23,8 @@ To serve a documentation site:
 
 This will start a server with CORS enabled so that sites on other domains can load your specification document.
 
-> **Attention**: if you use external $ref to a local file, we recommend that you serve a flattened specification document,
-> as the server won't serve external references.
+> **Attention**: the server only serves the main document. If your spec has `$ref`s to other files, pass `--flatten`:
+> it copies the schemas they point to into `definitions`, as [`swagger flatten`](./flatten.md) does.
 
 #### Flavors
 

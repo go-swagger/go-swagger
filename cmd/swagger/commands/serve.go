@@ -16,9 +16,9 @@ import (
 	"github.com/gorilla/handlers"
 	"github.com/toqueteos/webbrowser"
 
+	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/runtime/server-middleware/docui"
-	"github.com/go-openapi/spec"
 	"github.com/go-openapi/swag/netutils"
 )
 
@@ -89,7 +89,10 @@ func (s *ServeCmd) Execute(args []string) error {
 	return <-errFuture
 }
 
-// loadSpec loads the spec at specPath, expands it with --flatten, and returns it as indented JSON.
+// loadSpec loads the spec at specPath, flattens it with --flatten, and returns it as indented JSON.
+//
+// Flattening is minimal, as with swagger flatten: remote $ref's are imported into the definitions
+// of the spec, and the rest of the spec is served as written.
 func (s *ServeCmd) loadSpec(specPath string) ([]byte, error) {
 	specDoc, err := loads.Spec(specPath)
 	if err != nil {
@@ -97,12 +100,11 @@ func (s *ServeCmd) loadSpec(specPath string) ([]byte, error) {
 	}
 
 	if s.Flatten {
-		specDoc, err = specDoc.Expanded(&spec.ExpandOptions{
-			SkipSchemas:         false,
-			ContinueOnError:     true,
-			AbsoluteCircularRef: true,
-		})
-		if err != nil {
+		if err := analysis.Flatten(analysis.FlattenOpts{
+			Spec:     analysis.New(specDoc.Spec()),
+			BasePath: specDoc.SpecFilePath(),
+			Minimal:  true,
+		}); err != nil {
 			return nil, err
 		}
 	}
