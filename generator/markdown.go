@@ -24,7 +24,8 @@ func GenerateMarkdown(modelNames, operationIDs []string, opts *GenOpts) error {
 		opts.MarkdownOutput = "markdown.md"
 	}
 
-	if filepath.Clean(opts.Target) != "." {
+	// a relative output is relative to the target, an absolute one stands alone
+	if !filepath.IsAbs(opts.MarkdownOutput) && filepath.Clean(opts.Target) != "." {
 		opts.MarkdownOutput = filepath.Join(opts.Target, opts.MarkdownOutput)
 	}
 

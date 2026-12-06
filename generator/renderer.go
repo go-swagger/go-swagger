@@ -104,6 +104,10 @@ func (g *renderer) write(t *TemplateOpts, data any) error {
 
 // location resolves the folder and file name of the generation target.
 func (g *renderer) location(t *TemplateOpts, data any) (folder string, fileName string, err error) {
+	if t.literalPaths {
+		return t.Target, t.FileName, nil
+	}
+
 	ctx, err := g.extractContext(data)
 	if err != nil {
 		return "", "", err
