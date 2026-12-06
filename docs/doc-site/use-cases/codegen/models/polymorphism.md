@@ -159,7 +159,8 @@ definitions:
 
 * An empty `pets` array decodes to `nil`. `Validate` then reports the required `pets` as missing, and `json.Marshal`
   writes `"pets":null`. An array of ordinary objects keeps `[]`.
-* `Validate` panics on a `nil` element set with `SetPets`.
+* A `null` element does not decode: `json.Unmarshal` fails with `petType in body is required`. A `nil` element set
+  with `SetPets` fails `Validate` with `pets.1 in body is required`, unless the items have `x-nullable: true`.
 
 ## Do not expand the spec
 

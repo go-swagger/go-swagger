@@ -142,6 +142,14 @@
             return validate.Required({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ValueExpression }})
           {{- end }}
           }
+        {{- else if or .IsBaseType .HasDiscriminator }}{{/* an element of a base type is an interface: guard against nil before calling Validate */}}
+          if {{ .ValueExpression }} == nil {
+          {{- if .IsNullableSet }}
+            continue
+          {{- else }}
+            return validate.Required({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ValueExpression }})
+          {{- end }}
+          }
         {{- end }}
         {{ template "propertyvalidator" . }}
       {{- end }}

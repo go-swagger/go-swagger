@@ -1,0 +1,37 @@
+swagger: "2.0"
+info:
+  title: generated models that used to panic at runtime
+  version: "1.0"
+paths:
+  /kennels:
+    get:
+      operationId: getKennel
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Kennel'
+definitions:
+  # an array of a base type: Validate used to panic on a nil element
+  Pet:
+    type: object
+    discriminator: petType
+    required: [petType]
+    properties:
+      petType:
+        type: string
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - type: object
+        properties:
+          packSize:
+            type: integer
+  Kennel:
+    type: object
+    required: [pets]
+    properties:
+      pets:
+        type: array
+        items:
+          $ref: '#/definitions/Pet'
