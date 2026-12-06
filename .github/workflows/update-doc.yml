@@ -1,10 +1,23 @@
-name: Update documentation site
+name: "Update documentation"
 
 permissions:
   contents: read
 
 on:
-  workflow_call:
+  push:
+    tags:
+      - v*
+    branches: [ "master" ]
+    paths:
+    - docs/**
+    - hack/doc-site/**
+    - .github/workflows/update-doc.yml
+
+  pull_request:
+    paths:
+    - docs/**
+    - hack/doc-site/**
+    - .github/workflows/update-doc.yml
 
 concurrency:
   group: "pages"
@@ -16,8 +29,6 @@ defaults:
 
 jobs:
   build-doc:
-    permissions:
-      contents: read
     runs-on: ubuntu-latest
     steps:
       -
@@ -26,92 +37,105 @@ jobs:
         with:
           fetch-depth: '1'
           submodules: recursive
-          persist-credentials: false
           sparse-checkout: |
             hack/
             docs/
       -
-        name: Get all tags (go-swagger repo)
+        name: Get all tags [go-swagger repo]
         if: ${{ github.repository == 'go-swagger/go-swagger' }}
         run: |
           git fetch origin --prune --update-shallow --tags 'refs/tags/*:refs/tags/*'
       -
-        name: Get all tags (fork)
+        name: Get all tags [fork]
         if: ${{ github.repository != 'go-swagger/go-swagger' }}
         run: |
           git remote add upstream "https://github.com/go-swagger/go-swagger"
           git fetch upstream --prune --update-shallow --tags 'refs/tags/*:refs/tags/*'
           git fetch origin --prune --update-shallow --tags 'refs/tags/*:refs/tags/*'
       -
-        name: Initialize themes
+        name: Initialize theme
+        env:
+          RELEARN_VERSION: 9.0.3
+          RELEARN_SUM: "4e7f8931e63eb2a3a05938e5dfd47a5678447329b98b8486a2d1169cb3d1aba9"
         run: |
-          (cd hack/doc-site/hugo/ && git clone --branch v9 https://github.com/alex-shpak/hugo-book themes/hugo-book)
+          cd hack/doc-site/hugo
+
+          # Clone theme
+          curl -sL -o relearn.tgz https://github.com/McShelby/hugo-theme-relearn/archive/refs/tags/"${RELEARN_VERSION}".tar.gz
+          # verify that the downloaded asset is the expected one
+          echo "${RELEARN_SUM} relearn.tgz" | sha256sum -c -
+          tar xf relearn.tgz
+          rm -rf themes/hugo-relearn
+          mv "hugo-theme-relearn-${RELEARN_VERSION}" hugo-relearn
+          mv hugo-relearn themes/
       -
         name: Prepare config
         run: |
           # Builds a commit-dependant extra config to inject parameterization.
           # HUGO doesn't support config from the command line.
           #
-          # Set go-swagger specific parameters that are used in some parameterized documents
+          # Set specific parameters that are used in some parameterized document.
           # This is used to keep up-to-date installation instructions.
-          #
-          # TODO(fredbi):
-          #
-          # Support a versioned doc site with latest master and up to 5 latest releases online.
-          #
-          # - [ ] use github releases to store archived versions of doc site
-          # - [ ] use relearn theme to manage a versioned doc site
-          # - [ ] inject below the logic to fetch n most recent versions of the site we want to
-          #   publish (from github releases), arrange the layout then complete the build
           cd hack/doc-site/hugo
-          LATEST_RELEASE=$(git tag --list --sort -version:refname -i 'v*'|head -1)
-          VERSION_MESSAGE="Documentation set for latest master."
+
           ROOT=$(git rev-parse --show-toplevel)
+          VERSION_MESSAGE="Documentation set for latest master."
           REQUIRED_GO_VERSION=$(grep "^go\s" "${ROOT}"/go.mod|cut -d" " -f2)
-          printf \
-          "params:\n  goswagger:\n    goVersion: '%s'\n    latestRelease: '%s'\n    versionMessage: '%s'\n" \
-          "${REQUIRED_GO_VERSION}" "${LATEST_RELEASE}" "${VERSION_MESSAGE}" > goswagger.yaml
-      -
-        name: Install Hugo
-        env:
-          HUGO_VERSION: '0.123.8'  # <- pin the HUGO version, as they often break things
-          # sha256 of the archive below, from hugo_0.123.8_checksums.txt in the same release
-          HUGO_SHA256: 0a449715f29a240c6f461d040516dd2360b0b80964986cedde1f35f2c330ab7c
-        run: |
-          # Extended build for linux x64: the archive crazy-max/ghaction-hugo used to download.
-          # That action is archived, so the download is done here and checked before use.
-          archive="hugo_extended_${HUGO_VERSION}_Linux-64bit.tar.gz"
-          curl -fsSL -o "${RUNNER_TEMP}/${archive}" \
-            "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/${archive}"
-          echo "${HUGO_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check
-          mkdir -p "${RUNNER_TEMP}/hugo"
-          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/hugo"
-          echo "${RUNNER_TEMP}/hugo" >> "${GITHUB_PATH}"
-          "${RUNNER_TEMP}/hugo/hugo" version
+          LATEST_RELEASE=$(git tag --list --sort -version:refname 'v*' 2>/dev/null | head -1 || echo "dev")
+          BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+
+          echo "    Latest release: ${LATEST_RELEASE}"
+          echo "    Go version: ${REQUIRED_GO_VERSION}"
+          echo "    Build time: ${BUILD_TIME}"
+          echo "    Version message: ${VERSION_MESSAGE}"
+
+          # Generate dynamic config
+          cat goswagger.yaml.template \
+            | sed "s|{{ GO_VERSION }}|${REQUIRED_GO_VERSION}|g" \
+            | sed "s|{{ LATEST_RELEASE }}|${LATEST_RELEASE}|g" \
+            | sed "s|{{ VERSION_MESSAGE }}|${VERSION_MESSAGE}|g" \
+            | sed "s|{{ BUILD_TIME }}|${BUILD_TIME}|g" \
+            > goswagger.yaml
       -
         name: Build site with Hugo
-        run: |
-          hugo --config hugo.yaml,goswagger.yaml --buildDrafts --cleanDestinationDir --minify --printPathWarnings --ignoreCache --noBuildLock --logLevel info --source "${GITHUB_WORKSPACE}/hack/doc-site/hugo"
+        uses: crazy-max/ghaction-hugo@v3.3.0
+        with:
+          version: v0.153.3  # <- pin the HUGO version, as they often break things
+          extended: true
+          args: >
+            --config hugo.yaml,goswagger.yaml
+            --buildDrafts
+            --cleanDestinationDir
+            --minify
+            --printPathWarnings
+            --ignoreCache
+            --noBuildLock
+            --logLevel info
+            --source ${{ github.workspace }}/hack/doc-site/hugo"
       -
         name: Upload artifact
         uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: hack/doc-site/hugo/public
 
-      # TODO(fredbi): should be able to render preview
-
   deploy-doc:
     if: ${{ github.event_name != 'pull_request' }}
-    environment:
-      name: github-pages
+    needs: build-doc
+    outputs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: [build-doc]
     permissions:
       pages: write
       id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       -
         name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5.0.1
+      -
+        name: Report URL
+        run: |
+          echo "::notice::Deployed doc site to ${{ steps.deployment.outputs.page_url }}"

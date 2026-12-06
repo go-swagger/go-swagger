@@ -1,5 +1,16 @@
+# Dynamic configuration generated at build time
+# This file provides version information extracted from the repository
+
 params:
   goswagger:
-    goVersion: "1.22"
-    latestRelease: "v0.30.5"
-    versionMessage: "Documentation set for latest master"
+    # Go version requirement (from go.mod)
+    goVersion: '1.26.0'
+
+    # Latest release tag (from git tags)
+    latestRelease: 'v0.36.8'
+
+    # Version message for the documentation set
+    versionMessage: 'Documentation test for latest master'
+
+    # Build timestamp
+    buildTime: '2026-12-06T19:25:25Z'
