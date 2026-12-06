@@ -46,8 +46,7 @@ For the swagger flavor we use the UI bundle hosted at <https://unpkg.com/swagger
 
 You can use your own UI by pointing it to the spec served by this command.
 
-With `--no-ui`, the spec is served at `/swagger.json` (under `--base-path`, if set). Pass `--port` to know where:
-the command does not print the URL in this mode.
+With `--no-ui`, the spec is served at `/swagger.json` (under `--base-path`, if set), and the command prints its URL.
 
 You can also use the `--doc-url` to provide another url as base, for example
 the url to your documentation site, which would need to recognize the query param URL to load the swagger spec from,

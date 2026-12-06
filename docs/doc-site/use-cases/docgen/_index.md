@@ -43,8 +43,6 @@ The server sends CORS headers, so a page on another domain can load `/swagger.js
 The page loads the UI scripts from a CDN: `cdn.jsdelivr.net` for ReDoc 3, `unpkg.com` for Swagger UI. The browser
 needs internet access. Use `--assets-url` to point at a copy you host. For ReDoc, it must be a ReDoc 3 bundle.
 
-With ReDoc, `--path` moves the UI but the command still prints and opens `/docs`. Open the path you chose instead.
-
 See [`swagger serve`](../../usage/serve.md) for every flag.
 
 ## The docs page of a generated server

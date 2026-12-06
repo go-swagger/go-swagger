@@ -6,10 +6,10 @@ package commands
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"path"
 	"strconv"
 
@@ -44,30 +44,9 @@ func (s *ServeCmd) Execute(args []string) error {
 		return errors.New("specify the spec to serve as argument to the serve command")
 	}
 
-	specDoc, err := loads.Spec(args[0])
+	specJSON, err := s.loadSpec(args[0])
 	if err != nil {
 		return err
-	}
-
-	if s.Flatten {
-		specDoc, err = specDoc.Expanded(&spec.ExpandOptions{
-			SkipSchemas:         false,
-			ContinueOnError:     true,
-			AbsoluteCircularRef: true,
-		})
-		if err != nil {
-			return err
-		}
-	}
-
-	b, err := json.MarshalIndent(specDoc.Spec(), "", "  ")
-	if err != nil {
-		return err
-	}
-
-	basePath := s.BasePath
-	if basePath == "" {
-		basePath = "/"
 	}
 
 	listener, err := net.Listen("tcp4", net.JoinHostPort(s.Host, strconv.Itoa(s.Port))) //nolint:noctx // that's ok for a demo server
@@ -82,39 +61,8 @@ func (s *ServeCmd) Execute(args []string) error {
 		sh = "localhost"
 	}
 
-	visit := s.DocURL
-	handler := http.NotFoundHandler()
-	if !s.NoUI {
-		opts := []docui.Option{
-			docui.WithUIBasePath(basePath),
-			docui.WithUIPath(s.Path),
-			docui.WithSpecURL(path.Join(basePath, defaultSpecDoc)),
-		}
+	handler, visit := s.handler(specJSON, net.JoinHostPort(sh, strconv.Itoa(sp)))
 
-		if s.AssetsURL != "" {
-			opts = append(opts, docui.WithUIAssetsURL(s.AssetsURL))
-		}
-
-		if s.Flavor == "redoc" {
-			handler = docui.Redoc(
-				handler,
-				opts...,
-			)
-			visit = fmt.Sprintf("http://%s%s", net.JoinHostPort(sh, strconv.Itoa(sp)), path.Join(basePath, "docs"))
-		} else if visit != "" || s.Flavor == "swagger" {
-			handler = docui.SwaggerUI(
-				handler,
-				opts...,
-			)
-			visit = fmt.Sprintf("http://%s%s", net.JoinHostPort(sh, strconv.Itoa(sp)), path.Join(basePath, s.Path))
-		}
-	}
-
-	handler = handlers.CORS()(docui.ServeSpec(
-		b, handler,
-		docui.WithSpecPath(path.Join(basePath, defaultSpecDoc)),
-	),
-	)
 	errFuture := make(chan error)
 	go func() {
 		docServer := new(http.Server)
@@ -124,12 +72,76 @@ func (s *ServeCmd) Execute(args []string) error {
 		errFuture <- docServer.Serve(listener)
 	}()
 
-	if !s.NoOpen && !s.NoUI {
-		err := webbrowser.Open(visit)
-		if err != nil {
+	if s.NoUI {
+		log.Println("serving spec at", visit)
+
+		return <-errFuture
+	}
+
+	if !s.NoOpen {
+		if err := webbrowser.Open(visit); err != nil {
 			return err
 		}
 	}
+
 	log.Println("serving docs at", visit)
+
 	return <-errFuture
+}
+
+// loadSpec loads the spec at specPath, expands it with --flatten, and returns it as indented JSON.
+func (s *ServeCmd) loadSpec(specPath string) ([]byte, error) {
+	specDoc, err := loads.Spec(specPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if s.Flatten {
+		specDoc, err = specDoc.Expanded(&spec.ExpandOptions{
+			SkipSchemas:         false,
+			ContinueOnError:     true,
+			AbsoluteCircularRef: true,
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return json.MarshalIndent(specDoc.Spec(), "", "  ")
+}
+
+// handler builds the handler serving the spec and the doc UI, and returns the URL to visit on host.
+//
+// The URL is the doc UI's, or the spec's with --no-ui.
+func (s *ServeCmd) handler(specJSON []byte, host string) (http.Handler, string) {
+	basePath := s.BasePath
+	if basePath == "" {
+		basePath = "/"
+	}
+	specPath := path.Join(basePath, defaultSpecDoc)
+
+	handler := http.NotFoundHandler()
+	visit := &url.URL{Scheme: "http", Host: host, Path: specPath}
+
+	if !s.NoUI {
+		opts := []docui.Option{
+			docui.WithUIBasePath(basePath),
+			docui.WithUIPath(s.Path),
+			docui.WithSpecURL(specPath),
+		}
+
+		if s.AssetsURL != "" {
+			opts = append(opts, docui.WithUIAssetsURL(s.AssetsURL))
+		}
+
+		if s.Flavor == "swagger" {
+			handler = docui.SwaggerUI(handler, opts...)
+		} else {
+			handler = docui.Redoc(handler, opts...)
+		}
+
+		visit.Path = path.Join(basePath, s.Path)
+	}
+
+	return handlers.CORS()(docui.ServeSpec(specJSON, handler, docui.WithSpecPath(specPath))), visit.String()
 }
