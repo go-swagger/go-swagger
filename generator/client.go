@@ -9,6 +9,7 @@ import (
 	"path"
 
 	"github.com/go-openapi/swag/jsonutils"
+	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
 )
 
 // GenerateClient generates a client library for a swagger spec document.
@@ -48,7 +49,7 @@ func GenerateClient(name string, modelNames, operationIDs []string, opts *GenOpt
 		ServerPackage:     opts.LanguageOpts.ManglePackagePath(opts.ServerPackage, defaultServerTarget),
 		ClientPackage:     opts.LanguageOpts.ManglePackagePath(opts.ClientPackage, defaultClientTarget),
 		OperationsPackage: opts.LanguageOpts.ManglePackagePath(opts.ClientPackage, defaultClientTarget),
-		Principal:         principalAlias(opts.Principal),
+		Principal:         pkgnames.PrincipalAlias(opts.Principal),
 		DefaultScheme:     opts.DefaultScheme,
 		DefaultProduces:   opts.DefaultProduces,
 		DefaultConsumes:   opts.DefaultConsumes,

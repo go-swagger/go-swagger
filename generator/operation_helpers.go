@@ -9,8 +9,8 @@ import (
 
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/swag/jsonutils"
-	"github.com/go-openapi/swag/stringutils"
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
+	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
 )
 
 type respSort struct {
@@ -206,56 +206,11 @@ func schemeOrDefault(schemes []string, defaultScheme string) []string {
 /* name deconfiction helpers */
 /**************************************/
 
-// deconflictTag ensures generated packages for operations based on tags do not conflict
-// with other imports.
-func deconflictTag(seenTags []string, pkg string) string {
-	return deconflictPkg(pkg, func(pkg string) string { return renameOperationPackage(seenTags, pkg) })
-}
-
-// deconflictPrincipal ensures that whenever an external principal package is added, it doesn't conflict
-// with standard imports.
-func deconflictPrincipal(pkg string) string {
-	switch pkg {
-	case "principal":
-		return renamePrincipalPackage(pkg)
-	default:
-		return deconflictPkg(pkg, renamePrincipalPackage)
-	}
-}
-
-// deconflictPkg renames package names which conflict with standard imports.
-func deconflictPkg(pkg string, renamer func(string) string) string {
-	switch pkg {
-	// package conflict with variables
-	case "api", "httptransport", "formats", "server":
-		fallthrough
-	// package conflict with go-openapi imports
-	case "conv", "errors", "runtime", "middleware", "security", "spec", "strfmt", "jsonutils", "loads", "netutils", "stringutils", "typeutils", "validate":
-		fallthrough
-	// package conflict with stdlib/other lib imports
-	case "tls", "http", "fmt", "strings", "log", "flags", "pflag", "json", "time":
-		return renamer(pkg)
-	}
-
-	return pkg
-}
-
-func renameOperationPackage(seenTags []string, pkg string) string {
-	current := strings.ToLower(pkg) + "ops"
-	if len(seenTags) == 0 {
-		return current
-	}
-	for stringutils.ContainsStringsCI(seenTags, current) {
-		current += "1"
-	}
-	return current
-}
-
 // aliasTagPackages renames the import of a tag package whose name an imported type already uses.
 //
 // A type mapped with x-go-type may import its package under the name of a tag, as jwk
 // "github.com/user/package" beside the tag package ".../restapi/jwk". The tag package then takes the
-// alias [renameOperationPackage] gives, in defaultImports and on every operation of that tag, so a
+// alias [pkgnames.RenameOperation] gives, in defaultImports and on every operation of that tag, so a
 // file importing both binds each name once.
 //
 // It runs once every operation is built, since an operation may add such an import to imports.
@@ -277,7 +232,7 @@ func aliasTagPackages(ops GenOperations, defaultImports, imports map[string]stri
 
 		newAlias, done := renamed[alias]
 		if !done {
-			newAlias = renameOperationPackage(op.Tags, alias)
+			newAlias = pkgnames.RenameOperation(op.Tags, alias)
 			renamed[alias] = newAlias
 			defaultImports[newAlias] = tagPath
 		}
@@ -288,24 +243,4 @@ func aliasTagPackages(ops GenOperations, defaultImports, imports map[string]stri
 	for alias := range renamed {
 		delete(defaultImports, alias)
 	}
-}
-
-func renamePrincipalPackage(_ string) string {
-	// favors readability over perfect deconfliction
-	return "auth"
-}
-
-func renameServerPackage(pkg string) string {
-	// favors readability over perfect deconfliction
-	return "swagger" + pkg + "srv"
-}
-
-func renameAPIPackage(pkg string) string {
-	// favors readability over perfect deconfliction
-	return "swagger" + pkg
-}
-
-func renameImplementationPackage(pkg string) string {
-	// favors readability over perfect deconfliction
-	return "swagger" + pkg + "impl"
 }

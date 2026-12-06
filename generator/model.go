@@ -23,6 +23,7 @@ import (
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/goident"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
+	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
 )
 
 const asMethod = "()"
@@ -406,7 +407,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 	}
 
 	imports := findImports(&pg.GenSchema)
-	if err := ensureDedupedImports(defaultImports, imports); err != nil {
+	if err := pkgnames.EnsureDedupedImports(defaultImports, imports); err != nil {
 		// guard against internal dev errors
 		return nil, err
 	}

@@ -21,6 +21,7 @@ import (
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/goident"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
+	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
 )
 
 const (
@@ -152,7 +153,7 @@ func (o *operationGenerator) Generate() error {
 		return err
 	}
 
-	if err = ensureDedupedImports(defaultImports, imports); err != nil {
+	if err = pkgnames.EnsureDedupedImports(defaultImports, imports); err != nil {
 		// check the imports map against internal mistakes, e.g. 2 aliases pointing to the same package, same alias
 		// pointing to different package. Errors detected here are necessarily go-swagger bugs.
 		return err
@@ -198,7 +199,7 @@ func (o *operationGenerator) applyOptions(opts *GenOpts) {
 	o.APIPackage = opts.LanguageOpts.ManglePackagePath(opts.APIPackage, defaultOperationsTarget)
 	o.ModelsPackage = opts.LanguageOpts.ManglePackagePath(opts.ModelPackage, defaultModelsTarget)
 	o.ClientPackage = opts.LanguageOpts.ManglePackagePath(opts.ClientPackage, defaultClientTarget)
-	o.Principal = principalAlias(opts.Principal)
+	o.Principal = pkgnames.PrincipalAlias(opts.Principal)
 	o.Base = opts.Target
 	o.Tags = opts.Tags
 	o.IncludeHandler = opts.IncludeHandler
@@ -355,7 +356,7 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		ContextName:          ctxName,
 		Extensions:           operation.Extensions,
 		StrictResponders:     b.GenOpts.StrictResponders,
-		PrincipalIsNullable:  principalIsNullable(b.GenOpts.Principal, b.GenOpts.PrincipalCustomIface),
+		PrincipalIsNullable:  pkgnames.PrincipalIsNullable(b.GenOpts.Principal, b.GenOpts.PrincipalCustomIface),
 		ExternalDocs:         trimExternalDoc(operation.ExternalDocs),
 		ReturnErrors:         b.GenOpts.ReturnErrors,
 		WantsGetters:         b.GenOpts.WantsGetters,
@@ -814,7 +815,7 @@ func (b *codeGenOpBuilder) MakeBodyParameterItemsAndMaps(res *GenParameter, it *
 // applyGeneratorSettings inherits the generator settings into the operation builder.
 func (b *codeGenOpBuilder) applyGeneratorSettings(o *operationGenerator) {
 	b.ModelsPackage = o.ModelsPackage
-	b.Principal = principalAlias(o.GenOpts.Principal)
+	b.Principal = pkgnames.PrincipalAlias(o.GenOpts.Principal)
 	b.Target = o.Target
 	b.DefaultScheme = o.DefaultScheme
 	b.Doc = o.Doc
@@ -947,7 +948,7 @@ func (b *codeGenOpBuilder) setBodyParamValidation(p *GenParameter) {
 
 // makeSecuritySchemes produces a sorted list of security schemes for this operation.
 func (b *codeGenOpBuilder) makeSecuritySchemes(receiver string) GenSecuritySchemes {
-	return gatherSecuritySchemes(b.SecurityDefinitions, b.Name, b.Principal, receiver, principalIsNullable(b.GenOpts.Principal, b.GenOpts.PrincipalCustomIface))
+	return gatherSecuritySchemes(b.SecurityDefinitions, b.Name, b.Principal, receiver, pkgnames.PrincipalIsNullable(b.GenOpts.Principal, b.GenOpts.PrincipalCustomIface))
 }
 
 // makeSecurityRequirements produces a sorted list of security requirements for this operation.
@@ -1234,7 +1235,7 @@ func (b *codeGenOpBuilder) analyzeTags() (string, []string, bool) {
 
 	if tag == b.APIPackage {
 		// conflict with "operations" package is handled separately
-		tag = renameOperationPackage(intersected, tag)
+		tag = pkgnames.RenameOperation(intersected, tag)
 	}
 
 	const boundMatchSubExpressions = 2
@@ -1244,7 +1245,7 @@ func (b *codeGenOpBuilder) analyzeTags() (string, []string, bool) {
 	}
 
 	b.APIPackage = b.GenOpts.LanguageOpts.ManglePackageName(tag, b.APIPackage) // actual package name
-	b.APIPackageAlias = deconflictTag(intersected, b.APIPackage)               // deconflicted import alias
+	b.APIPackageAlias = pkgnames.DeconflictTag(intersected, b.APIPackage)      // deconflicted import alias
 
 	return tag, intersected, len(filter) == 0 || len(filter) > 0 && len(intersected) > 0
 }

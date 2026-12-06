@@ -19,6 +19,7 @@ import (
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/goident"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
+	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
 )
 
 const (
@@ -291,7 +292,7 @@ func (t typeResolver) resolveExternalType(ext spec.Extensions) (*externalTypeDef
 	// * if no package is specified, defaults to models (as provided from CLI or defaut generation location for models)
 	toAlias := func(pkg string) string {
 		mangled := t.pkgMangler(pkg, "")
-		return deconflictPkg(mangled, func(in string) string {
+		return pkgnames.Deconflict(mangled, func(in string) string {
 			return in + "ext"
 		})
 	}
