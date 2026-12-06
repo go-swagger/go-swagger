@@ -1818,6 +1818,13 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	tpe.IsNullable = tpe.IsNullable || nullableOverride
 	sg.GenSchema.resolvedType = tpe
 	sg.GenSchema.IsBaseType = tpe.IsBaseType
+
+	// an interface (any) does not render its enum: only check the others
+	if !tpe.IsInterface {
+		if errEnum := checkEnum(&sg.Schema); errEnum != nil {
+			return fmt.Errorf("schema %q: %w", sg.Name, errEnum)
+		}
+	}
 	sg.GenSchema.HasDiscriminator = tpe.HasDiscriminator
 
 	// include format validations, excluding binary

@@ -13,7 +13,88 @@ import (
 	"github.com/go-openapi/testify/v2/require"
 
 	"github.com/go-openapi/loads"
+	"github.com/go-openapi/spec"
 )
+
+func TestEnum_CheckValues(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name    string
+		schema  spec.Schema
+		wantErr string
+	}{
+		{name: "integer", schema: enumSchema("integer", "", 1.0, 2.0)},
+		{name: "integer with null", schema: enumSchema("integer", "", 1.0, nil)},
+		{name: "integer with a string", schema: enumSchema("integer", "", 1.0, "two"), wantErr: `enum value "two" at index 1: does not match type "integer"`},
+		{name: "integer with a fraction", schema: enumSchema("integer", "", 1.5), wantErr: "enum value 1.5 at index 0: is not an integer"},
+		{name: "int8 in range", schema: enumSchema("integer", "int8", -128.0, 127.0)},
+		{name: "int8 out of range", schema: enumSchema("integer", "int8", 300.0), wantErr: `enum value 300 at index 0: overflows format "int8"`},
+		{name: "uint32 negative", schema: enumSchema("integer", "uint32", -1.0), wantErr: `overflows format "uint32"`},
+		{name: "number", schema: enumSchema("number", "", 1.5, 2.0)},
+		{name: "float overflow", schema: enumSchema("number", "float", 1e39), wantErr: `overflows format "float"`},
+		{name: "number with a bool", schema: enumSchema("number", "", true), wantErr: `does not match type "number"`},
+		{name: "string", schema: enumSchema("string", "", "a", "b")},
+		{name: "string with a number", schema: enumSchema("string", "", "a", 1.0), wantErr: `enum value 1 at index 1: does not match type "string"`},
+		{name: "boolean with a string", schema: enumSchema("boolean", "", true, "yes"), wantErr: `does not match type "boolean"`},
+		{name: "object", schema: enumSchema("object", "", map[string]any{"a": 1.0})},
+		{name: "object with a string", schema: enumSchema("object", "", `{"a": 1}`), wantErr: `does not match type "object"`},
+		{name: "array", schema: enumSchema("array", "", []any{1.0})},
+		{name: "array with a string", schema: enumSchema("array", "", "[1]"), wantErr: `does not match type "array"`},
+		{name: "no type", schema: spec.Schema{SchemaProps: spec.SchemaProps{Enum: []any{1.0, "two"}}}},
+		{
+			name: "external type",
+			schema: func() spec.Schema {
+				s := enumSchema("integer", "", "two")
+				s.AddExtension("x-go-type", map[string]any{"type": "MyLevel"})
+
+				return s
+			}(),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := checkEnum(&tc.schema)
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+
+				return
+			}
+
+			require.ErrorContains(t, err, tc.wantErr)
+		})
+	}
+}
+
+func TestEnum_MismatchFailsGeneration(t *testing.T) {
+	t.Parallel()
+
+	specDoc, err := loads.Spec("../testdata/bugs/runtime-panics/fixture-enum-mismatch.yaml")
+	require.NoError(t, err)
+	definitions := specDoc.Spec().Definitions
+
+	t.Run("should reject a value of another type", func(t *testing.T) {
+		_, err := makeGenDefinition("Level", "models", definitions["Level"], specDoc, opts(t))
+		require.ErrorContains(t, err, `schema "Level": enum value "two" at index 1: does not match type "integer"`)
+	})
+
+	t.Run("should reject an item value out of the range of its format", func(t *testing.T) {
+		_, err := makeGenDefinition("Holder", "models", definitions["Holder"], specDoc, opts(t))
+		require.ErrorContains(t, err, `enum value 300 at index 1: overflows format "int8"`)
+	})
+
+	t.Run("should not check an enum rendered as any", func(t *testing.T) {
+		_, err := makeGenDefinition("Anything", "models", definitions["Anything"], specDoc, opts(t))
+		require.NoError(t, err)
+	})
+}
+
+func enumSchema(tpe, format string, values ...any) spec.Schema {
+	return spec.Schema{SchemaProps: spec.SchemaProps{
+		Type:   spec.StringOrArray{tpe},
+		Format: format,
+		Enum:   values,
+	}}
+}
 
 func TestEnum_StringThing(t *testing.T) {
 	specDoc, err := loads.Spec("../testdata/codegen/todolist.enums.yml")

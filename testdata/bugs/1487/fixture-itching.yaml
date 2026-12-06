@@ -130,14 +130,14 @@ definitions:
             type: string
   enumsWithAdditionalProps:
     type: object
-    enum: 
-      - '{ "a": 1, "b": 2 }'
-      - '{ "a": 3, "b": 4 }'
+    enum:
+      - { "a": 1, "b": 2 }
+      - { "a": 3, "b": 4 }
     additionalProperties:
       type: object
-      enum: 
-        - '{ "b": 2 }'
-        - '{ "b": 4 }'
+      enum:
+        - { "b": 2 }
+        - { "b": 4 }
   goodOldFormatIssue:
     type: object 
     required: [ myFile ]
