@@ -23,17 +23,18 @@ import (
 )
 
 const (
-	iface   = "any"
-	array   = "array"
-	file    = "file"
-	number  = "number"
-	integer = "integer"
-	boolean = "boolean"
-	str     = "string"
-	object  = "object"
-	binary  = "binary"
-	body    = "body"
-	b64     = "byte"
+	iface    = "any"
+	array    = "array"
+	file     = "file"
+	number   = "number"
+	integer  = "integer"
+	boolean  = "boolean"
+	str      = "string"
+	object   = "object"
+	binary   = "binary"
+	body     = "body"
+	formData = "formData"
+	b64      = "byte"
 )
 
 type typeResolver struct {

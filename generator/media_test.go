@@ -9,39 +9,10 @@ import (
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+	"github.com/go-swagger/go-swagger/generator/internal/mediatypes"
 
 	"github.com/go-openapi/runtime"
 )
-
-func TestMediaWellKnownMime(t *testing.T) {
-	const expectedMime = jsonSerializer
-
-	w, ok := wellKnownMime(runtime.JSONMime)
-	assert.TrueT(t, ok)
-	assert.EqualT(t, expectedMime, w)
-
-	w, ok = wellKnownMime(runtime.YAMLMime)
-	assert.TrueT(t, ok)
-	assert.EqualT(t, "yaml", w)
-
-	w, ok = wellKnownMime(runtime.JSONMime + "+version=1;param=1")
-	assert.TrueT(t, ok)
-	assert.EqualT(t, expectedMime, w)
-
-	w, ok = wellKnownMime("unknown")
-	assert.FalseT(t, ok)
-	assert.Empty(t, w)
-}
-
-func TestMediaMime(t *testing.T) {
-	params := "param=1;param=2"
-	withParams := runtime.JSONMime + ";" + params
-	assert.EqualT(t, runtime.JSONMime, mediaMime(runtime.JSONMime))
-	assert.EqualT(t, runtime.JSONMime, mediaMime(withParams))
-
-	assert.EqualT(t, params, mediaParameters(withParams))
-	assert.Empty(t, mediaParameters(runtime.JSONMime))
-}
 
 func TestMediaGoName(t *testing.T) {
 	mediaGoName := mustGetMediaGoName(t)
@@ -68,7 +39,7 @@ func TestMediaMakeSerializers(t *testing.T) {
 		runtime.YAMLMime + ";  param=xy", // duplicate
 		"application/funny;param=x",
 	}, func(media string) (string, bool) {
-		w, ok := knownConsumers[media]
+		w, ok := mediatypes.Consumer(media)
 		if !ok {
 			w = "custom.FunnyConsume()"
 		}
@@ -84,7 +55,7 @@ func TestMediaMakeSerializers(t *testing.T) {
 		assert.NotEmpty(t, ser.Implementation)
 
 		switch ser.Name {
-		case jsonSerializer:
+		case mediatypes.JSON:
 			assert.Len(t, ser.AllSerializers, 2)
 			for _, media := range ser.AllSerializers {
 				assert.EqualT(t, ser.AppName, media.AppName)
@@ -144,7 +115,7 @@ func TestMediaMakeSerializers(t *testing.T) {
 		runtime.TextMime,
 		"application/funny",
 	}, func(media string) (string, bool) {
-		w, ok := knownConsumers[media]
+		w, ok := mediatypes.Consumer(media)
 		return w, ok
 	})
 	assert.FalseT(t, supportsJSON)
@@ -170,7 +141,7 @@ func TestMediaMakeSerializers(t *testing.T) {
 	}
 
 	// empty: defaults as json
-	const expectedMime = jsonSerializer
+	const expectedMime = mediatypes.JSON
 	res, supportsJSON = app.makeSerializers([]string{}, func(_ string) (string, bool) { return "fake", true })
 	assert.TrueT(t, supportsJSON)
 	assert.TrueT(t, sort.IsSorted(res))
