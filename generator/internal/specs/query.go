@@ -60,7 +60,7 @@ func SecurityRequirements(orig []map[string][]string) (result []analysis.Securit
 		sort.Slice(ordered, func(i, j int) bool {
 			return ordered[i].Name < ordered[j].Name
 		})
-		ordered = slices.Grow(result, len(ordered))
+		result = slices.Grow(result, len(ordered))
 		result = append(result, ordered...)
 	}
 

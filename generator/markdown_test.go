@@ -63,6 +63,22 @@ func TestGenerateMarkdown(t *testing.T) {
 		})
 	})
 
+	t.Run("should list the security requirements of operations", func(t *testing.T) {
+		opts := markdownOpts(t,
+			"../testdata/canary/petstore/swagger.json",
+			"",
+			filepath.Join(t.TempDir(), "markdown.md"),
+		)
+
+		require.NoError(t, GenerateMarkdown(nil, nil, opts))
+
+		code, err := os.ReadFile(opts.MarkdownOutput)
+		require.NoError(t, err)
+
+		const requirement = "#### Security Requirements\n  * petstore_auth: read:pets, write:pets\n"
+		require.Containsf(t, string(code), requirement, "expected security requirements in %q", opts.MarkdownOutput)
+	})
+
 	t.Run("should handle new lines in descriptions", func(t *testing.T) {
 		opts := markdownOpts(t,
 			"../testdata/bugs/2700/2700.yaml",

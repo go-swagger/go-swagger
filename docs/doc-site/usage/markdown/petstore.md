@@ -6,6 +6,7 @@ hidden: true
 ---
 
 
+
 # Swagger Petstore
 This is a sample server Petstore server.  You can find out more about Swagger at [http://swagger.io](http://swagger.io) or on [irc.freenode.net, #swagger](http://swagger.io/irc/).  For this sample, you can use the api key `special-key` to test the authorization filters.
   
@@ -99,7 +100,7 @@ read:pets | read your pets
 | DELETE | /v2/pet/{petId} | [delete pet](#delete-pet) | Deletes a pet |
 | GET | /v2/pet/findByStatus | [find pets by status](#find-pets-by-status) | Finds Pets by status |
 | GET | /v2/pet/findByTags | [find pets by tags](#find-pets-by-tags) | Finds Pets by tags |
-| GET | /v2/pet/{petId} | [get pet by Id](#get-pet-by-id) | Find pet by ID |
+| GET | /v2/pet/{petId} | [get pet by ID](#get-pet-by-id) | Find pet by ID |
 | PUT | /v2/pet | [update pet](#update-pet) | Update an existing pet |
 | POST | /v2/pet/{petId} | [update pet with form](#update-pet-with-form) | Updates a pet in the store with form data |
 | POST | /v2/pet/{petId}/uploadImage | [upload file](#upload-file) | uploads an image |
@@ -114,7 +115,7 @@ read:pets | read your pets
 |---------|---------|--------|---------|
 | DELETE | /v2/store/order/{orderId} | [delete order](#delete-order) | Delete purchase order by ID |
 | GET | /v2/store/inventory | [get inventory](#get-inventory) | Returns pet inventories by status |
-| GET | /v2/store/order/{orderId} | [get order by Id](#get-order-by-id) | Find purchase order by ID |
+| GET | /v2/store/order/{orderId} | [get order by ID](#get-order-by-id) | Find purchase order by ID |
 | POST | /v2/store/order | [place order](#place-order) | Place an order for a pet |
   
 
