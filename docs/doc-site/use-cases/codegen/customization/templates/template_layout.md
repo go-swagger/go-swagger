@@ -6,6 +6,11 @@ description: Replacing the generation layout with a configuration file
 ---
 ## Custom generation
 
+{{% notice style="tip" title="Layouts written for v0.36" %}}
+v0.37.0 rejects the `asset:` prefix, and reads templates only from `--template-dir`.
+See [Migrate to v0.37.0: layout](../../../../migrate/options.md#layout).
+{{% /notice %}}
+
 To completely customize the templates that are being considered, their file names and paths, go-swagger allows you to pass in a configuration file.
 There are basically 4 types of items that are being generated:
 

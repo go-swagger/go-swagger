@@ -10,6 +10,11 @@ description: A golang toolkit to work with OpenAPI 2.0 (Swagger) specifications
 {{< param goswagger.versionMessage >}}
 {{% /notice %}}
 
+{{% notice style="tip" title="Upgrading from v0.36?" %}}
+v0.37.0 changes generated names, template functions and how custom templates are loaded.
+See [Migrate to v0.37.0](migrate/_index.md).
+{{% /notice %}}
+
 `go-swagger` is a golang implementation of Swagger 2.0 (aka [OpenAPI 2.0][swagger-spec-url]:
 a complete suite of API components to work with a Swagger API — server, client, CLI and data model.
 

@@ -2,7 +2,6 @@
 {
   "acceptdefinitionsonly": false,
   "allowenumci": false,
-  "allowtemplateoverride": false,
   "apipackage": "",
   "cliappname": "",
   "clientpackage": "",
@@ -26,6 +25,12 @@
     "removeunused": false,
     "verbose": true
   },
+  "formatting": {
+    "gofumpt": {
+      "enabled": false,
+      "langversion": ""
+    }
+  },
   "ignoreoperations": false,
   "implementationpackage": "",
   "includecli": false,
@@ -38,8 +43,8 @@
   "includeurlbuilder": false,
   "includevalidator": true,
   "isclient": false,
+  "ismarkdown": false,
   "languageopts": {
-    "formatonly": false,
     "reservedwords": [
       "break",
       "default",
@@ -68,7 +73,9 @@
       "var"
     ]
   },
+  "legacynaming": false,
   "mainpackage": "",
+  "markdownoutput": "",
   "modelpackage": "",
   "name": "",
   "nodefaultomitempty": false,
@@ -82,65 +89,46 @@
   "sections": {
     "application": [
       {
-        "filename": "main.go",
-        "name": "main",
-        "skipexists": false,
-        "skipformat": false,
-        "source": "asset:serverMain",
-        "target": "{{ joinFilePath .Target \"cmd\" .MainPackage }}"
-      },
-      {
-        "filename": "embedded_spec.go",
-        "name": "embedded_spec",
-        "skipexists": false,
-        "skipformat": false,
-        "source": "asset:swaggerJsonEmbed",
-        "target": "{{ joinFilePath .Target (toPackagePath .ServerPackage) }}"
-      },
-      {
-        "filename": "server.go",
+        "filename": "",
         "name": "server",
         "skipexists": false,
         "skipformat": false,
-        "source": "asset:serverServer",
-        "target": "{{ joinFilePath .Target (toPackagePath .ServerPackage) }}"
+        "source": "serverServer",
+        "target": ""
       },
       {
-        "filename": "{{ snakize (pascalize .Name) }}_api.go",
+        "filename": "",
         "name": "builder",
         "skipexists": false,
         "skipformat": false,
-        "source": "asset:serverBuilder",
-        "target": "{{ joinFilePath .Target (toPackagePath .ServerPackage) (toPackagePath .APIPackage) }}"
+        "source": "serverBuilder",
+        "target": ""
       },
       {
-        "filename": "doc.go",
+        "filename": "",
         "name": "doc",
         "skipexists": false,
         "skipformat": false,
-        "source": "asset:serverDoc",
-        "target": "{{ joinFilePath .Target (toPackagePath .ServerPackage) }}"
+        "source": "serverDoc",
+        "target": ""
       },
       {
-        "filename": "configure_{{ (snakize (pascalize .Name)) }}.go",
+        "filename": "",
+        "name": "embedded_spec",
+        "skipexists": false,
+        "skipformat": false,
+        "source": "swaggerJsonEmbed",
+        "target": ""
+      },
+      {
+        "filename": "",
         "name": "configure",
         "skipexists": true,
         "skipformat": false,
-        "source": "asset:serverConfigureapi",
-        "target": "{{ joinFilePath .Target (toPackagePath .ServerPackage) }}"
+        "source": "serverConfigureapi",
+        "target": ""
       }
     ],
-    "models": [
-      {
-        "filename": "{{ (snakize (pascalize .Name)) }}.go",
-        "name": "definition",
-        "skipexists": false,
-        "skipformat": false,
-        "source": "asset:model",
-        "target": "{{ joinFilePath .Target (toPackagePath .ModelPackage) }}"
-      }
-    ],
-    "operationgroups": [],
     "operations": []
   },
   "serverpackage": "",
@@ -156,8 +144,8 @@
   "wantsgetters": false,
   "wantsrootederrorpath": false,
   "wantsstringer": false,
-  "withcustomformatter": false,
   "withgorungogenerate": false,
+  "withsprig": false,
   "withxml": false
 }
 ```
