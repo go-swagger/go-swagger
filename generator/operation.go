@@ -11,8 +11,11 @@ import (
 	"maps"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
@@ -80,18 +83,22 @@ func GenerateServerOperation(operationNames []string, opts *GenOpts) error {
 		return errors.New("no operations were selected")
 	}
 
-	for operationName, opRef := range ops {
-		method, path, operation := opRef.Method, opRef.Path, opRef.Op
-		serverPackage := opts.LanguageOpts.ManglePackagePath(opts.ServerPackage, defaultServerTarget)
+	// Building an operation may add anonymous structs to the shared spec (see makeNewStruct),
+	// so operations are built one at a time, in a stable order which keeps the names of these structs stable.
+	// Only rendering runs in parallel.
+	serverPackage := opts.LanguageOpts.ManglePackagePath(opts.ServerPackage, defaultServerTarget)
+	built := make([]GenOperation, 0, len(ops))
+	for _, operationName := range slices.Sorted(maps.Keys(ops)) {
+		opRef := ops[operationName]
 		generator := operationGenerator{
 			Name:                 operationName,
-			Method:               method,
-			Path:                 path,
+			Method:               opRef.Method,
+			Path:                 opRef.Path,
 			BasePath:             specDoc.BasePath(),
 			ServerPackage:        serverPackage,
-			Operation:            *operation,
-			SecurityRequirements: analyzed.SecurityRequirementsFor(operation),
-			SecurityDefinitions:  analyzed.SecurityDefinitionsFor(operation),
+			Operation:            *opRef.Op,
+			SecurityRequirements: analyzed.SecurityRequirementsFor(opRef.Op),
+			SecurityDefinitions:  analyzed.SecurityDefinitionsFor(opRef.Op),
 			Target:               filepath.Join(opts.Target, filepath.FromSlash(serverPackage)),
 			Doc:                  specDoc,
 			Analyzed:             analyzed,
@@ -99,13 +106,41 @@ func GenerateServerOperation(operationNames []string, opts *GenOpts) error {
 		// injects inherited global options into the generator.
 		generator.applyOptions(opts)
 
-		// build the data model and render the operation.
-		if err := generator.Generate(); err != nil {
+		op, err := generator.Build()
+		if err != nil {
 			return err
 		}
+
+		if opts.DumpData {
+			// dump the data model for debugging or introspection purpose
+			// (e.g. for users trying to construct custom templates).
+			if err := dumpOperations(GenOperations{op}); err != nil {
+				return err
+			}
+
+			continue
+		}
+
+		built = append(built, op)
 	}
 
-	return nil
+	if opts.DumpData {
+		return nil
+	}
+
+	limit := max(opts.Parallel, 1)
+	log.Printf("rendering %d operations (parallel: %d)", len(built), limit)
+
+	var genGroup errgroup.Group
+	genGroup.SetLimit(limit)
+	for i := range built {
+		op := &built[i]
+		genGroup.Go(func() error {
+			return newRenderer(opts).renderOperation(op)
+		})
+	}
+
+	return genGroup.Wait()
 }
 
 type operationGenerator struct {
@@ -139,11 +174,13 @@ type operationGenerator struct {
 	GenOpts              *GenOpts
 }
 
-// Generate a single operation.
-func (o *operationGenerator) Generate() error {
+// Build the data model of a single operation.
+//
+// Build may add definitions to the shared spec: do not call it concurrently.
+func (o *operationGenerator) Build() (GenOperation, error) {
 	defaultImports, err := newImportsBuilder(o.GenOpts).defaultImports()
 	if err != nil {
-		return err
+		return GenOperation{}, err
 	}
 
 	apiPackage := o.GenOpts.LanguageOpts.ManglePackagePath(o.GenOpts.APIPackage, defaultOperationsTarget)
@@ -151,13 +188,13 @@ func (o *operationGenerator) Generate() error {
 		filepath.Join(o.GenOpts.LanguageOpts.ManglePackagePath(o.GenOpts.ServerPackage, defaultServerTarget), apiPackage),
 	)
 	if err != nil {
-		return err
+		return GenOperation{}, err
 	}
 
 	if err = pkgnames.EnsureDedupedImports(defaultImports, imports); err != nil {
 		// check the imports map against internal mistakes, e.g. 2 aliases pointing to the same package, same alias
 		// pointing to different package. Errors detected here are necessarily go-swagger bugs.
-		return err
+		return GenOperation{}, err
 	}
 
 	bldr := codeGenOpBuilder{
@@ -170,29 +207,12 @@ func (o *operationGenerator) Generate() error {
 
 	op, err := bldr.MakeOperation()
 	if err != nil {
-		return err
+		return GenOperation{}, err
 	}
 
 	op.Tags = tags
-	operations := make(GenOperations, 0, 1)
-	operations = append(operations, op)
-	sort.Sort(operations)
 
-	if o.GenOpts.DumpData {
-		// short-circuit when dumping the data model for debugging or introspection purpose
-		// (e.g. for users trying to construct custom templates).
-		return dumpOperations(operations)
-	}
-
-	renderer := newRenderer(o.GenOpts)
-	for _, pp := range operations {
-		op := pp
-		if err := renderer.renderOperation(&op); err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return op, nil
 }
 
 // applyOptions propagates all relevant top-level options to the generator.

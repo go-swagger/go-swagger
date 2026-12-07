@@ -158,15 +158,16 @@ func (s specOptions) apply(opts *generator.GenOpts) {
 //
 // They apply to every command that generates something out of a spec, whether it is go code or not.
 type outputOptions struct {
-	Target                flags.Filename `default:"./"                                                                                     description:"the base directory for generating the files" group:"shared"                 long:"target" short:"t"`
-	TemplateDir           flags.Filename `description:"alternative template override directory"                                            group:"shared"                                            long:"template-dir"            short:"T"`
-	ConfigFile            flags.Filename `description:"configuration file to use for overriding template options"                          group:"shared"                                            long:"config-file"             short:"C"`
-	AdditionalInitialisms []string       `description:"consecutive capitals that should be considered initialisms"                         group:"shared"                                            long:"additional-initialism"`
-	AllowTemplateOverride bool           `description:"allows overriding protected templates (deprecated)"                                 group:"shared"                                            long:"allow-template-override"`
-	DumpData              bool           `description:"when present dumps the json for the template generator instead of generating files" group:"shared"                                            long:"dump-data"`
-	EnsureTarget          bool           `description:"Create the target directory if it does not already exist"                           group:"shared"                                            long:"ensure-target"`
-	LegacyNaming          bool           `description:"name things as go-swagger did up to v0.36"                                          group:"shared"                                            long:"legacy-naming"`
-	WithSprig             bool           `description:"add the sprig functions to the templates"                                           group:"shared"                                            long:"with-sprig"`
+	Target                flags.Filename `default:"./"                                                                                     description:"the base directory for generating the files"              group:"shared"                 long:"target"   short:"t"`
+	TemplateDir           flags.Filename `description:"alternative template override directory"                                            group:"shared"                                                         long:"template-dir"            short:"T"`
+	ConfigFile            flags.Filename `description:"configuration file to use for overriding template options"                          group:"shared"                                                         long:"config-file"             short:"C"`
+	AdditionalInitialisms []string       `description:"consecutive capitals that should be considered initialisms"                         group:"shared"                                                         long:"additional-initialism"`
+	AllowTemplateOverride bool           `description:"allows overriding protected templates (deprecated)"                                 group:"shared"                                                         long:"allow-template-override"`
+	DumpData              bool           `description:"when present dumps the json for the template generator instead of generating files" group:"shared"                                                         long:"dump-data"`
+	EnsureTarget          bool           `description:"Create the target directory if it does not already exist"                           group:"shared"                                                         long:"ensure-target"`
+	LegacyNaming          bool           `description:"name things as go-swagger did up to v0.36"                                          group:"shared"                                                         long:"legacy-naming"`
+	WithSprig             bool           `description:"add the sprig functions to the templates"                                           group:"shared"                                                         long:"with-sprig"`
+	Parallel              int            `default:"1"                                                                                      description:"number of parallel generation routines (1 is sequential)" group:"shared"                 long:"parallel"`
 }
 
 func (o *outputOptions) apply(opts *generator.GenOpts) {
@@ -182,6 +183,7 @@ func (o *outputOptions) apply(opts *generator.GenOpts) {
 	opts.EnsureTarget = o.EnsureTarget
 	opts.LegacyNaming = o.LegacyNaming
 	opts.WithSprig = o.WithSprig
+	opts.Parallel = o.Parallel
 }
 
 // goCodegenOptions only bear on the go code that is generated.

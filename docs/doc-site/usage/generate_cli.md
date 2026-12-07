@@ -49,6 +49,7 @@ Help Options:
           --ensure-target                                                                    Create the target directory if it does not already exist
           --legacy-naming                                                                    name things as go-swagger did up to v0.36
           --with-sprig                                                                       add the sprig functions to the templates
+          --parallel=                                                                        number of parallel generation routines (1 is sequential) (default: 1)
           --template=[stratoscale]                                                           load contributed templates
       -r, --copyright-file=                                                                  copyright file used to add copyright header
           --strict-responders                                                                Use strict type for the handler return value

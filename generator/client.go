@@ -4,9 +4,13 @@
 package generator
 
 import (
+	"context"
 	"errors"
+	"log"
 	"os"
 	"path"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/go-openapi/swag/jsonutils"
 	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
@@ -65,6 +69,7 @@ type clientGenerator struct {
 	appGenerator
 }
 
+//nolint:gocognit // maintainers: indeed, may have to be refactored
 func (c *clientGenerator) Generate() error {
 	importTarget, err := c.GenOpts.LanguageOpts.BaseImport(c.Target)
 	if err != nil {
@@ -113,26 +118,52 @@ func (c *clientGenerator) Generate() error {
 		return dumpData(os.Stdout, dynamicApp)
 	}
 
+	limit := max(c.GenOpts.Parallel, 1)
 	if c.GenOpts.IncludeModel {
-		for _, m := range app.Models {
-			if m.IsStream {
+		genGroup, _ := errgroup.WithContext(context.Background())
+		genGroup.SetLimit(limit)
+		log.Printf("rendering %d models (parallel: %d)", len(app.Models), limit)
+
+		for _, mod := range app.Models {
+			if mod.IsStream {
 				continue
 			}
-			mod := m
-			if err := newRenderer(c.GenOpts).renderDefinition(&mod); err != nil {
-				return err
-			}
+
+			genGroup.Go(func() error {
+				if err := newRenderer(c.GenOpts).renderDefinition(&mod); err != nil {
+					return err
+				}
+
+				return nil
+			})
+		}
+
+		if err := genGroup.Wait(); err != nil {
+			return err
 		}
 	}
 
 	if c.GenOpts.IncludeHandler {
+		genGroup, _ := errgroup.WithContext(context.Background())
+		genGroup.SetLimit(limit)
+		log.Printf("rendering %d operation groups (tags)", app.OperationGroups.Len())
+
 		for _, g := range app.OperationGroups {
 			opg := g
+			log.Printf("rendering %d operations for %s (parallel: %d)", opg.Operations.Len(), opg.Name, limit)
 			for _, o := range opg.Operations {
 				op := o
-				if err := newRenderer(c.GenOpts).renderOperation(&op); err != nil {
-					return err
-				}
+				genGroup.Go(func() error {
+					if err := newRenderer(c.GenOpts).renderOperation(&op); err != nil {
+						return err
+					}
+
+					return nil
+				})
+			}
+
+			if err := genGroup.Wait(); err != nil {
+				return err
 			}
 
 			if err := newRenderer(c.GenOpts).renderOperationGroup(&opg); err != nil {

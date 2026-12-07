@@ -15,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -60,7 +61,8 @@ type skipT struct {
 	SkipValidation  bool `yaml:"skipValidation,omitempty"`
 
 	// specific include settings
-	IncludeCLI bool `yaml:"includeCLI,omitempty"`
+	IncludeCLI  bool `yaml:"includeCLI,omitempty"`
+	ParallelGen int  `yaml:"parallelGen,omitempty"`
 }
 
 // fixtureT describe a spec and what _not_ to do with it
@@ -334,6 +336,10 @@ func buildRuns(t *testing.T, spec string, skip, globalOpts skipT) []runT {
 		template.GenClient = false
 	}
 
+	if globalOpts.ParallelGen > 1 {
+		template.GenOpts = append(template.GenOpts, "--parallel", strconv.Itoa(globalOpts.ParallelGen))
+	}
+
 	if skip.KnownServerFailure {
 		warn(t, "known server generation failure: skipped for %s", spec)
 		template.GenServer = false
@@ -385,6 +391,7 @@ var args struct {
 	fixtureFile    string
 	runPattern     string
 	excludePattern string
+	parallelGen    int
 }
 
 func TestMain(m *testing.M) {
@@ -396,6 +403,7 @@ func TestMain(m *testing.M) {
 	flag.StringVar(&args.fixtureFile, "fixture-file", defaultFixtureFile, "fixture configuration file")
 	flag.StringVar(&args.runPattern, "run", "", "regexp to include fixture")
 	flag.StringVar(&args.excludePattern, "exclude", "", "regexp to exclude fixture")
+	flag.IntVar(&args.parallelGen, "parallel-gen", 1, "parallel code generation")
 	flag.Parse()
 	status := m.Run()
 	if status == 0 {
@@ -443,6 +451,7 @@ func TestCodegen(t *testing.T) {
 		SkipModel:       args.skipModels,
 		SkipClient:      args.skipClients,
 		SkipServer:      args.skipServers,
+		ParallelGen:     args.parallelGen,
 	}
 
 	specMap := buildFixtures(t, testdata)
@@ -485,6 +494,7 @@ func TestCodegen(t *testing.T) {
 				continue
 			}
 		}
+
 		t.Run(spec, func(t *testing.T) {
 			t.Parallel()
 			info(t, "codegen for spec %s", spec)

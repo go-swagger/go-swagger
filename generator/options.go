@@ -105,6 +105,7 @@ type GenOpts struct {
 
 	// WithSprig adds the sprig functions to the templates (--with-sprig, or `templates: {sprig: true}`).
 	WithSprig bool
+	Parallel  int
 
 	// Viper carries an optional configuration (typically a `.swagger.{yml,json}` file).
 	// Its `layout:` sections are applied as overrides on top of the default render plan during Prepare,
