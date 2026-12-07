@@ -30,6 +30,11 @@ Expect the import blocks of almost every file to change on the first run.
 The formatter never adds an import, and drops the imports a file does not use. A custom template that relied on
 `goimports` to add an import now fails to build: see [Custom templates](templates.md#imports).
 
+The shipped templates write every import, and formatting never calls the go toolchain. You may generate into a new
+module, or with an empty module cache, and run `go mod tidy` afterwards. v0.36 needed the go-openapi packages in the
+module cache: without them, `goimports` could not add the imports some templates left out, such as `strfmt`, and the
+generated code did not build.
+
 To format with [gofumpt](https://github.com/mvdan/gofumpt), set `formatting.gofumpt` in the configuration file: see
 [Options](options.md#new-flags-and-configuration-keys).
 
