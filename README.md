@@ -23,11 +23,11 @@ It provide tools to work with swagger specifications.
 
 ## Announcements
 
+* **2026-12-7** : preparing v0.38.0
+
+* **2026-12-6** : revamped documentation site - more complete, more readable. Enjoy!
+
 You may join the discord community by clicking the invite link on the discord badge. [![Discord Channel][discord-badge]][discord-url].
-
-* **2026-09-xx** : revamped documentation site - more complete, more readable. Enjoy!
-
-* **2026-08-15** : Docker image users - shipping **v0.36.4 to address critical vulnerability in golang**
 
 ## Documentation
 
