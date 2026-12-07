@@ -34,22 +34,24 @@ before routing. See [Injecting middleware](../customization/middleware.md).
 
 ## Assign your handlers
 
-`configureAPI` assigns each handler inside a guard:
+`configureAPI` assigns each handler a "not implemented" stub:
 
 ```go
-if api.PetOperationsGetPetsHandler == nil {
-	api.PetOperationsGetPetsHandler = pet_operations.GetPetsHandlerFunc(func(params pet_operations.GetPetsParams) middleware.Responder {
-		return middleware.NotImplemented("operation pet_operations.GetPets has not yet been implemented")
-	})
-}
+api.PetOperationsGetPetsHandler = pet_operations.GetPetsHandlerFunc(func(params pet_operations.GetPetsParams) middleware.Responder {
+	return middleware.NotImplemented("operation pet_operations.GetPets has not yet been implemented")
+})
 ```
 
-The guard never fires: `NewPetstoreAPI` already sets every handler to the same "not implemented" stub. Replace the
-whole block with your assignment, outside any `if`:
+Replace the stub with your handler:
 
 ```go
 api.PetOperationsGetPetsHandler = pet_operations.GetPetsHandlerFunc(getPets)
 ```
+
+Up to v0.36, the generated `configure_xxx.go` wrapped each assignment in `if api.XxxHandler == nil`, and each
+authenticator in `if api.XxxAuth == nil`. These guards never fire: `NewPetstoreAPI` already sets every handler and
+authenticator to a stub. go-swagger never overwrites an existing configure file, so an older one keeps its guards: move
+your assignments out of the `if`.
 
 ## Give handlers their dependencies
 
