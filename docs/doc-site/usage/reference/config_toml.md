@@ -1,7 +1,6 @@
 ```toml
 acceptdefinitionsonly = false
 allowenumci = false
-allowtemplateoverride = false
 apipackage = ''
 cliappname = ''
 clientpackage = ''
@@ -28,7 +27,10 @@ includesupport = false
 includeurlbuilder = false
 includevalidator = true
 isclient = false
+ismarkdown = false
+legacynaming = false
 mainpackage = ''
+markdownoutput = ''
 modelpackage = ''
 name = ''
 nodefaultomitempty = false
@@ -52,8 +54,8 @@ validatespec = false
 wantsgetters = false
 wantsrootederrorpath = false
 wantsstringer = false
-withcustomformatter = false
 withgorungogenerate = false
+withsprig = false
 withxml = false
 
 [flattenopts]
@@ -65,67 +67,54 @@ minimal = true
 removeunused = false
 verbose = true
 
+[formatting]
+[formatting.gofumpt]
+enabled = false
+langversion = ''
+
 [languageopts]
-formatonly = false
 reservedwords = ['break', 'default', 'func', 'interface', 'select', 'case', 'defer', 'go', 'map', 'struct', 'chan', 'else', 'goto', 'package', 'switch', 'const', 'fallthrough', 'if', 'range', 'type', 'continue', 'for', 'import', 'return', 'var']
 
 [sections]
-operationgroups = []
 operations = []
 
 [[sections.application]]
-filename = 'main.go'
-name = 'main'
-skipexists = false
-skipformat = false
-source = 'asset:serverMain'
-target = '{{ joinFilePath .Target "cmd" .MainPackage }}'
-
-[[sections.application]]
-filename = 'embedded_spec.go'
-name = 'embedded_spec'
-skipexists = false
-skipformat = false
-source = 'asset:swaggerJsonEmbed'
-target = '{{ joinFilePath .Target (toPackagePath .ServerPackage) }}'
-
-[[sections.application]]
-filename = 'server.go'
+filename = ''
 name = 'server'
 skipexists = false
 skipformat = false
-source = 'asset:serverServer'
-target = '{{ joinFilePath .Target (toPackagePath .ServerPackage) }}'
+source = 'serverServer'
+target = ''
 
 [[sections.application]]
-filename = '{{ snakize (pascalize .Name) }}_api.go'
+filename = ''
 name = 'builder'
 skipexists = false
 skipformat = false
-source = 'asset:serverBuilder'
-target = '{{ joinFilePath .Target (toPackagePath .ServerPackage) (toPackagePath .APIPackage) }}'
+source = 'serverBuilder'
+target = ''
 
 [[sections.application]]
-filename = 'doc.go'
+filename = ''
 name = 'doc'
 skipexists = false
 skipformat = false
-source = 'asset:serverDoc'
-target = '{{ joinFilePath .Target (toPackagePath .ServerPackage) }}'
+source = 'serverDoc'
+target = ''
 
 [[sections.application]]
-filename = 'configure_{{ (snakize (pascalize .Name)) }}.go'
+filename = ''
+name = 'embedded_spec'
+skipexists = false
+skipformat = false
+source = 'swaggerJsonEmbed'
+target = ''
+
+[[sections.application]]
+filename = ''
 name = 'configure'
 skipexists = true
 skipformat = false
-source = 'asset:serverConfigureapi'
-target = '{{ joinFilePath .Target (toPackagePath .ServerPackage) }}'
-
-[[sections.models]]
-filename = '{{ (snakize (pascalize .Name)) }}.go'
-name = 'definition'
-skipexists = false
-skipformat = false
-source = 'asset:model'
-target = '{{ joinFilePath .Target (toPackagePath .ModelPackage) }}'
+source = 'serverConfigureapi'
+target = ''
 ```

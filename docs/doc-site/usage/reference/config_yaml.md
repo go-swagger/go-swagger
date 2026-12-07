@@ -1,7 +1,6 @@
 ```yaml
 acceptdefinitionsonly: false
 allowenumci: false
-allowtemplateoverride: false
 apipackage: ""
 cliappname: ""
 clientpackage: ""
@@ -24,6 +23,10 @@ flattenopts:
     minimal: true
     removeunused: false
     verbose: true
+formatting:
+    gofumpt:
+        enabled: false
+        langversion: ""
 ignoreoperations: false
 implementationpackage: ""
 includecli: false
@@ -36,8 +39,8 @@ includesupport: false
 includeurlbuilder: false
 includevalidator: true
 isclient: false
+ismarkdown: false
 languageopts:
-    formatonly: false
     reservedwords:
         - break
         - default
@@ -64,7 +67,9 @@ languageopts:
         - import
         - return
         - var
+legacynaming: false
 mainpackage: ""
+markdownoutput: ""
 modelpackage: ""
 name: ""
 nodefaultomitempty: false
@@ -77,50 +82,36 @@ returnerrors: false
 rooted: ""
 sections:
     application:
-        - filename: main.go
-          name: main
-          skipexists: false
-          skipformat: false
-          source: asset:serverMain
-          target: '{{ joinFilePath .Target "cmd" .MainPackage }}'
-        - filename: embedded_spec.go
-          name: embedded_spec
-          skipexists: false
-          skipformat: false
-          source: asset:swaggerJsonEmbed
-          target: '{{ joinFilePath .Target (toPackagePath .ServerPackage) }}'
-        - filename: server.go
+        - filename: ""
           name: server
           skipexists: false
           skipformat: false
-          source: asset:serverServer
-          target: '{{ joinFilePath .Target (toPackagePath .ServerPackage) }}'
-        - filename: '{{ snakize (pascalize .Name) }}_api.go'
+          source: serverServer
+          target: ""
+        - filename: ""
           name: builder
           skipexists: false
           skipformat: false
-          source: asset:serverBuilder
-          target: '{{ joinFilePath .Target (toPackagePath .ServerPackage) (toPackagePath .APIPackage) }}'
-        - filename: doc.go
+          source: serverBuilder
+          target: ""
+        - filename: ""
           name: doc
           skipexists: false
           skipformat: false
-          source: asset:serverDoc
-          target: '{{ joinFilePath .Target (toPackagePath .ServerPackage) }}'
-        - filename: configure_{{ (snakize (pascalize .Name)) }}.go
+          source: serverDoc
+          target: ""
+        - filename: ""
+          name: embedded_spec
+          skipexists: false
+          skipformat: false
+          source: swaggerJsonEmbed
+          target: ""
+        - filename: ""
           name: configure
           skipexists: true
           skipformat: false
-          source: asset:serverConfigureapi
-          target: '{{ joinFilePath .Target (toPackagePath .ServerPackage) }}'
-    models:
-        - filename: '{{ (snakize (pascalize .Name)) }}.go'
-          name: definition
-          skipexists: false
-          skipformat: false
-          source: asset:model
-          target: '{{ joinFilePath .Target (toPackagePath .ModelPackage) }}'
-    operationgroups: []
+          source: serverConfigureapi
+          target: ""
     operations: []
 serverpackage: ""
 skiptagpackages: false
@@ -135,7 +126,7 @@ validatespec: false
 wantsgetters: false
 wantsrootederrorpath: false
 wantsstringer: false
-withcustomformatter: false
 withgorungogenerate: false
+withsprig: false
 withxml: false
 ```

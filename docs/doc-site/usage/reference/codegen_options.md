@@ -73,19 +73,10 @@ The generated code lives only under one tree, which looks like:
 > The name mangler works with a list of default initialisms (e.g. same as `revive`) that known that strings like
 > `JSON`, `YAML`, `ID` etc remain all-caps. All other parts in a name get "Pascalized" (i.e. camel-case with the first letter being upper-cased).
 > This option allow to add more such strings.
->
-> This is also for now a workaround to avoid all-caps strings to get split (e.g. "XLS" => "X_L_S").
 
-* `--with-custom-formatter`: use a faster custom contributed go import processing instead of the standard one (go toolchain)
-
-{{% notice style="info" title="Forthcoming in v0.37.0" %}}
-Both mangler and formatter functionality have been significantly improved with go-openapi/codegen.
-
-The next minor release will propose a `--use-v2 mangler` option that switches to the new mangler with which the "XLS" => "X_L_S" issue
-no longer happens.
-
-Similarly the internal formatter has been rewritten and will be used by default, with an option to use `gofumpt` formatting rule.
-{{% /notice %}}
+* `--legacy-naming`: name things as go-swagger did up to v0.36 (see [Naming](../../migrate/naming.md))
+* `--with-custom-formatter`: deprecated and ignored. go-swagger always formats with `codegen/formatting`
+  (see [Formatting generated code](../../use-cases/codegen/customization/templates/template_layout.md#formatting-generated-code))
 
 #### Consumers & Producers
 
@@ -114,17 +105,15 @@ Options to injecct a custom principal type to the authorizer.
 
 ### Templates customization options
 
-* `--allow-template-override`: by default, internal templates (e.g. schema generation) are protected against override - this lifts that constraint.                                                          allows overriding protected templates
-* `--config-file`                                                                     configuration file to use for overriding template options
+* `--allow-template-override`: deprecated and ignored. Every template may be overridden
+* `--config-file`: configuration file to use for overriding template options
 * `--dump-data`: the json data model consumed by templates (for debugging or authoring templates)
 * `--template-dir`: alternative template override directory
-* `--template-plugin`:                                                                 the template plugin to use
-* `--template=[stratoscale]`:                                                           load contributed templates
+* `--template-plugin`: the template plugin to use
+* `--template=[stratoscale]`: load contributed templates
+* `--with-sprig`: add the [sprig](https://masterminds.github.io/sprig/) functions to the templates
 
-{{% notice style="info" title="Forthcoming in v0.37.0" %}}
-The next minor release will deprecate the notion of protected templates: all templates will be freely overridable.
-This should not affect users, as an attempt to override a protected template currently errors.
-{{% /notice %}}
+See [Migrate to v0.37.0](../../migrate/templates.md) if your templates were written for v0.36.
 
 ## Examples
 

@@ -6,6 +6,11 @@ description: Overriding the built-in code generation templates
 ---
 ## Use custom templates
 
+{{% notice style="tip" title="Templates written for v0.36" %}}
+v0.37.0 matches an override by its path, and renamed some templates and functions.
+See [Migrate to v0.37.0: custom templates](../../../../migrate/templates.md).
+{{% /notice %}}
+
 When generating a server or client you can specify a directory to load custom templates from
 with `--template-dir`. It will recursively read all the `.gotmpl` files in the directory and
 load them as templates.
@@ -116,10 +121,6 @@ Defined in `server/parameter.gotmpl`.
 
 - `validationPrimitive`
 - `sliceparamvalidator`
-
-#### bindprimitiveparam
-
-Defined in `server/parameter.gotmpl`.
 
 #### serverBuilder
 
