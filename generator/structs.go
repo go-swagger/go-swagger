@@ -519,9 +519,21 @@ func (g GenParameter) ErrPath() string {
 // GenParameters represents a sorted parameter collection.
 type GenParameters []GenParameter
 
-func (g GenParameters) Len() int           { return len(g) }
-func (g GenParameters) Less(i, j int) bool { return g[i].Name < g[j].Name }
-func (g GenParameters) Swap(i, j int)      { g[i], g[j] = g[j], g[i] }
+func (g GenParameters) Len() int { return len(g) }
+
+// Less sorts parameters by name, then by location.
+//
+// Parameters may share a name in different locations (e.g. "path" in path and in query).
+// The location breaks the tie, so the order does not depend on the order of the input.
+func (g GenParameters) Less(i, j int) bool {
+	if g[i].Name != g[j].Name {
+		return g[i].Name < g[j].Name
+	}
+
+	return g[i].Location < g[j].Location
+}
+
+func (g GenParameters) Swap(i, j int) { g[i], g[j] = g[j], g[i] }
 
 // HasSomeDefaults returns true is at least one parameter has a default value set.
 func (g GenParameters) HasSomeDefaults() bool {
