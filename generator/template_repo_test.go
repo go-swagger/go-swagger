@@ -76,6 +76,24 @@ func TestTemplates_CustomTemplates(t *testing.T) {
 		assert.EqualT(t, "here", buf.String())
 	})
 
+	t.Run("should override a single define that other templates call", func(t *testing.T) {
+		// schematype/schemaType.gotmpl replaces the "schemaType" define of schematype.gotmpl,
+		// which schemabody.gotmpl and others call by its bare name
+		var buf bytes.Buffer
+		dir := t.TempDir()
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, "schematype"), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "schematype", "schemaType.gotmpl"), []byte(`custom type`), 0o600))
+
+		opts := NewGenOpts(ForServer())
+		opts.TemplateDir = dir
+		require.NoError(t, opts.Seed())
+
+		typeTempl, err := opts.templates.Get("schematypeSchemaType")
+		require.NoError(t, err)
+		require.NoError(t, typeTempl.Execute(&buf, nil))
+		assert.EqualT(t, "custom type", buf.String())
+	})
+
 	t.Run("should warn about a custom template that overrides nothing", func(t *testing.T) {
 		dir := t.TempDir()
 		for _, file := range []string{
