@@ -1604,6 +1604,10 @@ func TestGenerateModel_WithAllOf(t *testing.T) {
 	assertInCode(t, "WithAllOfAO5Tuple5Items []strfmt.Password `json:\"-\"`", res)
 	assertInCode(t, "AO1 map[string]int32 `json:\"-\"`", res)
 	assertInCode(t, "WithAllOfAO2P2 map[string]int64 `json:\"-\"`", res)
+
+	// The doc comment of an allOf member's additional properties sits right above the field:
+	// a blank line in between would detach it from the field.
+	assertRegexpInCode(t, "// AO1\\n\\s+AO1 map\\[string\\]int32 `json:\"-\"`", res)
 }
 
 // findProperty returns the property called name, and stops the test if there is none.

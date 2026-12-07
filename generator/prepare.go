@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -82,6 +83,8 @@ func (g *GenOpts) Prepare() error {
 	if err := g.buildTemplates(g.scope()...); err != nil {
 		return err
 	}
+
+	g.warnIdleTemplateFiles()
 
 	g.prepared = true
 
@@ -339,6 +342,73 @@ func (g *GenOpts) templateSources() ([]templatesrepo.Option, error) {
 	}
 
 	return append(sources, g.configuredPaths()...), nil
+}
+
+// warnIdleTemplateFiles logs a warning for each template in [GenOpts.TemplateDir] that has no effect on this run.
+//
+// A file overrides a shipped template when it sits at the same path, relative to the template directory.
+// Any other file adds templates of its own, and has an effect only when the run renders one of them.
+// A file that does neither is ignored.
+//
+// go-swagger v0.36 matched an override by the name it defined, wherever the file was.
+// Such a file must now move to the path of the template it overrides.
+func (g *GenOpts) warnIdleTemplateFiles() {
+	if g.TemplateDir == "" {
+		return
+	}
+
+	rendered := make(map[string]bool)
+	for name := range g.templates.Names() {
+		if asset, ok := g.templates.AssetOf(name); ok {
+			rendered[asset] = true
+		}
+	}
+
+	var contrib fs.FS
+	if g.Template != "" {
+		contrib, _ = contribTemplates(g.Template) // an unknown contrib set already failed the build
+	}
+
+	_ = filepath.WalkDir(g.TemplateDir, func(pth string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || filepath.Ext(pth) != ".gotmpl" {
+			return nil //nolint:nilerr // an unreadable entry already failed the build: nothing to warn about
+		}
+
+		rel, err := filepath.Rel(g.TemplateDir, pth)
+		if err != nil {
+			return nil //nolint:nilerr // pth comes from walking TemplateDir: it is always relative to it
+		}
+
+		asset := filepath.ToSlash(rel)
+		if rendered[asset] || isShippedTemplate(asset, contrib) {
+			return nil
+		}
+
+		log.Printf("warning: template %q in --template-dir doesn't override anything", asset)
+
+		return nil
+	})
+}
+
+// isShippedTemplate returns true when an asset path names a template shipped with the generator, or one of the contrib set.
+func isShippedTemplate(asset string, contrib fs.FS) bool {
+	if pathTemplate, ok := strings.CutPrefix(asset, pathTemplatesMount+"/"); ok {
+		if _, err := fs.Stat(embeddedPaths(), pathTemplate); err == nil {
+			return true
+		}
+	}
+
+	if _, err := fs.Stat(embeddedTemplates(), asset); err == nil {
+		return true
+	}
+
+	if contrib == nil {
+		return false
+	}
+
+	_, err := fs.Stat(contrib, asset)
+
+	return err == nil
 }
 
 // contribTemplates returns the templates of a contrib set, rooted so that they may override the defaults.

@@ -6,7 +6,9 @@ package generator
 import (
 	"bytes"
 	"errors"
+	"io"
 	"io/fs"
+	"log"
 	"os"
 	"path"
 	"path/filepath"
@@ -72,6 +74,47 @@ func TestTemplates_CustomTemplates(t *testing.T) {
 		require.NotNil(t, builderTempl)
 		require.NoError(t, builderTempl.Execute(&buf, nil))
 		assert.EqualT(t, "here", buf.String())
+	})
+
+	t.Run("should warn about a custom template that overrides nothing", func(t *testing.T) {
+		dir := t.TempDir()
+		for _, file := range []string{
+			"server/builder.gotmpl",                 // overrides a shipped template
+			"server/custom.gotmpl",                  // a new template, rendered by a section
+			"serializers/basetypeserializer.gotmpl", // a v0.36 path: no shipped template lives there
+			"custom/helpers.gotmpl",                 // a new template nothing renders
+		} {
+			require.NoError(t, os.MkdirAll(filepath.Join(dir, filepath.Dir(file)), 0o755))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, file), []byte(`{{ printf "%v" "here" }}`), 0o600))
+		}
+
+		opts := NewGenOpts(ForServer())
+		opts.TemplateDir = dir
+		opts.Sections = opts.Sections.overrideWith(SectionOpts{
+			PostModels: []TemplateOpts{
+				{
+					Name:     "custom",
+					Source:   "serverCustom",
+					Target:   `{{ print "folder" }}`,
+					FileName: `{{ print "extra.go" }}`,
+				},
+			},
+		})
+
+		// the log output is shared with other tests capturing it
+		var logCapture bytes.Buffer
+		modelTestMutex.Lock()
+		log.SetOutput(&logCapture)
+		err := opts.Seed()
+		log.SetOutput(io.Discard)
+		modelTestMutex.Unlock()
+		require.NoError(t, err)
+
+		logs := logCapture.String()
+		assert.StringContainsT(t, logs, `template "serializers/basetypeserializer.gotmpl" in --template-dir doesn't override anything`)
+		assert.StringContainsT(t, logs, `template "custom/helpers.gotmpl" in --template-dir doesn't override anything`)
+		assert.StringNotContainsT(t, logs, "server/builder.gotmpl")
+		assert.StringNotContainsT(t, logs, "server/custom.gotmpl")
 	})
 }
 
