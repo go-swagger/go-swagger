@@ -23,11 +23,11 @@
           {{ template "docstring" (dict "Ctx" .AdditionalProperties) }}
           {{- template "validationStructfield" .AdditionalProperties -}}
           {{- if and .IsExported (not .IsSubType) }}
-            {{ .AdditionalProperties.GoName }}
+            {{- .AdditionalProperties.GoName }}
           {{- else if or (not .AdditionalProperties.IsExported) (.AdditionalProperties.IsBaseType) }}
-            {{ camelize .AdditionalProperties.Name }}Field
+            {{- camelize .AdditionalProperties.Name }}Field
           {{- else }}
-            {{ .AdditionalProperties.Name }}
+            {{- .AdditionalProperties.Name }}
           {{- end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
         {{- end }}
       {{- end }}
