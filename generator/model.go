@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
@@ -75,11 +77,13 @@ func GenerateDefinition(modelNames []string, opts *GenOpts) error {
 
 	modelNames = pruneEmpty(modelNames)
 	if len(modelNames) == 0 {
-		for k := range specDoc.Spec().Definitions {
-			modelNames = append(modelNames, k)
-		}
+		modelNames = slices.Sorted(maps.Keys(specDoc.Spec().Definitions))
 	}
 
+	// Building a model may add anonymous structs to the shared spec (see makeNewStruct),
+	// so models are built one at a time. Only rendering runs in parallel.
+	target := filepath.Join(opts.Target, filepath.FromSlash(opts.LanguageOpts.ManglePackagePath(opts.ModelPackage, "")))
+	built := make([]*GenDefinition, 0, len(modelNames))
 	for _, modelName := range modelNames {
 		// lookup schema
 		model, ok := specDoc.Spec().Definitions[modelName]
@@ -87,63 +91,52 @@ func GenerateDefinition(modelNames []string, opts *GenOpts) error {
 			return fmt.Errorf("model %q not found in definitions given by %q", modelName, opts.Spec)
 		}
 
-		// generate files
-		generator := definitionGenerator{
-			Name:          modelName,
-			Model:         model,
-			SpecDoc:       specDoc,
-			ModelAnalysis: sharedAnalysis,
-			Target: filepath.Join(
-				opts.Target,
-				filepath.FromSlash(opts.LanguageOpts.ManglePackagePath(opts.ModelPackage, ""))),
-			opts: opts,
+		mod, err := makeGenDefinitionWithAnalysis(modelName, target, model, specDoc, opts, sharedAnalysis)
+		if err != nil {
+			return fmt.Errorf("could not generate definitions for model %s on target %s: %w", modelName, target, err)
 		}
 
-		if err := generator.Generate(); err != nil {
-			return err
+		if opts.DumpData {
+			if err := dumpDefinition(mod); err != nil {
+				return err
+			}
+
+			continue
 		}
+
+		built = append(built, mod)
 	}
 
-	return nil
+	if opts.DumpData || !opts.IncludeModel {
+		return nil
+	}
+
+	limit := max(opts.Parallel, 1)
+	log.Printf("rendering %d models (parallel: %d)", len(built), limit)
+
+	var genGroup errgroup.Group
+	genGroup.SetLimit(limit)
+	for _, mod := range built {
+		genGroup.Go(func() error {
+			if err := newRenderer(opts).renderDefinition(mod); err != nil {
+				return fmt.Errorf("could not generate model %s: %w", mod.Name, err)
+			}
+			log.Println("generated model", mod.Name)
+
+			return nil
+		})
+	}
+
+	return genGroup.Wait()
 }
 
-type definitionGenerator struct {
-	Name          string
-	Model         spec.Schema
-	SpecDoc       *loads.Document
-	ModelAnalysis *modelAnalysis
-	Target        string
-	opts          *GenOpts
-}
-
-func (m *definitionGenerator) Generate() error {
-	mod, err := makeGenDefinitionWithAnalysis(m.Name, m.Target, m.Model, m.SpecDoc, m.opts, m.ModelAnalysis)
-	if err != nil {
-		return fmt.Errorf("could not generate definitions for model %s on target %s: %w", m.Name, m.Target, err)
+func dumpDefinition(mod *GenDefinition) error {
+	var dynamicMod any
+	if err := jsonutils.FromDynamicJSON(mod, &dynamicMod); err != nil {
+		return err
 	}
 
-	if m.opts.DumpData {
-		var dynamicMod any
-		if err := jsonutils.FromDynamicJSON(mod, &dynamicMod); err != nil {
-			return err
-		}
-
-		return dumpData(os.Stdout, dynamicMod)
-	}
-
-	if m.opts.IncludeModel {
-		log.Println("including additional model")
-		if err := m.generateModel(mod); err != nil {
-			return fmt.Errorf("could not generate model: %w", err)
-		}
-	}
-	log.Println("generated model", m.Name)
-
-	return nil
-}
-
-func (m *definitionGenerator) generateModel(g *GenDefinition) error {
-	return newRenderer(m.opts).renderDefinition(g)
+	return dumpData(os.Stdout, dynamicMod)
 }
 
 // modelAnalysis holds the spec data shared by all models of a generation run.

@@ -39,6 +39,7 @@ Help Options:
           --ensure-target                                                                    Create the target directory if it does not already exist
           --legacy-naming                                                                    name things as go-swagger did up to v0.36
           --with-sprig                                                                       add the sprig functions to the templates
+          --parallel=                                                                        number of parallel generation routines (1 is sequential) (default: 1)
       -p, --template-plugin=                                                                 the template plugin to use
 
     Options for selecting the documented models:

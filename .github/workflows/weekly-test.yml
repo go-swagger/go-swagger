@@ -18,3 +18,5 @@ jobs:
       # would fall back on running everything anyway. Saying it explicitly documents the
       # intent and keeps this run independent of how detection evolves.
       force-run: 'true'
+      # Tests guarded by the "stress" build tag are too heavy for every pull request.
+      extra-flags: '-tags stress'

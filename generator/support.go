@@ -15,6 +15,8 @@ import (
 	"slices"
 	"sort"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
@@ -130,36 +132,54 @@ func (a *appGenerator) Generate() error {
 	if a.DumpData {
 		return dumpData(os.Stdout, app)
 	}
+	limit := max(a.GenOpts.Parallel, 1)
 
-	// NOTE(maintainers): relative to previous implem with chan.
-	//
-	// IPC removed concurrent execution because of the FuncMap that is being shared
-	// templates are now lazy loaded so there is concurrent map access I can't guard
-	//
-	// This constraint is now relieved with templates that resolve eagerly and are immutable.
 	if a.GenOpts.IncludeModel {
-		log.Printf("rendering %d models", len(app.Models))
-		for _, md := range app.Models {
-			mod := md
+		var genGroup errgroup.Group
+		genGroup.SetLimit(limit)
+
+		log.Printf("rendering %d models (parallel: %d)", len(app.Models), limit)
+		for _, mod := range app.Models {
 			mod.IncludeModel = true
 			mod.IncludeValidator = a.GenOpts.IncludeValidator
-			if err := newRenderer(a.GenOpts).renderDefinition(&mod); err != nil {
-				return err
-			}
+
+			genGroup.Go(func() error {
+				if err := newRenderer(a.GenOpts).renderDefinition(&mod); err != nil {
+					return err
+				}
+
+				return nil
+			})
+		}
+
+		if err := genGroup.Wait(); err != nil {
+			return err
 		}
 	}
 
 	if a.GenOpts.IncludeHandler {
 		log.Printf("rendering %d operation groups (tags)", app.OperationGroups.Len())
-		for _, g := range app.OperationGroups {
-			opg := g
-			log.Printf("rendering %d operations for %s", opg.Operations.Len(), opg.Name)
+		var genGroup errgroup.Group
+		genGroup.SetLimit(limit)
+
+		for _, opg := range app.OperationGroups {
+			log.Printf("rendering %d operations for %s (parallel: %d)", opg.Operations.Len(), opg.Name, limit)
 			for _, p := range opg.Operations {
 				op := p
-				if err := newRenderer(a.GenOpts).renderOperation(&op); err != nil {
-					return err
-				}
+
+				genGroup.Go(func() error {
+					if err := newRenderer(a.GenOpts).renderOperation(&op); err != nil {
+						return err
+					}
+
+					return nil
+				})
 			}
+
+			if err := genGroup.Wait(); err != nil {
+				return err
+			}
+
 			// optional OperationGroups templates generation
 			if err := newRenderer(a.GenOpts).renderOperationGroup(&opg); err != nil {
 				return fmt.Errorf("error while rendering operation group: %w", err)
