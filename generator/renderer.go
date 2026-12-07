@@ -47,11 +47,11 @@ func newRenderer(g *GenOpts) *renderer {
 //
 //  1. determine the location of the target
 //  2. render the code generation template
-//  3. prepare the directory tree
+//  3. prepare the directory tree for writes
 //  4. format the generated code
-//  5. write the file to disk
+//  5. write the file to disk or pass it to the verification callback
 //
-// If the formatting step fails, the generated code is still dumped, for diagnostic and template debugging purposes.
+// If the formatting step fails during generation, the unformatted code is written for template debugging.
 func (g *renderer) write(t *TemplateOpts, data any) error {
 	// 1. where is the target
 	dir, fname, err := g.location(t, data)
@@ -65,14 +65,14 @@ func (g *renderer) write(t *TemplateOpts, data any) error {
 	}
 
 	// 2. Render the code
-	log.Printf("creating generated file %q in %q as %s\n", fname, dir, t.Name)
+	log.Printf("rendering generated file %q in %q as %s\n", fname, dir, t.Name)
 	content, err := g.render(t, data)
 	if err != nil {
 		return fmt.Errorf("failed rendering template data for %s: %w", t.Name, err)
 	}
 
 	// 3. Prepare the directory tree
-	if dir != "" {
+	if g.VerifyFile == nil && dir != "" {
 		_, exists := os.Stat(dir)
 		if os.IsNotExist(exists) {
 			// Directory settings are consistent with the file privileges. Environment's umask may alter this setup
@@ -93,7 +93,12 @@ func (g *renderer) write(t *TemplateOpts, data any) error {
 		formatted = content
 	}
 
-	// 5. Write the file to disk
+	// 5. Verify or write the file
+	if g.VerifyFile != nil {
+		g.VerifyFile(filepath.Join(dir, fname), formatted)
+		return nil
+	}
+
 	err = os.WriteFile(filepath.Join(dir, fname), formatted, readAllFile) // #nosec
 	if err != nil {
 		return fmt.Errorf("failed to write file %q in %q: %w", fname, dir, err)
@@ -227,12 +232,14 @@ func (g *renderer) format(dir, fname, name string, content []byte) (formatted []
 		log.Printf("source formatting failed on template-generated source (%q for %s). Check that your template produces valid code",
 			filepath.Join(dir, fname), name,
 		)
-		writeerr := os.WriteFile(filepath.Join(dir, fname), content, readAllFile) // #nosec
-		if writeerr != nil {
-			return nil, fmt.Errorf("failed to write (unformatted) file %q in %q: %w", fname, dir, writeerr)
-		}
+		if g.VerifyFile == nil {
+			writeerr := os.WriteFile(filepath.Join(dir, fname), content, readAllFile) // #nosec
+			if writeerr != nil {
+				return nil, fmt.Errorf("failed to write (unformatted) file %q in %q: %w", fname, dir, writeerr)
+			}
 
-		log.Printf("unformatted generated source %q has been dumped for template debugging purposes. DO NOT build on this source!", fname)
+			log.Printf("unformatted generated source %q has been dumped for template debugging purposes. DO NOT build on this source!", fname)
+		}
 
 		return nil, fmt.Errorf("source formatting on generated source %q failed: %w", name, err)
 	}
