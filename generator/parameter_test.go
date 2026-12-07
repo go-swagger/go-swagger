@@ -230,6 +230,32 @@ func TestGenParameters_Simple(t *testing.T) {
 	}
 }
 
+func TestGenParameters_SameNameStableOrder(t *testing.T) {
+	// Parameters come from a map (analysis.Spec.ParamsFor), and several parameters may share a name
+	// in different locations. The sort order must not depend on the map iteration order.
+	defer discardOutput()()
+
+	order := func(params GenParameters) []string {
+		keys := make([]string, 0, len(params))
+		for _, p := range params {
+			keys = append(keys, p.Location+":"+p.Name)
+		}
+
+		return keys
+	}
+
+	want := []string{"query:id", "header:path", "path:path", "query:path"}
+	for range 20 {
+		b, err := opBuilder(t, "getProxy", "../testdata/codegen/param-same-name.yml")
+		require.NoError(t, err)
+
+		op, err := b.MakeOperation()
+		require.NoError(t, err)
+
+		require.Equal(t, want, order(op.Params))
+	}
+}
+
 func TestGenParameter_Enhancement936(t *testing.T) {
 	defer discardOutput()()
 

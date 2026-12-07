@@ -1,0 +1,25 @@
+swagger: "2.0"
+info:
+  title: parameters sharing a name in different locations
+  version: "1"
+paths:
+  /proxy/{path}:
+    get:
+      operationId: getProxy
+      parameters:
+        - name: path
+          in: path
+          type: string
+          required: true
+        - name: path
+          in: query
+          type: string
+        - name: path
+          in: header
+          type: string
+        - name: id
+          in: query
+          type: string
+      responses:
+        "200":
+          description: ok
