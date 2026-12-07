@@ -5,6 +5,10 @@ weight: 50
 description: Questions about generating a spec from source
 ---
 <!-- Questions about spec generation -->
+
+See also [Spec generation from source](../../use-cases/specgen/_index.md) and the
+[codescan documentation](https://go-openapi.github.io/codescan/).
+
 ## Spec generation from source
 
 ### Is there an example to generate a swagger spec document from the code?
@@ -21,7 +25,8 @@ _Use-Case_: I have read the swagger.json generation and feel confused. Could you
 
 **Answers**:
 
-- Q1: nope. It needs to be declared in the same app and it needs to be imported so that goswagger can find it by following imports starting at the main package.
+- Q1: no. It must be in a package the scanner loads: the packages under the work directory (`-w`, default `.`) and
+  their dependencies.
 - Q2: you would add all of them in the parameter struct at this moment, in the case of parameters you would add a doc comment: // in: path. Take a look at some of the generated code examples because they contain all the known annotations as well.
 - Q3: not case sensitive, didn't want to have debates over casing. Whatever looks good to you in docs is what you can use.
 
@@ -119,14 +124,35 @@ I would like to get a generated specification like:
 ```
 >However, I am unable to figure out how to do this with go-swagger response struct and annotations.
 
-**Answer**: you can use `runtime.File` or `os.File` in your struct:
+_Use-case_: my route returns CSV, and the body field of the response is an `io.Writer`. The generated client fails
+with `data type must be io.Writer`: its payload is `models.Writer`.
+
+**Answer**: add `// swagger:file` to the body field. The response then gets `schema: {type: file}`:
+
 ```go
-type fileResponse struct {
-    // In: body
-    File runtime.File
+// swagger:response csvResp
+type csvResp struct {
+	// swagger:file
+	// in: body
+	Body io.Writer
 }
 ```
-Originally from issue [#1003](https://github.com/go-swagger/go-swagger/issues/1003).
+
+A client generated from this spec takes an `io.Writer` for the payload: `Dump(params, writer)`, and copies the
+response body into it.
+
+Without the annotation, the scanner does not turn a stream into `type: file`:
+
+- `io.Writer` is not recognized as a stream. The scanner documents the interface as an object, `#/definitions/Writer`,
+  and the client gets a `models.Writer` payload that no consumer can fill;
+- `io.Reader`, `runtime.File` and the other known stream types become `{type: string, format: byte}`, a base64
+  string. The client payload is then `strfmt.Base64`.
+
+See [File uploads and byte streams](https://go-openapi.github.io/codescan/shaping-the-output/field-types-and-formats/file-uploads-and-streams/)
+in the codescan documentation.
+
+Originally from issues [#1003](https://github.com/go-swagger/go-swagger/issues/1003) and
+[#2252](https://github.com/go-swagger/go-swagger/issues/2252).
 
 ### How to use swagger params?
 _Use-Case_: I defined a route with!
@@ -314,6 +340,42 @@ type ResponseData struct {
 
 Originally from issue [#407](https://github.com/go-swagger/go-swagger/issues/407).
 
+### The generated client fails with `json: cannot unmarshal object into Go value of type []*models.Hello`
+_Use-Case_: I generate the spec from my hand-written server, then a client from the spec. The client fails on the
+response `{"body":[{"message":{"words":"Hello George"}}]}`:
+
+```go
+// swagger:response helloResponse
+type HelloResponse struct {
+	// in: body
+	Payload []*Hello `json:"body,omitempty"`
+}
+```
+
+**Answer**: the server sends the wrong body. A `swagger:response` struct describes the response: its `in: body`
+field is the body, and the scanner ignores the json name of that field. The spec says the body is the array:
+
+```yaml
+responses:
+  helloResponse:
+    schema:
+      type: array
+      items:
+        $ref: '#/definitions/Hello'
+```
+
+Your server encodes the whole `HelloResponse` struct, so the array arrives wrapped in `{"body": ...}`. Encode the
+field, not the struct:
+
+```go
+json.NewEncoder(w).Encode(resp.Payload)
+```
+
+To catch such mismatches, check the responses of your server against the spec in your tests. See
+[How do I check a request and a response against the spec?](../faq_testing.md#how-do-i-check-a-request-and-a-response-against-the-spec)
+
+Originally from issue [#2272](https://github.com/go-swagger/go-swagger/issues/2272).
+
 ### go-swagger not generating model info and showing error on swagger UI
 
 _Use-Case_: when I'm executing : `swagger generate spec -o ./swagger.json` to generate the json spec I'm getting:
@@ -468,52 +530,32 @@ The appengine includes are in there. It's working now, thanks for the insight!
 
 Originally from issue [#47](https://github.com/go-swagger/go-swagger/issues/47).
 -->
-<!-- Obsolete / Not helpfu
-### Generating spec cannot import dependencies
-I'm unable to run the spec generator on my app. What am I doing wrong?
-https://gist.github.com/morenoh149/e44be6819bde86f52e7e
 
-I get many errors of the form ... .go:10:2: could not import github.com/facebookgo/stackerr (cannot find package "github.com/ ...
+### Spec generation cannot import dependencies
+_Use-Case_: `swagger generate spec` fails with errors such as `could not import github.com/facebookgo/stackerr
+(cannot find package ...)`, or, for a private repository:
 
-execute $ swagger generate spec -o ./swagger.json in project folder
-
-which go version are you using?
-Are you using vendoring?
-
-go version go1.5.3 darwin/amd64
-
-I believe I have vendoring enabled yes. (Not sure I'm new).
-
-for this you require `export GO15VENDOREXPERIMENT=1`
-
-and also does your application compile? because go-swagger makes use of the same code the go compiler/imports/... etc use to discover all the involved packages. So I think it requires your code to be mostly compilable to be able to discover everything.
-
-However the errors seem to be related to it not being able to discover the dependencies
-
-I am running into this issue when trying to generate a swagger spec as well. I believe it is because I installed go with home brew on a mac so my library paths are different.
-
-Command I am running: swagger generate spec
-File I am trying to generate with: https://gist.github.com/gsquire/cce277b4bd10ba283f4522e896dc91d6
-
-Error trace:
 ```
-/Users/gsquire/scratch/test-swagger.go:14:2: could not import fmt (cannot find package "fmt" in any of:
-/usr/local/go/src/fmt (from $GOROOT)
-/Users/gsquire/gopath/src/fmt (from $GOPATH))
-/Users/gsquire/scratch/test-swagger.go:15:2: could not import net/http (cannot find package "net/http" in any of:
-/usr/local/go/src/net/http (from $GOROOT)
-/Users/gsquire/gopath/src/net/http (from $GOPATH))
-/Users/gsquire/scratch/test-swagger.go:18:14: undeclared name: http
-/Users/gsquire/scratch/test-swagger.go:18:38: undeclared name: http
-/Users/gsquire/scratch/test-swagger.go:19:2: undeclared name: fmt
-/Users/gsquire/scratch/test-swagger.go:23:2: undeclared name: http
-/Users/gsquire/scratch/test-swagger.go:24:2: undeclared name: http
+go [-e -json -compiled=true -test=false -export=false -deps=true -find=false -- ./...]: exit status 1:
+go: gitlab.privaterepo@v225-eb0ccaa75ec4: unrecognized import path "gitlab.privaterepo"
+(https fetch: Get gitlab.privaterepo?go-get=1: tls: first record does not look like a TLS handshake)
 ```
 
-Are you on a Linux box? Like I said, I think it's a path issue since home brew installs it in a different location based on my output. I'll have to try on something that isn't mac.
+**Answer**: the scanner loads your packages with the `go` command, as `go list -deps ./...` does, from the work
+directory (`-w`). Your code must build there: run `go build ./...` in that directory first. Whatever makes
+`go build` work also makes the scan work. The scanner reads modules: `GOPATH` layout and `GO15VENDOREXPERIMENT` play
+no part.
 
-I uninstalled go-swagger from brew, installed it from source and it worked. So strange. And no, I installed it through brew:
+For a private repository, tell the `go` command not to use the public proxy and checksum database:
 
-Originally from issue [#400](https://github.com/go-swagger/go-swagger/issues/400).
--->
+```sh
+export GOPRIVATE=gitlab.example.com/mygroup   # a module path prefix: no https://
+```
 
+`GOPRIVATE` takes module path prefixes or glob patterns, comma-separated. A value with a scheme, such as
+`https://gitlab.example.com/*`, matches nothing. Then give git your credentials, for example in `~/.netrc` or with
+`git config --global url."https://oauth2:${TOKEN}@gitlab.example.com/".insteadOf "https://gitlab.example.com/"`.
+If the server answers over plain HTTP only, also add it to `GOINSECURE`.
+
+Originally from issues [#400](https://github.com/go-swagger/go-swagger/issues/400) and
+[#2250](https://github.com/go-swagger/go-swagger/issues/2250).

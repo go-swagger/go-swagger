@@ -184,11 +184,20 @@ func main() {
 
 ### Authentication
 
-The client supports 3 authentication schemes:
+See also [About authentication](../../../faq/faq_auth.md).
 
-* [Basic Auth](https://pkg.go.dev/github.com/go-openapi/runtime/client#BasicAuth)
-* [API key auth in header or query](https://pkg.go.dev/github.com/go-openapi/runtime/client#APIKeyAuth)
-* [Bearer token header for oauth2](https://pkg.go.dev/github.com/go-openapi/runtime/client#BearerToken)
+An operation method takes an `authInfo runtime.ClientAuthInfoWriter` argument when the operation has `security`
+requirements, its own or the spec's global `security`. Without them, the method has no such argument.
+
+`github.com/go-openapi/runtime/client` provides the writers:
+
+* [`BasicAuth(user, password)`](https://pkg.go.dev/github.com/go-openapi/runtime/client#BasicAuth)
+* [`APIKeyAuth(name, in, value)`](https://pkg.go.dev/github.com/go-openapi/runtime/client#APIKeyAuth), with `in`
+  set to `"header"` or `"query"`
+* [`BearerToken(token)`](https://pkg.go.dev/github.com/go-openapi/runtime/client#BearerToken)
+* [`Compose(auths...)`](https://pkg.go.dev/github.com/go-openapi/runtime/client#Compose) applies several writers
+
+Pass one writer per call:
 
 ```go
 import (
@@ -223,6 +232,227 @@ func main() {
 }
 ```
 
+Or set it once on the transport, and pass `nil` as `authInfo`. The runtime uses `DefaultAuthentication` when the
+call passes no writer:
+
+```go
+r := httptransport.New(apiclient.DefaultHost, apiclient.DefaultBasePath, apiclient.DefaultSchemes)
+r.DefaultAuthentication = httptransport.BearerToken(os.Getenv("API_ACCESS_TOKEN"))
+client := apiclient.New(r, strfmt.Default)
+
+resp, err := client.Todos.Find(todos.NewFindParams(), nil)
+```
+
+Each tag package also has two shortcuts, `NewClientWithBasicAuth(host, basePath, scheme, user, password)` and
+`NewClientWithBearerToken(host, basePath, scheme, token)`, which set `DefaultAuthentication` for you.
+
+See [Client authentication](https://go-openapi.github.io/runtime/usage/client/auth/) in the runtime documentation.
+
+### Handle error responses
+
+An operation method returns the success response, or an `error`. Every response the spec declares has its own
+generated type, and the non-2xx ones implement `error`. Take this operation:
+
+```yaml
+paths:
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      parameters:
+        - {name: id, in: path, required: true, type: string}
+      responses:
+        200:
+          description: OK
+          schema:
+            $ref: "#/definitions/User"
+        400:
+          description: bad request
+          schema:
+            $ref: "#/definitions/Error"
+        default:
+          description: error
+          schema:
+            $ref: "#/definitions/Error"
+```
+
+`GetUser` returns `*users.GetUserOK` on success. On failure, `err` holds one of:
+
+| `err` type | When | What you get |
+|---|---|---|
+| `*users.GetUserBadRequest` | the server answered 400 | `Payload` (a `*models.Error`) |
+| `*users.GetUserDefault` | any other status: `default` catches it | `Payload` and `Code()` |
+| `*runtime.APIError` | a status the spec does not declare, and no `default` | `Code` only: see below |
+| any other `error` | the call failed before a response: network, timeout, or a body the client could not decode | the message |
+
+Use `errors.As` or a type switch to get the payload back:
+
+```go
+resp, err := c.Users.GetUser(users.NewGetUserParams().WithID(id))
+if err != nil {
+	var badRequest *users.GetUserBadRequest
+	var other *users.GetUserDefault
+	var apiErr *runtime.APIError
+
+	switch {
+	case errors.As(err, &badRequest):
+		log.Printf("400: %s", badRequest.Payload.Message)
+	case errors.As(err, &other):
+		log.Printf("%d: %s", other.Code(), other.Payload.Message)
+	case errors.As(err, &apiErr):
+		log.Printf("undeclared response %d", apiErr.Code)
+	default:
+		log.Printf("request failed: %v", err)
+	}
+	return
+}
+fmt.Println(resp.Payload.Name)
+```
+
+Do not switch on the model type (`*models.Error`): it is the `Payload` of the response type, not the error.
+
+Every response type also has `IsSuccess()`, `IsRedirect()`, `IsClientError()`, `IsServerError()` and `IsCode(int)`.
+
+#### Read the body of an undeclared response
+
+For a status the spec does not declare, the client returns a `*runtime.APIError` whose `Response` field holds the
+`runtime.ClientResponse`. Its `Code()`, `Message()` and `GetHeader()` work, but `Body()` returns
+`http: read on closed response body`: the runtime closes the body when the operation method returns.
+
+The best fix is in the spec: declare the status, or a `default` response with a schema.
+
+When you cannot, read the body before it is closed. This `ClientOption` wraps the generated response reader and copies
+the body into `APIError.Response`:
+
+```go
+// keepErrorBody copies the body of a response the spec does not declare
+// into the returned *runtime.APIError.
+func keepErrorBody(op *runtime.ClientOperation) {
+	next := op.Reader
+	op.Reader = runtime.ClientResponseReaderFunc(func(resp runtime.ClientResponse, cons runtime.Consumer) (any, error) {
+		result, err := next.ReadResponse(resp, cons)
+		var apiErr *runtime.APIError
+		if errors.As(err, &apiErr) {
+			body, readErr := io.ReadAll(resp.Body())
+			if readErr != nil {
+				return nil, readErr
+			}
+			apiErr.Response = string(body)
+		}
+		return result, err
+	})
+}
+```
+
+Pass it to any operation method: `c.Users.NoDefault(users.NewNoDefaultParams(), keepErrorBody)`. The error then
+reads `[GET /nodefault] noDefault (status 401): "You are not authorized"`.
+
+### Upload a file
+
+Declare a `formData` parameter of `type: file`, and `multipart/form-data` in `consumes`:
+
+```yaml
+paths:
+  /upload:
+    post:
+      operationId: upload
+      tags: [files]
+      consumes:
+        - multipart/form-data
+      parameters:
+        - name: file
+          in: formData
+          type: file
+          required: true
+        - name: comment
+          in: formData
+          type: string
+      responses:
+        200:
+          description: OK
+```
+
+The generated parameter is a `runtime.NamedReadCloser`. An `*os.File` satisfies it. For data in memory, wrap any
+`io.Reader` with `runtime.NamedReader(filename, reader)`:
+
+```go
+f, err := os.Open("report.pdf")
+if err != nil {
+	log.Fatal(err)
+}
+defer f.Close()
+
+_, err = c.Files.Upload(files.NewUploadParams().WithFile(f))
+
+// or, from memory:
+comment := "generated report"
+_, err = c.Files.Upload(files.NewUploadParams().
+	WithFile(runtime.NamedReader("notes.txt", strings.NewReader("in memory"))).
+	WithComment(&comment))
+```
+
+The client sends a `multipart/form-data` request. The part takes the file name from `Name()`.
+
+### Download a file
+
+Declare the response with `type: file` (or `type: string, format: binary`), and declare the headers you want to read:
+
+```yaml
+paths:
+  /download:
+    get:
+      operationId: download
+      tags: [files]
+      produces:
+        - application/octet-stream
+      responses:
+        200:
+          description: OK
+          headers:
+            Content-Disposition:
+              type: string
+          schema:
+            type: file
+```
+
+The operation method then takes an `io.Writer`, and copies the body into it:
+
+```go
+out, err := os.Create("download.bin")
+if err != nil {
+	log.Fatal(err)
+}
+defer out.Close()
+
+resp, err := c.Files.Download(files.NewDownloadParams(), out)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(resp.ContentDisposition) // attachment; filename="report.txt"
+```
+
+The client picks the consumer from the `Content-Type` of the response, not from `produces`. The transport has a
+consumer for `application/octet-stream`, which copies the body into your writer. Other media types fail:
+
+- `image/png`, `application/zip` and other unknown types fail with `no consumer: "image/png"`;
+- `text/plain` goes to the text consumer, which cannot write to an `io.Writer`:
+  `(*bytes.Buffer) is not supported by the TextConsumer`.
+
+Register the byte stream consumer for the media types the server sends, or for all unknown types with `*/*`:
+
+```go
+rt := httptransport.New(apiclient.DefaultHost, apiclient.DefaultBasePath, apiclient.DefaultSchemes)
+rt.Consumers["application/zip"] = runtime.ByteStreamConsumer()
+rt.Consumers["text/plain"] = runtime.ByteStreamConsumer()
+rt.Consumers["*/*"] = runtime.ByteStreamConsumer() // used when no other entry matches
+c := apiclient.New(rt, strfmt.Default)
+```
+
+With `NewHTTPClientWithConfig`, set them with `DefaultTransportConfig().WithConsumers(map[string]runtime.Consumer{...})`.
+
+These consumers apply to every operation of the client. The byte stream consumer also fills a `*string`, so
+operations that return a plain string still work after you replace the `text/plain` consumer.
+
 ### Consuming an XML API
 
 In order to enable XML support, you need to set the command options `--default-consumes` or `--default-produces` to an XML mime type like `application/xml` when generating the client:
@@ -233,11 +463,12 @@ swagger generate client -f [http-url|filepath] -A [application-name] --default-c
 
 This is necessary regardless of whether your swagger specification already specifies XML in the consumes and produces properties.
 
-An example using the generated client with default Bearer authentication:
+An example using the generated client:
 
 ```go
 import (
-  "os"
+  "fmt"
+  "log"
 
   "github.com/go-openapi/strfmt"
   "github.com/go-openapi/runtime"
@@ -248,7 +479,6 @@ import (
 
 func main() {
   r := httptransport.New(apiclient.DefaultHost, apiclient.DefaultBasePath, apiclient.DefaultSchemes)
-  r.DefaultAuthentication = httptransport.BearerToken(os.Getenv("API_ACCESS_TOKEN"))
   /*
   r.DefaultMediaType = runtime.XMLMime
   r.Consumers = map[string]runtime.Consumer{
@@ -260,7 +490,7 @@ func main() {
   */
   client := apiclient.New(r, strfmt.Default)
 
-  resp, err := client.Operations.MyGreatEndpoint()
+  resp, err := client.Operations.MyGreatEndpoint(nil)
   if err != nil {
     log.Fatal(err)
   }

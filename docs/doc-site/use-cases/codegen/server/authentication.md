@@ -1,0 +1,319 @@
+---
+title: Securing a server
+weight: 60
+description: Declare security schemes, check credentials, authorize requests, and protect /docs and /swagger.json.
+---
+
+The examples on this page come from one spec, generated with:
+
+```sh
+swagger generate server -A tenants -P models.Principal -f spec.yaml
+```
+
+They go in `restapi/configure_tenants.go`. For the other hooks in that file, see
+[Configuring a server](server-configuration.md).
+
+## Declare the schemes
+
+Swagger 2.0 has three scheme types: `basic`, `apiKey` (in a header or in the query) and `oauth2`.
+
+```yaml
+securityDefinitions:
+  basic:
+    type: basic
+  key:
+    type: apiKey
+    in: header
+    name: X-API-Key
+  bearer:
+    type: oauth2
+    flow: accessCode
+    authorizationUrl: https://example.com/authorize
+    tokenUrl: https://example.com/token
+    scopes:
+      admin: administer tenants
+security:
+  - key: []
+paths:
+  /health:
+    get:
+      operationId: health
+      security: []
+      # ...
+  /tenants/{tenant_id}/users:
+    get:
+      operationId: listUsers
+      # ...
+  /admin:
+    get:
+      operationId: admin
+      security:
+        - bearer: [admin]
+        - basic: []
+      # ...
+```
+
+- The top-level `security` applies to every operation that has none of its own: `listUsers` requires `key`.
+- An operation's `security` replaces the top-level list. `security: []` makes `health` public.
+- Each item of the list is an alternative: `admin` accepts a bearer token with the `admin` scope, or basic auth.
+  Schemes listed in the same item must all pass.
+
+Swagger 2.0 has no `bearer` type. Declare `type: oauth2`: the runtime reads the token from the
+`Authorization: Bearer <token>` header, or from the `access_token` query parameter. The `flow` and the URLs are
+documentation only. The generated server does not run the OAuth2 flow: it checks the token on each request.
+
+To write these declarations as annotations in Go source, see
+[Security](https://go-openapi.github.io/codescan/tutorials/security/) in the codescan docs.
+
+## What the generator adds
+
+For each scheme, the generated API in `restapi/operations/tenants_api.go` gets a field named after the scheme, plus
+`Auth`:
+
+| Scheme | Type | Field | Signature |
+|---|---|---|---|
+| `basic` | `basic` | `api.BasicAuth` | `func(user, password string) (*models.Principal, error)` |
+| `key` | `apiKey` | `api.KeyAuth` | `func(token string) (*models.Principal, error)` |
+| `bearer` | `oauth2` | `api.BearerAuth` | `func(token string, scopes []string) (*models.Principal, error)` |
+
+A scheme named `api_key` gives `api.APIKeyAuth`. The generated `configure_tenants.go` sets each field to a stub that
+returns `501 Not Implemented`. Replace the stubs with your own functions.
+
+These fields exist only if the spec has `securityDefinitions`. The API always has three other fields,
+`BasicAuthenticator`, `APIKeyAuthenticator` and `BearerAuthenticator`: they build the authenticators from your
+functions. Leave them alone unless your check needs the request (see
+[Read the request in an authenticator](#read-the-request-in-an-authenticator)).
+
+The handler of a secured operation gets the principal as its second argument:
+
+```go
+type ListUsersHandler interface {
+	Handle(ListUsersParams, *models.Principal) middleware.Responder
+}
+```
+
+## Choose the principal type
+
+The principal is the value your auth functions return to describe the caller. Set its type with `-P` (`--principal`):
+
+| Flag | Principal type in handlers and auth functions |
+|---|---|
+| none | `any` |
+| `-P models.Principal` | `*models.Principal`, a model of your spec |
+| `-P github.com/example/auth.User` | `*auth.User`, from any package |
+| `-P github.com/example/auth.Identity --principal-is-interface` | `auth.Identity`, an interface: no pointer |
+
+Use the same `-P` for `swagger generate client` if you generate both.
+
+## Check credentials
+
+Assign your functions in `configureAPI`:
+
+```go
+api.KeyAuth = func(token string) (*models.Principal, error) {
+	p, ok := lookupKey(token)
+	if !ok {
+		return nil, errors.New(http.StatusUnauthorized, "invalid API key")
+	}
+	return p, nil
+}
+
+api.BasicAuth = func(user, password string) (*models.Principal, error) {
+	p, ok := checkUser(user, password)
+	if !ok {
+		return nil, errors.New(http.StatusUnauthorized, "invalid user or password")
+	}
+	return p, nil
+}
+
+api.BearerAuth = func(token string, scopes []string) (*models.Principal, error) {
+	p, granted, ok := lookupToken(token)
+	if !ok {
+		return nil, errors.New(http.StatusUnauthorized, "invalid token")
+	}
+	if !hasAll(granted, scopes) {
+		return nil, errors.New(http.StatusForbidden, "missing scope")
+	}
+	return p, nil
+}
+```
+
+`errors` is `github.com/go-openapi/errors`; `lookupKey`, `checkUser`, `lookupToken` and `hasAll` are yours.
+
+- Return a principal to accept the request. The handler gets it.
+- Return an error to reject it. `errors.New(code, ...)` sets the status code and the message.
+- `scopes` holds the scopes the operation requires (`[admin]` for `admin`). Check them in `BearerAuth`.
+- If the request carries no credential at all, the runtime answers
+  `401 {"code":401,"message":"unauthenticated for invalid credentials"}` without calling your function.
+
+The runtime docs have one example per scheme: [API key](https://go-openapi.github.io/runtime/usage/examples/auth/api-key/),
+[Basic](https://go-openapi.github.io/runtime/usage/examples/auth/basic/),
+[Bearer / JWT](https://go-openapi.github.io/runtime/usage/examples/auth/bearer-jwt/),
+[Composed schemes](https://go-openapi.github.io/runtime/usage/examples/auth/composed/).
+
+## Authorize requests
+
+After a scheme accepts the request, the runtime calls `api.APIAuthorizer.Authorize(r, principal)`. The default,
+`security.Authorized()`, accepts every request. Set your own to check what the principal may do.
+
+`Authorize` runs after routing and before the parameters are bound: `middleware.MatchedRouteFrom(r)` returns the
+route and its path parameters, but the body is not read yet. This authorizer checks the `tenant_id` path parameter
+against the principal:
+
+```go
+api.APIAuthorizer = runtime.AuthorizerFunc(func(r *http.Request, principal any) error {
+	tenant := middleware.MatchedRouteFrom(r).Params.Get("tenant_id")
+	if tenant == "" {
+		return nil // this operation has no tenant_id
+	}
+
+	p, _ := principal.(*models.Principal)
+	if p == nil || p.Tenant != tenant {
+		return errors.New(http.StatusForbidden, "no access to tenant %s", tenant)
+	}
+	return nil
+})
+```
+
+`GET /tenants/other/users` with a key for tenant `acme` now returns
+`403 {"code":403,"message":"no access to tenant other"}`. An error that is not an `errors.Error` also returns 403.
+Public operations (`security: []`) skip the authorizer.
+
+See also the runtime example [Custom authorizer](https://go-openapi.github.io/runtime/usage/examples/auth/custom-authorizer/#a-role-based-authorizer).
+
+## Read the request in an authenticator
+
+`api.KeyAuth` gets the token only. If the check needs the request (the client IP, another header), replace
+`api.APIKeyAuthenticator`. It builds the authenticator for every `apiKey` scheme from the scheme's `name` and `in`:
+
+```go
+api.APIKeyAuthenticator = func(name, in string, _ security.TokenAuthentication) runtime.Authenticator {
+	return security.HTTPAuthenticator(func(r *http.Request) (bool, any, error) {
+		return security.APIKeyAuth(name, in, func(token string) (any, error) {
+			return checkKeyFrom(token, r.RemoteAddr)
+		}).Authenticate(r)
+	})
+}
+```
+
+`security` is `github.com/go-openapi/runtime/security`. The closure reads the key the usual way, and `r` is in scope.
+This replaces the call to `api.KeyAuth`: `checkKeyFrom` does the whole check. With several `apiKey` schemes, switch
+on `name`.
+
+`api.BearerAuthenticator` works the same way. `security.ScopedAuthRequest` carries the request:
+
+```go
+api.BearerAuthenticator = func(name string, _ security.ScopedTokenAuthentication) runtime.Authenticator {
+	return security.ScopedAuthenticator(func(r *security.ScopedAuthRequest) (bool, any, error) {
+		return security.BearerAuth(name, func(token string, scopes []string) (any, error) {
+			return checkTokenFrom(token, scopes, r.Request)
+		}).Authenticate(r)
+	})
+}
+```
+
+If the check can wait until the caller is known, use `api.APIAuthorizer` instead: it gets the request and the
+principal.
+
+## Read the principal outside the handler
+
+The handler gets the principal as an argument. `middleware.SecurityPrincipalFrom(params.HTTPRequest)` returns it too.
+
+In a middleware, the principal is not there yet when the request comes in: authentication runs later, inside the
+operation handler.
+
+- In `setupMiddlewares`, read it after `handler.ServeHTTP` returns. The generated operation handler copies the
+  authenticated request into `r`:
+
+  ```go
+  func setupMiddlewares(handler http.Handler) http.Handler {
+  	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+  		handler.ServeHTTP(w, r)
+
+  		if p, ok := middleware.SecurityPrincipalFrom(r).(*models.Principal); ok {
+  			log.Printf("%s %s user=%s", r.Method, r.URL.Path, p.Name)
+  		}
+  	})
+  }
+  ```
+
+- In `setupGlobalMiddleware`, `SecurityPrincipalFrom(r)` always returns `nil`: the router passes a copy of the
+  request down. Put a holder in the context, and fill it in `api.APIAuthorizer`:
+
+  ```go
+  type principalKey struct{}
+
+  type principalHolder struct {
+  	principal *models.Principal
+  }
+
+  func setupGlobalMiddleware(handler http.Handler) http.Handler {
+  	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+  		holder := &principalHolder{}
+  		ctx := context.WithValue(r.Context(), principalKey{}, holder)
+  		handler.ServeHTTP(w, r.WithContext(ctx))
+
+  		name := "-"
+  		if holder.principal != nil {
+  			name = holder.principal.Name
+  		}
+  		log.Printf("%s %s user=%s", r.Method, r.URL.Path, name)
+  	})
+  }
+
+  // in configureAPI
+  api.APIAuthorizer = runtime.AuthorizerFunc(func(r *http.Request, principal any) error {
+  	if holder, ok := r.Context().Value(principalKey{}).(*principalHolder); ok {
+  		holder.principal, _ = principal.(*models.Principal)
+  	}
+  	return nil
+  })
+  ```
+
+  Use this form when the logger wraps `api.Serve(...)` from outside, as in your own `main`.
+
+In both cases the principal is `nil` when authentication fails, and for public operations.
+
+## Act on requests without credentials
+
+The runtime rejects a request with no credential before your auth function runs. To log it, check the request in
+`setupGlobalMiddleware`:
+
+```go
+func setupGlobalMiddleware(handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/health" && r.Header.Get("X-API-Key") == "" {
+			log.Printf("no API key: %s %s from %s", r.Method, r.URL.Path, r.RemoteAddr)
+		}
+		handler.ServeHTTP(w, r)
+	})
+}
+```
+
+## Protect /docs and /swagger.json
+
+The generated server serves the documentation UI at `/docs` and the spec at `/swagger.json`, without
+authentication. `setupMiddlewares` does not wrap them: it wraps the operations only. Check credentials for these
+paths in `setupGlobalMiddleware`:
+
+```go
+func setupGlobalMiddleware(handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/swagger.json" || strings.HasPrefix(r.URL.Path, "/docs") {
+			user, pass, ok := r.BasicAuth()
+			if !ok || user != "docs" ||
+				subtle.ConstantTimeCompare([]byte(pass), []byte(os.Getenv("DOCS_PASSWORD"))) != 1 {
+				w.Header().Set("WWW-Authenticate", `Basic realm="docs"`)
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+		}
+		handler.ServeHTTP(w, r)
+	})
+}
+```
+
+To remove the documentation instead, see
+[Disabling the API documentation](server.md#disabling-the-api-documentation).
+
+`swagger serve` has no authentication option. Do not expose it publicly.

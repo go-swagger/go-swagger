@@ -423,7 +423,7 @@ todos.AddOneHandlerFunc(func(params todos.AddOneParams, principal interface{}) m
 
 ### API Documentation (ReDoc/SwaggerUI)
 
-Every generated server includes built-in API documentation powered by ReDoc by default. This provides an interactive API browser that allows you to explore and test your API endpoints directly from the browser.
+Every generated server serves its spec and a documentation UI, ReDoc or SwaggerUI, where you can browse the API.
 
 #### Accessing the API Documentation
 
@@ -431,71 +431,73 @@ When your server is running, the API documentation is available at:
 
 | Endpoint | Description |
 |----------|-------------|
-| `/docs` | ReDoc UI (default) |
+| `/docs` | documentation UI |
 | `/swagger.json` | Raw OpenAPI 2.0 specification |
 
 For example, if your server is running locally on port 8080:
 
-* Open `http://localhost:8080/docs` to view the API documentation in ReDoc
+* Open `http://localhost:8080/docs` to view the API documentation
 * The raw specification is available at `http://localhost:8080/swagger.json`
 
 #### Switching to SwaggerUI
 
-If you prefer SwaggerUI over ReDoc, you can configure this in your `configure_<appname>.go` file by modifying the `setupMiddlewares` function:
+The generated `configure_{name}.go` calls `api.UseSwaggerUI()` in `configureAPI`. Replace it with `api.UseRedoc()` to
+serve ReDoc instead. Without either call, the server serves ReDoc.
 
 ```go
-import (
-    "github.com/go-openapi/runtime/middleware"
-)
-
-func setupMiddlewares(handler http.Handler) http.Handler {
-    return middleware.SwaggerUI(middleware.SwaggerUIOpts{
-        BasePath: "/",
-        SpecURL:  "/swagger.json",
-        Path:     "swagger-ui",
-    }, handler)
+func configureAPI(api *operations.PetstoreAPI) http.Handler {
+	// ...
+	api.UseRedoc() // or api.UseSwaggerUI()
+	// ...
 }
 ```
-
-After restarting the server, access SwaggerUI at `http://localhost:8080/swagger-ui/`.
 
 #### Customizing Documentation Paths
 
-The default path `/docs` serves the ReDoc UI. You can customize this path by modifying the middleware configuration. For example, to serve at `/api-docs`:
+To serve the UI at another path, set `api.Middleware` in `configureAPI`. It replaces the handler that serves the
+operations, the UI and the spec. This serves SwaggerUI at `/api-docs`:
 
 ```go
-func setupMiddlewares(handler http.Handler) http.Handler {
-    return middleware.Redoc(middleware.RedocOpts{
-        BasePath: "/",
-        SpecURL:  "/swagger.json",
-        Path:     "api-docs",  // Change the path here
-    }, handler)
+api.Middleware = func(builder middleware.Builder) http.Handler {
+	return api.Context().APIHandlerSwaggerUI(builder, middleware.WithUIPath("api-docs"))
 }
 ```
 
-Then access the API docs at `http://localhost:8080/api-docs`.
+Use `api.Context().APIHandler(...)` for ReDoc. The spec stays at `/swagger.json`.
 
 #### Security Considerations
 
-By default, the API documentation is publicly accessible. To restrict access in production environments, add authentication middleware:
+By default, anyone can read `/docs` and `/swagger.json`. `setupMiddlewares` does not protect them: it wraps the
+operations only. Check credentials in `setupGlobalMiddleware`, which wraps every request:
 
 ```go
-func setupMiddlewares(handler http.Handler) http.Handler {
-    // Add your authentication middleware here
-    return authMiddleware(handler)
+func setupGlobalMiddleware(handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/swagger.json" || strings.HasPrefix(r.URL.Path, "/docs") {
+			if !docsAllowed(r) { // your check
+				w.Header().Set("WWW-Authenticate", `Basic realm="docs"`)
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+		}
+		handler.ServeHTTP(w, r)
+	})
 }
 ```
 
-For more advanced use cases, you can conditionally enable documentation based on environment variables or other criteria.
+See [Protect /docs and /swagger.json](authentication.md#protect-docs-and-swaggerjson) for a full example.
 
 #### Disabling the API Documentation
 
-If you need to disable the API documentation entirely, modify the `setupMiddlewares` function to return the handler without the documentation middleware:
+To serve the operations only, without the UI and the spec, set `api.Middleware` in `configureAPI`:
 
 ```go
-func setupMiddlewares(handler http.Handler) http.Handler {
-    return handler  // No documentation middleware
+api.Middleware = func(builder middleware.Builder) http.Handler {
+	return api.Context().RoutesHandler(builder)
 }
 ```
+
+`/docs` and `/swagger.json` then return 404. To hide them only in some environments, return 404 for these paths in
+`setupGlobalMiddleware` instead.
 
 For more information about the `swagger serve` command and its options, see the [serve UI documentation](../../../usage/serve.md).

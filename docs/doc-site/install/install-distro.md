@@ -87,5 +87,32 @@ dnf remove swagger
 {{% /tab %}}
 {{< /tabs >}}
 
+## Uninstall
+
+{{< tabs groupid="distroInstallType" >}}
+{{% tab title="Linux deb (Ubuntu, Debian)" %}}
+
+Remove the package, then the repository source and the signing key, so that `apt update` stops fetching from it:
+
+```cmd
+sudo apt remove go-swagger
+sudo rm /etc/apt/sources.list.d/go-swagger-go-swagger.list
+sudo rm /usr/share/keyrings/go-swagger-go-swagger-archive-keyring.gpg
+sudo apt update
+```
+
+{{% /tab %}}
+{{% tab title="Linux rpm (CentOS, Fedora, Suse)" %}}
+
+Remove the package, then the repository file that `dnf config-manager --add-repo` copied into `/etc/yum.repos.d`:
+
+```cmd
+sudo dnf remove -y go-swagger
+sudo rm /etc/yum.repos.d/go-swagger-go-swagger.repo
+```
+
+{{% /tab %}}
+{{< /tabs >}}
+
 <!-- TODO apk package for alpine -->
 <!-- TODO msi package for windows -->

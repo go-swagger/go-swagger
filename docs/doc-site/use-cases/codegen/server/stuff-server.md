@@ -27,7 +27,7 @@ interface consists out of input parameters and a responder.
 
 ```go
 type AddOneAuthenticatedHandler interface {
-	Handle(AddOneParams, interface{}) middleware.Responder
+	Handle(AddOneParams, any) middleware.Responder
 }
 ```
 
@@ -37,27 +37,8 @@ principal for your application. You can specify the type name for this principal
 
 ### Wiring authentication
 
-```
-swagger generate server -P models.User
-swagger generate client -P models.User
-```
-
-The type name can be specified by package path.
-
-```
-swagger generate server -P github.com/foobar/models.User
-```
-
-See the full list of available options [for server](../../../usage/generate_server.md) and [for client](../../../usage/generate_client.md).
-
-When you would execute the generate step with that parameter for the security principal then the
-AddOneAuthenticatedHandler would look a bit like this:
-
-```go
-type AddOneAuthenticatedHandler interface {
-	Handle(AddOneParams, *models.User) middleware.Responder
-}
-```
+Set the principal type with `-P` (`--principal`), for example `-P models.User`, then assign one auth function per
+security scheme in `configure_{name}.go`. See [Securing a server](authentication.md).
 
 ### Implement handlers
 

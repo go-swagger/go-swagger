@@ -23,6 +23,46 @@ You can override the following templates. Check
 [`generator/templates`](https://github.com/go-swagger/go-swagger/tree/master/generator/templates)
 for the default definitions.
 
+## Override a single template
+
+A `{{ define "name" }}` block inside a file is addressed under that file's path. To replace one block without copying
+the whole file, put the body of the block, with no `define` line, in a file named `<file>/<name>.gotmpl`.
+
+For example, `templates/schemavalidator/primitivefieldvalidator.gotmpl` replaces the `primitivefieldvalidator` block of
+`schemavalidator.gotmpl`, which writes the checks on a primitive field of a model. Copy the original body and add a
+check driven by your own extension, `x-max-bytes`:
+
+```gotmpl
+  {{- with index .Extensions "x-max-bytes" }}
+  if len({{ $.ToString }}) > {{ . }} {
+    return errors.TooLong({{ $.ErrPath }}, {{ printf "%q" $.Location }}, {{ . }}, {{ $.ToString }})
+  }
+  {{- end }}
+```
+
+```yaml
+definitions:
+  Echo:
+    type: object
+    properties:
+      message:
+        type: string
+        maxLength: 30
+        x-max-bytes: 40
+```
+
+```cmd
+swagger generate model -f swagger.yaml --template-dir templates
+```
+
+`Echo.Validate` then rejects a `message` longer than 40 bytes, with `message in body should be at most 40 chars long`.
+
+A file named `schemavalidator.gotmpl` in your template directory replaces the whole file, including its top-level
+body: it must then hold a full copy. `--allow-template-override` is deprecated and ignored: every template can be
+overridden.
+
+From [#2567](https://github.com/go-swagger/go-swagger/issues/2567).
+
 ## Available templates
 
 ### Client templates
