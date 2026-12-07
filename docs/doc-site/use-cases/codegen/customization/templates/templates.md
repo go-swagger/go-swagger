@@ -31,7 +31,9 @@ for the default definitions.
 ## Override a single template
 
 A `{{ define "name" }}` block inside a file is addressed under that file's path. To replace one block without copying
-the whole file, put the body of the block, with no `define` line, in a file named `<file>/<name>.gotmpl`.
+the whole file, put the body of the block, with no `define` line, in a file named `<file>/<name>.gotmpl`. Write `<name>` with the
+same case as in the `define`: `schematype/schemaType.gotmpl` replaces `{{ define "schemaType" }}`, and
+`schematype/schematype.gotmpl` replaces nothing.
 
 For example, `templates/schemavalidator/primitivefieldvalidator.gotmpl` replaces the `primitivefieldvalidator` block of
 `schemavalidator.gotmpl`, which writes the checks on a primitive field of a model. Copy the original body and add a
