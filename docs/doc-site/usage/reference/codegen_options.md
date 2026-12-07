@@ -92,6 +92,7 @@ See the [API configuration](../../use-cases/codegen/server/server-configuration)
 #### Generated content
 
 * `--copyright-file`: insert a copyright header from a file into the generated code.
+  The same file can add a build tag to every generated file: see [the FAQ](../../faq/faq_setup.md#how-do-i-add-a-build-tag-to-the-generated-files).
 * `--return-errors`: handlers explicitly return an error as the second value(see the [example snippet](#error-responder) below)
 * `--strict-responders`: use a strict type for the handler return value (see the [example snippet](#strict-responder) below)
 
