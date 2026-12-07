@@ -58,8 +58,13 @@ v0.36 also matched an override by the name of its `define`, wherever the file wa
 warning: template "custom/mytype.gotmpl" in --template-dir doesn't override anything
 ```
 
-`-q` hides this warning. To fix it, move the file to the path of the shipped file, `schematype.gotmpl`, and copy into
-it every `define` of the shipped file, changed or not.
+`-q` hides this warning. To fix it, do one of these:
+
+  - put the body of your `define`, without the `define` line, in `schematype/schemaType.gotmpl`: the directory is the
+    shipped file without its extension, and the file name is the `define` name, with the same case. This replaces
+    `schemaType` alone. See [Override a single template](../use-cases/codegen/customization/templates/templates.md#override-a-single-template);
+  - or move the file to the path of the shipped file, `schematype.gotmpl`, and copy into it every `define` of the
+    shipped file, changed or not.
 
 Keep the `define` names as they are in the shipped file. A `define` renamed after its long name (see below) declares
 a new template, and the override is ignored.
