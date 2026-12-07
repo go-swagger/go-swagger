@@ -1,0 +1,65 @@
+swagger: "2.0"
+info:
+  title: generated models that used to panic at runtime
+  version: "1.0"
+paths:
+  /kennels:
+    get:
+      operationId: getKennel
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Kennel'
+definitions:
+  # an embedded external type with the nullable hint: the zero value used to panic
+  # in MarshalJSON and UnmarshalJSON promoted from the nil embedded pointer
+  Stamp:
+    type: string
+    format: date-time
+    x-go-type:
+      type: Time
+      import:
+        package: time
+      embedded: true
+      hints:
+        nullable: true
+
+  # an array of a base type: Validate used to panic on a nil element
+  Pet:
+    type: object
+    discriminator: petType
+    required: [petType]
+    properties:
+      petType:
+        type: string
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - type: object
+        properties:
+          packSize:
+            type: integer
+  Kennel:
+    type: object
+    required: [pets]
+    properties:
+      pets:
+        type: array
+        items:
+          $ref: '#/definitions/Pet'
+      stamp:
+        $ref: '#/definitions/Stamp'
+
+  # x-go-json-string with --struct-tags yaml: the ",string" option used to be copied
+  # to the yaml tag, and yaml.Marshal panicked on it
+  Account:
+    type: object
+    required: [balance]
+    properties:
+      balance:
+        type: integer
+        x-go-json-string: true
+      rate:
+        type: number
+        x-go-json-string: true

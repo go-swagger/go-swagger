@@ -46,6 +46,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"issue 3139":                       fixtureServerPolymorphicResponse3139(),
 		"issue 2382":                       fixtureServerNullArrayItems2382(),
 		"issue 3278":                       fixtureServerContextValidationArrayItem3278(),
+		"runtime_panics":                   fixtureServerRuntimePanics(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
 		"main_package":                     fixtureServerMainPackage(),
@@ -67,6 +68,37 @@ func generateClientFixtures() map[string]generateFixture {
 		"issue1083":                       fixtureClientRoundTrip1083(),
 		"conflict_name_client_issue_2730": fixtureClientNameConflict2730(),
 		"type conversions":                fixtureClientTypeConversions(),
+		"cli_enum_completion":             fixtureCliEnumCompletion(),
+	}
+}
+
+// fixtureCliEnumCompletion runs the shell completion of enum flags in a generated CLI:
+// an integer enum used to panic.
+func fixtureCliEnumCompletion() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/runtime-panics/fixture-cli-enum-completion.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			return NewGenOpts(ForCli(), WithSpec(spec), WithTarget(target))
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/runtime-panics/cli_completion_test.go")
+				require.NoError(t, err)
+				cliTarget := filepath.Join(target, defaultCliTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(cliTarget, "cli_completion_test.go"),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should complete enum flags",
+					gentest.GoExecInDir(cliTarget, "test", "."),
+				)
+			}
+		},
 	}
 }
 
@@ -123,6 +155,36 @@ func fixtureServerContextValidationArrayItem3278() generateFixture {
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should validate items after an optional zero array item",
 					gentest.GoExecInDir(filepath.Join(target, defaultModelsTarget), "test", "."),
+				)
+			}
+		},
+	}
+}
+
+// fixtureServerRuntimePanics runs generated models that used to compile, then panic at runtime.
+func fixtureServerRuntimePanics() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/runtime-panics/fixture-runtime-panics.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			g := defaultServerOpts(t, spec, target)
+			g.StructTags = []string{"yaml"}
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/runtime-panics/runtime_panics_test.go")
+				require.NoError(t, err)
+				modelsTarget := filepath.Join(target, defaultModelsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(modelsTarget, "runtime_panics_test.go"),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should not panic at runtime",
+					gentest.GoExecInDir(modelsTarget, "test", "."),
 				)
 			}
 		},

@@ -119,7 +119,7 @@ func (g GenSchema) PrintTags() string {
 	tags := make(map[string]string, sensibleDefaultTagsAlloc)
 	orderedTags := make([]string, 0, sensibleDefaultTagsAlloc)
 
-	tags["json"] = g.renderMarshalTag()
+	tags["json"] = g.renderMarshalTag(g.IsJSONString)
 	orderedTags = append(orderedTags, "json")
 
 	if len(g.XMLName) > 0 {
@@ -132,7 +132,10 @@ func (g GenSchema) PrintTags() string {
 	}
 
 	// Add extra struct tags, only if the tag hasn't already been set, i.e. example.
-	// Extra struct tags have the same value has the `json` tag.
+	//
+	// Extra struct tags have the same value as the `json` tag, without the ",string" option
+	// set by x-go-json-string: only encoding/json knows it, and yaml.v3 panics on it.
+	extraTag := g.renderMarshalTag(false)
 	for _, tag := range g.StructTags {
 		if _, exists := tags[tag]; exists {
 			// dedupe
@@ -146,7 +149,7 @@ func (g GenSchema) PrintTags() string {
 		case tag == "description" && len(g.Description) > 0:
 			tags["description"] = g.Description
 		default:
-			tags[tag] = tags["json"]
+			tags[tag] = extraTag
 		}
 
 		orderedTags = append(orderedTags, tag)
@@ -221,7 +224,10 @@ func (g GenSchema) ErrPath() string {
 	return pth
 }
 
-func (g GenSchema) renderMarshalTag() string {
+// renderMarshalTag renders the value of the json tag, and of the extra tags copied from it.
+//
+// withJSONString adds the ",string" option.
+func (g GenSchema) renderMarshalTag(withJSONString bool) string {
 	if g.HasBaseType {
 		return "-"
 	}
@@ -234,7 +240,7 @@ func (g GenSchema) renderMarshalTag() string {
 		result.WriteString(",omitempty")
 	}
 
-	if g.IsJSONString {
+	if withJSONString {
 		result.WriteString(",string")
 	}
 

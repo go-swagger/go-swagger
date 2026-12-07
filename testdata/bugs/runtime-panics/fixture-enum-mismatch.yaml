@@ -1,0 +1,22 @@
+swagger: "2.0"
+info:
+  title: enum values that do not decode into the Go type of their schema
+  version: "1.0"
+paths: {}
+definitions:
+  Level:
+    type: integer
+    enum: [1, "two"]
+  Holder:
+    type: object
+    properties:
+      tags:
+        type: array
+        items:
+          type: integer
+          format: int8
+          enum: [1, 300]
+  # an object without properties renders as any: its enum is not rendered, and not checked
+  Anything:
+    type: object
+    enum: ["abc", "def"]

@@ -172,8 +172,10 @@ it has them, and return `nil` otherwise. They do not check `format`.
 `embedded: true` works on definitions only. On a property, the generator stops with `inline definitions embedded types
 are not supported`.
 
-Do not add `hints.nullable: true` to an embedded type. `Stamp` then embeds `*timeext.Time`, a zero `Stamp` holds a
-`nil` pointer, and both `json.Marshal` and `json.Unmarshal` panic on it. The fix waits for v2.
+With `hints.nullable: true`, `Stamp` embeds `*timeext.Time`, and a zero `Stamp` holds a `nil` pointer. The generator
+then adds `MarshalJSON` and `UnmarshalJSON` to `Stamp`: a `nil` pointer marshals as `null`, and unmarshalling allocates
+it. `Validate` and `ContextValidate` return `nil` on a `nil` pointer. Other methods promoted from the embedded type,
+such as `String`, still dereference it: check `Stamp.Time` before you call them.
 
 ## Make references pointers
 
