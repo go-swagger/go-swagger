@@ -20,12 +20,14 @@ when the spec has a remote `$ref` to another document. It also overwrites any `x
 
 * `--model-package`: folder where models are generated (within the top-most `--target` folder).
 
-{{% notice style="warning" title="go imports constraints" %}}
-Currently, go-swagger is unable to reliably generate code at arbitrary locations because it uses go imports to resolve imports.
-So everything remains now closely knit beneath one single `target` folder.
+{{% notice style="info" title="Generating into a new module" %}}
+The generated code does not depend on what the go toolchain can find when you generate it. The templates write every
+import, and formatting never calls the toolchain. You may generate into a new module, with an empty module cache or
+without network access, then run `go mod tidy` to add the go-openapi requirements.
 
-Forthcoming releases shall alleviate this constraint, as our own formatting and imports processing is getting a viable alternative
-to the native go toolchain.
+Up to v0.36, go-swagger formatted with `goimports`, which looked packages up in the module cache to add the imports the
+templates left out. Without the go-openapi packages in the cache, a response header of `format: date-time` gave a file
+that used `strfmt` without importing it, and did not build.
 {{% /notice %}}
 
 #### Scope
