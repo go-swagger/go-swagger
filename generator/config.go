@@ -71,6 +71,29 @@ type GoFumptOpts struct {
 	ExtraRules []string `mapstructure:"extra_rules"`
 }
 
+// DefaultConfig returns the settings a configuration file may hold, at their default values,
+// keyed as [ReadConfig] reads them.
+//
+// It leaves out the `layout:` section. A layout replaces the sections it names for every generate command,
+// so no single default fits: a server layout applied to "generate client" would render server templates.
+func DefaultConfig() map[string]any {
+	return map[string]any{
+		"formatting": map[string]any{
+			"gofumpt": map[string]any{
+				"enabled":      false,
+				"lang_version": "",
+				"extra_rules":  []string{},
+			},
+		},
+		"naming": map[string]any{
+			"legacy": false,
+		},
+		"templates": map[string]any{
+			"sprig": false,
+		},
+	}
+}
+
 // LanguageConfig structure that is obtained from parsing a config file.
 type LanguageConfig map[string]LanguageDefinition
 
