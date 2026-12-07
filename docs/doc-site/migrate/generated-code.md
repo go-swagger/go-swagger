@@ -43,6 +43,7 @@ To format with [gofumpt](https://github.com/mvdan/gofumpt), set `formatting.gofu
 | Change | Where | Effect on your code |
 |---|---|---|
 | the server no longer pins TLS to the P-256 curve ([#3541](https://github.com/go-swagger/go-swagger/pull/3541)) | `restapi/server.go` | TLS uses the Go defaults, including hybrid post-quantum key exchange |
+| a new configure file assigns handlers and authenticators without the `== nil` guard, which never fired ([#2380](https://github.com/go-swagger/go-swagger/issues/2380)) | `restapi/configure_xxx.go` | none: an existing configure file is never overwritten. See [the FAQ](../faq/codegen/faq_server.md#my-handlers-are-not-called-the-server-answers-has-not-yet-been-implemented) |
 | an enum flag completes from string literals | `cli/*_model.go` | completing an integer, number or boolean enum flag no longer panics |
 | `Validate` checks for nil elements in an array of a discriminated base type | models | a nil element fails as required, or is skipped when `x-nullable: true`, instead of panicking |
 | a nullable embedded external type (`x-go-type` with `embedded: true` and `hints.nullable: true`) gets its own `MarshalJSON` and `UnmarshalJSON` | models | a nil value marshals as `null` instead of panicking |

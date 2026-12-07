@@ -1330,11 +1330,8 @@ func TestGenServer_1659_Principal(t *testing.T) {
 			},
 			Expected: map[string][]string{
 				"configure": {
-					`if api.ApikeyAuth == nil {`,
 					`api.ApikeyAuth = func(token string) (any, error) {`,
-					`if api.BasicAuth == nil {`,
 					`api.BasicAuth = func(user string, password string) (any, error) {`,
-					`if api.PetstoreAuthAuth == nil {`,
 					`api.PetstoreAuthAuth = func(token string, scopes []string) (any, error) {`,
 					`api.GetHandler =restapi.GetHandlerFunc(func(params restapi.GetParams, principal any) middleware.Responder {`,
 					`api.PostHandler =restapi.PostHandlerFunc(func(params restapi.PostParams) middleware.Responder {`,
@@ -1384,11 +1381,8 @@ func TestGenServer_1659_Principal(t *testing.T) {
 			Expected: map[string][]string{
 				"configure": {
 					`auth "github.com/example/security"`,
-					`if api.ApikeyAuth == nil {`,
 					`api.ApikeyAuth = func(token string) (*auth.Principal, error) {`,
-					`if api.BasicAuth == nil {`,
 					`api.BasicAuth = func(user string, password string) (*auth.Principal, error) {`,
-					`if api.PetstoreAuthAuth == nil {`,
 					`api.PetstoreAuthAuth = func(token string, scopes []string) (*auth.Principal, error) {`,
 					`api.GetHandler =restapi.GetHandlerFunc(func(params restapi.GetParams, principal *auth.Principal) middleware.Responder {`,
 					`api.PostHandler =restapi.PostHandlerFunc(func(params restapi.PostParams) middleware.Responder {`,
@@ -1439,11 +1433,8 @@ func TestGenServer_1659_Principal(t *testing.T) {
 			Expected: map[string][]string{
 				"configure": {
 					`auth "github.com/example/security"`,
-					`if api.ApikeyAuth == nil {`,
 					`api.ApikeyAuth = func(token string) (auth.PrincipalIface, error) {`,
-					`if api.BasicAuth == nil {`,
 					`api.BasicAuth = func(user string, password string) (auth.PrincipalIface, error) {`,
-					`if api.PetstoreAuthAuth == nil {`,
 					`api.PetstoreAuthAuth = func(token string, scopes []string) (auth.PrincipalIface, error) {`,
 					`api.GetHandler =restapi.GetHandlerFunc(func(params restapi.GetParams, principal auth.PrincipalIface) middleware.Responder {`,
 					`api.PostHandler =restapi.PostHandlerFunc(func(params restapi.PostParams) middleware.Responder {`,

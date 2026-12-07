@@ -100,6 +100,31 @@ func TestServer_StreamingMultipartForm(t *testing.T) {
 	assertInCode(t, "operations.BufferedUploadMaxParseMemory = 32 << 20", code)
 }
 
+func TestServer_ConfigureAPIAssignsStubs(t *testing.T) {
+	// Issue #2380: NewXxxAPI sets every handler and authenticator to a 501 stub,
+	// so a "== nil" guard in configure_xxx.go never fires and hides the code a user writes inside it.
+	defer discardOutput()()
+
+	gen, err := testAppGenerator(t, "../testdata/enhancements/184/fixture-184.yaml", "greeter")
+	require.NoError(t, err)
+
+	app, err := gen.makeCodegenApp()
+	require.NoError(t, err)
+
+	buf := bytes.NewBuffer(nil)
+	require.NoError(t, app.GenOpts.templates.MustGet("serverConfigureapi").Execute(buf, app))
+
+	formatted, err := app.GenOpts.LanguageOpts.FormatContent("configure_greeter.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	code := string(formatted)
+	assertNotInCode(t, "== nil {", code)
+	assertInCode(t, "api.APIKeyAuth = func(token string) (any, error) {", code)
+	assertInCode(t, "api.PasswordAuth = func(user string, password string) (any, error) {", code)
+	assertInCode(t, "api.TokenAuth = func(token string, scopes []string) (any, error) {", code)
+	assertRegexpInCode(t, `(?m)^\tapi\.\w+Handler = \w+\.\w+HandlerFunc\(`, code)
+}
+
 func TestServer_InvalidSpec(t *testing.T) {
 	defer discardOutput()()
 
