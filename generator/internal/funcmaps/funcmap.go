@@ -79,7 +79,11 @@ func goswaggerFuncMap() template.FuncMap {
 		"hasSecure": func(schemes []string) bool {
 			return stringutils.ContainsStringsCI(schemes, "https") || stringutils.ContainsStringsCI(schemes, "wss")
 		},
-		"httpStatus": httpStatus,
+		"httpStatus":        httpStatus,
+		"integerBound":      integerBound,
+		"aboveIntegerRange": aboveIntegerRange,
+		"belowIntegerRange": belowIntegerRange,
+		"formatNumber":      formatNumber,
 	}
 }
 

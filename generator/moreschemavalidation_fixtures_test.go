@@ -7553,7 +7553,7 @@ func initTodolistSchemavalidation() {
 		`func (m *UpdateOrg) validateTagExpiration(formats strfmt.Registry) error {`,
 		`	if typeutils.IsZero(m.TagExpiration) {`,
 		`	if err := validate.MinimumInt("tag_expiration", "body", *m.TagExpiration, 0, false); err != nil {`,
-		`	if err := validate.MaximumInt("tag_expiration", "body", *m.TagExpiration, 2.592e+06, false); err != nil {`,
+		`	if err := validate.MaximumInt("tag_expiration", "body", *m.TagExpiration, 2592000, false); err != nil {`,
 	},
 		// not expected
 		todo,
