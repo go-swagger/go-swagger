@@ -77,7 +77,53 @@ updates:
           - "github.com/stretchr/testify"
           - "github.com/go-openapi/testify"
           - "golang.org/*"
+    ignore:
+      # hack/codegen-playground requires go-swagger itself. CI builds it against this
+      # checkout through a go.work, so the required version is never used.
+      - dependency-name: "github.com/go-swagger/go-swagger"
     allow:
       - dependency-type: all
+    assignees:
+      - fredbi
+
+  - package-ecosystem: "npm"
+    # The playground app (hack/codegen-playground/web), the only npm package in this repo.
+    # update-doc.yml checks it on pull requests: npm ci, svelte-check, vitest, and a full
+    # build with the wasm module (node 22).
+    #
+    # Three groups, split by what a bump can break:
+    #
+    # 1. development-dependencies (vite, vitest, svelte, …) are auto-merged. The shared
+    #    auto-merge workflow matches the group name by substring, so this name opts in to
+    #    the policy the go development-dependencies groups already get.
+    #
+    # 2. playground-dependencies (codemirror, the WASI shim) ship in the bundle. No CI looks
+    #    at the rendered page, so they need a manual check. Manual merge: the name avoids
+    #    the auto-merge substring.
+    #
+    # 3. typescript is a development dependency, carved out of group 1 because svelte-check
+    #    pins the compiler versions it accepts as a peer (^5 || ^6 in svelte-check 4.7).
+    #    A typescript major ahead of svelte-check makes `npm ci` fail to resolve. Manual merge.
+    directory: "/hack/codegen-playground/web"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+    open-pull-requests-limit: 3
+    # Move the lock file, never the manifest: a weekly bump gets the patched version of what
+    # package.json declares. The ranges in package.json are the ceiling; a fix above a range
+    # needs the caret widened by hand.
+    versioning-strategy: "lockfile-only"
+    groups:
+      development-dependencies:
+        dependency-type: "development"
+        exclude-patterns:
+          - "typescript"
+
+      playground-dependencies:
+        dependency-type: "production"
+
+      compiler-dependencies:
+        patterns:
+          - "typescript"
     assignees:
       - fredbi
