@@ -59,14 +59,23 @@ It aims to represent the contract of your API with a language agnostic descripti
 
 	verifyCommand, err := parser.AddCommand(
 		"verify",
-		"check generated server files",
-		"Check for missing or out-of-date generated server files. Supply the swagger document as a positional argument or with --spec.",
-		&generate.Verify{},
+		"check generated files",
+		"Check for missing or out-of-date generated files.",
+		&struct{}{},
 	)
 	if err != nil {
 		return nil, err
 	}
-	verifyCommand.FindOptionByLongName("spec").Description = "the spec file to verify against, as an alternative to the positional argument"
+	verifyServer, err := verifyCommand.AddCommand(
+		"server",
+		"check generated server files",
+		"Check for missing or out-of-date generated server files. Supply the swagger document as a positional argument or with --spec.",
+		&generate.VerifyServer{},
+	)
+	if err != nil {
+		return nil, err
+	}
+	verifyServer.FindOptionByLongName("spec").Description = "the spec file to verify against, as an alternative to the positional argument"
 
 	_, err = parser.AddCommand("init", "initialize a spec document", "initialize a swagger spec document", &commands.InitCmd{})
 	if err != nil {

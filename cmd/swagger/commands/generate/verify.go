@@ -13,29 +13,24 @@ import (
 	"github.com/go-swagger/go-swagger/generator"
 )
 
-// Verify checks the project's generated server against a spec.
-type Verify struct {
+// VerifyServer checks the project's generated server against a spec.
+type VerifyServer struct {
 	Server
 }
 
-// Usage shows that the spec can be supplied as a positional argument.
-func (Verify) Usage() string {
-	return usageWithSpec("verify")
-}
-
 // Execute compares the generated server files with their on-disk contents.
-func (v *Verify) Execute(args []string) error {
+func (v *VerifyServer) Execute(args []string) error {
 	if len(args) == 0 && v.Shared.Spec == "" {
-		return errors.New("verify requires exactly one swagger document as a positional argument or with --spec")
+		return errors.New("verify server requires exactly one swagger document as a positional argument or with --spec")
 	}
 
 	if v.Shared.DumpData {
-		return errors.New("verify cannot be combined with --dump-data")
+		return errors.New("verify server cannot be combined with --dump-data")
 	}
 	return createSwagger(v, args)
 }
 
-func (v *Verify) generate(opts *generator.GenOpts) error {
+func (v *VerifyServer) generate(opts *generator.GenOpts) error {
 	var mu sync.Mutex
 	var differences []error
 	opts.VerifyFile = func(path string, generated []byte) {
@@ -57,4 +52,4 @@ func (v *Verify) generate(opts *generator.GenOpts) error {
 }
 
 // Verification has no post-generation instructions.
-func (*Verify) log(string) {}
+func (*VerifyServer) log(string) {}

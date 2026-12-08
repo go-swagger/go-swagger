@@ -41,17 +41,18 @@ func TestVerify(t *testing.T) {
 		return run(parser, args)
 	}
 
-	t.Run(
-		"requires a spec",
-		func(t *testing.T) {
-			assert.ErrorContains(t, invoke(t, "verify"), "exactly one")
-		},
-	)
+	t.Run("requires a subcommand", func(t *testing.T) {
+		assert.ErrorContains(t, invoke(t, "verify"), "Please specify the server command")
+	})
+
+	t.Run("requires a spec", func(t *testing.T) {
+		assert.ErrorContains(t, invoke(t, "verify", "server"), "exactly one")
+	})
 
 	t.Run("rejects a spec supplied twice", func(t *testing.T) {
 		assert.ErrorContains(
 			t,
-			invoke(t, "verify", "--spec", "swagger.yaml", "swagger.yaml"),
+			invoke(t, "verify", "server", "--spec", "swagger.yaml", "swagger.yaml"),
 			"specified twice",
 		)
 	})
@@ -68,8 +69,8 @@ func TestVerify(t *testing.T) {
 
 	t.Run("accepts current server files with either spec form", func(t *testing.T) {
 		spec := generateServer(t)
-		assert.NoError(t, invoke(t, "verify", spec))
-		assert.NoError(t, invoke(t, "verify", "--spec", spec))
+		assert.NoError(t, invoke(t, "verify", "server", spec))
+		assert.NoError(t, invoke(t, "verify", "server", "--spec", spec))
 	})
 
 	t.Run("reports missing and edited files without writing them", func(t *testing.T) {
@@ -79,7 +80,7 @@ func TestVerify(t *testing.T) {
 		stale := filepath.Join("models", "currency.go")
 		edit := []byte("// local edit\n")
 		require.NoError(t, os.WriteFile(stale, edit, 0o600))
-		err := invoke(t, "verify", spec)
+		err := invoke(t, "verify", "server", spec)
 		assert.ErrorContains(t, err, file)
 		assert.ErrorContains(t, err, stale)
 		data, err := os.ReadFile(stale)

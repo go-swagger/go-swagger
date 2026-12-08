@@ -6,14 +6,14 @@ description: Known issues
 
 ## Verifying generated server files
 
-`swagger verify` compares the files `swagger generate server` would produce with their current contents on disk.
+`swagger verify server` compares the files `swagger generate server` would produce with their current contents on disk.
 It reports missing or out-of-date files and exits with a nonzero status without writing generated files.
 
 Supply exactly one spec, either as a positional argument or with `--spec` (`-f`).
 
 ```sh
-swagger verify ./api/swagger.yaml
-swagger verify --spec ./api/swagger.yaml
+swagger verify server ./api/swagger.yaml
+swagger verify server --spec ./api/swagger.yaml
 ```
 
 Run verification from the same directory and use the same generation options you used to create the files,
