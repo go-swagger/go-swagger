@@ -1,6 +1,6 @@
 ---
-title: Generated server
-description: How to use the generated server
+title: Implementing handlers
+description: Replace the not-implemented stubs with your own handlers.
 weight: 20
 ---
 
@@ -135,3 +135,13 @@ to be generated and validated normally. Client generation is unchanged.
 The stream records fields and file metadata discovered so far. Parts that occur
 later in the request are not visible until the handler consumes or closes the
 current file and advances the stream.
+
+### Related questions
+
+The [server FAQ](../../../faq/codegen/faq_server.md) answers the common questions about handlers:
+
+- [How do I pass dependencies (a database, a logger) to my handlers?](../../../faq/codegen/faq_server.md#how-do-i-pass-dependencies-a-database-a-logger-to-my-handlers)
+- [How to access the API struct inside an operation handler?](../../../faq/codegen/faq_server.md#how-to-access-the-api-struct-inside-an-operation-handler)
+- [How do I pass a value (a logger, a request id) from a middleware to a handler?](../../../faq/codegen/faq_server.md#how-do-i-pass-a-value-a-logger-a-request-id-from-a-middleware-to-a-handler)
+- [Can I group the handlers of a tag into a single interface?](../../../faq/codegen/faq_server.md#can-i-group-the-handlers-of-a-tag-into-a-single-interface)
+- [How to serve two or more swagger specs from one server?](../../../faq/codegen/faq_server.md#how-to-serve-two-or-more-swagger-specs-from-one-server)

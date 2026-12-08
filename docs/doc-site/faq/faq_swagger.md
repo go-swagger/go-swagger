@@ -129,6 +129,8 @@ This one is an example: some override silently take place here at generation tim
 
 Originally from issue [#1501](https://github.com/go-swagger/go-swagger/issues/1501).
 
+See also [Default vs required](../use-cases/codegen/models/validation.md#default-vs-required) in the model pages.
+
 ### type string, format int64 not respected in generator
 _Use-Case_:  when generating parameters or models from a swagger file with a definition that specifies type: string and format: int64,
  the **generation fails**.
@@ -162,6 +164,8 @@ format: int64
 
 
 Originally from issue [#1381](https://github.com/go-swagger/go-swagger/issues/1381).
+
+See also [Why does `type: string, format: int64` give a `string`?](../use-cases/codegen/models/mapping.md#why-does-type-string-format-int64-give-a-string) in the model pages.
 
 ### Duplicate operationId error
 _Use-Case_:  my spec indicates duplicate operationIds but for separate endpoints.

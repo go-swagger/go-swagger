@@ -314,6 +314,6 @@ func setupGlobalMiddleware(handler http.Handler) http.Handler {
 ```
 
 To remove the documentation instead, see
-[Disabling the API documentation](server.md#disabling-the-api-documentation).
+[Remove the docs](../../docgen/_index.md#remove-the-docs).
 
 `swagger serve` has no authentication option. Do not expose it publicly.

@@ -124,7 +124,7 @@ I want only authenticated people to see them, for example with a password.
 `setupMiddlewares` does not work: it wraps the operations only. `swagger serve` has no authentication option.
 
 See [Protect /docs and /swagger.json](../use-cases/codegen/server/authentication.md#protect-docs-and-swaggerjson), and
-[Disabling the API documentation](../use-cases/codegen/server/server.md#disabling-the-api-documentation) to remove them.
+[Disabling the API documentation](../use-cases/docgen/_index.md#remove-the-docs) to remove them.
 
 Originally from issue [#2889](https://github.com/go-swagger/go-swagger/issues/2889).
 

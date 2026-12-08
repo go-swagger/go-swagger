@@ -10,7 +10,7 @@ description: Start from what you want to do, and find the commands and pages tha
 
 1. Check the spec with [`swagger validate`](../usage/validate.md).
 2. [Generate a server](codegen/server/server.md).
-3. [Implement the handlers](codegen/server/stuff-server.md).
+3. [Implement the handlers](codegen/server/handlers.md).
 4. Before each release, list breaking changes with [`swagger diff`](../usage/diff.md).
 
 ### I call someone else's API

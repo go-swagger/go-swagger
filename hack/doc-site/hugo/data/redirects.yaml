@@ -42,7 +42,7 @@
 - {from: reference/middleware/, to: /use-cases/codegen/customization/middleware}
 - {from: reference/models/, to: /use-cases/codegen/models}
 - {from: reference/models/schemas/, to: /use-cases/codegen/models}
-- {from: reference/server/, to: /use-cases/codegen/server/stuff-server}
+- {from: reference/server/, to: /use-cases/codegen/server/handlers}
 - {from: reference/templates/, to: /use-cases/codegen/customization/templates}
 - {from: reference/templates/template_layout/, to: /use-cases/codegen/customization/templates/template_layout}
 - {from: reference/templates/templates/, to: /use-cases/codegen/customization/templates/templates}
@@ -80,3 +80,4 @@
 - {from: tutorial/dynamic/, to: "https://go-openapi.github.io/runtime/usage/server/pipeline/"}
 - {from: tutorial/oauth2/, to: "https://goswagger.io/examples/guides/authentication/oauth2-access-code/"}
 - {from: tutorial/todo-list/, to: "https://goswagger.io/examples/tutorials/todo-list/"}
+- {from: use-cases/codegen/server/stuff-server/, to: /use-cases/codegen/server/handlers}

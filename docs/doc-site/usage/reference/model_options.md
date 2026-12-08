@@ -70,6 +70,7 @@ definitions:
         type: integer
       b:
         type: integer
+      c:
         type: integer
     additionalProperties: false  # this is ignored by default
 ```
@@ -97,7 +98,7 @@ func (m *Triangle) UnmarshalJSON(data []byte) error {
         }
 
         dec := json.NewDecoder(bytes.NewReader(data))
-        dec.DisallowUnknownFields() // the flag now enforce that additional fields are rejected when unmarshaling
+        dec.DisallowUnknownFields() // rejects the properties the schema does not declare
         if err := dec.Decode(&props); err != nil {
                 return err
         }
