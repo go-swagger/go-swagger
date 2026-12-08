@@ -4,6 +4,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -82,7 +83,7 @@ func TestVerify(t *testing.T) {
 		require.NoError(t, os.WriteFile(stale, edit, 0o600))
 		err := invoke(t, "verify", "server", spec)
 		assert.ErrorContains(t, err, file)
-		assert.ErrorContains(t, err, stale)
+		assert.ErrorContains(t, err, fmt.Sprintf("generated file %q is out of date", stale))
 		data, err := os.ReadFile(stale)
 		require.NoError(t, err)
 		assert.Equal(t, edit, data)
