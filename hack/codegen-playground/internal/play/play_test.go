@@ -57,6 +57,19 @@ func TestRun(t *testing.T) {
 		require.Contains(t, env.Files, "entities/task.go")
 	})
 
+	t.Run("keep-spec-order works with --rooted and no temp dir", func(t *testing.T) {
+		work := t.TempDir()
+		data, err := os.ReadFile(todoPreset)
+		require.NoError(t, err)
+		spec := filepath.Join(work, "spec.yaml")
+		require.NoError(t, os.WriteFile(spec, data, filePerm)) //nolint:gosec // spec is below the test's own TempDir
+		out := filepath.Join(t.TempDir(), "out")
+
+		t.Setenv("TMPDIR", filepath.Join(work, "missing")) // as under WASI, where there is no /tmp
+		env := Run(Config{Action: "model", Spec: spec, Out: out, Args: []string{"--keep-spec-order"}})
+		require.True(t, env.OK, "%v", env.Diagnostics)
+	})
+
 	t.Run("output from a previous run is removed", func(t *testing.T) {
 		out := filepath.Join(t.TempDir(), "out")
 		require.NoError(t, os.MkdirAll(out, 0o755))

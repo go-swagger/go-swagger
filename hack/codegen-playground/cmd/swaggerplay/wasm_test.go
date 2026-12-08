@@ -58,10 +58,10 @@ func TestWASI(t *testing.T) {
 	mod, err := r.CompileModule(ctx, bin)
 	require.NoError(t, err)
 
-	run := func(action string) play.Envelope {
+	run := func(action string, args ...string) play.Envelope {
 		var stdout, stderr bytes.Buffer
 		cfg := wazero.NewModuleConfig().
-			WithArgs("swaggerplay", "-action", action).
+			WithArgs(append([]string{"swaggerplay", "-action", action}, args...)...).
 			WithStdout(&stdout).WithStderr(&stderr).
 			WithFSConfig(wazero.NewFSConfig().WithDirMount(work, "/work")).
 			WithSysWalltime().WithSysNanotime().
@@ -93,5 +93,10 @@ func TestWASI(t *testing.T) {
 		require.True(t, env.Build.Checked)
 		require.True(t, env.Build.OK, "%v", env.Diagnostics)
 		require.Equal(t, 5, env.Build.Packages)
+	})
+
+	t.Run("model with --keep-spec-order, with no /tmp", func(t *testing.T) {
+		env := run("model", "--", "--keep-spec-order")
+		require.True(t, env.OK, "%v", env.Diagnostics)
 	})
 }
