@@ -38,6 +38,31 @@ func TestIntegerBound(t *testing.T) {
 	}
 }
 
+func TestFormatNumber(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		n    *float64
+		want string
+	}{
+		{"nil", nil, ""},
+		{"zero", new(float64(0)), "0"},
+		{"negative zero", new(math.Copysign(0, -1)), "0"},
+		{"small integer", new(float64(15)), "15"},
+		{"exponent form under %v", new(1e+06), "1000000"},
+		{"int64 min", new(float64(math.MinInt64)), "-9223372036854775808"},
+		{"int64 max rounds to 2^63", new(float64(math.MaxInt64)), "9223372036854775808"},
+		{"uint64 max rounds to 2^64", new(float64(math.MaxUint64)), "18446744073709551616"},
+		{"fraction", new(10.5), "10.5"},
+		{"small fraction", new(1e-07), "0.0000001"},
+		{"huge", new(1e300), "1e+300"},
+		{"+Inf", new(math.Inf(1)), "+Inf"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.EqualT(t, tc.want, formatNumber(tc.n))
+		})
+	}
+}
+
 func TestIntegerRangeChecks(t *testing.T) {
 	t.Run("should skip a maximum no value can exceed", func(t *testing.T) {
 		assert.TrueT(t, aboveIntegerRange(new(float64(math.MaxInt64)), "int64"))

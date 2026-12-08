@@ -406,9 +406,9 @@ type {{ pascalize .Name }}Params struct {
 {{ lineComment .Description }}
   {{- end }}{{ if .Required }}
 // Required: true{{ end }}{{ if .Maximum }}
-// Maximum: {{ if .ExclusiveMaximum }}< {{ end }}{{ .Maximum }}{{ end }}{{ if .Minimum }}
-// Minimum: {{ if .ExclusiveMinimum }}> {{ end }}{{ .Minimum }}{{ end }}{{ if .MultipleOf }}
-// Multiple Of: {{ .MultipleOf }}{{ end }}{{ if .MaxLength }}
+// Maximum: {{ if .ExclusiveMaximum }}< {{ end }}{{ formatNumber .Maximum }}{{ end }}{{ if .Minimum }}
+// Minimum: {{ if .ExclusiveMinimum }}> {{ end }}{{ formatNumber .Minimum }}{{ end }}{{ if .MultipleOf }}
+// Multiple Of: {{ formatNumber .MultipleOf }}{{ end }}{{ if .MaxLength }}
 // Max Length: {{ .MaxLength }}{{ end }}{{ if .MinLength }}
 // Min Length: {{ .MinLength }}{{ end }}{{ if .Pattern }}
 {{ lineComment "Pattern: " .Pattern }}{{ end }}{{ if .MaxItems }}

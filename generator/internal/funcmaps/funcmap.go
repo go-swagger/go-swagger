@@ -83,6 +83,7 @@ func goswaggerFuncMap() template.FuncMap {
 		"integerBound":      integerBound,
 		"aboveIntegerRange": aboveIntegerRange,
 		"belowIntegerRange": belowIntegerRange,
+		"formatNumber":      formatNumber,
 	}
 }
 

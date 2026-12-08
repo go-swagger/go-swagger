@@ -5,6 +5,7 @@ package funcmaps
 
 import (
 	"math"
+	"math/big"
 	"strconv"
 	"strings"
 )
@@ -14,6 +15,32 @@ const (
 	twoPow63 = 0x1p63
 	twoPow64 = 0x1p64
 )
+
+// largestPlainInteger caps the integers formatNumber prints in full; %v switches to an exponent at the same point.
+const largestPlainInteger = 1e21
+
+// formatNumber prints a numeric validation (minimum, maximum, multipleOf) for a doc comment.
+//
+// %v prints the shortest form that parses back to the float64: 1000000 prints as 1e+06, and
+// -9223372036854775808 as -9.223372036854776e+18. formatNumber prints an integer in full, from its exact
+// float64 value, and a fraction in decimal form. It keeps the exponent for integers of 1e21 and above.
+func formatNumber(n *float64) string {
+	if n == nil {
+		return ""
+	}
+
+	v := *n
+	switch {
+	case v == 0:
+		return "0" // not -0
+	case math.IsNaN(v) || math.IsInf(v, 0) || math.Abs(v) >= largestPlainInteger:
+		return strconv.FormatFloat(v, 'g', -1, 64)
+	case math.Trunc(v) == v:
+		return new(big.Float).SetFloat64(v).Text('f', 0)
+	default:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	}
+}
 
 // integerRange returns the range [lo, hi) of the integer validator used for goType:
 // validate.MinimumInt and MaximumInt take an int64, MinimumUint and MaximumUint a uint64.
