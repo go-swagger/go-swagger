@@ -4,10 +4,13 @@
 package specs
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/gentest"
 
 	"github.com/go-openapi/analysis"
@@ -125,9 +128,60 @@ func Test_AnalyzeSpec_Issue2216(t *testing.T) {
 		opts.Spec = specPath
 		opts.ValidateSpec = true
 		opts.PropertiesSpecOrder = true
-		_, _, err := NewAnalyzer(opts).Analyze()
+		doc, _, err := NewAnalyzer(opts).Analyze()
 		require.NoError(t, err)
+		assertDefs2216Order(t, doc)
 	})
+
+	t.Run("splitted-swagger-file, rooted", func(t *testing.T) {
+		dir, err := filepath.Abs(filepath.Join("..", "..", "..", "testdata", "bugs", "2216"))
+		require.NoError(t, err)
+
+		opts := testOptions()
+		opts.Spec = filepath.Join(dir, "swagger.yml")
+		opts.ValidateSpec = true
+		opts.PropertiesSpecOrder = true
+		opts.Rooted = dir
+		doc, _, err := NewAnalyzer(opts).Analyze()
+		require.NoError(t, err)
+		assertDefs2216Order(t, doc)
+	})
+}
+
+func TestAnalyze_KeepSpecOrderJSON(t *testing.T) {
+	defer gentest.DiscardOutput()()
+
+	spec := filepath.Join(t.TempDir(), "order.json")
+	require.NoError(t, os.WriteFile(spec, []byte(`{"swagger": "2.0", "info": {"title": "t", "version": "1"}, "paths": {},
+  "definitions": {"P": {"type": "object", "properties": {"zeta": {"type": "string"}, "alpha": {"type": "string"}}}}}`,
+	), readableFile))
+
+	opts := testOptions()
+	opts.Spec = spec
+	opts.PropertiesSpecOrder = true
+	doc, _, err := NewAnalyzer(opts).Analyze()
+	require.NoError(t, err)
+
+	props := doc.Spec().Definitions["P"].Properties
+	assert.EqualValues(t, 0, props["zeta"].Extensions[extensions.Order])
+	assert.EqualValues(t, 1, props["alpha"].Extensions[extensions.Order])
+}
+
+// assertDefs2216Order checks the x-order extensions of MyObject, which testdata/bugs/2216/defs.yml declares.
+func assertDefs2216Order(t *testing.T, doc *loads.Document) {
+	t.Helper()
+
+	// flatten imports the remote definition as myObject
+	def, ok := doc.Spec().Definitions["myObject"]
+	require.TrueT(t, ok)
+
+	for name, want := range map[string]float64{"string1": 0, "bool1": 1} {
+		prop, ok := def.Properties[name]
+		require.TrueT(t, ok)
+		order, ok := prop.Extensions[extensions.Order]
+		require.TrueT(t, ok, "no x-order on %s", name)
+		assert.EqualValues(t, want, order)
+	}
 }
 
 func TestSpec_Issue2113(t *testing.T) {

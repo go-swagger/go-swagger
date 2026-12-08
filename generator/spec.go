@@ -26,18 +26,12 @@ func newSpecAnalyzer(opts *GenOpts) *specs.Analyzer {
 }
 
 // analyzeSpec loads, validates, flattens and analyzes the spec of opts.
-//
-// With PropertiesSpecOrder, it sets opts.Spec to the temporary copy of the spec that carries the x-order extensions.
 func analyzeSpec(opts *GenOpts) (*loads.Document, *analysis.Spec, error) {
-	analyzer := newSpecAnalyzer(opts)
-	specDoc, analyzed, err := analyzer.Analyze()
-	opts.Spec = analyzer.SpecPath()
-
-	return specDoc, analyzed, err
+	return newSpecAnalyzer(opts).Analyze()
 }
 
 // WithAutoXOrder amends the spec to specify property order as they appear
-// in the spec (supports yaml documents only).
+// in the spec. It writes the amended spec as YAML, also for a JSON spec.
 //
 // It writes the amended spec to a temporary file and returns its path.
 func WithAutoXOrder(specPath string) string {

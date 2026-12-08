@@ -9,9 +9,9 @@ description: Options common to code generation targets (models)
 * `--accept-definitions-only`: accepts a partial swagger spec with only the definitions - so this just generate models from schemas not an API
 * `--keep-spec-order`: preprocess the spec to insert `x-order` extensions, so schema properties remain in their original order.
 
-{{% notice style="warning" title="Partial implementation" %}}
-The `keep-spec-order` feature is incomplete: it works on JSON and YAML specs, but generation fails with a JSON pointer error
-when the spec has a remote `$ref` to another document. It also overwrites any `x-order` already set in the spec.
+{{% notice style="warning" title="Existing x-order" %}}
+`--keep-spec-order` overwrites any `x-order` already set in the spec. It works on JSON and YAML specs, and on every
+document a `$ref` loads.
 {{% /notice %}}
 
 ### Code generation options

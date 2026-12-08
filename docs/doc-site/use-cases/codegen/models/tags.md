@@ -254,6 +254,5 @@ Properties with `x-order` come first, lowest value first, then the others in alp
 keys in the JSON output too.
 
 `--keep-spec-order` uses the order of the spec file instead: `Age`, `ID`, `Zip`, `Name`. The flag overwrites every
-`x-order` in the spec, so do not mix the two. It works on JSON and YAML specs. With a remote `$ref`
-(`other.yaml#/definitions/Person`) it stops generation with `object has no key "Person": JSON pointer error`. The same
-spec generates without the flag.
+`x-order` in the spec, so do not mix the two. It works on JSON and YAML specs, and keeps the order of the properties
+in a document reached by a `$ref` (`other.yaml#/definitions/Person`) too.
