@@ -20,7 +20,7 @@ Help Options:
   -h, --help                                                                                 Show this help message
 
 [model command options]
-      -n, --name=                                                                            the model to generate, repeat for multiple (defaults to all). Same as --models
+      -n, --name=                                                                            the model to generate, repeat for multiple (defaults to all). Same as --model
           --accept-definitions-only                                                          accepts a partial swagger spec with only the definitions key
 
     Options common to all code generation commands:

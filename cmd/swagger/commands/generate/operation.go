@@ -70,7 +70,7 @@ type Operation struct {
 	NoResponses  bool `description:"when present will not generate the response model struct"  long:"skip-responses"`
 	NoURLBuilder bool `description:"when present will not generate a URL builder"              long:"skip-url-builder"`
 
-	Name []string `description:"the operations to generate, repeat for multiple (defaults to all). Same as --operations" long:"name" short:"n"`
+	Name []string `description:"the operations to generate, repeat for multiple (defaults to all). Same as --operation" long:"name" short:"n"`
 }
 
 // Usage documents the spec argument in the help message.

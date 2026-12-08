@@ -76,7 +76,7 @@ type Model struct {
 	WithModels
 
 	NoStruct              bool     `description:"when present will not generate the model struct"                                hidden:"deprecated"            long:"skip-struct"`
-	Name                  []string `description:"the model to generate, repeat for multiple (defaults to all). Same as --models" long:"name"                    short:"n"`
+	Name                  []string `description:"the model to generate, repeat for multiple (defaults to all). Same as --model" long:"name"                    short:"n"`
 	AcceptDefinitionsOnly bool     `description:"accepts a partial swagger spec with only the definitions key"                   long:"accept-definitions-only"`
 }
 

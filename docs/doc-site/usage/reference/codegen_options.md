@@ -98,6 +98,16 @@ operation goes in `{api-package}`.
 
 #### Generator general behavior
 
+* `-A`, `--name` (`generate server`, `client`, `cli`, `support`): the name of the application. It names the API type
+  (`PetshopAPI`), the client type (`Petshop`), `configure_petshop.go`, `petshop_api.go`, `petshop_client.go` and the
+  `cmd/petshop-server` directory. It defaults to the `info.title` of the spec. `generate model` and
+  `generate operation` use `-n`, `--name` for something else: the models or operations to generate.
+* `--parallel`: the number of files rendered at the same time (default: 1, one after the other). go-swagger builds the
+  data for every file first, one at a time, then renders the files concurrently: the generated code is the same
+  whatever the value. Use it to speed up large specs.
+* `-q`, `--quiet`: silence the logs. This option, and `--log-output`, apply to every `swagger` command.
+* `--log-output`: write the logs to this file instead of the standard error. The file is overwritten.
+
 * `--additional-initialism`: drives the name mangler - consecutive capitals that should be considered initialisms, 
 
 > The name mangler works with a list of default initialisms (e.g. same as `revive`) that known that strings like
