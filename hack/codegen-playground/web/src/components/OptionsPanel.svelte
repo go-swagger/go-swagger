@@ -46,7 +46,7 @@
                   value={String(playground.options[f.flag] ?? f.default)}
                   onchange={(e) => playground.setOption(f.flag, e.currentTarget.value)}
                 >
-                  {#each f.choices ?? [] as c (c)}<option value={c}>{c}</option>{/each}
+                  {#each f.choices ?? [] as c (c)}<option value={c}>{c || 'built-in'}</option>{/each}
                 </select>
               </label>
             {:else}

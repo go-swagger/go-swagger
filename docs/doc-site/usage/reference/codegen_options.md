@@ -156,6 +156,10 @@ Options to injecct a custom principal type to the authorizer.
 
 See [Migrate to v0.37.0](../../migrate/templates.md) if your templates were written for v0.36.
 
+Compare the built-in server with the contributed one:
+
+{{< try preset="todo-list" action="server" flip="--template=stratoscale" open="restapi/configure_private_to_do_list.go" >}}
+
 ## Examples
 
 ### Responder with error{#error-responder}

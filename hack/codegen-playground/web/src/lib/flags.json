@@ -29,7 +29,8 @@
         { "flag": "principal", "kind": "string", "label": "Principal", "help": "The Go type of the authenticated principal, such as models.User.", "actions": ["server", "client", "cli"] },
         { "flag": "principal-is-interface", "kind": "bool", "label": "Principal is an interface", "help": "The principal type is an interface, not a struct.", "actions": ["server", "client", "cli"] },
         { "flag": "skip-tag-packages", "kind": "bool", "label": "No tag packages", "help": "Put all operations in one package, instead of one package per tag.", "actions": ["server", "client", "cli"] },
-        { "flag": "default-scheme", "kind": "choice", "label": "Default scheme", "help": "The scheme used when the spec lists none.", "choices": ["http", "https"], "default": "http", "actions": ["server", "client", "cli"] }
+        { "flag": "default-scheme", "kind": "choice", "label": "Default scheme", "help": "The scheme used when the spec lists none.", "choices": ["http", "https"], "default": "http", "actions": ["server", "client", "cli"] },
+        { "flag": "template", "kind": "choice", "label": "Templates", "help": "The contributed stratoscale templates, instead of the built-in ones. They exist for the server and the client.", "choices": ["", "stratoscale"], "default": "", "actions": ["server", "client"] }
       ]
     },
     {

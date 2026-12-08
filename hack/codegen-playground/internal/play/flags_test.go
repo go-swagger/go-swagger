@@ -54,6 +54,9 @@ func TestFlagCatalog(t *testing.T) {
 			case "choice":
 				require.Contains(t, f.Choices, f.Default, f.Flag)
 				for _, c := range f.Choices {
+					if c == "" { // the empty choice passes no flag
+						continue
+					}
 					values = append(values, "--"+f.Flag+"="+c)
 				}
 			default:
