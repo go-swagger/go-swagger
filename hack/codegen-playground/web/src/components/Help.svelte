@@ -29,6 +29,14 @@
       the command that gives the same result on your machine.
     </p>
 
+    <h3>Compare two runs</h3>
+    <p class="prose">
+      <strong>Pin as A</strong> keeps the current output. Every later run is compared with it: tick an option, edit
+      an <code>x-</code> extension, or switch from Models to Server, and the output pane opens the first file that
+      changed, as a diff. The crumb lists the changed, added and removed files. <strong>Unpin</strong> ends the
+      comparison.
+    </p>
+
     <h3>Does it build?</h3>
     <p class="prose">
       After each generation, the playground type-checks the generated packages against the real

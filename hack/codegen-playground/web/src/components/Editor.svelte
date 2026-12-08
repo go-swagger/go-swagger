@@ -3,6 +3,7 @@
   import { EditorView, keymap } from '@codemirror/view';
   import { EditorState, Compartment, type Extension } from '@codemirror/state';
   import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+  import { unifiedMergeView } from '@codemirror/merge';
   import {
     baseExtensions, lineOfSelection, scrollTo, setHighlight, setMarks, setSearch,
     type GutterMark, type Highlight, type Matches,
@@ -24,6 +25,7 @@
     onChange,
     onCursorLine,
     label,
+    original,
   }: {
     text: string;
     language: Extension;
@@ -44,6 +46,11 @@
     onChange?: (text: string) => void;
     onCursorLine?: (line: number) => void;
     label: string;
+    /**
+     * When set, the editor shows a unified diff of text against it. Read once, when the editor is
+     * built: the caller remounts the editor to compare another pair.
+     */
+    original?: string;
   } = $props();
 
   let host: HTMLDivElement;
@@ -67,6 +74,9 @@
           EditorState.readOnly.of(readonly),
           EditorView.contentAttributes.of({ 'aria-label': label }),
           ...baseExtensions,
+          ...(original === undefined
+            ? []
+            : [unifiedMergeView({ original, mergeControls: false, collapseUnchanged: { margin: 3, minSize: 6 } })]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged && !readonly) {
               onChange?.(update.state.doc.toString());

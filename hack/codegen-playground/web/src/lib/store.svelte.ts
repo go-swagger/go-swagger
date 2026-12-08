@@ -4,6 +4,7 @@ import type {
 } from './types';
 import { argsFor, commandLine, defaults } from './flags';
 import { firstPreset, presetById } from './presets';
+import { compare, countChanges, type ChangeCounts, type FileChange } from './compare';
 
 // What the status bar shows about the generated code.
 //   builds     every package type-checks, and every import was checked
@@ -11,6 +12,15 @@ import { firstPreset, presetById } from './presets';
 //   fails      type errors
 //   unchecked  no check ran: validate, markdown, a failed generation, or no export data in this build
 export type BuildState = 'builds' | 'partial' | 'fails' | 'unchecked';
+
+// A pinned run, kept as A while later runs (B) are compared with it.
+export type Baseline = {
+  files: OutFile[];
+  /** The command line of the pinned run. */
+  command: string;
+  spec: string;
+  buildState: BuildState;
+};
 
 // The playground's state: one instance per mounted app, handed down through context.
 export class Playground {
@@ -31,6 +41,13 @@ export class Playground {
   log = $state<string[]>([]);
   /** The generate arguments of the last run, as swaggerplay received them. */
   ranArgs = $state<string[]>([]);
+  /** Counts the finished runs, for components that react to a new result. */
+  runs = $state(0);
+  /** The command line of the last run, as the reader would type it. */
+  lastCommand = $state('');
+  /** The run being compared with, or null outside A/B mode. */
+  baseline = $state<Baseline | null>(null);
+
   /** Whether the last run succeeded: the spec is valid, and generation went through. */
   ok = $state(false);
   /** A failure of the run itself, not of the spec: the module did not load, or crashed. */
@@ -63,6 +80,43 @@ export class Playground {
   #worker: Worker | null = null;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #stale = false;
+  #pendingCommand = '';
+
+  /** Every file of A and B with its status, changed files first. Empty outside A/B mode. */
+  get changes(): FileChange[] {
+    return this.baseline ? compare(this.baseline.files, this.files) : [];
+  }
+
+  get changeCounts(): ChangeCounts {
+    return countChanges(this.changes);
+  }
+
+  /** The selected file in A/B mode. */
+  get currentChange(): FileChange | undefined {
+    return this.changes.find((c) => c.path === this.selected);
+  }
+
+  get canPin(): boolean {
+    return this.scanned && !this.running && this.ok && this.files.length > 0;
+  }
+
+  // pin keeps the current output as A. Every later run is compared with it until unpin.
+  pin() {
+    if (!this.canPin) {
+      return;
+    }
+    this.baseline = {
+      files: $state.snapshot(this.files) as OutFile[],
+      command: this.lastCommand,
+      spec: this.spec,
+      buildState: this.buildState,
+    };
+  }
+
+  unpin() {
+    this.baseline = null;
+    this.selected = pick(this.files, this.selected);
+  }
 
   get current(): OutFile | undefined {
     return this.files.find((f) => f.path === this.selected);
@@ -178,6 +232,8 @@ export class Playground {
       this.#accept(message);
     };
 
+    const command = this.command;
+    this.#pendingCommand = command;
     this.#worker.postMessage({
       wasmUrl: this.wasmUrl,
       spec: this.spec,
@@ -214,7 +270,11 @@ export class Playground {
     this.compileMs = reply.compileMs;
     this.wallMs = reply.wallMs;
     this.memoryBytes = reply.memoryBytes;
-    this.selected = pick(reply.files, this.selected);
+    this.lastCommand = this.#pendingCommand;
+    this.runs++;
+    this.selected = this.baseline
+      ? pickChanged(compare(this.baseline.files, reply.files), this.selected)
+      : pick(reply.files, this.selected);
   }
 }
 
@@ -227,6 +287,17 @@ export function pick(files: OutFile[], wanted: string): string {
   const go = files.filter((f) => f.path.endsWith('.go'));
 
   return (go.find((f) => !f.path.startsWith('cmd/')) ?? go[0] ?? files[0])?.path ?? '';
+}
+
+// pickChanged keeps the file on show when it differs from A. Otherwise it shows the first changed
+// file, so flipping a flag lands on its effect.
+export function pickChanged(changes: FileChange[], wanted: string): string {
+  const keep = changes.find((c) => c.path === wanted);
+  if (keep && keep.status !== 'same') {
+    return wanted;
+  }
+
+  return changes.find((c) => c.status !== 'same')?.path ?? keep?.path ?? changes[0]?.path ?? '';
 }
 
 const key = Symbol('codegen-playground');

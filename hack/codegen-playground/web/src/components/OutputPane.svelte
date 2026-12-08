@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { go } from '@codemirror/lang-go';
   import { usePlayground } from '../lib/store.svelte';
   import type { GutterMark } from '../lib/editor';
   import Booting from './Booting.svelte';
   import Editor from './Editor.svelte';
   import FileTree from './FileTree.svelte';
+  import ChangeList from './ChangeList.svelte';
+  import { summary } from '../lib/compare';
 
   const playground = usePlayground();
   const current = $derived(playground.current);
@@ -12,7 +15,11 @@
   // The pane shows the tree or a file, not both: a tree beside an editor leaves neither enough width.
   let showing = $state<'file' | 'tree'>('file');
 
-  const language = $derived(current?.path.endsWith('.go') ? go() : []);
+  const language = $derived(playground.selected.endsWith('.go') ? go() : []);
+
+  const change = $derived(playground.currentChange);
+  const pinned = $derived(playground.baseline !== null);
+  const specEdited = $derived(pinned && playground.baseline!.spec !== playground.spec);
 
   const marks: GutterMark[] = $derived(
     playground.visibleDiagnostics
@@ -48,6 +55,15 @@
     }
   });
 
+  // In A/B mode, a new result opens the changed file it picked: the reader flipped something to see
+  // its effect. The list stays on show when nothing differs.
+  $effect(() => {
+    void playground.runs;
+    if (untrack(() => playground.baseline && playground.changes.some((c) => c.status !== 'same'))) {
+      showing = 'file';
+    }
+  });
+
   // The first run of a session spends most of its time fetching the module. Say so.
   const booting = $derived(!playground.scanned && playground.running);
 </script>
@@ -61,11 +77,24 @@
         class="cs-btn-quiet crumb"
         aria-pressed={showing === 'tree'}
         onclick={() => (showing = showing === 'tree' ? 'file' : 'tree')}
-        title="Browse the {playground.files.length} generated files"
+        title={pinned ? 'List the files that differ from A' : `Browse the ${playground.files.length} generated files`}
       >
         <span aria-hidden="true">{showing === 'tree' ? '▾' : '▸'}</span>
+        {#if pinned && change}<span class="st st-{change.status}">{change.status}</span>{/if}
         <span class="path">{playground.selected || 'no file'}</span>
       </button>
+    {/if}
+
+    {#if pinned}
+      <span class="cs-pill vs" title="Compared with the pinned run A">vs A: {summary(playground.changeCounts)}</span>
+      <button class="cs-btn-quiet" onclick={() => playground.unpin()} title="Stop comparing">Unpin</button>
+    {:else}
+      <button
+        class="cs-btn-quiet"
+        onclick={() => { playground.pin(); showing = 'tree'; }}
+        disabled={!playground.canPin}
+        title="Keep this output as A, then compare every later run with it: flip a flag, edit an extension, see what changes"
+      >Pin as A</button>
     {/if}
   </header>
 
@@ -92,6 +121,33 @@
     <div class="message">
       <p><span class="cs-pill cs-pill-error">no output</span> Generation failed. See Diagnostics below.</p>
     </div>
+  {:else if pinned && showing === 'tree'}
+    <ChangeList onPick={() => (showing = 'file')} />
+  {:else if pinned && change}
+    {#key `${change.path}|${change.status}|${change.before?.length}|${change.after?.length}`}
+      {#if change.status === 'moved'}
+        <p class="banner banner-moved">
+          Moved from <code class="cs-mono">{change.from}</code>{change.before === change.after ? ', content unchanged.' : ', with changes:'}
+        </p>
+        {#if change.before === change.after}
+          <Editor text={change.after ?? ''} {language} readonly label="{change.path} in B" {marks} />
+        {:else}
+          <Editor text={change.after ?? ''} original={change.before} {language} readonly label="Diff of {change.path}, moved from {change.from}" {marks} />
+        {/if}
+      {:else if change.status === 'changed'}
+        <Editor text={change.after ?? ''} original={change.before} {language} readonly label="Diff of {change.path}, A to B" {marks} />
+      {:else if change.status === 'removed'}
+        <p class="banner banner-removed">Removed: A generated this file, B does not. Showing A.</p>
+        <Editor text={change.before ?? ''} {language} readonly label="{change.path} in A" />
+      {:else}
+        {#if change.status === 'added'}
+          <p class="banner banner-added">Added: B generates this file, A did not.</p>
+        {:else}
+          <p class="banner">Unchanged from A.</p>
+        {/if}
+        <Editor text={change.after ?? ''} {language} readonly label="{change.path} in B" {marks} {highlight} revealLine={playground.outReveal} />
+      {/if}
+    {/key}
   {:else if showing === 'tree'}
     <FileTree onPick={() => (showing = 'file')} />
   {:else if current}
@@ -106,6 +162,13 @@
     />
   {:else if playground.scanned}
     <p class="message cs-muted">No file generated.</p>
+  {/if}
+
+  {#if pinned}
+    <p class="abline cs-faint" title="The pinned run">
+      A: <code class="cs-mono">{playground.baseline!.command}</code>
+      {#if specEdited}<span class="cs-pill">spec edited since</span>{/if}
+    </p>
   {/if}
 
   {#if check}
@@ -154,6 +217,57 @@
 
   .message p {
     margin: 0 0 var(--cs-s2);
+  }
+
+  .vs {
+    flex: none;
+  }
+
+  .st {
+    font-size: var(--cs-fs-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+
+  .st-changed { color: var(--cs-warning); }
+  .st-moved { color: var(--cs-accent); }
+  .st-added { color: var(--cs-success); }
+  .st-removed { color: var(--cs-error); }
+  .st-same { color: var(--cs-fg-faint); }
+
+  .banner {
+    flex: none;
+    margin: 0;
+    padding: var(--cs-s1) var(--cs-s3);
+    font-size: var(--cs-fs-sm);
+    color: var(--cs-fg-muted);
+    background: var(--cs-bg-inset);
+  }
+
+  .banner-moved {
+    color: var(--cs-fg);
+    background: var(--cs-accent-soft);
+  }
+
+  .banner-added {
+    color: var(--cs-success);
+    background: var(--cs-success-soft);
+  }
+
+  .banner-removed {
+    color: var(--cs-error);
+    background: var(--cs-error-soft);
+  }
+
+  .abline {
+    flex: none;
+    margin: 0;
+    padding: var(--cs-s1) var(--cs-s3);
+    font-size: var(--cs-fs-xs);
+    border-top: 1px solid var(--cs-line);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .check {
