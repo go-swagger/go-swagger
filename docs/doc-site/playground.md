@@ -32,11 +32,13 @@ example here.
 
 ## What it cannot do
 
-- **Remote `$ref`.** The browser build has no network: a spec must be one document.
-- **Your templates.** Custom templates (`--template-dir`) and config files are not supported.
+- **Load a remote `$ref`.** The browser build has no network: a spec must be one document.
+- **Use your templates.** `--template-dir` and `--config-file` name files, and the playground only has your spec. The
+  contributed stratoscale templates work for the server and the client: pick them under Options, API, Templates.
 - **Run the code.** The output is type-checked, not compiled into a program.
-- **Packages outside the standard library and go-openapi.** An `x-go-type` that imports another module generates
-  fine, but the files that use it are not type-checked.
-- **Parallel generation.** `--parallel` works, but brings no speed-up: the browser build runs on one thread.
+- **Check external types.** An `x-go-type` may import any package, and the code generates as usual. The build
+  check only has the types of the standard library and go-openapi: files importing another package are listed as
+  not checked, and an error in them goes unseen.
+- **Speed up with `--parallel`.** The flag works, but the browser build runs on one thread.
 
 `swagger` does all of this from a terminal: see [Install]({{< relref "/install" >}}).

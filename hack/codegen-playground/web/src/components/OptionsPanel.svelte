@@ -19,6 +19,9 @@
     copied = true;
     setTimeout(() => (copied = false), 1200);
   }
+
+  // Flags naming a file: the run fails with "cannot read templates", so say why before it does.
+  const needsFiles = $derived(/(^|\s)(--template-dir|--config-file|-T|-C)(=|\s|$)/.test(playground.extra));
 </script>
 
 <aside id="generate-options" class="cs-scroll">
@@ -75,6 +78,12 @@
         placeholder="--model=Item --exclude-spec"
       />
     </label>
+    {#if needsFiles}
+      <p class="hint" role="note">
+        <code>--template-dir</code> and <code>--config-file</code> name files the playground does not have: only your
+        spec is here. The stratoscale templates work: see Templates, under API.
+      </p>
+    {/if}
   {/if}
 
   <div class="command">
@@ -132,6 +141,15 @@
   .field select {
     flex: 1;
     min-width: 0;
+  }
+
+  .hint {
+    margin: 0 0 var(--cs-s2);
+    padding: var(--cs-s1) var(--cs-s2);
+    font-size: var(--cs-fs-sm);
+    color: var(--cs-warning);
+    background: var(--cs-warning-soft);
+    border-radius: var(--cs-r2);
   }
 
   .extra {

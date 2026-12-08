@@ -46,7 +46,7 @@
       case 'partial':
         return {
           kind: 'warning',
-          text: `Build check passed for what could be checked (${pkgs}${ms}). Not checked: files importing ${(playground.build.notChecked ?? []).join(', ')}.`,
+          text: `Build check passed for what could be checked (${pkgs}${ms}). Not checked: files importing ${(playground.build.notChecked ?? []).join(', ')}, which the playground has no types for.`,
         };
       case 'fails':
         return { kind: 'error', text: `✗ Build check failed: ${typeErrors} type error${typeErrors === 1 ? '' : 's'}. See Diagnostics.` };

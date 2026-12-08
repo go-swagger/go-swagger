@@ -58,7 +58,13 @@
     <ul class="prose">
       <li>One spec document. A <code>$ref</code> to another file or to a URL does not load: go-swagger runs
         here with no network and no other file.</li>
-      <li>No custom templates: the playground shows the options and the <code>x-</code> extensions.</li>
+      <li>No custom templates and no config file: <code>--template-dir</code> and <code>--config-file</code> name
+        files, and the playground only has your spec. The contributed stratoscale templates work, for the server
+        and the client: pick them under Options, API, Templates.</li>
+      <li>External types are generated but not checked. An <code>x-go-type</code> may import any package, and the
+        generated code refers to it as written. The build check only has the types of the standard library and
+        go-openapi: files importing another package are listed as not checked, and an error in them goes
+        unseen.</li>
       <li>The playground runs the go-swagger of the doc site build, which may be newer than your release.</li>
       <li><code>--parallel</code> works (type it under More flags) but brings no speedup: Go on WebAssembly runs on a
         single thread.</li>
