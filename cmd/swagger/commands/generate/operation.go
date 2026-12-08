@@ -35,7 +35,8 @@ type operationCodegenOptions struct {
 
 func (oo operationCodegenOptions) apply(opts *generator.GenOpts) {
 	opts.APIPackage = oo.APIPackage
-	opts.AllowEnumCI = oo.WithEnumCI
+	// --with-enum-ci and --with-model-enum-ci set the same option: either one enables it.
+	opts.AllowEnumCI = opts.AllowEnumCI || oo.WithEnumCI
 }
 
 type operationOptions struct {

@@ -10,7 +10,8 @@ is a responder (optionally strongly typed) with input parameters as a go type.
 * `--skip-tag-packages`: do not construct packages per operation tag (which is the default)
 * `--tags`: filter to generate only operations with the specified tags
 * `--api-package`: target folder beneath `./restapi` (`--server-package`) to hold operations
-* `--with-enum-ci`: generates case insensitive enum validations only for operation parameters (and response headers)
+* `--with-enum-ci`: string enums of parameters and response headers become case-insensitive. This is the same option as
+  `--with-model-enum-ci` in `generate model` (see [model options](./reference/model_options)).
 * `-n`, `--name`: an operation to generate, by `operationId` (repeat for several; default: all). This is the same
   as `--operation`.
 

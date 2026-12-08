@@ -48,7 +48,8 @@ func (mo modelCodegenOptions) apply(opts *generator.GenOpts) {
 	opts.WantsStringer = mo.WithStringer
 	opts.WantsGetters = mo.GenerateGetters
 	opts.NoDefaultOmitEmpty = mo.NoDefaultOmitEmpty
-	opts.AllowEnumCI = mo.WithModelEnumCI
+	// --with-model-enum-ci and --with-enum-ci set the same option: either one enables it.
+	opts.AllowEnumCI = opts.AllowEnumCI || mo.WithModelEnumCI
 }
 
 type modelOptions struct {
