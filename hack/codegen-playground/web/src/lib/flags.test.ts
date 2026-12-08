@@ -34,9 +34,19 @@ describe('flags', () => {
 
   it('renders the equivalent command line', () => {
     expect(commandLine('server', ['--keep-spec-order', '--principal=a b'])).toBe(
-      "swagger generate server --spec=spec.yaml --keep-spec-order '--principal=a b'",
+      "swagger generate server --spec=spec.yaml --module-path=example.com/play --keep-spec-order '--principal=a b'",
     );
     expect(commandLine('validate', [])).toBe('swagger validate spec.yaml');
+    expect(commandLine('markdown', [])).toBe('swagger generate markdown --spec=spec.yaml');
+  });
+
+  it('names the module of the go.mod the playground writes', () => {
+    const options = { ...defaults(), 'module-path': 'example.com/todo' };
+    expect(argsFor('model', options)).toEqual(['--module-path=example.com/todo']);
+    expect(commandLine('model', argsFor('model', options))).toBe(
+      'swagger generate model --spec=spec.yaml --module-path=example.com/todo',
+    );
+    expect(commandLine('model', ['--module-path', 'x'])).toBe('swagger generate model --spec=spec.yaml --module-path x');
   });
 
   it('sorts command-line flags into options and extra', () => {

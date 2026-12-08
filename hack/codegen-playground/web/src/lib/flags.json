@@ -24,6 +24,12 @@
       ]
     },
     {
+      "title": "Go module",
+      "flags": [
+        { "flag": "module-path", "kind": "string", "label": "Module path", "help": "The module of the go.mod written in the output (--module-path implies --init-module).", "default": "example.com/play", "actions": ["model", "server", "client", "cli"] }
+      ]
+    },
+    {
       "title": "API",
       "flags": [
         { "flag": "name", "kind": "string", "label": "API name", "help": "The application name. Defaults to a Go name made from info.title.", "actions": ["server", "client", "cli"] },

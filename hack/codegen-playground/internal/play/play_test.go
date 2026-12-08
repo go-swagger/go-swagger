@@ -30,7 +30,8 @@ func TestRun(t *testing.T) {
 
 			require.True(t, env.OK, "%v", env.Diagnostics)
 			require.NotEmpty(t, env.Files)
-			require.NotContains(t, env.Files, "go.mod")
+			require.Contains(t, env.Files, "go.mod", "--init-module writes the go.mod")
+			require.Contains(t, env.Args, "--init-module")
 			require.Contains(t, env.Args, "--restricted")
 			require.False(t, env.Build.Checked)
 			require.Equal(t, "no export data in this build", env.Build.Reason)
