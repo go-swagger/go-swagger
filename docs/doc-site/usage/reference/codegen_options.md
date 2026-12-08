@@ -58,6 +58,36 @@ The generated code lives only under one tree, which looks like:
     {cli-package}/                            # when generating CLI
 ```
 
+##### The package of an operation{#operation-package}
+
+An operation goes in the package of its first tag (after `--tags` filtering). Three extensions change the package name,
+for the server and the client alike:
+
+| Extension | Where | Effect |
+|---|---|---|
+| `x-go-operation-tag` | on the operation | the package of this operation, whatever its tags; ignored on an operation with no tags |
+| `x-go-name` | on a tag in the root `tags` list | the package of the operations with this tag |
+| `x-go-operation-tag` | on a tag in the root `tags` list | the same, when the tag has no `x-go-name` |
+
+```yaml
+tags:
+  - name: pets
+    x-go-operation-tag: animals   # listPets goes in package animals
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      tags: [pets]
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [pets]
+      x-go-operation-tag: billing # listOrders goes in package billing
+```
+
+The name goes through the same mangling as a tag name. With `--skip-tag-packages`, all three are ignored and every
+operation goes in `{api-package}`.
+
 #### Scope
 
 * `--operation`: specify one or several operations to include

@@ -60,6 +60,20 @@ The generated server allows for a number of command line parameters to customize
       --write-timeout duration       maximum duration before timing out write of the response (default 30s)
 ```
 
+`--scheme` defaults to the `schemes` of the spec. Swagger 2.0 only allows `http`, `https`, `ws` and `wss` there. To
+listen on a unix socket by default, add `unix` to the `x-schemes` extension, at the root of the spec or on an
+operation:
+
+```yaml
+schemes:
+  - http
+x-schemes:
+  - unix
+```
+
+The server then listens on `http` and on the socket at `--socket-path`. `generate markdown` lists the `x-schemes`
+with the other URI schemes. Without the extension, `--scheme unix` still enables the socket at run time.
+
 The server takes care of a number of things when a request arrives:
 
 * routing
