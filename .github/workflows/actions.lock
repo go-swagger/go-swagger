@@ -23,7 +23,6 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/codeql.yml': []
     '.github/workflows/contributors.yml': []
-    '.github/workflows/doc-latest.yml': []
     '.github/workflows/go-test.yml': []
     '.github/workflows/integration-test.yml':
         - 'actions/checkout@v7.0.1'

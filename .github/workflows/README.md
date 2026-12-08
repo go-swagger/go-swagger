@@ -129,10 +129,10 @@ GitHub Advanced Security (code scanning dashboard).
 
 ## Update documentation
 
-`doc-latest.yml` — triggered on push to master or PR when `docs/`, `hack/doc-site/`,
-or `update-doc.yml` change.
+`update-doc.yml` — triggered on push to master and on PRs, when `docs/`, `hack/doc-site/`
+or `update-doc.yml` change. `release.yml` calls it on `v*` tags.
 
-Reuses `update-doc.yml` to build the Hugo documentation site and deploy to GitHub Pages.
+Builds the Hugo documentation site and deploys it to GitHub Pages.
 On PRs, the build is verified but not deployed.
 
 ## Security & compliance
