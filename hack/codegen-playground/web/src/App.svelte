@@ -23,11 +23,14 @@
 
   let showOptions = $state(true);
 
-  // Run on arrival: the first thing a visitor sees is a spec beside the code it produces.
+  // Run on arrival, from the link when there is one: the first thing a visitor sees is a spec beside
+  // the code it produces. A link pasted into the same tab only changes the fragment, hence hashchange.
   $effect(() => {
-    if (!playground.scanned && !playground.running) {
-      untrack(() => playground.openPreset(playground.preset));
-    }
+    untrack(() => playground.loadFromHash(location.hash));
+    const onHash = () => playground.loadFromHash(location.hash);
+    window.addEventListener('hashchange', onHash);
+
+    return () => window.removeEventListener('hashchange', onHash);
   });
 
   // Measured on the shell, not the viewport: embedded in a doc page, the app may be half the window.

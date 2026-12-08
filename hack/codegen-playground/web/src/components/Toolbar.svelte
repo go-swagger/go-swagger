@@ -42,6 +42,12 @@
 
   <Examples />
 
+  <button
+    onclick={() => playground.share()}
+    disabled={!playground.scanned}
+    title="Copy a link to this spec and these options{playground.baseline ? ', with A' : ''}"
+  >Share</button>
+
   <button aria-expanded={optionsOpen} aria-controls="generate-options" onclick={onToggleOptions}>Options</button>
 
   <Help />

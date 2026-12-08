@@ -2,8 +2,9 @@ import { getContext, setContext } from 'svelte';
 import type {
   Action, Build, Diagnostic, OutFile, Options, Progress, Severity, WorkerMessage, WorkerReply,
 } from './types';
-import { argsFor, commandLine, defaults } from './flags';
-import { firstPreset, presetById } from './presets';
+import { allFlags, argsFor, commandLine, defaults } from './flags';
+import { firstPreset, presetById, presets } from './presets';
+import { decode, encode, maxFragment, type Shared, type SharedRun } from './share';
 import { compare, countChanges, type ChangeCounts, type FileChange } from './compare';
 
 // What the status bar shows about the generated code.
@@ -20,6 +21,8 @@ export type Baseline = {
   command: string;
   spec: string;
   buildState: BuildState;
+  /** How to run A again, for a share link. */
+  run: SharedRun;
 };
 
 // The playground's state: one instance per mounted app, handed down through context.
@@ -80,6 +83,7 @@ export class Playground {
   #worker: Worker | null = null;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #stale = false;
+  #waiters: Array<() => void> = [];
   #pendingCommand = '';
 
   /** Every file of A and B with its status, changed files first. Empty outside A/B mode. */
@@ -110,6 +114,7 @@ export class Playground {
       command: this.lastCommand,
       spec: this.spec,
       buildState: this.buildState,
+      run: this.#sharedRun(),
     };
   }
 
@@ -205,6 +210,114 @@ export class Playground {
     this.outReveal = { line, nonce: ++this.#nonce };
   }
 
+  // ---- share links ------------------------------------------------------
+
+  #sharedRun(): SharedRun {
+    const base = defaults();
+    const o: Options = {};
+    for (const [flag, value] of Object.entries(this.options)) {
+      if (value !== base[flag]) {
+        o[flag] = value;
+      }
+    }
+    const run: SharedRun = this.preset ? { p: this.preset, a: this.action } : { s: this.spec, a: this.action };
+    if (Object.keys(o).length) {
+      run.o = o;
+    }
+    if (this.extra.trim()) {
+      run.x = this.extra.trim();
+    }
+
+    return run;
+  }
+
+  // share writes the state into the address bar and copies the link. A link past maxFragment is not
+  // handed out: chat apps and some servers cut it.
+  async share(): Promise<void> {
+    const shared: Shared = { v: 1, ...this.#sharedRun() };
+    if (this.baseline) {
+      // A flag flip keeps the spec: send it once.
+      const { p, s, ...rest } = this.baseline.run;
+      shared.b = (p ?? s) === (shared.p ?? shared.s) ? rest : this.baseline.run;
+    }
+    const hash = await encode(shared);
+    if (hash.length > maxFragment) {
+      this.notice = `This spec is too big for a link: ${Math.ceil(hash.length / 1024)} KB compressed, `
+        + `the limit is ${maxFragment / 1024} KB.`;
+
+      return;
+    }
+
+    history.replaceState(null, '', hash);
+    try {
+      await navigator.clipboard.writeText(location.href);
+      this.notice = `Link copied (${location.href.length} characters). It holds ${this.baseline ? 'A, B' : 'the spec'} and the options.`;
+    } catch {
+      this.notice = 'The link is in the address bar: copy it from there.';
+    }
+  }
+
+  // applyRun sets the spec, action and options of a shared run, without running it.
+  #applyRun(r: SharedRun) {
+    const known = new Set(allFlags.map((f) => f.flag));
+    const options = defaults();
+    for (const [flag, value] of Object.entries(r.o ?? {})) {
+      if (known.has(flag)) {
+        options[flag] = value;
+      }
+    }
+
+    if (r.p !== undefined && presets.some((p) => p.id === r.p)) {
+      this.preset = r.p;
+      this.spec = presetById(r.p).spec;
+    } else {
+      this.preset = '';
+      this.spec = r.s ?? '';
+    }
+    this.action = r.a;
+    this.options = options;
+    this.extra = r.x ?? '';
+  }
+
+  // loadShared replays a link: A first when there is one, pinned, then B.
+  async loadShared(shared: Shared) {
+    this.baseline = null;
+    if (shared.b) {
+      this.#applyRun(shared.b.p === undefined && shared.b.s === undefined ? { ...shared.b, p: shared.p, s: shared.s } : shared.b);
+      await this.runAndWait();
+      this.pin();
+    }
+    this.#applyRun(shared);
+    this.selected = '';
+    this.run();
+  }
+
+  // loadFromHash opens the state in the address bar, or the first preset when there is none.
+  async loadFromHash(hash: string) {
+    try {
+      const shared = await decode(hash);
+      if (shared) {
+        await this.loadShared(shared);
+
+        return;
+      }
+    } catch {
+      // After openPreset: run() clears the notice when it starts.
+      this.openPreset(this.preset || firstPreset);
+      this.notice = 'This link could not be read: it may have been cut. Showing a preset instead.';
+
+      return;
+    }
+    this.openPreset(this.preset || firstPreset);
+  }
+
+  runAndWait(): Promise<void> {
+    return new Promise((resolve) => {
+      this.#waiters.push(resolve);
+      this.run();
+    });
+  }
+
   run() {
     if (this.#timer !== null) {
       clearTimeout(this.#timer);
@@ -245,6 +358,13 @@ export class Playground {
   #accept(reply: WorkerReply) {
     this.running = false;
     this.scanned = true;
+    queueMicrotask(() => {
+      const waiters = this.#waiters;
+      this.#waiters = [];
+      for (const resolve of waiters) {
+        resolve();
+      }
+    });
 
     // The spec or an option changed during the run: this result is already out of date.
     if (this.#stale) {

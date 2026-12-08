@@ -37,6 +37,13 @@
       comparison.
     </p>
 
+    <h3>Share</h3>
+    <p class="prose">
+      <strong>Share</strong> copies a link holding the spec and the options, and A as well when one is pinned. The
+      link keeps everything after the <code>#</code>, which browsers never send to a server. A preset travels as
+      its name; an edited spec travels compressed, up to 16 KB.
+    </p>
+
     <h3>Does it build?</h3>
     <p class="prose">
       After each generation, the playground type-checks the generated packages against the real
