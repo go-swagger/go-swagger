@@ -4,9 +4,10 @@ permissions:
   contents: read
 
 on:
+  # A release (release.yml) calls this workflow, so the v* tags are not listed under push.
+  workflow_call:
+
   push:
-    tags:
-      - v*
     branches: [ "master" ]
     paths:
     - docs/**
