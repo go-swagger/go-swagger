@@ -1,0 +1,137 @@
+swagger: "2.0"
+info:
+  title: Pointers and zero values
+  version: "1.0"
+  description: |
+    The examples of the "Pointers and zero values" page, one definition each.
+    Edit an x-nullable or an x-omitempty and run again, or pin first to compare.
+paths: {}
+definitions:
+  Person:
+    type: object
+    properties:
+      name:
+        type: string
+
+  # Which fields become pointers
+  Sample:
+    type: object
+    required: [id, code]
+    properties:
+      id:          # required
+        type: integer
+      code:        # required, read-only
+        type: string
+        readOnly: true
+      tag:         # optional
+        type: string
+      age:         # optional, 0 passes validation
+        type: integer
+        minimum: 0
+      count:       # optional, 0 fails validation
+        type: integer
+        minimum: 1
+      retries:     # optional, with a default
+        type: integer
+        default: 3
+      owner:       # an object
+        $ref: '#/definitions/Person'
+      members:     # an array of objects
+        type: array
+        items:
+          $ref: '#/definitions/Person'
+      roles:       # an array
+        type: array
+        items:
+          type: string
+
+  # Force a pointer: x-nullable: true
+  Day:
+    type: string
+    format: date
+    x-nullable: true
+  Calendar:
+    type: array
+    items:
+      $ref: '#/definitions/Day'
+  Date:
+    type: string
+    format: date
+  Event:
+    type: object
+    properties:
+      start:
+        $ref: '#/definitions/Date'
+      end:
+        allOf:
+          - $ref: '#/definitions/Date'
+          - x-nullable: true
+
+  # Force a value: x-nullable: false
+  Named:
+    type: object
+    required: [name]
+    properties:
+      name:
+        type: string
+        x-nullable: false
+  Address:
+    type: object
+    x-nullable: false
+    properties:
+      city:
+        type: string
+  Resident:
+    type: object
+    properties:
+      home:
+        $ref: '#/definitions/Address'
+
+  # Zero values and omitempty
+  Counters:
+    type: object
+    properties:
+      count:
+        type: integer
+      countOrNull:
+        type: integer
+        x-nullable: true
+      countAlways:
+        type: integer
+        x-omitempty: false
+      roles:
+        type: array
+        items:
+          type: string
+      rolesOmitted:
+        type: array
+        x-omitempty: true
+        items:
+          type: string
+
+  # null inside an array
+  Group:
+    type: object
+    properties:
+      members:     # null elements rejected
+        type: array
+        items:
+          $ref: '#/definitions/Person'
+      guests:      # null elements accepted
+        type: array
+        items:
+          $ref: '#/definitions/Person'
+          x-nullable: true
+
+  # Maps: a known inconsistency
+  Directory:
+    type: object
+    additionalProperties:
+      $ref: '#/definitions/Person'
+  Team:
+    type: object
+    properties:
+      name:
+        type: string
+    additionalProperties:
+      $ref: '#/definitions/Person'

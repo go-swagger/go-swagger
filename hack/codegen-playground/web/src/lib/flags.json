@@ -1,0 +1,53 @@
+{
+  "groups": [
+    {
+      "title": "Models",
+      "flags": [
+        { "flag": "keep-spec-order", "kind": "bool", "label": "Keep the spec order", "help": "Keep struct fields in the order of the spec properties, instead of sorting them.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "strict-additional-properties", "kind": "bool", "label": "Strict additionalProperties", "help": "Reject extra properties when additionalProperties is false.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "no-default-omit-empty", "kind": "bool", "label": "No default omitempty", "help": "Add omitempty to a json tag only when x-omitempty is set.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "generate-getters", "kind": "bool", "label": "Getters", "help": "Add a Get<Field> method for each field and each parameter.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "with-stringer", "kind": "bool", "label": "Stringer", "help": "Add a String() method on models, rendering the value as JSON.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "with-model-enum-ci", "kind": "bool", "label": "Case-insensitive enums", "help": "Accept enum values in any case.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "legacy-naming", "kind": "bool", "label": "Legacy naming", "help": "Name things as go-swagger did up to v0.36.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "struct-tags", "kind": "list", "label": "Struct tags", "help": "Struct tags to generate, comma-separated. Defaults to json.", "placeholder": "json,yaml", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "additional-initialism", "kind": "list", "label": "Initialisms", "help": "Extra initialisms kept upper case in Go names, comma-separated.", "placeholder": "SKU,EAN", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "model-package", "kind": "string", "label": "Model package", "help": "The package of the models.", "default": "models", "actions": ["model", "server", "client", "cli"] }
+      ]
+    },
+    {
+      "title": "Spec",
+      "flags": [
+        { "flag": "with-flatten", "kind": "choice", "label": "Flatten", "help": "How $ref are resolved before generation. full also turns inline objects into definitions.", "choices": ["minimal", "full", "expand", "remove-unused", "keep-names"], "default": "minimal", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "skip-validation", "kind": "bool", "label": "Skip validation", "help": "Generate without validating the spec first.", "actions": ["model", "server", "client", "cli"] }
+      ]
+    },
+    {
+      "title": "API",
+      "flags": [
+        { "flag": "name", "kind": "string", "label": "API name", "help": "The application name. Defaults to a Go name made from info.title.", "actions": ["server", "client", "cli"] },
+        { "flag": "principal", "kind": "string", "label": "Principal", "help": "The Go type of the authenticated principal, such as models.User.", "actions": ["server", "client", "cli"] },
+        { "flag": "principal-is-interface", "kind": "bool", "label": "Principal is an interface", "help": "The principal type is an interface, not a struct.", "actions": ["server", "client", "cli"] },
+        { "flag": "skip-tag-packages", "kind": "bool", "label": "No tag packages", "help": "Put all operations in one package, instead of one package per tag.", "actions": ["server", "client", "cli"] },
+        { "flag": "default-scheme", "kind": "choice", "label": "Default scheme", "help": "The scheme used when the spec lists none.", "choices": ["http", "https"], "default": "http", "actions": ["server", "client", "cli"] },
+        { "flag": "template", "kind": "choice", "label": "Templates", "help": "The contributed stratoscale templates, instead of the built-in ones. They exist for the server and the client.", "choices": ["", "stratoscale"], "default": "", "actions": ["server", "client"] }
+      ]
+    },
+    {
+      "title": "Server",
+      "flags": [
+        { "flag": "strict-responders", "kind": "bool", "label": "Strict responders", "help": "Handlers return a type listing only the declared responses.", "actions": ["server"] },
+        { "flag": "return-errors", "kind": "bool", "label": "Handlers return errors", "help": "Handlers return an error as their second value.", "actions": ["server"] },
+        { "flag": "flag-strategy", "kind": "choice", "label": "Flag package", "help": "The flag package of the generated server command.", "choices": ["go-flags", "pflag", "flag"], "default": "go-flags", "actions": ["server"] },
+        { "flag": "exclude-main", "kind": "bool", "label": "No main", "help": "Generate the library only, without cmd/.", "actions": ["server"] }
+      ]
+    },
+    {
+      "title": "Client and CLI",
+      "flags": [
+        { "flag": "client-package", "kind": "string", "label": "Client package", "help": "The package of the client.", "default": "client", "actions": ["client", "cli"] },
+        { "flag": "cli-app-name", "kind": "string", "label": "CLI name", "help": "The name of the CLI executable.", "default": "cli", "actions": ["cli"] }
+      ]
+    }
+  ]
+}

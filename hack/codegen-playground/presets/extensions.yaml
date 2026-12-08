@@ -1,0 +1,58 @@
+swagger: "2.0"
+info:
+  title: Extensions tour
+  version: "1.0"
+  description: |
+    Each property shows one go-swagger vendor extension.
+    Edit one, and look at models/item.go.
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /items/{itemId}:
+    get:
+      operationId: getItem
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          type: string
+          x-go-name: ID              # the Go name of the parameter
+      responses:
+        200:
+          description: the item
+          schema:
+            $ref: "#/definitions/Item"
+definitions:
+  Item:
+    type: object
+    required: [id]
+    properties:
+      id:
+        type: string
+        x-go-name: ID                # the Go name of the field
+      label:
+        type: string
+        x-nullable: true             # a pointer: *string
+      count:
+        type: integer
+        format: int32
+        x-omitempty: false           # no omitempty in the json tag
+      note:
+        type: string
+        x-go-custom-tag: db:"note"   # an extra struct tag
+      payload:
+        type: object
+        x-go-type:                   # an existing Go type, used as is
+          type: RawMessage
+          import:
+            package: encoding/json
+          hints:
+            noValidation: true
+      status:
+        $ref: "#/definitions/Status"
+  Status:
+    type: string
+    enum: [active, archived]
+    x-go-enum-desc: |-
+      active the item is in use
+      archived the item is kept for history

@@ -1,0 +1,141 @@
+// SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
+// SPDX-License-Identifier: Apache-2.0
+
+package play
+
+import (
+	"log"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/go-openapi/testify/v2/assert"
+	"github.com/go-openapi/testify/v2/require"
+)
+
+const todoPreset = "../../presets/todo-list.yaml"
+
+func TestRun(t *testing.T) {
+	t.Run("validate a valid spec", func(t *testing.T) {
+		env := Run(Config{Action: "validate", Spec: todoPreset})
+		require.True(t, env.OK)
+		require.Empty(t, env.Files)
+		require.False(t, env.Build.Checked)
+	})
+
+	for _, action := range []string{"model", "server", "client", "cli", "operation", "support"} {
+		t.Run("generate "+action, func(t *testing.T) {
+			out := filepath.Join(t.TempDir(), "out")
+			env := Run(Config{Action: action, Spec: todoPreset, Out: out})
+
+			require.True(t, env.OK, "%v", env.Diagnostics)
+			require.NotEmpty(t, env.Files)
+			require.NotContains(t, env.Files, "go.mod")
+			require.Contains(t, env.Args, "--restricted")
+			require.False(t, env.Build.Checked)
+			require.Equal(t, "no export data in this build", env.Build.Reason)
+			require.NotEmpty(t, env.Log, "the generator log is captured")
+			require.Positive(t, env.Timings.Run)
+			for _, f := range env.Files {
+				require.FileExists(t, filepath.Join(out, filepath.FromSlash(f)))
+			}
+		})
+	}
+
+	t.Run("generate markdown", func(t *testing.T) {
+		out := filepath.Join(t.TempDir(), "out")
+		env := Run(Config{Action: "markdown", Spec: todoPreset, Out: out})
+		require.True(t, env.OK, "%v", env.Diagnostics)
+		require.Equal(t, []string{"API.md"}, env.Files)
+		require.Equal(t, "no Go code", env.Build.Reason)
+	})
+
+	t.Run("extra flags reach the generator", func(t *testing.T) {
+		out := filepath.Join(t.TempDir(), "out")
+		env := Run(Config{Action: "model", Spec: todoPreset, Out: out, Args: []string{"--model-package", "entities"}})
+		require.True(t, env.OK, "%v", env.Diagnostics)
+		require.Contains(t, env.Files, "entities/task.go")
+	})
+
+	t.Run("keep-spec-order works with --rooted and no temp dir", func(t *testing.T) {
+		work := t.TempDir()
+		data, err := os.ReadFile(todoPreset)
+		require.NoError(t, err)
+		spec := filepath.Join(work, "spec.yaml")
+		require.NoError(t, os.WriteFile(spec, data, filePerm)) //nolint:gosec // spec is below the test's own TempDir
+		out := filepath.Join(t.TempDir(), "out")
+
+		t.Setenv("TMPDIR", filepath.Join(work, "missing")) // as under WASI, where there is no /tmp
+		env := Run(Config{Action: "model", Spec: spec, Out: out, Args: []string{"--keep-spec-order"}})
+		require.True(t, env.OK, "%v", env.Diagnostics)
+	})
+
+	t.Run("output from a previous run is removed", func(t *testing.T) {
+		out := filepath.Join(t.TempDir(), "out")
+		require.NoError(t, os.MkdirAll(out, 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(out, "stale.go"), []byte("package stale"), 0o600))
+
+		env := Run(Config{Action: "model", Spec: todoPreset, Out: out})
+		require.True(t, env.OK)
+		require.NotContains(t, env.Files, "stale.go")
+	})
+
+	t.Run("invalid spec yields one diagnostic per problem", func(t *testing.T) {
+		spec := filepath.Join(t.TempDir(), "spec.yaml")
+		require.NoError(t, os.WriteFile(spec, []byte(`swagger: "2.0"
+info: {title: bad, version: "1"}
+paths:
+  /a/{id}:
+    get:
+      responses:
+        200: {description: ok, schema: {$ref: "#/definitions/Missing"}}
+`), 0o600))
+
+		for _, action := range []string{"validate", "server"} {
+			env := Run(Config{Action: action, Spec: spec, Out: filepath.Join(t.TempDir(), "out")})
+			require.False(t, env.OK, action)
+			require.GreaterOrEqual(t, len(env.Diagnostics), 2, "%s: %v", action, env.Diagnostics)
+			for _, d := range env.Diagnostics {
+				if d.Severity == SeverityError {
+					assert.Equal(t, SourceValidate, d.Source, "%s: %v", action, d)
+				}
+			}
+		}
+	})
+
+	t.Run("restricted mode refuses a $ref to a loopback address", func(t *testing.T) {
+		spec := filepath.Join(t.TempDir(), "spec.yaml")
+		require.NoError(t, os.WriteFile(spec, []byte(`swagger: "2.0"
+info: {title: remote, version: "1"}
+paths: {}
+definitions:
+  Pet: {$ref: "http://127.0.0.1:1/pet.json#/Pet"}
+`), 0o600))
+
+		env := Run(Config{Action: "model", Spec: spec, Out: filepath.Join(t.TempDir(), "out")})
+		require.False(t, env.OK)
+		require.Len(t, env.Diagnostics, 1)
+		require.Contains(t, env.Diagnostics[0].Message, "blocked dial to a non-public address")
+	})
+
+	t.Run("unknown action", func(t *testing.T) {
+		env := Run(Config{Action: "deploy", Spec: todoPreset})
+		require.False(t, env.OK)
+		require.Len(t, env.Diagnostics, 1)
+		require.Equal(t, SourceArgs, env.Diagnostics[0].Source)
+	})
+
+	t.Run("unknown flag", func(t *testing.T) {
+		env := Run(Config{Action: "model", Spec: todoPreset, Out: filepath.Join(t.TempDir(), "out"), Args: []string{"--no-such-flag"}})
+		require.False(t, env.OK)
+		require.Len(t, env.Diagnostics, 1)
+		require.Equal(t, SourceArgs, env.Diagnostics[0].Source)
+		require.Contains(t, env.Diagnostics[0].Message, "no-such-flag")
+	})
+
+	t.Run("the standard logger is restored", func(t *testing.T) {
+		before := log.Writer()
+		_ = Run(Config{Action: "validate", Spec: todoPreset})
+		require.Equal(t, before, log.Writer())
+	})
+}

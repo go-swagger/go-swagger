@@ -156,9 +156,15 @@ Options to injecct a custom principal type to the authorizer.
 
 See [Migrate to v0.37.0](../../migrate/templates.md) if your templates were written for v0.36.
 
+Compare the built-in server with the contributed one:
+
+{{< try preset="todo-list" action="server" flip="--template=stratoscale" open="restapi/configure_private_to_do_list.go" >}}
+
 ## Examples
 
 ### Responder with error{#error-responder}
+
+{{< try preset="todo-list" action="server" flip="--return-errors" open="restapi/operations/tasks/get_tasks.go" >}}
 
 **With default handler returning responder**:
 
@@ -199,6 +205,8 @@ func (fn FindHandlerFunc) Handle(params FindParams) (middleware.Responder, error
 See the full example [here](https://goswagger.io/examples/guides/servers/error-handling)/
 
 ### Responder vs strict responder{#strict-responder}
+
+{{< try preset="todo-list" action="server" flip="--strict-responders" open="restapi/operations/tasks/get_tasks_responses.go" >}}
 
 ```go
 import "github.com/go-openapi/runtime/middleware"

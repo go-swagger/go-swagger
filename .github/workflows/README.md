@@ -129,11 +129,15 @@ GitHub Advanced Security (code scanning dashboard).
 
 ## Update documentation
 
-`update-doc.yml` — triggered on push to master and on PRs, when `docs/`, `hack/doc-site/`
-or `update-doc.yml` change. `release.yml` calls it on `v*` tags.
+`update-doc.yml` — triggered on push to master and on PRs, when `docs/`, `hack/doc-site/`,
+`hack/codegen-playground/` or `update-doc.yml` change. `release.yml` calls it on `v*` tags.
 
 Builds the Hugo documentation site and deploys it to GitHub Pages.
 On PRs, the build is verified but not deployed.
+
+The build also compiles the playground (`hack/codegen-playground`): go-swagger to wasm, plus its
+Svelte app, copied to the site's static tree. Before that, `go test` runs every preset and every
+"Try it in the playground" link of the site, and requires the generated code to type-check.
 
 ## Security & compliance
 

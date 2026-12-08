@@ -12,12 +12,14 @@ on:
     paths:
     - docs/**
     - hack/doc-site/**
+    - hack/codegen-playground/**
     - .github/workflows/update-doc.yml
 
   pull_request:
     paths:
     - docs/**
     - hack/doc-site/**
+    - hack/codegen-playground/**
     - .github/workflows/update-doc.yml
 
 concurrency:
@@ -36,11 +38,9 @@ jobs:
         name: Checkout
         uses: actions/checkout@v7.0.1
         with:
+          # The whole tree: the playground compiles this checkout of go-swagger to wasm.
           fetch-depth: '1'
           submodules: recursive
-          sparse-checkout: |
-            hack/
-            docs/
       -
         name: Get all tags [go-swagger repo]
         if: ${{ github.repository == 'go-swagger/go-swagger' }}
@@ -97,6 +97,39 @@ jobs:
             | sed "s|{{ VERSION_MESSAGE }}|${VERSION_MESSAGE}|g" \
             | sed "s|{{ BUILD_TIME }}|${BUILD_TIME}|g" \
             > goswagger.yaml
+      -
+        name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: hack/codegen-playground/go.mod
+          cache-dependency-path: |
+            go.sum
+            hack/codegen-playground/go.sum
+      -
+        name: Set up Node
+        uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hack/codegen-playground/web/package-lock.json
+      -
+        name: Test the playground and the "Try it" links
+        # The playground module builds against this checkout, through a go.work.
+        # TestPresetsBuild and TestDocLinks generate every preset and every link of the site,
+        # and require the code to type-check.
+        run: |
+          go work init . ./hack/codegen-playground
+          cd hack/codegen-playground
+          go test ./...
+      -
+        name: Build the playground
+        # Builds the wasm module and the app, and copies both to the static tree of the site.
+        working-directory: hack/codegen-playground/web
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run dist
       -
         name: Build site with Hugo
         uses: crazy-max/ghaction-hugo@v3.3.0

@@ -1,0 +1,59 @@
+swagger: "2.0"
+info:
+  title: Pets with a discriminator
+  version: "1.0"
+  description: |
+    Pet is a base type: petType selects Cat or Dog when a Pet is read.
+    Look at models/pet.go and models/cat.go.
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      responses:
+        200:
+          description: all pets
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Pet"
+    post:
+      operationId: addPet
+      parameters:
+        - name: pet
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/Pet"
+      responses:
+        201:
+          description: created
+definitions:
+  Pet:
+    type: object
+    discriminator: petType
+    required: [name, petType]
+    properties:
+      name:
+        type: string
+      petType:
+        type: string
+  Cat:
+    allOf:
+      - $ref: "#/definitions/Pet"
+      - type: object
+        properties:
+          huntingSkill:
+            type: string
+            enum: [clueless, lazy, adventurous]
+  Dog:
+    allOf:
+      - $ref: "#/definitions/Pet"
+      - type: object
+        required: [packSize]
+        properties:
+          packSize:
+            type: integer
+            format: int32
+            minimum: 0
