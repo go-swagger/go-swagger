@@ -17,6 +17,25 @@ description: Which generated files are yours, the hooks in configure_{name}.go, 
 `configure_{name}.go` starts with a `//go:generate swagger generate server ...` line. Delete it if you do not
 want `go generate` to run the generator.
 
+## Regenerate after a spec change
+
+Run the same `swagger generate server` command again, or `go generate ./...` to run the `//go:generate` line of
+`configure_{name}.go`. Use `--with-go-run` to make that line call `go run github.com/go-swagger/go-swagger/cmd/swagger`
+instead of the `swagger` binary on your `$PATH`.
+
+Regeneration overwrites the generated files and keeps `configure_{name}.go`. Two things are left to you:
+
+- go-swagger does not delete files. When you remove an operation or a definition from the spec, delete its files from
+  `restapi/operations/` or `models/`.
+- `configure_{name}.go` still assigns the handlers of removed operations, and the build fails with
+  `api.DoEmptyRequiredHandler undefined`. Delete these assignments. When you add an operation, assign its handler:
+  until you do, it answers `501 Not Implemented`.
+
+To regenerate part of the server, use `--skip-models`, `--skip-operations`, `--skip-support` or `--exclude-main`, or
+the [`generate model`](../../../usage/generate_model.md), [`generate operation`](../../../usage/generate_operation.md)
+and [`generate support`](../../../usage/generate_support.md) commands. `--existing-models` points the server at
+models generated in another package.
+
 ## The hooks in `configure_{name}.go`
 
 | Function or field | Called | Use it to |

@@ -68,6 +68,41 @@ func configureAPI(api *operations.PetstoreAPI) http.Handler {
 
 Call `api.UseRedoc()` instead of `api.UseSwaggerUI()` to serve ReDoc 3 at the same path. As with `swagger serve`, the
 page loads the UI scripts from a CDN.
+Without either call, the server serves ReDoc.
+
+### Serve the docs at another path
+
+Set `api.Middleware` in `configureAPI`. It replaces the handler that serves the operations, the UI and the spec. This
+serves Swagger UI at `/api-docs`:
+
+```go
+api.Middleware = func(builder middleware.Builder) http.Handler {
+	return api.Context().APIHandlerSwaggerUI(builder, middleware.WithUIPath("api-docs"))
+}
+```
+
+Use `api.Context().APIHandler(...)` for ReDoc. The spec stays at `/swagger.json`.
+
+### Protect the docs
+
+Anyone can read `/docs` and `/swagger.json`. `setupMiddlewares` does not protect them, because it wraps the
+operations only. Check credentials in `setupGlobalMiddleware`, which wraps every request. See
+[Protect /docs and /swagger.json](../codegen/server/authentication.md#protect-docs-and-swaggerjson).
+
+### Remove the docs
+
+To serve the operations only, set `api.Middleware` in `configureAPI`:
+
+```go
+api.Middleware = func(builder middleware.Builder) http.Handler {
+	return api.Context().RoutesHandler(builder)
+}
+```
+
+`/docs` and `/swagger.json` then return 404. To hide them in some environments only, return 404 for these paths in
+`setupGlobalMiddleware` instead.
+
+### A server you write yourself
 
 To add a docs page to a server you write yourself, use the `docui` middleware of `go-openapi/runtime`: see
 [Doc UIs & spec serving](https://go-openapi.github.io/runtime/usage/standalone/doc-ui/).
