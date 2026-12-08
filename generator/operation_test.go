@@ -930,11 +930,11 @@ func TestBuilder_Issue1214(t *testing.T) {
 			`if o\.AAuth == nil {`+matchAny+
 			`unregistered = append\(unregistered, "AAuth"\)`+matchAny+
 			`if o\.BAuth == nil {`+matchAny+
-			`unregistered = append\(unregistered, "K1Auth"\)`+matchAny+
+			`unregistered = append\(unregistered, "BAuth"\)`+matchAny+
 			`if o\.CAuth == nil {`+matchAny+
-			`unregistered = append\(unregistered, "K2Auth"\)`+matchAny+
+			`unregistered = append\(unregistered, "CAuth"\)`+matchAny+
 			`if o\.DAuth == nil {`+matchAny+
-			`unregistered = append\(unregistered, "K3Auth"\)`+matchAny+
+			`unregistered = append\(unregistered, "DAuth"\)`+matchAny+
 			`if o\.EAuth == nil {`+matchAny+
 			`unregistered = append\(unregistered, "EAuth"\)`+matchAny+
 			`case "A":`+matchAny+
