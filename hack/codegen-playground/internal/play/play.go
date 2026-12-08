@@ -206,6 +206,18 @@ func generateArgs(cfg Config) ([]string, error) {
 
 // dispatch runs the swagger generate command given by args, as the swagger CLI would.
 func dispatch(args []string) error {
+	parser, err := newParser()
+	if err != nil {
+		return err
+	}
+
+	_, err = parser.ParseArgs(args)
+
+	return err
+}
+
+// newParser returns a parser holding the swagger generate commands [Run] accepts.
+func newParser() (*flags.Parser, error) {
 	parser := flags.NewParser(nil, flags.HelpFlag|flags.PassDoubleDash)
 	commands := map[string]any{
 		"model":        &generate.Model{},
@@ -218,13 +230,11 @@ func dispatch(args []string) error {
 	}
 	for name, data := range commands {
 		if _, err := parser.AddCommand(name, "", "", data); err != nil {
-			return err
+			return nil, err
 		}
 	}
 
-	_, err := parser.ParseArgs(args)
-
-	return err
+	return parser, nil
 }
 
 // validateSpec validates a spec and returns one diagnostic per error and warning.
