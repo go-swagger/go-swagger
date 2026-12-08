@@ -127,7 +127,7 @@
     {#key `${change.path}|${change.status}|${change.before?.length}|${change.after?.length}`}
       {#if change.status === 'moved'}
         <p class="banner banner-moved">
-          Moved from <code class="cs-mono">{change.from}</code>{change.before === change.after ? ', content unchanged.' : ', with changes:'}
+          Moved from <span class="cs-mono">{change.from}</span>{change.before === change.after ? ', content unchanged.' : ', with changes:'}
         </p>
         {#if change.before === change.after}
           <Editor text={change.after ?? ''} {language} readonly label="{change.path} in B" {marks} />
@@ -166,7 +166,7 @@
 
   {#if pinned}
     <p class="abline cs-faint" title="The pinned run">
-      A: <code class="cs-mono">{playground.baseline!.command}</code>
+      A: <span class="cs-mono">{playground.baseline!.command}</span>
       {#if specEdited}<span class="cs-pill">spec edited since</span>{/if}
     </p>
   {/if}

@@ -78,7 +78,7 @@
   {/if}
 
   <div class="command">
-    <code class="cs-mono" title="The same run on your machine">$ {playground.command}</code>
+    <span class="cs-mono cmd" title="The same run on your machine">$ {playground.command}</span>
     <button class="cs-btn-quiet" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
     {#if playground.action !== 'validate'}
       <button class="cs-btn-quiet" onclick={() => playground.resetOptions()}>Reset options</button>
@@ -145,7 +145,9 @@
     margin-top: var(--cs-s2);
   }
 
-  .command code {
+  /* A span, not <code>: the doc site theme replaces every <code> on the page with a copy once it
+     loads, and Svelte would then update a node that is no longer shown. */
+  .command .cmd {
     flex: 1;
     min-width: 0;
     overflow-x: auto;
