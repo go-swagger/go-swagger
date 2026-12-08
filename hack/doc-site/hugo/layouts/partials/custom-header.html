@@ -1,3 +1,4 @@
+{{- if .IsHome }}{{ partial "redirects.html" . }}{{ end }}
 <style>
 :root {
   --INTERNAL-MAIN-MAX-width: var(--MENU-MAX-width, var(--MAIN-WIDTH-MAX, 125.0rem));

@@ -25,6 +25,10 @@ There is also a minimal godoc for goswagger, available on `pkg.go.dev`.
 
 Please make sure new CLI options remain well documented in `./docs/doc-site/usage`.
 
+When you move, rename or delete a page, add its old path to `hack/doc-site/hugo/data/redirects.yaml`, with the page
+or the external URL that replaces it. Do not use the `aliases` front matter: `swagger doc` rewrites the front matter
+of the `usage/` pages. The build fails when a redirect points to a page that does not exist, or hides a live page.
+
 ---
 
 Commented examples of generated code and tutorials are published on a dedicated page:

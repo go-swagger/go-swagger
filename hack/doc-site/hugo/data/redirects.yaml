@@ -1,0 +1,82 @@
+# Redirects from the URLs of the former doc site to their current page.
+#
+# from: an old path, relative to the site root, lowercase, with a trailing slash.
+# to:   a page of this site (its content path, e.g. /usage/flatten), or an absolute URL on another site.
+#
+# layouts/partials/redirects.html writes one redirect page per entry. The build fails when a "to" page does not
+# exist, or when a "from" path is a live page.
+#
+# Keep it here and not in front matter "aliases": the usage/ pages are rewritten by "swagger doc".
+
+# contributing moved under project/
+- {from: contributing/, to: /project/contributing}
+- {from: contributing/ci/, to: /project/contributing/ci}
+- {from: contributing/documentation/, to: /project/contributing/documentation}
+- {from: contributing/examples/, to: /project/contributing/examples}
+- {from: contributing/getting-started/, to: /project/contributing/getting-started}
+- {from: contributing/guidelines/, to: /project/contributing/guidelines}
+- {from: contributing/templates/, to: /project/contributing/templates}
+
+# FAQ split by area
+- {from: faq/faq_client/, to: /faq/codegen/faq_client}
+- {from: faq/faq_model/, to: /faq/codegen/faq_model}
+- {from: faq/faq_server/, to: /faq/codegen/faq_server}
+- {from: faq/faq_documenting/, to: /faq/docgen/faq_documenting}
+- {from: faq/faq_spec/, to: /faq/specgen/faq_spec}
+
+# generate/ became use-cases/codegen/
+- {from: generate/, to: /use-cases/codegen}
+- {from: generate/cli/, to: /use-cases/codegen/client/cli}
+- {from: generate/client/, to: /use-cases/codegen/client/client}
+- {from: generate/model/, to: /use-cases/codegen/models}
+- {from: generate/naming/, to: /migrate/naming}
+- {from: generate/requirements/, to: /use-cases/codegen/requirements}
+- {from: generate/server/, to: /use-cases/codegen/server/server}
+
+# generate-spec/: the use case stays here, the annotations moved to codescan
+- {from: generate-spec/, to: /use-cases/specgen}
+- {from: generate-spec/spec/, to: /usage/generate_spec}
+
+# reference/ split between use-cases/ and usage/
+- {from: reference/, to: /use-cases}
+- {from: reference/middleware/, to: /use-cases/codegen/customization/middleware}
+- {from: reference/models/, to: /use-cases/codegen/models}
+- {from: reference/models/schemas/, to: /use-cases/codegen/models}
+- {from: reference/server/, to: /use-cases/codegen/server/stuff-server}
+- {from: reference/templates/, to: /use-cases/codegen/customization/templates}
+- {from: reference/templates/template_layout/, to: /use-cases/codegen/customization/templates/template_layout}
+- {from: reference/templates/templates/, to: /use-cases/codegen/customization/templates/templates}
+- {from: reference/transform/, to: /usage/flatten}
+- {from: reference/transform/diff/, to: /usage/diff}
+
+# usage/ renames
+- {from: usage/markdown/, to: /usage/generate_markdown}
+- {from: usage/serve_ui/, to: /usage/serve}
+- {from: usage/swagger/, to: /usage/commands}
+
+# annotations: go-openapi/codescan
+- {from: reference/annotations/, to: "https://go-openapi.github.io/codescan/annotation-index/"}
+- {from: reference/annotations/allof/, to: "https://go-openapi.github.io/codescan/tutorials/model-definitions/#swaggerallof"}
+- {from: reference/annotations/discriminated/, to: "https://go-openapi.github.io/codescan/tutorials/polymorphic-models/"}
+- {from: reference/annotations/ignore/, to: "https://go-openapi.github.io/codescan/tutorials/model-definitions/#swaggerignore"}
+- {from: reference/annotations/meta/, to: "https://go-openapi.github.io/codescan/tutorials/document-metadata/#swaggermeta"}
+- {from: reference/annotations/model/, to: "https://go-openapi.github.io/codescan/tutorials/model-definitions/#swaggermodel"}
+- {from: reference/annotations/operation/, to: "https://go-openapi.github.io/codescan/tutorials/routes-and-operations/#swaggeroperation"}
+- {from: reference/annotations/params/, to: "https://go-openapi.github.io/codescan/tutorials/routes-and-operations/#swaggerparameters"}
+- {from: reference/annotations/response/, to: "https://go-openapi.github.io/codescan/tutorials/routes-and-operations/#swaggerresponse"}
+- {from: reference/annotations/route/, to: "https://go-openapi.github.io/codescan/tutorials/routes-and-operations/#swaggerroute"}
+- {from: reference/annotations/strfmt/, to: "https://go-openapi.github.io/codescan/tutorials/model-definitions/#swaggerstrfmt"}
+- {from: reference/annotations/type/, to: "https://go-openapi.github.io/codescan/tutorials/model-definitions/#swaggertype"}
+
+# untyped API: go-openapi/runtime
+- {from: reference/untyped/, to: "https://go-openapi.github.io/runtime/usage/examples/"}
+- {from: reference/untyped/server/, to: "https://go-openapi.github.io/runtime/usage/server/pipeline/"}
+
+# tutorials: go-swagger/examples
+- {from: tutorial/, to: "https://goswagger.io/examples/tutorials/"}
+- {from: tutorial/authentication/, to: "https://goswagger.io/examples/guides/authentication/basic-and-apikey/"}
+- {from: tutorial/composed-auth/, to: "https://goswagger.io/examples/guides/authentication/composed-auth/"}
+- {from: tutorial/custom-server/, to: "https://goswagger.io/examples/tutorials/custom-server/"}
+- {from: tutorial/dynamic/, to: "https://go-openapi.github.io/runtime/usage/server/pipeline/"}
+- {from: tutorial/oauth2/, to: "https://goswagger.io/examples/guides/authentication/oauth2-access-code/"}
+- {from: tutorial/todo-list/, to: "https://goswagger.io/examples/tutorials/todo-list/"}
