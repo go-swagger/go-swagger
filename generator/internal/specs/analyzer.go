@@ -21,9 +21,6 @@ import (
 	"github.com/go-openapi/swag/loading"
 	"github.com/go-openapi/swag/yamlutils"
 	"github.com/go-openapi/validate"
-	"github.com/go-swagger/go-swagger/generator/internal/extensions"
-
-	yamlv2 "gopkg.in/yaml.v2"
 )
 
 const readableFile fs.FileMode = 0o600 & fs.ModePerm
@@ -261,7 +258,7 @@ func orderedDoc(path string, opts ...loading.Option) (json.RawMessage, error) {
 }
 
 // WithAutoXOrder amends the spec to specify property order as they appear
-// in the spec. It writes the amended spec as YAML, also for a JSON spec.
+// in the spec. The amended spec keeps the format of the source, YAML or JSON.
 //
 // It writes the amended spec to a temporary file and returns its path.
 func WithAutoXOrder(specPath string) string {
@@ -286,96 +283,6 @@ func WithAutoXOrder(specPath string) string {
 	}
 
 	return tmpFile
-}
-
-// addXOrder sets an x-order extension on every property of the YAML or JSON document in data, to its position in the
-// document, and returns the amended document.
-//
-// It walks the properties at the root of the document and in definitions, and recurses into properties of type
-// object.
-//
-//nolint:gocognit // TODO(fredbi): refactor
-func addXOrder(data []byte) ([]byte, error) {
-	lookFor := func(ele any, key string) (yamlv2.MapSlice, bool) {
-		if slice, ok := ele.(yamlv2.MapSlice); ok {
-			for _, v := range slice {
-				if v.Key == key {
-					if slice, ok := v.Value.(yamlv2.MapSlice); ok {
-						return slice, ok
-					}
-				}
-			}
-		}
-		return nil, false
-	}
-
-	var walk func(any)
-	walk = func(element any) {
-		if props, ok := lookFor(element, "properties"); ok {
-			for i, prop := range props {
-				if pSlice, ok := prop.Value.(yamlv2.MapSlice); ok {
-					isObject := false
-					xOrderIndex := -1 // find if x-order already exists
-
-					for i, v := range pSlice {
-						if v.Key == "type" && v.Value == "object" {
-							isObject = true
-						}
-						if v.Key == extensions.Order {
-							xOrderIndex = i
-							break
-						}
-					}
-
-					if xOrderIndex > -1 { // override existing x-order
-						pSlice[xOrderIndex] = yamlv2.MapItem{Key: extensions.Order, Value: i}
-					} else { // append new x-order
-						pSlice = append(pSlice, yamlv2.MapItem{Key: extensions.Order, Value: i})
-					}
-					prop.Value = pSlice
-					props[i] = prop
-
-					if isObject {
-						walk(pSlice)
-					}
-				}
-			}
-		}
-	}
-
-	yamlDoc, err := bytesToYAMLv2Doc(data)
-	if err != nil {
-		return nil, fmt.Errorf("could not convert YAML doc: %w", err)
-	}
-
-	if defs, ok := lookFor(yamlDoc, "definitions"); ok {
-		for _, def := range defs {
-			walk(def.Value)
-		}
-	}
-
-	walk(yamlDoc)
-
-	out, err := yamlv2.Marshal(yamlDoc)
-	if err != nil {
-		return nil, fmt.Errorf("could not marshal yaml doc: %w", err)
-	}
-
-	return out, nil
-}
-
-func bytesToYAMLv2Doc(data []byte) (any, error) {
-	var canary map[any]any // validate this is an object and not a different type
-	if err := yamlv2.Unmarshal(data, &canary); err != nil {
-		return nil, err
-	}
-
-	var document yamlv2.MapSlice // preserve order that is present in the document
-	if err := yamlv2.Unmarshal(data, &document); err != nil {
-		return nil, err
-	}
-
-	return document, nil
 }
 
 func applyDefaultSwagger(doc *loads.Document) (*loads.Document, error) {

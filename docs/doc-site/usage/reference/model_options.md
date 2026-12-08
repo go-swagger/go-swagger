@@ -11,7 +11,8 @@ description: Options common to code generation targets (models)
 
 {{% notice style="warning" title="Existing x-order" %}}
 `--keep-spec-order` overwrites any `x-order` already set in the spec. It works on JSON and YAML specs, and on every
-document a `$ref` loads.
+document a `$ref` loads. It orders the properties of every schema: definitions, `allOf` members, array items, body
+parameters and responses.
 {{% /notice %}}
 
 ### Code generation options

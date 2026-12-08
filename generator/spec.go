@@ -31,7 +31,7 @@ func analyzeSpec(opts *GenOpts) (*loads.Document, *analysis.Spec, error) {
 }
 
 // WithAutoXOrder amends the spec to specify property order as they appear
-// in the spec. It writes the amended spec as YAML, also for a JSON spec.
+// in the spec. The amended spec keeps the format of the source, YAML or JSON.
 //
 // It writes the amended spec to a temporary file and returns its path.
 func WithAutoXOrder(specPath string) string {
