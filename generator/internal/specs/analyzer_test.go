@@ -154,7 +154,7 @@ func TestAnalyze_KeepSpecOrderJSON(t *testing.T) {
 	spec := filepath.Join(t.TempDir(), "order.json")
 	require.NoError(t, os.WriteFile(spec, []byte(`{"swagger": "2.0", "info": {"title": "t", "version": "1"}, "paths": {},
   "definitions": {"P": {"type": "object", "properties": {"zeta": {"type": "string"}, "alpha": {"type": "string"}}}}}`,
-	), readableFile))
+	), 0o600))
 
 	opts := testOptions()
 	opts.Spec = spec

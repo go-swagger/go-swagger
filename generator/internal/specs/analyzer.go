@@ -7,10 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/go-openapi/analysis"
@@ -22,8 +19,6 @@ import (
 	"github.com/go-openapi/swag/yamlutils"
 	"github.com/go-openapi/validate"
 )
-
-const readableFile fs.FileMode = 0o600 & fs.ModePerm
 
 // Options configure an [Analyzer].
 type Options struct {
@@ -206,16 +201,22 @@ func (g *Analyzer) printFlattenOpts() {
 func (g *Analyzer) setLoaderOptions() {
 	loadOptions := g.securityOptions()
 
-	// wrap a base loader so the security options are always applied, appended after any call-time
-	// options so they take precedence (loading options are last-wins).
+	g.loader = DocLoader(g.PropertiesSpecOrder, loadOptions...)
+}
+
+// DocLoader returns the YAML and JSON document loader of the analyzer.
+//
+// With ordered, it adds x-order extensions to every document it loads: see [addXOrder]. The options apply to every
+// load, after the options of the call, so they take precedence (loading options are last-wins).
+func DocLoader(ordered bool, opts ...loading.Option) loads.DocLoader {
 	yamlDoc, jsonDoc := loading.YAMLDoc, loading.JSONDoc
-	if g.PropertiesSpecOrder {
+	if ordered {
 		yamlDoc, jsonDoc = orderedDoc, orderedDoc
 	}
-	yamlLoader := loads.NewDocLoaderWithMatch(loads.LoaderWithOptions(yamlDoc, loadOptions...), loading.YAMLMatcher)
-	jsonLoader := loads.NewDocLoaderWithMatch(loads.LoaderWithOptions(jsonDoc, loadOptions...), nil) // JSON catch-all fallback
+	yamlLoader := loads.NewDocLoaderWithMatch(loads.LoaderWithOptions(yamlDoc, opts...), loading.YAMLMatcher)
+	jsonLoader := loads.NewDocLoaderWithMatch(loads.LoaderWithOptions(jsonDoc, opts...), nil) // JSON catch-all fallback
 
-	g.loader = loads.LoaderChain(yamlLoader, jsonLoader)
+	return loads.LoaderChain(yamlLoader, jsonLoader)
 }
 
 // inject secure options for spec loading.
@@ -255,34 +256,6 @@ func orderedDoc(path string, opts ...loading.Option) (json.RawMessage, error) {
 	}
 
 	return yamlutils.YAMLToJSON(yamlDoc)
-}
-
-// WithAutoXOrder amends the spec to specify property order as they appear
-// in the spec. The amended spec keeps the format of the source, YAML or JSON.
-//
-// It writes the amended spec to a temporary file and returns its path.
-func WithAutoXOrder(specPath string) string {
-	data, err := loading.LoadFromFileOrHTTP(specPath)
-	if err != nil {
-		panic(fmt.Errorf("could not load YAML doc for %q: %w", specPath, err))
-	}
-
-	out, err := addXOrder(data)
-	if err != nil {
-		panic(err)
-	}
-
-	tmpDir, err := os.MkdirTemp("", "go-swagger-")
-	if err != nil {
-		panic(fmt.Errorf("could not create temporary directory: %w", err))
-	}
-
-	tmpFile := filepath.Join(tmpDir, filepath.Base(specPath))
-	if err := os.WriteFile(tmpFile, out, readableFile); err != nil {
-		panic(fmt.Errorf("could not write temporary file %q: %w", tmpFile, err))
-	}
-
-	return tmpFile
 }
 
 func applyDefaultSwagger(doc *loads.Document) (*loads.Document, error) {

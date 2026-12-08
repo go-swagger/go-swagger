@@ -2615,7 +2615,7 @@ func TestGenModel_KeepSpecPropertiesOrder(t *testing.T) {
 	specDoc, err := loads.Spec(ymlFile)
 	require.NoError(t, err)
 
-	orderedSpecDoc, err := loads.Spec(WithAutoXOrder(ymlFile))
+	orderedSpecDoc, err := loads.Spec(ymlFile, loads.WithDocLoader(XOrderLoader()))
 	require.NoError(t, err)
 
 	definitions := specDoc.Spec().Definitions

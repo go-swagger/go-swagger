@@ -30,10 +30,11 @@ func analyzeSpec(opts *GenOpts) (*loads.Document, *analysis.Spec, error) {
 	return newSpecAnalyzer(opts).Analyze()
 }
 
-// WithAutoXOrder amends the spec to specify property order as they appear
-// in the spec. The amended spec keeps the format of the source, YAML or JSON.
+// XOrderLoader returns a document loader that adds an x-order extension to every property schema of the YAML and JSON
+// documents it loads, to the position of the property in the document.
 //
-// It writes the amended spec to a temporary file and returns its path.
-func WithAutoXOrder(specPath string) string {
-	return specs.WithAutoXOrder(specPath)
+// Pass it to [loads.Spec] with [loads.WithDocLoader]. Every document reached by a $ref goes through it too, when the
+// spec is expanded or flattened with this loader.
+func XOrderLoader() loads.DocLoader {
+	return specs.DocLoader(true)
 }

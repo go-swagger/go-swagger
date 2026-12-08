@@ -9,6 +9,8 @@ import (
 
 	flags "github.com/jessevdk/go-flags"
 
+	"github.com/go-openapi/loads"
+
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 )
@@ -84,5 +86,26 @@ func TestCmd_Mixin(t *testing.T) {
 		result := v.Execute([]string{specDoc1, specDoc2})
 		require.NoError(t, result)
 		assert.FileExists(t, output)
+	})
+
+	t.Run("should add x-order to the mixins with --keep-spec-order, writing no temporary file", func(t *testing.T) {
+		t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+		output := filepath.Join(t.TempDir(), "ordered.json")
+		ordered := filepath.Join(fixtureBase(), "codegen", "keep-spec-order.yml")
+
+		v := MixinSpec{
+			IgnoreConflicts: true,
+			KeepSpecOrder:   true,
+			Output:          flags.Filename(output),
+		}
+		require.NoError(t, v.Execute([]string{specDoc1, ordered}))
+
+		doc, err := loads.Spec(output)
+		require.NoError(t, err)
+		def, ok := doc.Spec().Definitions["abctype"]
+		require.TrueT(t, ok)
+		for name, want := range map[string]float64{"ccc": 0, "bbb": 1, "aaa": 2} {
+			assert.EqualValues(t, want, def.Properties[name].Extensions["x-order"], name)
+		}
 	})
 }
