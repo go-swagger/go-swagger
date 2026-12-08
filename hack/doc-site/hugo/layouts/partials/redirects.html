@@ -1,0 +1,26 @@
+{{- /*
+  Writes a redirect page for each entry of data/redirects.yaml, at the old path.
+
+  The page is the one Hugo writes for front matter aliases: a meta refresh and a canonical link.
+  An internal target is a page path, resolved with site.GetPage: the build fails if the page does not exist.
+  The build also fails if an old path is a live page, which the redirect would overwrite.
+
+  Called once, from the home page (see custom-header.html).
+*/ -}}
+{{- range site.Data.redirects }}
+  {{- $from := .from }}
+  {{- $to := .to }}
+  {{- if not (hasPrefix $to "https://") }}
+    {{- with site.GetPage $to }}
+      {{- $to = .Permalink }}
+    {{- else }}
+      {{- errorf "redirects.yaml: %q redirects to %q, which is not a page" $from $to }}
+    {{- end }}
+  {{- end }}
+  {{- with site.GetPage (printf "/%s" (strings.TrimSuffix "/" $from)) }}
+    {{- errorf "redirects.yaml: %q is a live page (%s): remove the redirect" $from .File.Path }}
+  {{- end }}
+  {{- $html := printf `<!DOCTYPE html><html lang="en"><head><title>%s</title><link rel="canonical" href="%s"><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=%s"></head></html>` $to $to $to }}
+  {{- $page := resources.FromString (printf "%sindex.html" $from) $html }}
+  {{- $page.Publish }}
+{{- end }}
