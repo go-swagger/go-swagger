@@ -1,0 +1,38 @@
+swagger: "2.0"
+info:
+  title: external types with the noValidation hint and a format
+  version: "1.0"
+paths:
+  /events:
+    get:
+      operationId: getEvent
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Event'
+definitions:
+  # time.Time has no Validate method: the noValidation hint is required, and used to leave
+  # a format check on time.Time.String(), which is not RFC 3339 and failed on every value
+  Event:
+    type: object
+    required: [at]
+    properties:
+      at:
+        type: string
+        format: date-time
+        x-go-type:
+          type: Time
+          import:
+            package: time
+          hints:
+            noValidation: true
+      when:
+        type: string
+        format: date-time
+        x-go-type:
+          type: Time
+          import:
+            package: time
+          hints:
+            noValidation: true

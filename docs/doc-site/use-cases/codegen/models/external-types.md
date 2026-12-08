@@ -145,10 +145,8 @@ definitions:
 
 `Call.Validate` then skips `request` and `at`.
 
-Leave `format` out of a property with `x-go-type`. With `format: date-time` next to it, `noValidation` is ignored on a
-property: `Validate` still checks `m.At.String()` against `date-time`, and rejects every non-zero `time.Time`
-(`at in body must be of type date-time: "2024-01-02 03:04:05 +0000 UTC"`). On a definition, `noValidation` works with
-`format`.
+`noValidation` also skips the `format` check. With `format: date-time` on `at`, `Validate` checks only that a
+required `at` is set.
 
 `hints.kind: interface` and `hints.kind: stream` also skip validation, and the field is never a pointer, even when
 required. One case is broken: a required `$ref` to a definition with `kind: interface` still calls `Validate`, and does

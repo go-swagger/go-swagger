@@ -123,9 +123,7 @@ definitions:
 
 `FinishedTime` becomes `timeext.Time`, an import of `time` under another name.
 
-Leave out `format: date-time` on that property. With the format, the generated `Validate` still calls
-`validate.FormatOf` on `FinishedTime.String()`, and rejects every non-zero time: `finishedTime in body must be of type
-date-time: "2024-01-02 03:04:05 +0000 UTC"`. On a definition, `format` and `x-go-type` together work.
+You can keep `format: date-time` on that property: `noValidation` skips the format check too.
 
 Or keep `strfmt.DateTime` and change its output format once, for the whole program:
 

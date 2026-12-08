@@ -47,6 +47,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"issue 2382":                       fixtureServerNullArrayItems2382(),
 		"issue 3278":                       fixtureServerContextValidationArrayItem3278(),
 		"runtime_panics":                   fixtureServerRuntimePanics(),
+		"external_novalidation_format":     fixtureServerExternalNoValidationFormat(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
 		"main_package":                     fixtureServerMainPackage(),
@@ -155,6 +156,32 @@ func fixtureServerContextValidationArrayItem3278() generateFixture {
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should validate items after an optional zero array item",
 					gentest.GoExecInDir(filepath.Join(target, defaultModelsTarget), "test", "."),
+				)
+			}
+		},
+	}
+}
+
+// fixtureServerExternalNoValidationFormat runs the validation of external types with the noValidation hint
+// and a format: the format check used to reject every value.
+func fixtureServerExternalNoValidationFormat() generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/external-novalidation-format/fixture-external-novalidation-format.yaml",
+		prepare: defaultServerOpts,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/external-novalidation-format/novalidation_test.go")
+				require.NoError(t, err)
+				modelsTarget := filepath.Join(target, defaultModelsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(modelsTarget, "novalidation_test.go"),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should skip the format check",
+					gentest.GoExecInDir(modelsTarget, "test", "."),
 				)
 			}
 		},
