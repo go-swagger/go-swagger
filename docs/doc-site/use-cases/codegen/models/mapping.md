@@ -238,6 +238,8 @@ Use `format: date` for an RFC 3339 full date (`2006-01-02`), and `format: date-t
 
 ## Rename a type or a field: `x-go-name`
 
+{{< try preset="extensions" open="models/item.go" >}}
+
 <!-- example: models/mapping/go-name -->
 ```yaml
 definitions:

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTheme } from './theme.svelte';
+import { createTheme, hostScheme } from './theme.svelte';
 
 // The store reads matchMedia and localStorage at construction, so each test states the world it
 // wants before building one.
@@ -77,5 +77,12 @@ describe('createTheme', () => {
     expect(theme.choice).toBe('auto');
     expect(() => theme.set('dark')).not.toThrow();
     expect(theme.resolved).toBe('dark');
+  });
+
+  it('reads the color-scheme a host page declares', () => {
+    expect(hostScheme('dark only')).toBe('dark');
+    expect(hostScheme('light')).toBe('light');
+    expect(hostScheme('normal')).toBeNull();
+    expect(hostScheme('light dark')).toBeNull();
   });
 });

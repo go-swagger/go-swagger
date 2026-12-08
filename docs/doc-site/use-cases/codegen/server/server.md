@@ -5,6 +5,8 @@ description: Generate a full API server.
 ---
 ## Generate a server from a swagger spec
 
+{{< try preset="todo-list" action="server" open="restapi/configure_private_to_do_list.go" >}}
+
 The toolkit has a command that will let you generate a docker friendly server with support for TLS.
 You can configure it through environment variables that are commonly used on PaaS services.
 

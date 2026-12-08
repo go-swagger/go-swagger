@@ -1,0 +1,35 @@
+swagger: "2.0"
+info:
+  title: Model options
+  version: "1.0"
+  description: |
+    The definitions of the model options page. Flip an option and compare.
+paths: {}
+definitions:
+  triangle:
+    type: object
+    required: [a]
+    properties:
+      a:               # required: a pointer
+        type: integer
+      b:               # not required: may be omitted
+        type: integer
+      c:               # not required: may be omitted
+        type: integer
+        x-omitempty: true
+    additionalProperties: false   # ignored unless --strict-additional-properties
+  deep:
+    type: array
+    maxItems: 10
+    items:
+      type: object
+      additionalProperties:
+        type: integer
+        minimum: 0
+  brand:
+    type: string
+    enum: [a, b, c]       # case-sensitive by default
+  soda:
+    type: string
+    enum: [a, b, c]
+    x-go-enum-ci: true    # always case-insensitive

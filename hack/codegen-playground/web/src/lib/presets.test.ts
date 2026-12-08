@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { presetById, presets } from './presets';
+import { docSpecs, findSpec, presetById, presets } from './presets';
 import { allFlags } from './flags';
 
 describe('presets', () => {
@@ -21,5 +21,15 @@ describe('presets', () => {
         expect(known.has(flag), `${p.id}: ${flag}`).toBe(true);
       }
     }
+  });
+
+  it('load the doc specs, whose ids do not clash with a preset', () => {
+    expect(docSpecs.length).toBeGreaterThan(0);
+    for (const d of docSpecs) {
+      expect(d.spec, d.id).toMatch(/^swagger: ["']2\.0["']/m);
+      expect(presets.some((p) => p.id === d.id), d.id).toBe(false);
+    }
+    expect(findSpec('model-options')?.title).toBe('Model options');
+    expect(findSpec('nope')).toBeUndefined();
   });
 });

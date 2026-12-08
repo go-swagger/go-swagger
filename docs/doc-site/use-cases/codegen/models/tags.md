@@ -9,6 +9,8 @@ Every generated field has a `json` tag with the property name. Use `--struct-tag
 
 ## The default `json` tag
 
+{{< try preset="tags" open="models/person.go" >}}
+
 <!-- example: models/tags/default -->
 ```yaml
 definitions:
@@ -38,6 +40,8 @@ The tag keeps the property name as written in the spec. [Zero values and
 
 ## Add more tags: `--struct-tags`
 
+{{< try preset="tags" flip="--struct-tags=yaml --struct-tags=db" open="models/person.go" >}}
+
 Repeat `--struct-tags` once per tag:
 
 ```sh
@@ -58,6 +62,8 @@ The `json` tag is always there: `--struct-tags json` adds nothing. Two tag names
 their value from the spec: see [Example and description tags](#example-and-description-tags).
 
 ## Write a tag by hand: `x-go-custom-tag`
+
+{{< try preset="tags" open="models/member.go" >}}
 
 <!-- example: models/tags/custom-tag -->
 ```yaml
@@ -88,6 +94,8 @@ The extension adds keys. It cannot replace one:
 
 ### Tag a `$ref` property
 
+{{< try preset="tags" open="models/pet.go" >}}
+
 Next to a `$ref`, or inside an `allOf` member, the extension is dropped. Next to an `allOf`, it is kept, but the field
 type becomes an anonymous `struct { Owner }`. Put the extension on the referenced definition instead. Every property
 that is a `$ref` to it gets the tag. An array of it, `[]*Owner`, does not:
@@ -111,6 +119,8 @@ definitions:
 `owner` becomes `*Owner` with `json:"owner,omitempty" db:"owner_id"`.
 
 ## Numbers as strings: `x-go-json-string`
+
+{{< try preset="tags" open="models/account.go" >}}
 
 <!-- example: models/tags/json-string -->
 ```yaml
@@ -141,6 +151,8 @@ to decode. The generator does not stop you. Do not set the extension on strings.
 `json:"balance,string" yaml:"balance"`, and YAML writes `balance: 42`.
 
 ## XML tags
+
+{{< try preset="tags" open="models/book.go" >}}
 
 <!-- example: models/tags/xml -->
 ```yaml
@@ -194,6 +206,8 @@ Use `--struct-tags xml` to give every field an `xml` tag. A property's `xml.name
 
 ## Example and description tags
 
+{{< try preset="tags" flip="--struct-tags=example --struct-tags=description" open="models/profile.go" >}}
+
 `--struct-tags example` and `--struct-tags description` fill these two tags from the property's `example` and
 `description`:
 
@@ -228,6 +242,8 @@ A property without an `example` or a `description` gets the name and options ins
 that reads these tags cannot tell a real example from the fallback. The fix waits for v2.
 
 ## Order of fields
+
+{{< try preset="tags" flip="--keep-spec-order" open="models/contact.go" >}}
 
 By default, fields follow the alphabetical order of property names.
 

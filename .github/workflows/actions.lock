@@ -59,6 +59,8 @@ workflows:
     '.github/workflows/update-doc.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/deploy-pages@v5.0.1'
+        - 'actions/setup-go@v7.1.0'
+        - 'actions/setup-node@v7.0.0'
         - 'actions/upload-pages-artifact@v5.0.0'
         - 'crazy-max/ghaction-hugo@v3.3.0'
     '.github/workflows/webhook-announcements.yml': []
@@ -104,6 +106,11 @@ dependencies:
         commit: 'sha1-d8cbb8045d7f43706b9177cceb36c1f91a6644d5'
         owner_id: 44036562
         repo_id: 192624594
+    'actions/setup-node@v7.0.0':
+        ref: 'v7.0.0'
+        commit: 'sha1-820762786026740c76f36085b0efc47a31fe5020'
+        owner_id: 44036562
+        repo_id: 189476904
     'actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f':
         ref: 'v7.0.0'
         commit: 'sha1-bbbca2ddaa5d8feaa63e36b76fdaad77386f024f'

@@ -10,6 +10,8 @@ right struct.
 
 ## Declare a base type and its subtypes
 
+{{< try preset="polymorphism" open="models/pet.go" >}}
+
 <!-- example: models/polymorphism/base -->
 ```yaml
 definitions:

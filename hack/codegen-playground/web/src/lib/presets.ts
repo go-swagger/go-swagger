@@ -55,7 +55,23 @@ export const presets: Preset[] = [
   },
 ];
 
+// Specs the doc site links to, one per topic. They do not show in the Presets menu: a page opens one
+// with a link such as #preset=model-options. TestDocLinks runs every link of the doc site.
+const docFiles = import.meta.glob('../../../presets/doc/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+
+export const docSpecs: Preset[] = Object.entries(docFiles).map(([path, spec]) => {
+  const id = path.slice(path.lastIndexOf('/') + 1).replace(/\.yaml$/, '');
+  const title = /^\s*title:\s*(.+)$/m.exec(spec)?.[1].replace(/^["']|["']$/g, '') ?? id;
+
+  return { id, title, blurb: '', spec, action: 'model' };
+});
+
 export const firstPreset = presets[0].id;
+
+// findSpec returns the preset or doc spec named id, if there is one.
+export function findSpec(id: string): Preset | undefined {
+  return presets.find((p) => p.id === id) ?? docSpecs.find((p) => p.id === id);
+}
 
 export function presetById(id: string): Preset {
   return presets.find((p) => p.id === id) ?? presets[0];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allFlags, argsFor, commandLine, defaults, groups, splitExtra } from './flags';
+import { allFlags, argsFor, commandLine, defaults, groups, optionsFromArgs, splitExtra } from './flags';
 
 describe('flags', () => {
   it('starts from defaults that add no flag', () => {
@@ -37,5 +37,17 @@ describe('flags', () => {
       "swagger generate server --spec=spec.yaml --keep-spec-order '--principal=a b'",
     );
     expect(commandLine('validate', [])).toBe('swagger validate spec.yaml');
+  });
+
+  it('sorts command-line flags into options and extra', () => {
+    const { options, extra } = optionsFromArgs(
+      splitExtra('--generate-getters --struct-tags=db --struct-tags yaml --with-flatten full --rooted-error-path --principal "a b"'),
+    );
+    expect(options['generate-getters']).toBe(true);
+    expect(options['struct-tags']).toBe('db,yaml');
+    expect(options['with-flatten']).toBe('full');
+    expect(options['principal']).toBe('a b');
+    expect(extra).toBe('--rooted-error-path');
+    expect(argsFor('model', options, extra)).toContain('--struct-tags=yaml');
   });
 });

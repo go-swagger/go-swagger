@@ -160,6 +160,8 @@ See [Migrate to v0.37.0](../../migrate/templates.md) if your templates were writ
 
 ### Responder with error{#error-responder}
 
+{{< try preset="todo-list" action="server" flip="--return-errors" open="restapi/operations/tasks/get_tasks.go" >}}
+
 **With default handler returning responder**:
 
 ```go
@@ -199,6 +201,8 @@ func (fn FindHandlerFunc) Handle(params FindParams) (middleware.Responder, error
 See the full example [here](https://goswagger.io/examples/guides/servers/error-handling)/
 
 ### Responder vs strict responder{#strict-responder}
+
+{{< try preset="todo-list" action="server" flip="--strict-responders" open="restapi/operations/tasks/get_tasks_responses.go" >}}
 
 ```go
 import "github.com/go-openapi/runtime/middleware"

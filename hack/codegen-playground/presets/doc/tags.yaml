@@ -1,0 +1,120 @@
+swagger: "2.0"
+info:
+  title: Struct tags
+  version: "1.0"
+  description: |
+    The examples of the "Struct tags" page, one definition each.
+paths: {}
+definitions:
+  # The default json tag, and --struct-tags
+  Person:
+    type: object
+    required: [id]
+    properties:
+      id:          # required
+        type: integer
+      nickName:    # optional
+        type: string
+      roles:       # optional array
+        type: array
+        items:
+          type: string
+
+  # Write a tag by hand: x-go-custom-tag
+  Member:
+    type: object
+    required: [id]
+    properties:
+      id:
+        type: integer
+        x-go-custom-tag: 'db:"person_id" validate:"required"'
+      nickName:
+        type: string
+        x-go-custom-tag: 'yaml:"nick"'
+
+  # Tag a $ref property
+  Owner:
+    type: object
+    x-go-custom-tag: 'db:"owner_id"'
+    properties:
+      name:
+        type: string
+  Pet:
+    type: object
+    properties:
+      owner:
+        $ref: '#/definitions/Owner'
+
+  # Numbers as strings: x-go-json-string
+  Account:
+    type: object
+    required: [balance]
+    properties:
+      balance:
+        type: integer
+        x-go-json-string: true
+      rate:
+        type: number
+        x-go-json-string: true
+      name:        # a string: avoid
+        type: string
+        x-go-json-string: true
+
+  # XML tags
+  Book:
+    type: object
+    xml:
+      name: book           # ignored
+    properties:
+      id:
+        type: integer
+        xml:
+          attribute: true
+      title:
+        type: string
+        xml:
+          name: Title
+      authors:
+        type: array
+        xml:
+          wrapped: true    # ignored
+        items:
+          type: string
+          xml:
+            name: author   # ignored
+      isbn:
+        type: string
+        xml:
+          namespace: http://example.com/isbn   # ignored
+          prefix: i                            # ignored
+
+  # Example and description tags
+  Profile:
+    type: object
+    properties:
+      name:
+        type: string
+        description: The name people call you by.
+        example: Jane
+      tags:        # no description
+        type: array
+        items:
+          type: string
+        example: [a, b]
+      nickName:    # no example, no description
+        type: string
+
+  # Order of fields
+  Contact:
+    type: object
+    properties:
+      age:
+        type: integer
+      id:
+        type: integer
+      zip:
+        type: string
+        x-order: 5
+      name:
+        type: string
+        x-order: 2

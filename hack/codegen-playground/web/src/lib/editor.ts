@@ -193,6 +193,11 @@ const theme = EditorView.theme({
   },
 
   '.cs-cm-gutter': { width: '0.9rem' },
+  // The fold bar of the A/B diff (@codemirror/merge) has a light background of its own.
+  '.cm-collapsedLines': {
+    color: 'var(--cs-fg-muted)',
+    background: 'var(--cs-bg-sunken)',
+  },
   '.cs-cm-mark': {
     display: 'block',
     width: '6px',

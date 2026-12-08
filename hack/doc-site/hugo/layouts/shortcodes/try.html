@@ -1,0 +1,53 @@
+{{- /*
+  try: a "Try it in the playground" link.
+
+    {{< try preset="model-options" flip="--generate-getters" open="models/triangle.go" >}}
+
+  Parameters, all optional but preset:
+
+    preset  a preset or a doc spec of hack/codegen-playground/presets (doc/<preset>.yaml)
+    action  model (default), server, client, cli, markdown or validate
+    args    flags for the run, space-separated, no quotes
+    flip    flags to compare: the playground pins a run without them as A, then runs with them as B
+    from    another spec to compare with: A runs it, B runs preset
+    open    the generated file to show
+    label   the link text
+
+  TestDocLinks in hack/codegen-playground/cmd/genexports runs every link of the
+  site and requires the output to type-check, so a link cannot go stale quietly.
+*/ -}}
+{{- $page := site.GetPage "/playground" -}}
+{{- if not $page -}}
+  {{- errorf "try: no /playground page, in %s" .Position -}}
+{{- end -}}
+{{- $q := dict -}}
+{{- range $k := slice "preset" "action" "args" "flip" "from" "open" -}}
+  {{- with $.Get $k -}}{{- $q = merge $q (dict $k .) -}}{{- end -}}
+{{- end -}}
+{{- if not $q.preset -}}
+  {{- errorf "try: preset is required, in %s" .Position -}}
+{{- end -}}
+{{- $label := .Get "label" | default "Try it in the playground" -}}
+{{- $title := "Opens this example in the go-swagger playground, which runs in your browser" -}}
+{{- with $q.flip -}}
+  {{- $title = printf "Compares the generated code without and with %s, in the go-swagger playground" . -}}
+{{- end -}}
+<p class="try-playground"><a href="{{ $page.RelPermalink }}#{{ querify $q | safeURL }}" title="{{ $title }}">▶ {{ $label }}</a></p>
+{{- /* the style is inlined once per page, by the first link */ -}}
+{{- if not (.Page.Store.Get "try-playground-style") -}}
+  {{- .Page.Store.Set "try-playground-style" true -}}
+<style>
+  .try-playground {
+    margin: .25rem 0 1rem;
+    font-size: .9rem;
+  }
+
+  .try-playground a {
+    display: inline-block;
+    padding: .1rem .6rem;
+    border: 1px solid var(--INTERNAL-MAIN-LINK-color, #8888);
+    border-radius: 4px;
+    text-decoration: none;
+  }
+</style>
+{{- end -}}

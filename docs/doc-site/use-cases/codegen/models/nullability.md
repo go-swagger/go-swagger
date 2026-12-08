@@ -10,6 +10,8 @@ JSON, or `null`.
 
 ## Which fields become pointers
 
+{{< try preset="nullability" open="models/sample.go" >}}
+
 <!-- example: models/nullability/defaults -->
 ```yaml
 definitions:
@@ -69,6 +71,8 @@ External types follow their own rule: see [Use your own Go types](external-types
 
 ## Force a pointer: `x-nullable: true`
 
+{{< try preset="nullability" open="models/event.go" >}}
+
 <!-- example: models/nullability/force-pointer -->
 ```yaml
 definitions:
@@ -122,6 +126,8 @@ definitions:
 
 ## Force a value: `x-nullable: false`
 
+{{< try preset="nullability" open="models/resident.go" >}}
+
 On a required property, `x-nullable: false` gives a plain value:
 
 <!-- example: models/nullability/required-value -->
@@ -161,6 +167,8 @@ definitions:
 has no effect.
 
 ## Zero values and `omitempty`
+
+{{< try preset="nullability" flip="--no-default-omit-empty" open="models/counters.go" >}}
 
 Optional value fields get `omitempty` in their JSON tag, so `encoding/json` drops a real `0`, `false` or `""` from the
 output ([#959](https://github.com/go-swagger/go-swagger/issues/959)). Choose one of:
@@ -213,6 +221,8 @@ A required property does not accept `null`, even with `x-nullable: true`: `Valid
 
 ### `null` inside an array
 
+{{< try preset="nullability" open="models/group.go" >}}
+
 An array of objects decodes a `null` element as a `nil` pointer, and `Validate` rejects it. Put `x-nullable: true` on
 `items` to accept it:
 
@@ -246,6 +256,8 @@ Here `x-nullable: true` beside the `$ref` takes effect. The `allOf` wrapper from
 and still rejects `null`.
 
 ## Maps: a known inconsistency
+
+{{< try preset="nullability" open="models/team.go" >}}
 
 A map of objects comes out differently depending on whether its schema also has properties:
 

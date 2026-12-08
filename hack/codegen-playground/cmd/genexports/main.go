@@ -81,7 +81,11 @@ func main() {
 	log.Printf("wrote export data of %d packages to %s", len(paths), *out)
 }
 
-// collect generates every preset with each action and returns the imports outside the generated module.
+// collect generates every preset and every doc spec (dir/doc) with each action, and returns the imports outside the
+// generated module.
+//
+// A preset must generate with every action. A doc spec may not: one with no paths has no server. Its failed runs are
+// skipped, and TestDocLinks checks the runs the doc site links to.
 func collect(dir string) (map[string]bool, error) {
 	specs, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
 	if err != nil {
@@ -89,6 +93,10 @@ func collect(dir string) (map[string]bool, error) {
 	}
 	if len(specs) == 0 {
 		return nil, fmt.Errorf("no preset in %s", dir)
+	}
+	docSpecs, err := filepath.Glob(filepath.Join(dir, "doc", "*.yaml"))
+	if err != nil {
+		return nil, err
 	}
 
 	tmp, err := os.MkdirTemp("", "genexports")
@@ -98,10 +106,14 @@ func collect(dir string) (map[string]bool, error) {
 	defer os.RemoveAll(tmp)
 
 	imports := make(map[string]bool)
-	for _, spec := range specs {
+	for i, spec := range append(specs, docSpecs...) {
+		isDoc := i >= len(specs)
 		for _, action := range actions {
 			target := filepath.Join(tmp, action)
 			env := play.Run(play.Config{Action: action, Spec: spec, Out: target})
+			if !env.OK && isDoc {
+				continue
+			}
 			if !env.OK {
 				return nil, fmt.Errorf("%s %s: %v", action, spec, env.Diagnostics)
 			}

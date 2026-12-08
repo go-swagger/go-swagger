@@ -86,3 +86,35 @@ export function commandLine(action: Action, args: string[]): string {
     ? 'swagger validate spec.yaml'
     : ['swagger generate', action, '--spec=spec.yaml', ...quoted].join(' ');
 }
+
+// optionsFromArgs sorts command-line flags into the options panel and the free-form field: a catalog
+// flag sets its option, anything else stays in extra. --flag=value and --flag value both work, and a
+// list flag may repeat.
+export function optionsFromArgs(args: string[]): { options: Options; extra: string } {
+  const options = defaults();
+  const rest: string[] = [];
+  const byName = new Map(allFlags.map((f) => [f.flag, f]));
+  for (let i = 0; i < args.length; i++) {
+    const m = /^--([a-z0-9-]+)(?:=(.*))?$/.exec(args[i]);
+    const f = m ? byName.get(m[1]) : undefined;
+    if (!m || !f) {
+      rest.push(args[i]);
+      continue;
+    }
+    if (f.kind === 'bool') {
+      options[f.flag] = m[2] === undefined || m[2] === 'true';
+      continue;
+    }
+    let value = m[2];
+    if (value === undefined && i + 1 < args.length && !args[i + 1].startsWith('--')) {
+      value = args[++i];
+    }
+    if (f.kind === 'list' && options[f.flag]) {
+      options[f.flag] = `${options[f.flag]},${value ?? ''}`;
+    } else {
+      options[f.flag] = value ?? '';
+    }
+  }
+
+  return { options, extra: rest.map((a) => (/[\s"]/.test(a) ? `'${a}'` : a)).join(' ') };
+}

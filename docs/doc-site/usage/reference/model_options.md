@@ -61,6 +61,8 @@ that used `strfmt` without importing it, and did not build.
 
 ### Strict additional properties
 
+{{< try preset="model-options" flip="--strict-additional-properties" open="models/triangle.go" >}}
+
 ```yaml
 definitions:
   triangle:
@@ -113,6 +115,8 @@ func (m *Triangle) UnmarshalJSON(data []byte) error {
 
 ### Custom struct tags
 
+{{< try preset="model-options" flip="--struct-tags=db --struct-tags=faker" open="models/triangle.go" >}}
+
 The default is to generate `json` tags only.
 
 **Default**:
@@ -157,6 +161,8 @@ a custom funcmap to achieve this.
 {{% /notice %}}
 
 ### Error path
+
+{{< try preset="model-options" flip="--rooted-error-path" open="models/deep.go" >}}
 
 This is about how validation errors return their location, when nested within arrays or maps.
 
@@ -219,11 +225,15 @@ func (m Deep) Validate(formats strfmt.Registry) error {
 
 ### Stringer models
 
+{{< try preset="model-options" flip="--with-stringer" open="models/triangle.go" >}}
+
 This option adds a `String() string` method to the generated models.
 ```go
 ```
 
 ### Models with getters
+
+{{< try preset="model-options" flip="--generate-getters" open="models/triangle.go" >}}
 
 This option adds `Get{field}() {field type}` methods to the generated models.
 
@@ -260,6 +270,8 @@ func (m *Triangle) GetC() int64 {
 ```
 
 ### Omit-empty fields
+
+{{< try preset="model-options" flip="--no-default-omit-empty" open="models/triangle.go" >}}
 
 ```yaml
 definitions:
@@ -309,6 +321,8 @@ type Triangle struct {
 ```
 
 ### Case-insensitive enum
+
+{{< try preset="model-options" flip="--with-model-enum-ci" open="models/brand.go" >}}
 
 This option makes all string enumeration types to validate with a case-insensitive match.
 This has no effect on non-string enums.

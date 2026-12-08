@@ -2,7 +2,7 @@
   import { yaml } from '@codemirror/lang-yaml';
   import { json } from '@codemirror/lang-json';
   import { usePlayground } from '../lib/store.svelte';
-  import { presetById } from '../lib/presets';
+  import { findSpec } from '../lib/presets';
   import Editor from './Editor.svelte';
 
   const playground = usePlayground();
@@ -10,7 +10,7 @@
   // JSON is valid YAML, and swaggerplay reads both from spec.yaml. The language only changes the colors.
   const language = $derived(playground.spec.trimStart().startsWith('{') ? json() : yaml());
 
-  const title = $derived(playground.preset ? presetById(playground.preset).title : 'your spec');
+  const title = $derived(playground.preset ? (findSpec(playground.preset)?.title ?? playground.preset) : 'your spec');
 </script>
 
 <section class="pane">

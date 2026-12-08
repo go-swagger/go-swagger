@@ -148,6 +148,8 @@ else: it does not report a `name` longer than 5. It calls `ContextValidate` on n
 
 ## Put the type name in array errors: `--rooted-error-path`
 
+{{< try preset="model-options" flip="--rooted-error-path" open="models/deep.go" >}}
+
 <!-- example: models/validation/rooted -->
 ```yaml
 definitions:
@@ -181,6 +183,8 @@ flag changes only the checks on the array itself (here `maxItems`). Element path
 and arrays inside an object do not change either, although the flag's help text mentions maps.
 
 ## Accept any case in an enum
+
+{{< try preset="model-options" flip="--with-model-enum-ci" open="models/brand.go" >}}
 
 <!-- example: models/validation/enum-ci -->
 ```yaml

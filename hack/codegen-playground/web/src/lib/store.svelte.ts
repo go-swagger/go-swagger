@@ -2,9 +2,9 @@ import { getContext, setContext } from 'svelte';
 import type {
   Action, Build, Diagnostic, OutFile, Options, Progress, Severity, WorkerMessage, WorkerReply,
 } from './types';
-import { allFlags, argsFor, commandLine, defaults } from './flags';
-import { firstPreset, presetById, presets } from './presets';
-import { decode, encode, maxFragment, type Shared, type SharedRun } from './share';
+import { allFlags, argsFor, commandLine, defaults, optionsFromArgs, splitExtra } from './flags';
+import { findSpec, firstPreset, presetById } from './presets';
+import { decode, encode, fromLink, maxFragment, type Shared, type SharedRun } from './share';
 import { compare, countChanges, type ChangeCounts, type FileChange } from './compare';
 
 // What the status bar shows about the generated code.
@@ -258,25 +258,30 @@ export class Playground {
   }
 
   // applyRun sets the spec, action and options of a shared run, without running it.
+  // A catalog flag in x sets its option, so the panel shows it ticked.
   #applyRun(r: SharedRun) {
     const known = new Set(allFlags.map((f) => f.flag));
-    const options = defaults();
+    const { options, extra } = optionsFromArgs(splitExtra(r.x ?? ''));
     for (const [flag, value] of Object.entries(r.o ?? {})) {
       if (known.has(flag)) {
         options[flag] = value;
       }
     }
 
-    if (r.p !== undefined && presets.some((p) => p.id === r.p)) {
-      this.preset = r.p;
-      this.spec = presetById(r.p).spec;
+    const found = r.p !== undefined ? findSpec(r.p) : undefined;
+    if (found) {
+      this.preset = found.id;
+      this.spec = found.spec;
     } else {
+      if (r.p !== undefined && r.s === undefined) {
+        throw new Error(`no spec named ${r.p}`);
+      }
       this.preset = '';
       this.spec = r.s ?? '';
     }
     this.action = r.a;
     this.options = options;
-    this.extra = r.x ?? '';
+    this.extra = extra;
   }
 
   // loadShared replays a link: A first when there is one, pinned, then B.
@@ -288,20 +293,21 @@ export class Playground {
       this.pin();
     }
     this.#applyRun(shared);
-    this.selected = '';
+    this.selected = shared.f ?? '';
     this.run();
   }
 
   // loadFromHash opens the state in the address bar, or the first preset when there is none.
   async loadFromHash(hash: string) {
     try {
-      const shared = await decode(hash);
+      const shared = fromLink(hash) ?? (await decode(hash));
       if (shared) {
         await this.loadShared(shared);
 
         return;
       }
-    } catch {
+    } catch (err) {
+      console.warn('playground link:', err);
       // After openPreset: run() clears the notice when it starts.
       this.openPreset(this.preset || firstPreset);
       this.notice = 'This link could not be read: it may have been cut. Showing a preset instead.';

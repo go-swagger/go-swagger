@@ -19,6 +19,8 @@ export type SharedRun = {
 
 export type Shared = SharedRun & {
   v: 1;
+  /** The file to open. */
+  f?: string;
   /** The pinned run A, in A/B mode. With neither p nor s, A uses B's spec. */
   b?: SharedRun;
 };
@@ -50,6 +52,36 @@ export async function decode(hash: string): Promise<Shared | null> {
   }
 
   return value;
+}
+
+// fromLink reads the hand-written link format of the doc site:
+//
+//   #preset=model-options&action=model&args=--keep-spec-order&flip=--generate-getters&open=models/triangle.go
+//
+// preset names a preset or a doc spec; action defaults to model; args are the flags of the run. With
+// flip, the link compares two runs: A runs args, B runs args and flip. With from, A runs the spec
+// named by from. open names the file to show.
+export function fromLink(hash: string): Shared | null {
+  const q = new URLSearchParams(hash.replace(/^#/, ''));
+  const preset = q.get('preset');
+  if (!preset) {
+    return null;
+  }
+  const a = (q.get('action') ?? 'model') as Action;
+  const args = q.get('args') ?? '';
+  const flip = q.get('flip') ?? '';
+  const from = q.get('from');
+
+  const shared: Shared = { v: 1, p: preset, a, x: [args, flip].filter(Boolean).join(' ') };
+  if (flip || from) {
+    shared.b = { p: from ?? preset, a, x: args };
+  }
+  const open = q.get('open');
+  if (open) {
+    shared.f = open;
+  }
+
+  return shared;
 }
 
 function isRun(r: SharedRun): boolean {

@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "exportdata": "cd .. && go run ./cmd/genexports",
-    "wasm": "npm run exportdata && cd .. && GOOS=wasip1 GOARCH=wasm go build -tags exportdata -trimpath -ldflags='-s -w' -o web/public/swaggerplay.wasm ./cmd/swaggerplay"
+    "wasm": "npm run exportdata && cd .. && GOOS=wasip1 GOARCH=wasm go build -tags exportdata -trimpath -ldflags='-s -w' -o web/public/swaggerplay.wasm ./cmd/swaggerplay",
+    "dist": "npm run wasm && npm run build && node scripts/dist-to-hugo.mjs"
   },
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "^0.4.2",
