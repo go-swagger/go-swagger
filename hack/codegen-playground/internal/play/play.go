@@ -1,0 +1,336 @@
+// SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
+// SPDX-License-Identifier: Apache-2.0
+
+// Package play runs one playground action on a spec: validate it, or generate code from it and type-check the result.
+//
+// The generate actions dispatch to the commands of the swagger CLI, so a flag behaves exactly as documented.
+package play
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log"
+	"os"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	flags "github.com/jessevdk/go-flags"
+
+	"github.com/go-openapi/loads"
+	"github.com/go-openapi/strfmt"
+	"github.com/go-openapi/validate"
+
+	"github.com/go-swagger/go-swagger/cmd/swagger/commands/generate"
+)
+
+// Actions that do not generate Go code.
+const (
+	ActionValidate = "validate"
+	ActionMarkdown = "markdown"
+)
+
+// Actions lists the actions [Run] accepts.
+var Actions = []string{ActionValidate, "model", "server", "client", "cli", "operation", "support", ActionMarkdown}
+
+const (
+	dirPerm  = 0o755
+	filePerm = 0o600
+)
+
+// DefaultModule is the module path written to the go.mod of the output directory.
+const DefaultModule = "example.com/play"
+
+// Config describes one run.
+type Config struct {
+	// Action is one of [Actions].
+	Action string
+	// Spec is the path of the spec file.
+	Spec string
+	// Work is the directory local $ref resolution is confined to. It defaults to the directory of Spec.
+	Work string
+	// Out is the directory the generated files are written to. Run empties it first.
+	Out string
+	// Module is the module path of the generated code. It defaults to [DefaultModule].
+	Module string
+	// Args are extra flags of the swagger generate command, such as "--keep-spec-order".
+	Args []string
+	// Exports holds the export data zip used to type-check the output. Without it, the output is not checked.
+	Exports []byte
+}
+
+// Severity of a [Diagnostic].
+const (
+	SeverityError   = "error"
+	SeverityWarning = "warning"
+)
+
+// Source of a [Diagnostic].
+const (
+	SourceArgs      = "args"
+	SourceValidate  = "validate"
+	SourceGenerate  = "generate"
+	SourceTypecheck = "typecheck"
+)
+
+// Diagnostic is one error or warning.
+type Diagnostic struct {
+	Severity string `json:"severity"`
+	Source   string `json:"source"`
+	Message  string `json:"message"`
+	File     string `json:"file,omitempty"`
+	Line     int    `json:"line,omitempty"`
+	Col      int    `json:"col,omitempty"`
+}
+
+// Build is the result of the type check of the generated code.
+type Build struct {
+	// Checked is false when no type check ran: no Go output, no export data, or generation failed.
+	Checked bool `json:"checked"`
+	// OK is true when every checked package type-checks without error.
+	OK bool `json:"ok"`
+	// Packages is the number of generated packages checked.
+	Packages int `json:"packages"`
+	// NotChecked lists the imports the export data does not cover, such as the package of an x-go-type.
+	NotChecked []string `json:"notChecked,omitempty"`
+	// Reason says why Checked is false.
+	Reason string `json:"reason,omitempty"`
+}
+
+// Timings of a run, in milliseconds.
+type Timings struct {
+	Run       int64 `json:"runMs"`
+	Typecheck int64 `json:"typecheckMs,omitempty"`
+}
+
+// Envelope is the result of a run, written as JSON by the swaggerplay command.
+type Envelope struct {
+	Action      string       `json:"action"`
+	Args        []string     `json:"args"`
+	OK          bool         `json:"ok"`
+	Files       []string     `json:"files"`
+	Diagnostics []Diagnostic `json:"diagnostics"`
+	Build       Build        `json:"build"`
+	Log         []string     `json:"log"`
+	Timings     Timings      `json:"timings"`
+}
+
+// Run runs the action described by cfg.
+func Run(cfg Config) (env Envelope) {
+	start := time.Now()
+	env = Envelope{Action: cfg.Action, Files: []string{}, Diagnostics: []Diagnostic{}, Log: []string{}}
+
+	if cfg.Module == "" {
+		cfg.Module = DefaultModule
+	}
+	if cfg.Work == "" {
+		cfg.Work = filepath.Dir(cfg.Spec)
+	}
+
+	var logBuf bytes.Buffer
+	restore := captureLog(&logBuf)
+	defer func() {
+		restore()
+		env.Log = splitLines(logBuf.String())
+		env.Timings.Run = time.Since(start).Milliseconds()
+	}()
+
+	if cfg.Action == ActionValidate {
+		env.Args = []string{ActionValidate, cfg.Spec}
+		env.Diagnostics = validateSpec(cfg.Spec)
+		env.OK = !hasErrors(env.Diagnostics)
+		env.Build.Reason = "no generated code"
+
+		return env
+	}
+
+	args, err := generateArgs(cfg)
+	if err != nil {
+		env.Diagnostics = append(env.Diagnostics, Diagnostic{Severity: SeverityError, Source: SourceArgs, Message: err.Error()})
+		return env
+	}
+	env.Args = args
+
+	if err := resetOut(cfg.Out, cfg.Module); err != nil {
+		env.Diagnostics = append(env.Diagnostics, Diagnostic{Severity: SeverityError, Source: SourceGenerate, Message: err.Error()})
+		return env
+	}
+
+	if err := dispatch(args); err != nil {
+		env.Diagnostics = append(env.Diagnostics, generateDiagnostics(err)...)
+		env.Build.Reason = "generation failed"
+
+		return env
+	}
+
+	env.Files = listFiles(cfg.Out)
+	env.OK = true
+
+	if cfg.Action == ActionMarkdown {
+		env.Build.Reason = "no Go code"
+		return env
+	}
+	if len(cfg.Exports) == 0 {
+		env.Build.Reason = "no export data in this build"
+		return env
+	}
+
+	tcStart := time.Now()
+	build, diags := typecheck(cfg.Out, cfg.Module, cfg.Exports)
+	env.Timings.Typecheck = time.Since(tcStart).Milliseconds()
+	env.Build = build
+	env.Diagnostics = append(env.Diagnostics, diags...)
+
+	return env
+}
+
+// generateArgs builds the command line of the swagger generate command for cfg.
+func generateArgs(cfg Config) ([]string, error) {
+	if cfg.Action == ActionValidate || !slices.Contains(Actions, cfg.Action) {
+		return nil, fmt.Errorf("unknown action %q: want one of %s", cfg.Action, strings.Join(Actions, ", "))
+	}
+
+	args := []string{cfg.Action, "--spec", cfg.Spec, "--restricted", "--rooted", cfg.Work}
+	if cfg.Action == ActionMarkdown {
+		args = append(args, "--output", filepath.Join(cfg.Out, "API.md"))
+	} else {
+		args = append(args, "--target", cfg.Out)
+	}
+
+	return append(args, cfg.Args...), nil
+}
+
+// dispatch runs the swagger generate command given by args, as the swagger CLI would.
+func dispatch(args []string) error {
+	parser := flags.NewParser(nil, flags.HelpFlag|flags.PassDoubleDash)
+	commands := map[string]any{
+		"model":        &generate.Model{},
+		"server":       &generate.Server{},
+		"client":       &generate.Client{},
+		"cli":          &generate.Cli{},
+		"operation":    &generate.Operation{},
+		"support":      &generate.Support{},
+		ActionMarkdown: &generate.Markdown{},
+	}
+	for name, data := range commands {
+		if _, err := parser.AddCommand(name, "", "", data); err != nil {
+			return err
+		}
+	}
+
+	_, err := parser.ParseArgs(args)
+
+	return err
+}
+
+// validateSpec validates a spec and returns one diagnostic per error and warning.
+func validateSpec(spec string) []Diagnostic {
+	doc, err := loads.Spec(spec)
+	if err != nil {
+		return []Diagnostic{{Severity: SeverityError, Source: SourceValidate, Message: err.Error()}}
+	}
+
+	validate.SetContinueOnErrors(true)
+	result, _ := validate.NewSpecValidator(doc.Schema(), strfmt.Default).Validate(doc)
+
+	diags := make([]Diagnostic, 0, len(result.Errors)+len(result.Warnings))
+	for _, e := range result.Errors {
+		diags = append(diags, Diagnostic{Severity: SeverityError, Source: SourceValidate, Message: e.Error()})
+	}
+	for _, w := range result.Warnings {
+		diags = append(diags, Diagnostic{Severity: SeverityWarning, Source: SourceValidate, Message: w.Error()})
+	}
+
+	return diags
+}
+
+// generateDiagnostics splits a generation error into diagnostics.
+//
+// A spec that fails validation yields one error listing each problem on a line starting with "- ".
+func generateDiagnostics(err error) []Diagnostic {
+	if flagsErr, ok := errors.AsType[*flags.Error](err); ok {
+		return []Diagnostic{{Severity: SeverityError, Source: SourceArgs, Message: flagsErr.Message}}
+	}
+
+	var diags []Diagnostic
+	for _, line := range splitLines(err.Error()) {
+		if msg, ok := strings.CutPrefix(line, "- "); ok {
+			diags = append(diags, Diagnostic{Severity: SeverityError, Source: SourceValidate, Message: msg})
+		}
+	}
+	if len(diags) > 0 {
+		return diags
+	}
+
+	return []Diagnostic{{Severity: SeverityError, Source: SourceGenerate, Message: err.Error()}}
+}
+
+// resetOut empties the output directory and writes the go.mod the generator needs to resolve import paths.
+func resetOut(out, module string) error {
+	if err := os.RemoveAll(out); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(out, dirPerm); err != nil {
+		return err
+	}
+
+	return os.WriteFile(filepath.Join(out, "go.mod"), []byte("module "+module+"\n\ngo 1.25\n"), filePerm)
+}
+
+// listFiles returns the files below dir, as slash-separated paths relative to dir, go.mod excluded.
+func listFiles(dir string) []string {
+	files := []string{}
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil //nolint:nilerr // an unreadable entry is left out of the listing
+		}
+		rel, _ := filepath.Rel(dir, p)
+		if rel == "go.mod" {
+			return nil
+		}
+		files = append(files, filepath.ToSlash(rel))
+
+		return nil
+	})
+	sort.Strings(files)
+
+	return files
+}
+
+// captureLog sends the standard logger to w until the returned function is called.
+func captureLog(w *bytes.Buffer) func() {
+	out, prefix, logFlags := log.Writer(), log.Prefix(), log.Flags()
+	log.SetOutput(w)
+	log.SetFlags(0)
+
+	return func() {
+		log.SetOutput(out)
+		log.SetPrefix(prefix)
+		log.SetFlags(logFlags)
+	}
+}
+
+func splitLines(s string) []string {
+	lines := []string{}
+	for line := range strings.SplitSeq(s, "\n") {
+		if line = strings.TrimRight(line, "\r "); line != "" {
+			lines = append(lines, line)
+		}
+	}
+
+	return lines
+}
+
+func hasErrors(diags []Diagnostic) bool {
+	for _, d := range diags {
+		if d.Severity == SeverityError {
+			return true
+		}
+	}
+
+	return false
+}

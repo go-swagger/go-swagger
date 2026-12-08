@@ -70,3 +70,7 @@ dist/
 .mcp.json
 .env
 .worktrees
+
+# created by the doc build to compile hack/codegen-playground against this tree
+/go.work
+/go.work.sum
