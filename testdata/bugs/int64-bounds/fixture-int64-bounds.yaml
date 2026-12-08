@@ -1,0 +1,63 @@
+swagger: '2.0'
+info:
+  title: integer bounds that do not fit a float literal (#2755)
+  version: '1.0'
+produces:
+  - application/json
+paths:
+  /bounds:
+    get:
+      operationId: getBounds
+      parameters:
+        - name: limit
+          in: query
+          type: integer
+          format: int64
+          minimum: -9223372036854775808
+          maximum: 9223372036854775807
+        - name: ratio
+          in: query
+          type: integer
+          format: int32
+          minimum: 0.5
+          maximum: 10.5
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Bounds'
+definitions:
+  Bounds:
+    type: object
+    properties:
+      limits:
+        type: integer
+        format: int64
+        minimum: -9223372036854775808
+        maximum: 9223372036854775807
+      exclusiveMin:
+        type: integer
+        format: int64
+        minimum: -9223372036854775808
+        exclusiveMinimum: true
+      huge:
+        type: integer
+        format: uint64
+        # the YAML loader rejects integers above int64: 18446744073709551615 written as a float
+        maximum: 1.8446744073709551615e19
+      negativeUnsigned:
+        type: integer
+        format: uint32
+        minimum: -1
+      fraction:
+        type: integer
+        format: int32
+        minimum: 0.5
+        maximum: 10.5
+      fractionExclusive:
+        type: integer
+        format: int32
+        minimum: 0.5
+        exclusiveMinimum: true
+        maximum: 10.5
+        exclusiveMaximum: true

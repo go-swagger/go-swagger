@@ -48,6 +48,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"issue 3278":                       fixtureServerContextValidationArrayItem3278(),
 		"runtime_panics":                   fixtureServerRuntimePanics(),
 		"external_novalidation_format":     fixtureServerExternalNoValidationFormat(),
+		"integer_bounds_2755":              fixtureServerIntegerBounds2755(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
 		"main_package":                     fixtureServerMainPackage(),
@@ -183,6 +184,31 @@ func fixtureServerExternalNoValidationFormat() generateFixture {
 				t.Run("should skip the format check",
 					gentest.GoExecInDir(modelsTarget, "test", "."),
 				)
+			}
+		},
+	}
+}
+
+// fixtureServerIntegerBounds2755 builds and runs validators for integer bounds that used to render as float
+// literals: the int64 and uint64 limits overflowed, a fractional bound did not convert to int64.
+func fixtureServerIntegerBounds2755() generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/int64-bounds/fixture-int64-bounds.yaml",
+		prepare: defaultServerOpts,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/int64-bounds/bounds_test.go")
+				require.NoError(t, err)
+				modelsTarget := filepath.Join(target, defaultModelsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(modelsTarget, "bounds_test.go"),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should build the server", gentest.GoBuild(filepath.Join(target, defaultServerTarget)))
+				t.Run("should validate the bounds", gentest.GoExecInDir(modelsTarget, "test", "."))
 			}
 		},
 	}
