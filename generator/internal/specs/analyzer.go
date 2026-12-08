@@ -7,10 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/go-openapi/analysis"
@@ -19,13 +16,9 @@ import (
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/swag/loading"
+	"github.com/go-openapi/swag/yamlutils"
 	"github.com/go-openapi/validate"
-	"github.com/go-swagger/go-swagger/generator/internal/extensions"
-
-	yamlv2 "gopkg.in/yaml.v2"
 )
-
-const readableFile fs.FileMode = 0o600 & fs.ModePerm
 
 // Options configure an [Analyzer].
 type Options struct {
@@ -65,14 +58,6 @@ func NewAnalyzer(opts Options) *Analyzer {
 	return &Analyzer{
 		Options: opts,
 	}
-}
-
-// SpecPath returns the path of the spec to generate from.
-//
-// It differs from the path in [Options] after [Analyzer.Analyze] with PropertiesSpecOrder: it then points to a
-// temporary copy of the spec, with x-order extensions.
-func (g *Analyzer) SpecPath() string {
-	return g.Spec
 }
 
 // ValidateAndFlatten loads the spec, validates it when ValidateSpec is set, and flattens it.
@@ -168,22 +153,12 @@ func (g *Analyzer) ValidateAndFlatten() (*loads.Document, error) {
 	return specDoc, nil
 }
 
-// Analyze runs [Analyzer.ValidateAndFlatten], adds x-order extensions when PropertiesSpecOrder is set, and analyzes
-// the resulting spec.
+// Analyze runs [Analyzer.ValidateAndFlatten] and analyzes the resulting spec.
 func (g *Analyzer) Analyze() (*loads.Document, *analysis.Spec, error) {
 	// load, validate and flatten
 	specDoc, err := g.ValidateAndFlatten()
 	if err != nil {
 		return nil, nil, err
-	}
-
-	// spec preprocessing option
-	if g.PropertiesSpecOrder {
-		g.Spec = WithAutoXOrder(g.Spec)
-		specDoc, err = loads.Spec(g.Spec, loads.WithDocLoader(g.loader))
-		if err != nil {
-			return nil, nil, err
-		}
 	}
 
 	// analyze the spec
@@ -208,6 +183,9 @@ func (g *Analyzer) printFlattenOpts() {
 // setLoaderOptions builds the document loader used for spec loading, validation and flattening.
 // The default (no Restricted/Rooted flags) is an unrestricted YAML/JSON loader.
 //
+// With PropertiesSpecOrder, the loader adds x-order extensions to every document it loads: the root spec and every
+// document reached by a $ref, local or remote.
+//
 // With the Restricted/Rooted flags, the loader confines every load — the initial root document and
 // every transitive $ref resolved afterwards — to the same restrictions. The confined loader is
 // threaded explicitly into each stage that resolves references:
@@ -223,12 +201,22 @@ func (g *Analyzer) printFlattenOpts() {
 func (g *Analyzer) setLoaderOptions() {
 	loadOptions := g.securityOptions()
 
-	// wrap a base loader so the security options are always applied, appended after any call-time
-	// options so they take precedence (loading options are last-wins).
-	yamlLoader := loads.NewDocLoaderWithMatch(loads.LoaderWithOptions(loading.YAMLDoc, loadOptions...), loading.YAMLMatcher)
-	jsonLoader := loads.NewDocLoaderWithMatch(loads.LoaderWithOptions(loading.JSONDoc, loadOptions...), nil) // JSON catch-all fallback
+	g.loader = DocLoader(g.PropertiesSpecOrder, loadOptions...)
+}
 
-	g.loader = loads.LoaderChain(yamlLoader, jsonLoader)
+// DocLoader returns the YAML and JSON document loader of the analyzer.
+//
+// With ordered, it adds x-order extensions to every document it loads: see [addXOrder]. The options apply to every
+// load, after the options of the call, so they take precedence (loading options are last-wins).
+func DocLoader(ordered bool, opts ...loading.Option) loads.DocLoader {
+	yamlDoc, jsonDoc := loading.YAMLDoc, loading.JSONDoc
+	if ordered {
+		yamlDoc, jsonDoc = orderedDoc, orderedDoc
+	}
+	yamlLoader := loads.NewDocLoaderWithMatch(loads.LoaderWithOptions(yamlDoc, opts...), loading.YAMLMatcher)
+	jsonLoader := loads.NewDocLoaderWithMatch(loads.LoaderWithOptions(jsonDoc, opts...), nil) // JSON catch-all fallback
+
+	return loads.LoaderChain(yamlLoader, jsonLoader)
 }
 
 // inject secure options for spec loading.
@@ -248,108 +236,26 @@ func (g *Analyzer) securityOptions() []loading.Option {
 	return loadingOptions
 }
 
-// WithAutoXOrder amends the spec to specify property order as they appear
-// in the spec (supports yaml documents only).
+// orderedDoc loads a YAML or JSON document like [loading.YAMLDoc], and adds x-order extensions to its properties.
 //
-// It writes the amended spec to a temporary file and returns its path.
-//
-//nolint:gocognit // TODO(fredbi): refactor
-func WithAutoXOrder(specPath string) string {
-	lookFor := func(ele any, key string) (yamlv2.MapSlice, bool) {
-		if slice, ok := ele.(yamlv2.MapSlice); ok {
-			for _, v := range slice {
-				if v.Key == key {
-					if slice, ok := v.Value.(yamlv2.MapSlice); ok {
-						return slice, ok
-					}
-				}
-			}
-		}
-		return nil, false
-	}
-
-	var addXOrder func(any)
-	addXOrder = func(element any) {
-		if props, ok := lookFor(element, "properties"); ok {
-			for i, prop := range props {
-				if pSlice, ok := prop.Value.(yamlv2.MapSlice); ok {
-					isObject := false
-					xOrderIndex := -1 // find if x-order already exists
-
-					for i, v := range pSlice {
-						if v.Key == "type" && v.Value == "object" {
-							isObject = true
-						}
-						if v.Key == extensions.Order {
-							xOrderIndex = i
-							break
-						}
-					}
-
-					if xOrderIndex > -1 { // override existing x-order
-						pSlice[xOrderIndex] = yamlv2.MapItem{Key: extensions.Order, Value: i}
-					} else { // append new x-order
-						pSlice = append(pSlice, yamlv2.MapItem{Key: extensions.Order, Value: i})
-					}
-					prop.Value = pSlice
-					props[i] = prop
-
-					if isObject {
-						addXOrder(pSlice)
-					}
-				}
-			}
-		}
-	}
-
-	data, err := loading.LoadFromFileOrHTTP(specPath)
+// It parses JSON as YAML, which keeps the order of keys.
+func orderedDoc(path string, opts ...loading.Option) (json.RawMessage, error) {
+	data, err := loading.LoadFromFileOrHTTP(path, opts...)
 	if err != nil {
-		panic(fmt.Errorf("could not load YAML doc for %q: %w", specPath, err))
-	}
-
-	yamlDoc, err := bytesToYAMLv2Doc(data)
-	if err != nil {
-		panic(fmt.Errorf("could not convert YAML doc: %w", err))
-	}
-
-	if defs, ok := lookFor(yamlDoc, "definitions"); ok {
-		for _, def := range defs {
-			addXOrder(def.Value)
-		}
-	}
-
-	addXOrder(yamlDoc)
-
-	out, err := yamlv2.Marshal(yamlDoc)
-	if err != nil {
-		panic(fmt.Errorf("could not marshal yaml doc: %w", err))
-	}
-
-	tmpDir, err := os.MkdirTemp("", "go-swagger-")
-	if err != nil {
-		panic(fmt.Errorf("could not create temporary directory: %w", err))
-	}
-
-	tmpFile := filepath.Join(tmpDir, filepath.Base(specPath))
-	if err := os.WriteFile(tmpFile, out, readableFile); err != nil {
-		panic(fmt.Errorf("could not write temporary file %q: %w", tmpFile, err))
-	}
-
-	return tmpFile
-}
-
-func bytesToYAMLv2Doc(data []byte) (any, error) {
-	var canary map[any]any // validate this is an object and not a different type
-	if err := yamlv2.Unmarshal(data, &canary); err != nil {
 		return nil, err
 	}
 
-	var document yamlv2.MapSlice // preserve order that is present in the document
-	if err := yamlv2.Unmarshal(data, &document); err != nil {
+	ordered, err := addXOrder(data)
+	if err != nil {
+		return nil, fmt.Errorf("could not add x-order to %q: %w", path, err)
+	}
+
+	yamlDoc, err := yamlutils.BytesToYAMLDoc(ordered)
+	if err != nil {
 		return nil, err
 	}
 
-	return document, nil
+	return yamlutils.YAMLToJSON(yamlDoc)
 }
 
 func applyDefaultSwagger(doc *loads.Document) (*loads.Document, error) {
