@@ -32,8 +32,7 @@ For all options, see [`generate server`](../../../usage/generate_server.md).
 
 ```sh
 mkdir todo && cd todo
-go mod init example.com/todo
-swagger generate server -f swagger.yaml -A todo-list
+swagger generate server -f swagger.yaml -A todo-list --module-path example.com/todo
 go mod tidy
 go build ./cmd/todo-list-server
 ```

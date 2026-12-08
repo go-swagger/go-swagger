@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -201,14 +202,23 @@ func exploreGoPath(gopath, targetAbsPath, targetAbsPathExtended string) (pth str
 	return pth, nil
 }
 
+// resolveGoModFile opens the first go.mod found walking up from dir.
+//
+// Like the go command, it skips a go.mod it cannot stat, whatever the reason: a WASI runtime, for one, returns EBADF
+// for a path outside its preopened directories. It returns [fs.ErrNotExist] when the walk reaches the root.
 func resolveGoModFile(dir string) (*os.File, string, error) {
 	goModPath := filepath.Join(dir, "go.mod")
-	f, err := os.Open(goModPath)
-	if err != nil {
-		if os.IsNotExist(err) && dir != filepath.Dir(dir) {
-			return resolveGoModFile(filepath.Dir(dir))
+	if info, err := os.Stat(goModPath); err != nil || info.IsDir() {
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return nil, "", fs.ErrNotExist
 		}
 
+		return resolveGoModFile(parent)
+	}
+
+	f, err := os.Open(goModPath)
+	if err != nil {
 		return nil, "", err
 	}
 
@@ -223,6 +233,19 @@ func relPathToRelGoPath(modAbsPath, absPath string) string {
 	path := strings.TrimPrefix(absPath, modAbsPath)
 	pathItems := strings.Split(path, string(filepath.Separator))
 	return strings.Join(pathItems, "/")
+}
+
+// EnclosingModule finds the go.mod that BaseImport reads for dir.
+//
+// It walks up from the absolute path of dir and returns the module path declared by the first go.mod it finds, and the
+// directory holding it. It returns empty strings when no go.mod encloses dir.
+func EnclosingModule(dir string) (modulePath, moduleDir string, err error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", "", fmt.Errorf("could not resolve %q: %w", dir, err)
+	}
+
+	return tryResolveModule(abs)
 }
 
 func tryResolveModule(baseTargetPath string) (string, string, error) {

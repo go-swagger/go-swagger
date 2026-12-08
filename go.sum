@@ -21,8 +21,8 @@ github.com/fsnotify/fsnotify v1.10.1 h1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx5
 github.com/fsnotify/fsnotify v1.10.1/go.mod h1:TLheqan6HD6GBK6PrDWyDPBaEV8LspOxvPSjC+bVfgo=
 github.com/go-openapi/analysis v1.0.2 h1:tw0F2PCPAg1MmLJT+wdn2F7h54VJKE3eY/lGTlkInP4=
 github.com/go-openapi/analysis v1.0.2/go.mod h1:u2Q/Pl+DHAIZ300r9QoWTHJ8MAPN7OwL2rKeEEKLz2I=
-github.com/go-openapi/codegen v0.0.10 h1:v1dWe1IqC5rRjPjnrZA6P0dtd4VNTCdMtp+/Xmjzi/c=
-github.com/go-openapi/codegen v0.0.10/go.mod h1:7PSMGP6uXoB125cExmK9psG09ALkLrca9ghjbGSlBoM=
+github.com/go-openapi/codegen v0.0.11-0.20261208235543-9c12f6cff710 h1:YJEcDpcSgXksKPKmtl9A4kxrsyhf3og9rSczabFzndA=
+github.com/go-openapi/codegen v0.0.11-0.20261208235543-9c12f6cff710/go.mod h1:7PSMGP6uXoB125cExmK9psG09ALkLrca9ghjbGSlBoM=
 github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.10 h1:UREet4KQBojQYqNU9PwPI1RV7EhPTV2pTsgK0xSLNaQ=
 github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.10/go.mod h1:Jka3UM+gcoDfwkqdGsUxAcXc8sm2c0laMGqvCE1u3vg=
 github.com/go-openapi/codegen/mangling v0.0.11 h1:NBTWzVu7gYkAXqq8sZIjGUOeXznt9FZ19KD1l8y1ycc=
