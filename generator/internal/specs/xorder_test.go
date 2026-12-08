@@ -285,18 +285,6 @@ paths:
 	}
 }
 
-// laxIndent lists the specs of testdata that libyaml reads and go-yaml rejects: a quoted scalar continues, or a flow
-// mapping closes, at the column of its key, where YAML 1.2 asks for one more space.
-//
-// TODO(fredbi): drop with the lax indentation option of go-yaml v0.0.4.
-var laxIndent = map[string]bool{
-	"bugs/2919/edge-api/management/edge-routers.yml": true,
-	"bugs/2919/edge-api/shared/base-entity.yml":      true,
-	"canary/docker-v1.41/swagger-fixed.yaml":         true,
-	"canary/docker-v1.41/swagger.yaml":               true,
-	"canary/docker-v19.03.13/swagger.yaml":           true,
-}
-
 // TestAddXOrder_Corpus runs addXOrder on every spec of testdata: the result parses, a JSON spec stays JSON, and
 // nothing but x-order changes.
 func TestAddXOrder_Corpus(t *testing.T) {
@@ -326,11 +314,6 @@ func TestAddXOrder_Corpus(t *testing.T) {
 
 		t.Run(pth, func(t *testing.T) {
 			got, err := addXOrder(src)
-			if laxIndent[pth] {
-				require.Error(t, err)
-
-				return
-			}
 			require.NoError(t, err)
 
 			doc, err := toGeneric(got)

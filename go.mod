@@ -14,7 +14,7 @@ require (
 	github.com/go-openapi/codegen/mangling v0.0.10
 	github.com/go-openapi/codescan v0.36.8
 	github.com/go-openapi/errors v0.22.9
-	github.com/go-openapi/go-yaml v0.0.3
+	github.com/go-openapi/go-yaml v0.0.4
 	github.com/go-openapi/loads v0.25.5
 	github.com/go-openapi/runtime v0.33.6
 	github.com/go-openapi/runtime/server-middleware v0.33.5

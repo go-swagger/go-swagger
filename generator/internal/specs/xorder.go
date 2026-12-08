@@ -22,8 +22,9 @@ import (
 // comments, the layout and the quoting stay as written, and a JSON document stays JSON: in a flow mapping, the entry
 // is written "x-order": N.
 //
-// It accepts a mapping key written twice, as yaml.v3 does: each copy of a property is numbered, and every x-order of
-// a property is dropped.
+// It reads what yaml.v3 reads: a mapping key written twice (each copy of a property is numbered, and every x-order of
+// a property is dropped), and a quoted scalar or a flow collection continued on a line indented no further than its
+// key.
 //
 // The document may be a whole spec or any document a $ref reaches. The loader does not know which part of the
 // document the $ref points to, so [xOrderer] finds the schemas from the Swagger 2.0 grammar: see [kind].
@@ -32,7 +33,7 @@ func addXOrder(data []byte) ([]byte, error) {
 	out.Grow(len(data) + len(data)/8)
 
 	x := &xOrderer{}
-	if err := transform.Walk(&out, data, x, transform.WithParserOptions(parser.WithAllowDuplicateMapKey())); err != nil {
+	if err := transform.Walk(&out, data, x, transform.WithParserOptions(parser.WithAllowDuplicateMapKey(), parser.WithLaxIndent())); err != nil {
 		return nil, err
 	}
 	if err := x.flush(&out); err != nil {
