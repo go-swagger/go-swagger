@@ -125,6 +125,31 @@ func TestServer_ConfigureAPIAssignsStubs(t *testing.T) {
 	assertRegexpInCode(t, `(?m)^\tapi\.\w+Handler = \w+\.\w+HandlerFunc\(`, code)
 }
 
+func TestServer_ValidateNamesAuthField(t *testing.T) {
+	// The api_key scheme sends its key in the x-api-key header: the field is APIKeyAuth, named from the scheme id.
+	// Validate used to name the header instead, in "missing registration: XAPIKeyAuth".
+	defer discardOutput()()
+
+	gen, err := testAppGenerator(t, "../testdata/enhancements/184/fixture-184.yaml", "greeter")
+	require.NoError(t, err)
+
+	app, err := gen.makeCodegenApp()
+	require.NoError(t, err)
+
+	buf := bytes.NewBuffer(nil)
+	require.NoError(t, app.GenOpts.templates.MustGet("serverBuilder").Execute(buf, app))
+
+	formatted, err := app.GenOpts.LanguageOpts.FormatContent("greeter_api.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	code := string(formatted)
+	assertInCode(t, "APIKeyAuth func(string) (any, error)", code)
+	assertInCode(t, `unregistered = append(unregistered, "APIKeyAuth")`, code)
+	assertInCode(t, `unregistered = append(unregistered, "PasswordAuth")`, code)
+	assertInCode(t, `unregistered = append(unregistered, "TokenAuth")`, code)
+	assertNotInCode(t, "XAPIKeyAuth", code)
+}
+
 func TestServer_InvalidSpec(t *testing.T) {
 	defer discardOutput()()
 
