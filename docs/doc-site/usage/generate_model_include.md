@@ -2,6 +2,9 @@
 
 [Model options](./reference/model_options)
 
+* `-n`, `--name`: a model to generate, by definition name (repeat for several; default: all). This is the same
+  as `--model`.
+
 ### Example
 
 ```cmd

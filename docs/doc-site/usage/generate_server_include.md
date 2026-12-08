@@ -12,6 +12,26 @@ Operations options:
 * `--tags`: filter to generate only operations with the specified tags
 * `--api-package`: target folder beneath `./restapi` (`--server-package`) to hold operations
 
+Server options:
+
+* `--skip-support`: do not generate the supporting files: `main.go`, `configure_{name}.go`, `doc.go`, `embedded_spec.go`,
+  `{name}_api.go` and `server.go`. Models and operations are generated. Use it to regenerate models and operations
+  without touching the rest of the server.
+* `--exclude-spec`: do not write `embedded_spec.go`. The server no longer carries the spec: it loads it at startup
+  from the file given by its own `--spec` flag.
+* `--compatibility-mode=[modern|intermediate]`: the TLS settings of the HTTPS listener (default: `modern`).
+  `modern` requires TLS 1.2 or later, restricts the cipher suites to six ECDHE suites with AES-GCM or ChaCha20-Poly1305,
+  and advertises HTTP/2. `intermediate` sets none of these and leaves the Go `crypto/tls` defaults in place.
+* `--implementation-package`: the import path of a package that implements every handler. go-swagger then writes
+  `auto_configure_{name}.go` instead of `configure_{name}.go`. That file is regenerated each time: it calls
+  `New()` from your package and expects the returned value to implement the `Handler` interface it declares
+  (one method per operation, plus the security and configuration hooks).
+  See the [auto-configure example](https://goswagger.io/examples/guides/servers/auto-configure/).
+  `generate support` and `generate operation` accept this flag but ignore it.
+* `--with-go-run`: the `//go:generate` line in the configure file runs
+  `go run github.com/go-swagger/go-swagger/cmd/swagger` instead of the `swagger` binary on your `$PATH`.
+  Your module must then require go-swagger, for instance with a `tool` directive in `go.mod`.
+
 ### Example
 
 Several complete commented examples of generated servers are presented [on the examples doc site][server-example].

@@ -36,7 +36,7 @@ Help Options:
           --skip-responses                                                                   when present will not generate the response model struct
           --skip-url-builder                                                                 when present will not generate a URL builder
       -n, --name=                                                                            the operations to generate, repeat for multiple (defaults to all). Same as
-                                                                                             --operations
+                                                                                             --operation
 
     Options common to all code generation commands:
           --with-expand                                                                      expands all $ref's in the spec (shorthand to --with-flatten=expand)

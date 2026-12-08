@@ -50,10 +50,11 @@ that used `strfmt` without importing it, and did not build.
 * `--generate-getters`: generate a Get<Field> method for each field on models
   See the [example snippet](#models-with-getters) below.
 * `--no-default-omit-empty`: do not default to omitempty struct tags unless `x-omitempty` is explicitly set on a property
-* `--with-model-enum-ci`: string enums become case-insensitive in all generated models (this also includes operations parameters and responses)
+* `--with-model-enum-ci`: string enums become case-insensitive in every generated model, parameter and response header.
 
-> `--with-enum-ci` is an option of the `generate operation` command: it affects only parameters and response headers, not schemas
-> across the board. On the other hand `--with-model-enum-ci` applies this setting across the board to all enums.
+> `--with-enum-ci` and `--with-model-enum-ci` set the same option. `generate model` takes `--with-model-enum-ci`,
+> `generate operation` takes `--with-enum-ci`, and `generate server`, `client`, `support` and `markdown` take both:
+> either one is enough.
 
 ## Examples
 
