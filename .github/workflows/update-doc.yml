@@ -107,7 +107,7 @@ jobs:
             hack/codegen-playground/go.sum
       -
         name: Set up Node
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm

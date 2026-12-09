@@ -126,7 +126,7 @@ jobs:
       -
         name: Configure bot credentials
         if: ${{ steps.status.outputs.status == 'has-changes' }}
-        uses: go-openapi/gh-actions/ci-jobs/bot-credentials@v1.4.22
+        uses: go-openapi/gh-actions/ci-jobs/bot-credentials@v1.5.0
         id: bot-credentials
         with:
           enable-github-app: "true"
