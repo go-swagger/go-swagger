@@ -10,6 +10,7 @@
         { "flag": "with-stringer", "kind": "bool", "label": "Stringer", "help": "Add a String() method on models, rendering the value as JSON.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "with-model-enum-ci", "kind": "bool", "label": "Case-insensitive enums", "help": "Accept enum values in any case.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "legacy-naming", "kind": "bool", "label": "Legacy naming", "help": "Name things as go-swagger did up to v0.36.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "title-case-caps-runs", "kind": "bool", "label": "Title-case caps runs", "help": "Title-case words in upper case that are not known initialisms: AcmeType, not ACMEType. No effect with legacy naming.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "struct-tags", "kind": "list", "label": "Struct tags", "help": "Struct tags to generate, comma-separated. Defaults to json.", "placeholder": "json,yaml", "actions": ["model", "server", "client", "cli"] },
         { "flag": "additional-initialism", "kind": "list", "label": "Initialisms", "help": "Extra initialisms kept upper case in Go names, comma-separated.", "placeholder": "SKU,EAN", "actions": ["model", "server", "client", "cli"] },
         { "flag": "model-package", "kind": "string", "label": "Model package", "help": "The package of the models.", "default": "models", "actions": ["model", "server", "client", "cli"] }

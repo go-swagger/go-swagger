@@ -12,10 +12,13 @@ import (
 // expected holds what each [Mangler] gives for a case.
 type expected struct {
 	codegen, legacy string
+
+	// titled is what NewTitleCased gives, when it differs from codegen.
+	titled string
 }
 
-// manglerCases are shared by both manglers: each case lists, per method, what the default (codegen) and the legacy
-// mangler give.
+// manglerCases are shared by the manglers: each case lists, per method, what the default (codegen), the legacy and,
+// when it differs from the default, the title-cased mangler give.
 //
 //nolint:gochecknoglobals // test table
 var manglerCases = []struct {
@@ -53,15 +56,37 @@ var manglerCases = []struct {
 	{
 		in: "ACTIVE",
 		want: map[string]expected{
-			"GoName":       {codegen: "Active", legacy: "ACTIVE"},
-			"ExportedName": {codegen: "Active", legacy: "ACTIVE"},
+			"GoName":       {codegen: "ACTIVE", legacy: "ACTIVE", titled: "Active"},
+			"ExportedName": {codegen: "ACTIVE", legacy: "ACTIVE", titled: "Active"},
 			"VarName":      {codegen: "active", legacy: "aCTIVE"},
 			"CamelName":    {codegen: "active", legacy: "aCTIVE"},
 			"FileName":     {codegen: "active", legacy: "a_c_t_i_v_e"},
 			"PackageName":  {codegen: "active", legacy: "a_c_t_i_v_e"},
 			"CommandName":  {codegen: "active", legacy: "a-c-t-i-v-e"},
 			"HumanName":    {codegen: "active", legacy: "a c t i v e"},
-			"TitleName":    {codegen: "Active", legacy: "A C T I V E"},
+			"TitleName":    {codegen: "ACTIVE", legacy: "A C T I V E", titled: "Active"},
+		},
+	},
+	{
+		in: "ACMEChallengeType", // go-openapi/codescan#199
+		want: map[string]expected{
+			"GoName":       {codegen: "ACMEChallengeType", legacy: "ACMEChallengeType", titled: "AcmeChallengeType"},
+			"ExportedName": {codegen: "ACMEChallengeType", legacy: "ACMEChallengeType", titled: "AcmeChallengeType"},
+			"VarName":      {codegen: "acmeChallengeType", legacy: "aCMEChallengeType"},
+			"CamelName":    {codegen: "acmeChallengeType", legacy: "aCMEChallengeType"},
+			"FileName":     {codegen: "acme_challenge_type", legacy: "a_c_m_e_challenge_type"},
+			"PackageName":  {codegen: "acme_challenge_type", legacy: "a_c_m_e_challenge_type"},
+			"CommandName":  {codegen: "acme-challenge-type", legacy: "a-c-m-e-challenge-type"},
+			"HumanName":    {codegen: "acme challenge type", legacy: "a c m e challenge type"},
+			"TitleName":    {codegen: "ACME Challenge Type", legacy: "A C M E Challenge Type", titled: "Acme Challenge Type"},
+		},
+	},
+	{
+		in: "get ACME status",
+		want: map[string]expected{
+			"GoName":    {codegen: "GetACMEStatus", legacy: "GetACMEStatus", titled: "GetAcmeStatus"},
+			"VarName":   {codegen: "getACMEStatus", legacy: "getACMEStatus", titled: "getAcmeStatus"},
+			"CamelName": {codegen: "getACMEStatus", legacy: "getACMEStatus", titled: "getAcmeStatus"},
 		},
 	},
 	{
@@ -255,9 +280,11 @@ func TestManglers(t *testing.T) {
 		name    string
 		mangler Mangler
 		legacy  bool
+		titled  bool
 	}{
 		{name: "codegen", mangler: New()},
 		{name: "legacy", mangler: NewLegacy(), legacy: true},
+		{name: "titled", mangler: NewTitleCased(), titled: true},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
@@ -266,8 +293,11 @@ func TestManglers(t *testing.T) {
 			for _, c := range manglerCases {
 				for method, want := range c.want {
 					expect := want.codegen
-					if m.legacy {
+					switch {
+					case m.legacy:
 						expect = want.legacy
+					case m.titled && want.titled != "":
+						expect = want.titled
 					}
 
 					assert.EqualTf(t, expect, fns[method](c.in), "%s(%q)", method, c.in)
@@ -323,6 +353,14 @@ func TestGoMangler(t *testing.T) {
 
 		g := GoMangler(NewLegacy("ACME"))
 		assert.EqualT(t, "GetACMEPets", g.IdentExported("get acme /pets"))
+	})
+
+	t.Run("should keep a word in upper case, unless title-cased", func(t *testing.T) {
+		t.Parallel()
+
+		assert.EqualT(t, "GetACMEPets", GoMangler(New()).IdentExported("get ACME /pets"))
+		assert.EqualT(t, "GetACMEPets", GoMangler(NewLegacy()).IdentExported("get ACME /pets"))
+		assert.EqualT(t, "GetAcmePets", GoMangler(NewTitleCased()).IdentExported("get ACME /pets"))
 	})
 }
 

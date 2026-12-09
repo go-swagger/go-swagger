@@ -50,6 +50,7 @@ Help Options:
           --skip-jsonify-methods         emit interface method names verbatim, skipping the auto-jsonify (ToJSONName) mangler
           --name-concat-budget=          readability cutoff in [0,1] for concatenating package segments when deconflicting colliding definition names; 0 selects the
                                          built-in default (0.65)
+          --title-case-caps-runs         title-case a word in upper case that is not a known initialism in a built name: APIAcmeType, not APIACMEType
           --after-decl-comments          allow swagger annotations inside a declaration body (leading comment of a struct body) or as a trailing inline comment
           --clean-godoc                  rewrite godoc-specific syntax (doc-link brackets, reference-style link definitions) when carried from a Go doc comment into the spec
           --prune                        with --scan-models, drop discovered definitions not transitively referenced from a path, response, parameter or input spec

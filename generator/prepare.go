@@ -142,8 +142,12 @@ func (g *GenOpts) buildMachinery() {
 		g.LanguageOpts = language.GolangOpts(g.WithExtraInitialisms...)
 	}
 
+	if g.TitleCaseCapsRuns {
+		g.LanguageOpts.UseTitleCasedNaming()
+	}
+
 	if g.LegacyNaming {
-		g.LanguageOpts.UseLegacyNaming()
+		g.LanguageOpts.UseLegacyNaming() // replaces the title-cased mangler: the legacy one keeps caps runs
 	}
 
 	g.funcMap = funcmaps.DefaultFuncMap(g.LanguageOpts, g.WithSprig) // extra features for specific scopes may be merged later
@@ -216,7 +220,8 @@ func (g *GenOpts) resolveSections() error {
 // readConfig reads the configuration file, if any, before anything depends on it.
 //
 // A `formatting:` section replaces [GenOpts.Formatting]. A `naming:` or `templates:` section may turn on
-// [GenOpts.LegacyNaming] or [GenOpts.WithSprig]; it never turns off what a flag turned on.
+// [GenOpts.LegacyNaming], [GenOpts.TitleCaseCapsRuns] or [GenOpts.WithSprig]; it never turns off what a flag turned
+// on.
 func (g *GenOpts) readConfig() error {
 	if g.Viper == nil {
 		return nil
@@ -231,6 +236,7 @@ func (g *GenOpts) readConfig() error {
 	}
 
 	g.LegacyNaming = g.LegacyNaming || g.config.Naming.Legacy
+	g.TitleCaseCapsRuns = g.TitleCaseCapsRuns || g.config.Naming.TitleCaseCapsRuns
 	g.WithSprig = g.WithSprig || g.config.Templates.Sprig
 
 	return nil

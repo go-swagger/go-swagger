@@ -115,6 +115,9 @@ operation goes in `{api-package}`.
 > This option allow to add more such strings.
 
 * `--legacy-naming`: name things as go-swagger did up to v0.36 (see [Naming](../../migrate/naming.md))
+* `--title-case-caps-runs`: title-case a word written in upper case that is not a known initialism: a definition
+  `ACMEChallengeType` gives the type `AcmeChallengeType` instead of `ACMEChallengeType`. No effect with `--legacy-naming`
+  (see [Naming](../../migrate/naming.md#words-in-upper-case))
 * `--with-custom-formatter`: deprecated and ignored. go-swagger always formats with `codegen/formatting`
   (see [Formatting generated code](../../use-cases/codegen/customization/templates/template_layout.md#formatting-generated-code))
 

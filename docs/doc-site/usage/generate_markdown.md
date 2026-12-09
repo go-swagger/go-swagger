@@ -38,6 +38,7 @@ Help Options:
                                                                                              files
           --ensure-target                                                                    Create the target directory if it does not already exist
           --legacy-naming                                                                    name things as go-swagger did up to v0.36
+          --title-case-caps-runs                                                             title-case upper-case words that are not known initialisms: AcmeType, not ACMEType
           --with-sprig                                                                       add the sprig functions to the templates
           --parallel=                                                                        number of parallel generation routines (1 is sequential) (default: 1)
       -p, --template-plugin=                                                                 the template plugin to use

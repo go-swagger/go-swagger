@@ -22,6 +22,7 @@ The configuration key `allowtemplateoverride` is ignored too.
 | Flag | Configuration key | Effect |
 |---|---|---|
 | `--legacy-naming` | `naming.legacy` | name things as v0.36 did: see [Naming](naming.md) |
+| `--title-case-caps-runs` | `naming.title_case_caps_runs` | title-case a word in upper case that is not a known initialism: see [Naming](naming.md#words-in-upper-case) |
 | `--with-sprig` | `templates.sprig` | add the [sprig](https://masterminds.github.io/sprig/) functions to the templates |
 | | `formatting.gofumpt` | format the generated code with [gofumpt](https://github.com/mvdan/gofumpt) |
 

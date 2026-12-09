@@ -84,6 +84,14 @@ func (l *Options) UseLegacyNaming() {
 	l.Mangler = naming.NewLegacy(l.ExtraInitialisms...)
 }
 
+// UseTitleCasedNaming title-cases a word written in upper case that is not a known initialism: "ACMEChallengeType"
+// gives "AcmeChallengeType". See [naming.NewTitleCased].
+//
+// [Options.UseLegacyNaming] replaces the mangler this sets.
+func (l *Options) UseTitleCasedNaming() {
+	l.Mangler = naming.NewTitleCased(l.ExtraInitialisms...)
+}
+
 // SetFormatFunc sets the formatting function for this language.
 func (l *Options) SetFormatFunc(fn FormatterFunc) {
 	l.formatFunc = fn

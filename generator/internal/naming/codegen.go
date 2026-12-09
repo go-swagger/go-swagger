@@ -30,11 +30,26 @@ var goswaggerInitialisms = []string{"AO"}
 // special way gets "_swagger" appended: "vendor_swagger", "select_swagger".
 //
 // An extra initialism is upper-cased: "xy" gives "XY", so "get xy" gives "GetXY".
+//
+// A word written in upper case that is not a known initialism keeps its case, as it did up to v0.36:
+// "ACMEChallengeType" gives "ACMEChallengeType". [NewTitleCased] title-cases it instead.
 func New(extraInitialisms ...string) Mangler {
+	return newCodegenMangler(false, extraInitialisms)
+}
+
+// NewTitleCased returns a [Mangler] like [New], except that a word written in upper case that is not a known
+// initialism is title-cased: "ACMEChallengeType" gives "AcmeChallengeType", "getACME" gives "GetAcme".
+//
+// File, package and command names are the same as with [New]: they are lower-cased anyway.
+func NewTitleCased(extraInitialisms ...string) Mangler {
+	return newCodegenMangler(true, extraInitialisms)
+}
+
+func newCodegenMangler(titleCaseCapsRuns bool, extraInitialisms []string) codegenMangler {
 	extra := append(slices.Clone(goswaggerInitialisms), upper(extraInitialisms)...)
 
 	return codegenMangler{
-		g:           NewGoMangler(extraInitialisms...),
+		g:           newGoMangler(titleCaseCapsRuns, extraInitialisms),
 		initialisms: append(mangling.DefaultInitialisms(), extra...),
 	}
 }
@@ -52,10 +67,13 @@ func upper(initialisms []string) []string {
 	return out
 }
 
-// NewGoMangler returns the [mangling.GoMangler] that [New] wraps.
-func NewGoMangler(extraInitialisms ...string) mangling.GoMangler {
+// newGoMangler returns the [mangling.GoMangler] that [New] and [NewTitleCased] wrap.
+func newGoMangler(titleCaseCapsRuns bool, extraInitialisms []string) mangling.GoMangler {
 	return mangling.MakeGoMangler(
-		mangling.WithManglerOptions(mangling.WithInnerSymbolsAsSeparators(true)),
+		mangling.WithManglerOptions(
+			mangling.WithInnerSymbolsAsSeparators(true),
+			mangling.WithKeepCapsRuns(!titleCaseCapsRuns),
+		),
 		mangling.WithGoInitialisms(goswaggerInitialisms...),
 		mangling.WithGoInitialisms(upper(extraInitialisms)...),
 		mangling.WithGoPackageRepairSuffix("_swagger"),
@@ -63,14 +81,17 @@ func NewGoMangler(extraInitialisms ...string) mangling.GoMangler {
 }
 
 // GoMangler returns the [mangling.GoMangler] behind m. For a legacy [Mangler], it returns one with the same
-// initialisms.
+// initialisms, which keeps a word in upper case as github.com/go-openapi/swag/mangling does.
 func GoMangler(m Mangler) mangling.GoMangler {
 	if c, ok := m.(codegenMangler); ok {
 		return c.g
 	}
 
 	return mangling.MakeGoMangler(
-		mangling.WithManglerOptions(mangling.WithInnerSymbolsAsSeparators(true)),
+		mangling.WithManglerOptions(
+			mangling.WithInnerSymbolsAsSeparators(true),
+			mangling.WithKeepCapsRuns(true),
+		),
 		mangling.UseGoInitialisms(m.Initialisms()...),
 		mangling.WithGoPackageRepairSuffix("_swagger"),
 	)

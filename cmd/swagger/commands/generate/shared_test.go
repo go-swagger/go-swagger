@@ -210,3 +210,15 @@ func resetDefaultOpts() *analysis.FlattenOpts {
 		RemoveUnused: false,
 	}
 }
+
+// TestOutputOptionsApplyNaming pins the naming flags onto GenOpts.
+func TestOutputOptionsApplyNaming(t *testing.T) {
+	var opts generator.GenOpts
+	(&outputOptions{}).apply(&opts)
+	assert.False(t, opts.LegacyNaming)
+	assert.False(t, opts.TitleCaseCapsRuns)
+
+	(&outputOptions{LegacyNaming: true, TitleCaseCapsRuns: true}).apply(&opts)
+	assert.True(t, opts.LegacyNaming)
+	assert.True(t, opts.TitleCaseCapsRuns)
+}

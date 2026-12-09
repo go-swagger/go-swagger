@@ -29,9 +29,14 @@ type LanguageDefinition struct {
 //
 //	naming:
 //	  legacy: true
+//	  title_case_caps_runs: true
 type NamingOpts struct {
 	// Legacy names things as go-swagger did up to v0.36, with github.com/go-openapi/swag/mangling.
 	Legacy bool `mapstructure:"legacy"`
+
+	// TitleCaseCapsRuns title-cases a word written in upper case that is not a known initialism: "ACMEChallengeType"
+	// gives AcmeChallengeType. It has no effect with Legacy.
+	TitleCaseCapsRuns bool `mapstructure:"title_case_caps_runs"`
 }
 
 // TemplatesOpts configures the functions the templates may call.
@@ -86,7 +91,8 @@ func DefaultConfig() map[string]any {
 			},
 		},
 		"naming": map[string]any{
-			"legacy": false,
+			"legacy":               false,
+			"title_case_caps_runs": false,
 		},
 		"templates": map[string]any{
 			"sprig": false,
