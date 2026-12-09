@@ -79,3 +79,10 @@ require (
 	golang.org/x/tools v0.54.0 // indirect
 	mvdan.cc/gofumpt v0.12.0 // indirect
 )
+
+// TODO: temporary, until codegen releases gentesting.
+require github.com/go-openapi/codegen/gentesting v0.0.0
+
+replace github.com/go-openapi/codegen => ../../../../../go-openapi/codegen/.worktrees/feat/gentesting-port
+
+replace github.com/go-openapi/codegen/gentesting => ../../../../../go-openapi/codegen/.worktrees/feat/gentesting-port/gentesting
