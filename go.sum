@@ -25,10 +25,10 @@ github.com/go-openapi/codegen v0.0.10 h1:v1dWe1IqC5rRjPjnrZA6P0dtd4VNTCdMtp+/Xmj
 github.com/go-openapi/codegen v0.0.10/go.mod h1:7PSMGP6uXoB125cExmK9psG09ALkLrca9ghjbGSlBoM=
 github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.10 h1:UREet4KQBojQYqNU9PwPI1RV7EhPTV2pTsgK0xSLNaQ=
 github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.10/go.mod h1:Jka3UM+gcoDfwkqdGsUxAcXc8sm2c0laMGqvCE1u3vg=
-github.com/go-openapi/codegen/mangling v0.0.10 h1:cZej6n8QXRV1aoW0/Lxa3kkbDqB1D9IVBb5vVnORdqY=
-github.com/go-openapi/codegen/mangling v0.0.10/go.mod h1:prFqcNq34x0YiZQE+hVgeZpvrg9Fkyj1MlKNc2sBbCQ=
-github.com/go-openapi/codescan v0.36.8 h1:nYi+aqOs+5Ps2I2Ac6TIXfxs8P7CCETelYRVeJ/kdPQ=
-github.com/go-openapi/codescan v0.36.8/go.mod h1:DqrwsqXqioRmSapSIjoPGp6bXKYPJDDsuUepAqmk9uY=
+github.com/go-openapi/codegen/mangling v0.0.11 h1:NBTWzVu7gYkAXqq8sZIjGUOeXznt9FZ19KD1l8y1ycc=
+github.com/go-openapi/codegen/mangling v0.0.11/go.mod h1:bI5e9Nzhdg88KjEZA68QTHTNMLm5dyArdrFcMHfc4h8=
+github.com/go-openapi/codescan v0.36.9 h1:Qa2O60a75SCA0sqgPNywXerFezKon/BW7n8wnuD94ZQ=
+github.com/go-openapi/codescan v0.36.9/go.mod h1:WfGezVX80WFPLAJdoXnk5dXFeT34A8GU2vyE4t9PA1Q=
 github.com/go-openapi/core/json v0.0.5 h1:vIrL93GKQgbyMBjgJw9skWs2uK0OTi3rFslPE49YNNQ=
 github.com/go-openapi/core/json v0.0.5/go.mod h1:iUgI9IOoocio57+WkMR3YKPVGcMYpjl9UsMRy33dUgU=
 github.com/go-openapi/errors v0.22.9 h1:HI9+SyVYiRzyeBQGv0CbWbQa+u2S0nny7G7AhY+UMiM=

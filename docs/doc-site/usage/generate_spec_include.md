@@ -61,6 +61,11 @@ The positional arguments are package patterns, as for `go build` (default: `./..
 * `--emit-hierarchical-defs`: when the prefixed name scores above `--name-concat-budget`, nest the definition under its
   package (`#/definitions/<pkg>/<Name>`) instead of using the long flat name.
   <br>codescan: [`EmitHierarchicalNames`](https://go-openapi.github.io/codescan/shaping-the-output/names-and-refs/resolving-name-conflicts/)
+* `--title-case-caps-runs`: title-case a word written in upper case that is not a known initialism, where codescan
+  builds a name: a definition prefixed with its package (`APIAcmeChallengeType` instead of `APIACMEChallengeType`) and
+  the JSON name of an interface method (`getAcme` instead of `getACME`). Type names with no collision, JSON tags and
+  `swagger:name` never change. `swagger generate model` and the other code generators take the same flag.
+  <br>codescan: [`TitleCaseCapsRuns`](https://go-openapi.github.io/codescan/shaping-the-output/names-and-refs/resolving-name-conflicts/#words-in-upper-case)
 * `--allow-desc-with-ref`: write the description and the `x-*` extensions of a field next to its `$ref`
   (`{$ref, description}`), instead of wrapping the `$ref` in an `allOf`.
   <br>codescan: [`EmitRefSiblings`](https://go-openapi.github.io/codescan/shaping-the-output/names-and-refs/descriptions-beside-a-ref/)

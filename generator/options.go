@@ -103,6 +103,11 @@ type GenOpts struct {
 	// LegacyNaming names things as go-swagger did up to v0.36 (--legacy-naming, or `naming: {legacy: true}`).
 	LegacyNaming bool
 
+	// TitleCaseCapsRuns title-cases a word written in upper case that is not a known initialism, so a definition
+	// named "ACMEChallengeType" gives the type AcmeChallengeType instead of ACMEChallengeType
+	// (--title-case-caps-runs, or `naming: {title_case_caps_runs: true}`). It has no effect with LegacyNaming.
+	TitleCaseCapsRuns bool
+
 	// WithSprig adds the sprig functions to the templates (--with-sprig, or `templates: {sprig: true}`).
 	WithSprig bool
 	Parallel  int
@@ -110,7 +115,7 @@ type GenOpts struct {
 	// Viper carries an optional configuration (typically a `.swagger.{yml,json}` file).
 	// Its `layout:` sections are applied as overrides on top of the default render plan during Prepare,
 	// its `formatting:` section replaces [GenOpts.Formatting], and its `naming:` and `templates:` sections may turn
-	// on [GenOpts.LegacyNaming] and [GenOpts.WithSprig].
+	// on [GenOpts.LegacyNaming], [GenOpts.TitleCaseCapsRuns] and [GenOpts.WithSprig].
 	Viper *viper.Viper
 
 	templates   *templatesrepo.Repository

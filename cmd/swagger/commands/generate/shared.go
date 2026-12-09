@@ -166,6 +166,7 @@ type outputOptions struct {
 	DumpData              bool           `description:"when present dumps the json for the template generator instead of generating files" group:"shared"                                                         long:"dump-data"`
 	EnsureTarget          bool           `description:"Create the target directory if it does not already exist"                           group:"shared"                                                         long:"ensure-target"`
 	LegacyNaming          bool           `description:"name things as go-swagger did up to v0.36"                                          group:"shared"                                                         long:"legacy-naming"`
+	TitleCaseCapsRuns     bool           `description:"title-case upper-case words that are not known initialisms: AcmeType, not ACMEType" group:"shared"                                                         long:"title-case-caps-runs"`
 	WithSprig             bool           `description:"add the sprig functions to the templates"                                           group:"shared"                                                         long:"with-sprig"`
 	Parallel              int            `default:"1"                                                                                      description:"number of parallel generation routines (1 is sequential)" group:"shared"                 long:"parallel"`
 }
@@ -182,6 +183,7 @@ func (o *outputOptions) apply(opts *generator.GenOpts) {
 	opts.WithExtraInitialisms = o.AdditionalInitialisms
 	opts.EnsureTarget = o.EnsureTarget
 	opts.LegacyNaming = o.LegacyNaming
+	opts.TitleCaseCapsRuns = o.TitleCaseCapsRuns
 	opts.WithSprig = o.WithSprig
 	opts.Parallel = o.Parallel
 }

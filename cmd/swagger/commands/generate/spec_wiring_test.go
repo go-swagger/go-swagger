@@ -64,6 +64,13 @@ func TestSpecFileToOptions(t *testing.T) {
 			},
 		},
 		{
+			name: "TitleCaseCapsRuns",
+			set:  func(s *SpecFile) { s.TitleCaseCapsRuns = true },
+			assert: func(t *testing.T, o codescan.Options) {
+				assert.True(t, o.TitleCaseCapsRuns)
+			},
+		},
+		{
 			name: "AfterDeclComments",
 			set:  func(s *SpecFile) { s.AfterDeclComments = true },
 			assert: func(t *testing.T, o codescan.Options) {
@@ -161,4 +168,18 @@ func TestSpecFileExecuteRespectsDefaultAllOfForEmbeds(t *testing.T) {
 	derivedOn, ok := on["Derived"].(map[string]any)
 	require.TrueT(t, ok)
 	assert.Contains(t, derivedOn, "allOf", "--default-allof-embeds must compose the embed via allOf")
+}
+
+// TestSpecFileExecuteRespectsTitleCaseCapsRuns is a behavioral smoke test: a word in upper case keeps its case in a
+// collision-prefixed definition name by default, and --title-case-caps-runs title-cases it.
+func TestSpecFileExecuteRespectsTitleCaseCapsRuns(t *testing.T) {
+	const workDir = "../../../../testdata/enhancements/caps-runs"
+
+	off := generateDefinitions(t, &SpecFile{WorkDir: workDir, ScanModels: true})
+	assert.Contains(t, off, "APIACMEChallengeType")
+	assert.Contains(t, off, "SystemACMEChallengeType")
+
+	on := generateDefinitions(t, &SpecFile{WorkDir: workDir, ScanModels: true, TitleCaseCapsRuns: true})
+	assert.Contains(t, on, "APIAcmeChallengeType")
+	assert.Contains(t, on, "SystemAcmeChallengeType")
 }
