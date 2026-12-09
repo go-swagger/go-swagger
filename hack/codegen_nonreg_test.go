@@ -24,6 +24,7 @@ import (
 	"go.yaml.in/yaml/v3"
 	"gotest.tools/v3/icmd"
 
+	"github.com/go-openapi/codegen/genapp"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 )
@@ -607,13 +608,7 @@ func GoModInit(pth string, opts ...GoModOption) func(*testing.T) {
 		t.Helper()
 
 		t.Run(fmt.Sprintf("should initialize go.mod for %q", o.moduleName), func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), minute)
-			defer cancel()
-
-			mod := exec.CommandContext(ctx, "go", "mod", "init", o.moduleName) //nolint:gosec // "tainted" args exec is actually okay
-			mod.Dir = pth
-			output, err := mod.CombinedOutput()
-			require.NoErrorf(t, err, "go mod init returned: %s", string(output))
+			require.NoError(t, genapp.InitModule(pth, genapp.WithModulePath(o.moduleName)))
 		})
 	}
 }

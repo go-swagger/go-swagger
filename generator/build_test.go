@@ -79,7 +79,7 @@ func TestGenerateAndBuild(t *testing.T) {
 
 					module := gentest.SanitizeGoModPath(generatedLocation)
 					t.Run(fmt.Sprintf("should initialize module %q", module),
-						gentest.GoExecInDir(generatedLocation, "mod", "init", module),
+						gentest.GoModInit(generatedLocation, gentest.WithGoModuleName(module)),
 					)
 
 					t.Run("should build client", func(t *testing.T) {

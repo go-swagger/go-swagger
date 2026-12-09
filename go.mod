@@ -9,8 +9,8 @@ require (
 	github.com/SladkyCitron/slogcolor v1.9.0
 	github.com/creack/pty v1.1.24
 	github.com/go-openapi/analysis v1.0.2
-	github.com/go-openapi/codegen v0.0.10
-	github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.10
+	github.com/go-openapi/codegen v0.0.11
+	github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.11
 	github.com/go-openapi/codegen/mangling v0.0.11
 	github.com/go-openapi/codescan v0.36.9
 	github.com/go-openapi/errors v0.22.9
@@ -37,6 +37,7 @@ require (
 	github.com/spf13/viper v1.21.0
 	github.com/toqueteos/webbrowser v1.2.1
 	go.yaml.in/yaml/v3 v3.0.6
+	golang.org/x/mod v0.43.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.50.0
 )
@@ -55,7 +56,7 @@ require (
 	github.com/go-openapi/swag/fileutils v0.29.3 // indirect
 	github.com/go-openapi/swag/pools v0.29.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/huandu/xstrings v1.6.7 // indirect
+	github.com/huandu/xstrings v1.6.8 // indirect
 	github.com/kr/text v0.2.0 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
@@ -72,8 +73,7 @@ require (
 	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect
 	golang.org/x/crypto v0.60.0 // indirect
-	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect
 	mvdan.cc/gofumpt v0.12.0 // indirect

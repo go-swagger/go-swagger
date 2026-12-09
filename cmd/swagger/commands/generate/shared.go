@@ -197,6 +197,8 @@ type goCodegenOptions struct {
 	StrictResponders    bool           `description:"Use strict type for the handler return value"                    long:"strict-responders"`
 	ReturnErrors        bool           `description:"handlers explicitly return an error as the second value"         group:"shared"                           long:"return-errors"         short:"e"`
 	WithCustomFormatter bool           `description:"use faster custom contributed go import processing (deprecated)" group:"shared"                           long:"with-custom-formatter"`
+	InitModule          bool           `description:"write a go.mod in the target when it is in no module"            group:"shared"                           long:"init-module"`
+	ModulePath          string         `description:"module path for --init-module (default: target dir name)"        group:"shared"                           long:"module-path"`
 }
 
 func (g goCodegenOptions) apply(opts *generator.GenOpts) {
@@ -204,6 +206,8 @@ func (g goCodegenOptions) apply(opts *generator.GenOpts) {
 	opts.Copyright = string(g.CopyrightFile)
 	opts.StrictResponders = g.StrictResponders
 	opts.ReturnErrors = g.ReturnErrors
+	opts.InitModule = g.InitModule || g.ModulePath != ""
+	opts.ModulePath = g.ModulePath
 
 	if g.WithCustomFormatter {
 		log.Printf("warning: deprecated option --with-custom-formatter is ignored")

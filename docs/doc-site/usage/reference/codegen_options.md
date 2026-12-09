@@ -33,6 +33,11 @@ description: Options common to code generation targets
 #### Generation paths
 
 * `--target`: the base directory for generating the files (default: ./). This folder must be created beforehand, unless you specify `--ensure-target`
+* `--init-module`: writes a `go.mod` in the target when the target is in no module yet. The `go.mod` declares the module
+  path and a `go` directive, and requires nothing: run `go mod tidy` after generation. No Go toolchain is needed to write it.
+  When the target is already in a module, go-swagger logs it and writes nothing.
+* `--module-path`: the module path declared by `--init-module` (default: the name of the target directory, with `_`, `:`
+  and spaces turned into `-`). It implies `--init-module`. When the target is already in a module, generation fails.
 * `--api-package`: the package to save the operations (default: operations)
 * `--skip-tag-packages`: skips the generation of tag-based operation packages, resulting in a flat generation
 * `--server-package`: (for server only) the package for the http server

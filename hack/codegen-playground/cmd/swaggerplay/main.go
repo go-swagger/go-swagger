@@ -29,7 +29,7 @@ func main() {
 	flag.StringVar(&cfg.Spec, "spec", "/work/spec.yaml", "the spec file")
 	flag.StringVar(&cfg.Work, "work", "", "the directory local $ref resolution is confined to (default: the spec directory)")
 	flag.StringVar(&cfg.Out, "out", "/work/out", "the output directory, emptied first")
-	flag.StringVar(&cfg.Module, "module", play.DefaultModule, "the module path of the generated code")
+	flag.StringVar(&cfg.Module, "module", play.DefaultModule, "the module path of the generated code, passed as --module-path")
 	flag.Parse()
 
 	cfg.Args = flag.Args()

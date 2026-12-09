@@ -13,7 +13,7 @@ Use this checklist when `swagger validate` succeeds locally but generation fails
 | `swagger validate` reports that the spec cannot be loaded | Confirm the spec path is relative to the directory where you run `swagger` | Run `pwd` and then use an explicit path, for example `swagger validate ./api/swagger.yml` |
 | `$ref` targets cannot be resolved | Check whether each local or remote `$ref` is a valid absolute reference, or is relative to the containing spec file | Validate the same file you pass to generation: `swagger validate ./api/swagger.yml` |
 | Generation writes files in an unexpected location | Check `--target`; generated packages are created under that directory, and the target directory must exist before generation | Create the target first: `mkdir -p gen`, then run `swagger generate server -f ./api/swagger.yml --target ./gen` |
-| Generated code does not compile after a successful run | Ensure the generated target is a Go module that can resolve the generated dependencies | In a new target, run `go mod init` and `go mod tidy` after generation |
+| Generated code does not compile after a successful run | Ensure the generated target is a Go module that can resolve the generated dependencies | In a new target, generate with `--init-module` (or run `go mod init`), then run `go mod tidy` |
 | Generation stops with "source formatting on generated source ... failed" | A template produced invalid go code, or bound one import name to two packages; with custom templates, check the file the log names | See [formatting generated code](https://github.com/go-swagger/go-swagger/blob/master/docs/reference/templates/template_layout.md#formatting-generated-code) |
 | Operations or models are missing | Check that the spec validates and that flags such as `--operation`, `--model`, `--include-tag`, or `--exclude-tag` match the spec exactly | Start without selection flags, then add them back one at a time |
 | The shell prints only `zsh: killed` or `Killed` after generation starts | The OS terminated the process; two common causes are (1) CGO is enabled in a source build but not in the release binary, or (2) the process was killed by the OOM killer or a resource limit | See the section below |
@@ -38,10 +38,8 @@ A minimal validation-first flow is:
 
 ```cmd
 swagger validate ./api/swagger.yml
-mkdir -p gen
-swagger generate server -f ./api/swagger.yml --target ./gen
+swagger generate server -f ./api/swagger.yml --target ./gen --ensure-target --module-path example.com/generated-api
 cd ./gen
-go mod init example.com/generated-api
 go mod tidy
 go test ./...
 ```

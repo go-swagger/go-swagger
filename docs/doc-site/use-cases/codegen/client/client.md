@@ -51,6 +51,8 @@ definitions:
 go mod init github.com/yourname/todo-client
 ```
 
+You may skip this step: `swagger generate client ... --module-path github.com/yourname/todo-client` writes the `go.mod` for you.
+
 #### Step 3: Generate the client
 
 ```cmd

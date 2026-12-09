@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-openapi/codegen/genapp"
 	"github.com/go-openapi/testify/v2/require"
 )
 
@@ -29,13 +30,7 @@ const minute = 60 * time.Second
 func gomodinit(pth string) func(*testing.T) {
 	return func(t *testing.T) {
 		t.Run("should initialize go.mod", func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), minute)
-			defer cancel()
-
-			mod := exec.CommandContext(ctx, "go", "mod", "init", filepath.FromSlash(filepath.Base(pth))) //nolint:gosec // "tainted" args exec is actually okay
-			mod.Dir = pth
-			output, err := mod.CombinedOutput()
-			require.NoErrorf(t, err, "go mod init returned: %s", string(output))
+			require.NoError(t, genapp.InitModule(pth, genapp.WithModulePath(filepath.Base(pth))))
 		})
 	}
 }

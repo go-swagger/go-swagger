@@ -78,13 +78,25 @@ export function splitExtra(extra: string): string[] {
   return out;
 }
 
-// commandLine renders what the reader would type to get the same output.
-export function commandLine(action: Action, args: string[]): string {
-  const quoted = args.map((a) => (/[\s"']/.test(a) ? `'${a}'` : a));
+// modulePath is the flag that names the module of the go.mod the playground always writes.
+const modulePath = allFlags.find((f) => f.flag === 'module-path');
 
-  return action === 'validate'
-    ? 'swagger validate spec.yaml'
-    : ['swagger generate', action, '--spec=spec.yaml', ...quoted].join(' ');
+// commandLine renders what the reader would type to get the same output.
+//
+// The playground always writes a go.mod, so the command line of an action producing Go code names the module, even
+// when the option keeps its default.
+export function commandLine(action: Action, args: string[]): string {
+  if (action === 'validate') {
+    return 'swagger validate spec.yaml';
+  }
+
+  const shown = [...args];
+  if (modulePath?.actions.includes(action) && !args.some((a) => a === '--module-path' || a.startsWith('--module-path='))) {
+    shown.unshift(`--module-path=${modulePath.default}`);
+  }
+  const quoted = shown.map((a) => (/[\s"']/.test(a) ? `'${a}'` : a));
+
+  return ['swagger generate', action, '--spec=spec.yaml', ...quoted].join(' ');
 }
 
 // optionsFromArgs sorts command-line flags into the options panel and the free-form field: a catalog

@@ -21,6 +21,8 @@ import (
 
 	flags "github.com/jessevdk/go-flags"
 
+	"golang.org/x/mod/modfile"
+
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/validate"
@@ -42,7 +44,7 @@ const (
 	filePerm = 0o600
 )
 
-// DefaultModule is the module path written to the go.mod of the output directory.
+// DefaultModule is the module path the generator writes to the go.mod of the output directory, with --init-module.
 const DefaultModule = "example.com/play"
 
 // Config describes one run.
@@ -55,7 +57,8 @@ type Config struct {
 	Work string
 	// Out is the directory the generated files are written to. Run empties it first.
 	Out string
-	// Module is the module path of the generated code. It defaults to [DefaultModule].
+	// Module is the module path of the generated code, passed as --module-path. It defaults to [DefaultModule].
+	// A --module-path in Args wins.
 	Module string
 	// Args are extra flags of the swagger generate command, such as "--keep-spec-order".
 	Args []string
@@ -155,12 +158,12 @@ func Run(cfg Config) (env Envelope) {
 	}
 	env.Args = args
 
-	if err := resetOut(cfg.Out, cfg.Module); err != nil {
+	if err = resetOut(cfg.Out); err != nil {
 		env.Diagnostics = append(env.Diagnostics, Diagnostic{Severity: SeverityError, Source: SourceGenerate, Message: err.Error()})
 		return env
 	}
 
-	if err := dispatch(args); err != nil {
+	if err = dispatch(args); err != nil {
 		env.Diagnostics = append(env.Diagnostics, generateDiagnostics(err)...)
 		env.Build.Reason = "generation failed"
 
@@ -179,8 +182,16 @@ func Run(cfg Config) (env Envelope) {
 		return env
 	}
 
+	module, err := modulePath(cfg.Out)
+	if err != nil {
+		env.Diagnostics = append(env.Diagnostics, Diagnostic{Severity: SeverityError, Source: SourceTypecheck, Message: err.Error()})
+		env.Build.Reason = "no go.mod in the output"
+
+		return env
+	}
+
 	tcStart := time.Now()
-	build, diags := typecheck(cfg.Out, cfg.Module, cfg.Exports)
+	build, diags := typecheck(cfg.Out, module, cfg.Exports)
 	env.Timings.Typecheck = time.Since(tcStart).Milliseconds()
 	env.Build = build
 	env.Diagnostics = append(env.Diagnostics, diags...)
@@ -198,7 +209,9 @@ func generateArgs(cfg Config) ([]string, error) {
 	if cfg.Action == ActionMarkdown {
 		args = append(args, "--output", filepath.Join(cfg.Out, "API.md"))
 	} else {
-		args = append(args, "--target", cfg.Out)
+		// the generator writes the go.mod it needs to resolve import paths. A --module-path in cfg.Args comes later
+		// and wins.
+		args = append(args, "--target", cfg.Out, "--init-module", "--module-path", cfg.Module)
 	}
 
 	return append(args, cfg.Args...), nil
@@ -279,8 +292,8 @@ func generateDiagnostics(err error) []Diagnostic {
 	return []Diagnostic{{Severity: SeverityError, Source: SourceGenerate, Message: err.Error()}}
 }
 
-// resetOut empties the output directory and writes the go.mod the generator needs to resolve import paths.
-func resetOut(out, module string) error {
+// resetOut empties the output directory.
+func resetOut(out string) error {
 	if err := os.RemoveAll(out); err != nil {
 		return err
 	}
@@ -288,10 +301,25 @@ func resetOut(out, module string) error {
 		return err
 	}
 
-	return os.WriteFile(filepath.Join(out, "go.mod"), []byte("module "+module+"\n\ngo 1.25\n"), filePerm)
+	return nil
 }
 
-// listFiles returns the files below dir, as slash-separated paths relative to dir, go.mod excluded.
+// modulePath returns the module path declared by the go.mod in dir.
+func modulePath(dir string) (string, error) {
+	content, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil {
+		return "", err
+	}
+
+	declared := modfile.ModulePath(content)
+	if declared == "" {
+		return "", fmt.Errorf("%s declares no module", filepath.Join(dir, "go.mod"))
+	}
+
+	return declared, nil
+}
+
+// listFiles returns the files below dir, as slash-separated paths relative to dir.
 func listFiles(dir string) []string {
 	files := []string{}
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -299,9 +327,6 @@ func listFiles(dir string) []string {
 			return nil //nolint:nilerr // an unreadable entry is left out of the listing
 		}
 		rel, _ := filepath.Rel(dir, p)
-		if rel == "go.mod" {
-			return nil
-		}
 		files = append(files, filepath.ToSlash(rel))
 
 		return nil

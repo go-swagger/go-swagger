@@ -54,6 +54,8 @@ Help Options:
           --strict-responders                                                                Use strict type for the handler return value
       -e, --return-errors                                                                    handlers explicitly return an error as the second value
           --with-custom-formatter                                                            use faster custom contributed go import processing (deprecated)
+          --init-module                                                                      write a go.mod in the target when it is in no module
+          --module-path=                                                                     module path for --init-module (default: target dir name)
       -p, --template-plugin=                                                                 the template plugin to use
 
     Options for model generation:

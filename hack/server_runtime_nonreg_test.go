@@ -75,10 +75,7 @@ func TestServerRuntimeTLS(t *testing.T) {
 	target := filepath.Join(workdir, "gen")
 	require.NoError(t, os.MkdirAll(target, 0o750))
 
-	// 1. initialize the module, generate into it, then build the server binary.
-	//    The module must exist before generation: base import resolution requires
-	//    the target to live inside a module (or under $GOPATH/src).
-	run(t, target, "go", "mod", "init", "todoruntime")
+	// 1. generate into a new module, then build the server binary.
 	generateServer(t, spec, target)
 	run(t, target, "go", "mod", "tidy")
 	bin := buildServer(t, workdir, target)
@@ -132,6 +129,8 @@ func generateServer(t *testing.T, spec, target string) {
 		"--spec", spec,
 		"--name", serverName,
 		"--target", target,
+		"--init-module",
+		"--module-path", "todoruntime",
 		"--skip-validation",
 		"--quiet",
 	)

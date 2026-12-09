@@ -4,6 +4,8 @@
 package language
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -230,4 +232,29 @@ func TestCheckPrefixAndFetchRelativePath(t *testing.T) {
 
 	ok, _ = CheckPrefixAndFetchRelativePath("/other/path", "/home/user/go/src")
 	assert.FalseT(t, ok)
+}
+
+func TestEnclosingModule(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/outer\n\ngo 1.26\n"), 0o600))
+
+	t.Run("should find the go.mod of a parent", func(t *testing.T) {
+		dir := filepath.Join(root, "a", "b")
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+
+		mod, modDir, err := EnclosingModule(dir)
+		require.NoError(t, err)
+		assert.EqualT(t, "example.com/outer", mod)
+		assert.EqualT(t, root, modDir)
+	})
+
+	t.Run("should skip a go.mod that is not a file", func(t *testing.T) {
+		dir := filepath.Join(root, "c")
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, "go.mod"), 0o700))
+
+		mod, modDir, err := EnclosingModule(dir)
+		require.NoError(t, err)
+		assert.EqualT(t, "example.com/outer", mod)
+		assert.EqualT(t, root, modDir)
+	})
 }

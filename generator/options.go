@@ -94,7 +94,15 @@ type GenOpts struct {
 	Restricted             bool
 	Rooted                 string
 	EnsureTarget           bool // create the target directory when it does not exist
-	MarkdownOutput         string
+
+	// InitModule writes a go.mod in the target directory when no module encloses it (--init-module).
+	// The go.mod declares [GenOpts.ModulePath] and requires nothing.
+	InitModule bool
+
+	// ModulePath names the module that [GenOpts.InitModule] declares (--module-path).
+	// It defaults to the name of the target directory.
+	ModulePath     string
+	MarkdownOutput string
 
 	// Formatting configures how the generated go code is formatted.
 	// A `formatting:` section of the configuration file replaces it during Prepare.
