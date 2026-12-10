@@ -1,0 +1,25 @@
+swagger: '2.0'
+info:
+  title: anonymous items
+  version: '1.0'
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses:
+        200:
+          description: the things
+          schema:
+            type: array
+            items:
+              type: object
+              properties:
+                name:
+                  type: string
+                tags:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      label:
+                        type: string

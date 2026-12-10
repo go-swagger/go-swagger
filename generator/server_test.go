@@ -538,6 +538,9 @@ func testAppGeneratorWithOptions(t *testing.T, specPath, name string, opts *GenO
 	opts.Spec = specPath
 	apiPackage := opts.LanguageOpts.MangleName(mangler.FileName(opts.APIPackage), apiPkg)
 
+	flatSpec, err := marshalFlatSpec(specDoc)
+	require.NoError(t, err)
+
 	return &appGenerator{
 		Name:            appNameOrDefault(opts.LanguageOpts, specDoc, name, "swagger"),
 		Receiver:        "o",
@@ -557,6 +560,7 @@ func testAppGeneratorWithOptions(t *testing.T, specPath, name string, opts *GenO
 		DefaultProduces: runtime.JSONMime,
 		DefaultConsumes: runtime.JSONMime,
 		GenOpts:         opts,
+		flatSpec:        flatSpec,
 		mangler:         mangler,
 	}, nil
 }
