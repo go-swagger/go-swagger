@@ -5,11 +5,13 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/swag/jsonutils"
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
+	"github.com/go-swagger/go-swagger/generator/internal/mediatypes"
 	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
 )
 
@@ -183,6 +185,41 @@ func rename(preferences []string) func(map[string]any, string, int) string {
 
 		return rename(preferences)(seenIDs, next, index)
 	}
+}
+
+// undecodableResponses returns the names of the responses with an object, an array or a map schema when
+// every media type in produces is text-only (see [mediatypes.IsTextOnly]). A runtime consumer for such a
+// media type cannot decode these responses.
+//
+// It returns nil when one media type in produces may decode them, such as application/json.
+func undecodableResponses(produces []string, responses ...GenResponse) []string {
+	if len(produces) == 0 {
+		return nil
+	}
+	for _, mediaType := range produces {
+		if !mediatypes.IsTextOnly(mediaType) {
+			return nil
+		}
+	}
+
+	var names []string
+	for _, resp := range responses {
+		schema := resp.Schema
+		if schema == nil || schema.IsStream {
+			continue
+		}
+		if !schema.IsComplexObject && !schema.IsArray && !schema.IsMap {
+			continue
+		}
+
+		name := "default"
+		if resp.Code > 0 {
+			name = strconv.Itoa(resp.Code)
+		}
+		names = append(names, name)
+	}
+
+	return names
 }
 
 func producesOrDefault(produces []string, fallback []string, defaultProduces string) []string {

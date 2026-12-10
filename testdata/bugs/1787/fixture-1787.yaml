@@ -1,0 +1,72 @@
+swagger: '2.0'
+info:
+  title: responses a text consumer cannot decode
+  version: '1.0'
+paths:
+  /text-array:
+    get:
+      operationId: textArray
+      produces: [text/plain]
+      responses:
+        200:
+          description: an array of objects, declared as text
+          schema:
+            type: array
+            items:
+              $ref: '#/definitions/Item'
+  /text-default:
+    get:
+      operationId: textDefault
+      produces: [text/plain; charset=utf-8]
+      responses:
+        200:
+          description: a string decodes from text
+          schema:
+            type: string
+        default:
+          description: an object, declared as text
+          schema:
+            $ref: '#/definitions/Item'
+  /text-and-json:
+    get:
+      operationId: textAndJSON
+      produces: [text/plain, application/json]
+      responses:
+        200:
+          description: JSON decodes it
+          schema:
+            $ref: '#/definitions/Item'
+  /binary:
+    get:
+      operationId: binary
+      produces: [application/octet-stream]
+      responses:
+        200:
+          description: a stream
+          schema:
+            type: file
+  /text-date:
+    get:
+      operationId: textDate
+      produces: [text/plain]
+      responses:
+        200:
+          description: a strfmt.DateTime implements TextUnmarshaler
+          schema:
+            type: string
+            format: date-time
+  /custom:
+    get:
+      operationId: custom
+      produces: [application/x-custom]
+      responses:
+        200:
+          description: an unknown media type may have a custom consumer
+          schema:
+            $ref: '#/definitions/Item'
+definitions:
+  Item:
+    type: object
+    properties:
+      id:
+        type: integer

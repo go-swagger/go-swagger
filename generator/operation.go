@@ -312,6 +312,18 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 	produces := producesOrDefault(operation.Produces, swaggerSpec.Produces, b.DefaultProduces)
 	consumes := producesOrDefault(operation.Consumes, swaggerSpec.Consumes, b.DefaultConsumes)
 
+	allResponses := slices.Clone(splitResponses.responses) // all coded responses, successes included
+	if splitResponses.defaultResponse != nil {
+		allResponses = append(allResponses, *splitResponses.defaultResponse)
+	}
+	if undecodable := undecodableResponses(produces, allResponses...); len(undecodable) > 0 {
+		log.Printf(
+			`warning: operation %q produces only %s, which cannot decode the object, array or map schema of response(s) %s. `+
+				`If the server sends JSON, add application/json to "produces"`,
+			b.Name, strings.Join(produces, ", "), strings.Join(undecodable, ", "),
+		)
+	}
+
 	var importTarget string
 	if !b.GenOpts.skipImports {
 		importTarget, err = b.GenOpts.LanguageOpts.BaseImport(b.GenOpts.Target)
