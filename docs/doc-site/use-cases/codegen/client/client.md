@@ -438,7 +438,7 @@ consumer for `application/octet-stream`, which copies the body into your writer.
 
 - `image/png`, `application/zip` and other unknown types fail with `no consumer: "image/png"`;
 - `text/plain` goes to the text consumer, which cannot write to an `io.Writer`:
-  `(*bytes.Buffer) is not supported by the TextConsumer`.
+  `cannot decode text into *bytes.Buffer` (older runtimes: `(*bytes.Buffer) is not supported by the TextConsumer`).
 
 Register the byte stream consumer for the media types the server sends, or for all unknown types with `*/*`:
 
