@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -51,6 +52,9 @@ func generateServerFixtures() map[string]generateFixture {
 		"integer_bounds_2755":              fixtureServerIntegerBounds2755(),
 		"required_map_values_2635":         fixtureServerRequiredMapValues2635(),
 		"empty_param_values_2670":          fixtureServerEmptyParamValues2670(),
+		"multi_file_spec_2469":             fixtureServerMultiFileSpec2469(),
+		"custom_served_spec":               fixtureServerCustomServedSpec(),
+		"exclude_spec_multi_file_2469":     fixtureServerExcludeSpecMultiFile2469(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
 		"main_package":                     fixtureServerMainPackage(),
@@ -262,6 +266,128 @@ func fixtureServerEmptyParamValues2670() generateFixture {
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should bind empty values", gentest.GoExecInDir(operationsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerMultiFileSpec2469 runs a server generated for a spec split in several files: it routes the
+// operation from paths/test.yaml and serves a flattened spec, with local $ref's only.
+func fixtureServerMultiFileSpec2469() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/2469/valid/swagger.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/2469/served_spec_test.go")
+				require.NoError(t, err)
+
+				// rewrite imports for the relocated test program
+				rebased := bytes.ReplaceAll(
+					input,
+					[]byte("github.com/go-swagger/go-swagger/testdata/bugs/2469"),
+					[]byte(gentest.SanitizeGoModPath(target)),
+				)
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				require.FileExists(t, filepath.Join(serverTarget, "swagger.json"))
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(serverTarget, "served_spec_test.go"),
+					removeBuildTags(rebased),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should route and serve the flattened spec", gentest.GoExecInDir(serverTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerExcludeSpecMultiFile2469 runs a server generated with --exclude-spec on a spec split in several files:
+// LoadFlatSpec flattens it at startup, so the server routes the operation from paths/test.yaml and serves local $ref's.
+func fixtureServerExcludeSpecMultiFile2469() generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/2469/valid/swagger.yaml",
+		prepare: defaultServerOpts, // with --exclude-spec
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				spec, err := filepath.Abs("../testdata/bugs/2469/valid/swagger.yaml")
+				require.NoError(t, err)
+				input, err := os.ReadFile("../testdata/bugs/2469/load_spec_test.go")
+				require.NoError(t, err)
+
+				// rewrite imports for the relocated test program, and point it at the spec
+				rebased := bytes.ReplaceAll(
+					input,
+					[]byte("github.com/go-swagger/go-swagger/testdata/bugs/2469"),
+					[]byte(gentest.SanitizeGoModPath(target)),
+				)
+				rebased = bytes.Replace(rebased, []byte(`"SPEC_PATH"`), []byte(strconv.Quote(spec)), 1)
+
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				require.FileNotExists(t, filepath.Join(serverTarget, "swagger.json"))
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(serverTarget, "load_spec_test.go"),
+					removeBuildTags(rebased),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should flatten the spec at startup", gentest.GoExecInDir(serverTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerCustomServedSpec uncomments the example in setupGlobalMiddleware (configure_*.go) that serves another
+// document at /swagger.json, then runs the server.
+func fixtureServerCustomServedSpec() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/2469/valid/swagger.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				configure := filepath.Join(serverTarget, "configure_test_case.go")
+				code, err := os.ReadFile(configure)
+				require.NoError(t, err)
+
+				const example = "// handler = docui.ServeSpec(mySpec, handler)"
+				require.TrueT(t, bytes.Contains(code, []byte(example)), "configure_test_case.go should hold the example")
+				code = bytes.Replace(code, []byte(example), []byte("handler = docui.ServeSpec(mySpec, handler)"), 1)
+				code = bytes.Replace(code, []byte("import (\n"),
+					[]byte("import (\n\t\"github.com/go-openapi/runtime/server-middleware/docui\"\n"), 1)
+				require.NoError(t, os.WriteFile(configure, code, 0o600)) //nolint:gosec // G703 false positive: target is a test temp directory
+
+				input, err := os.ReadFile("../testdata/bugs/2469/custom_spec_test.go")
+				require.NoError(t, err)
+				rebased := bytes.ReplaceAll(
+					input,
+					[]byte("github.com/go-swagger/go-swagger/testdata/bugs/2469"),
+					[]byte(gentest.SanitizeGoModPath(target)),
+				)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(serverTarget, "custom_spec_test.go"),
+					removeBuildTags(rebased),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should serve the custom spec", gentest.GoExecInDir(serverTarget, "test", "."))
 			}
 		},
 	}

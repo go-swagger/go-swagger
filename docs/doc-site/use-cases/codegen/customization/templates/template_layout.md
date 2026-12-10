@@ -170,6 +170,11 @@ layout:
       source: serverMain
       target: "{{ joinFilePath .Target \"cmd\" (dasherize (pascalize .Name)) }}-server"
       file_name: "main.go"
+    - name: swagger_json
+      source: swaggerJson
+      target: "{{ joinFilePath .Target .ServerPackage }}"
+      file_name: "swagger.json"
+      skip_format: true
     - name: embedded_spec
       source: swaggerJsonEmbed
       target: "{{ joinFilePath .Target .ServerPackage }}"

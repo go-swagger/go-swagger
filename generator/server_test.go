@@ -5,6 +5,7 @@ package generator
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -447,18 +448,27 @@ func TestServer_Issue1746(t *testing.T) {
 	})
 }
 
+func TestServer_EmbeddedSpec(t *testing.T) {
+	defer discardOutput()()
+
+	res := doGenAppTemplateWithEmbed(t, "../testdata/bugs/1816/fixture-1816.yaml", "swaggerJsonEmbed")
+	assertInCode(t, `import _ "embed"`, res)
+	assertRegexpInCode(t, `//go:embed swagger.json\s+var SwaggerJSON \[\]byte`, res)
+	assertNotInCode(t, "FlatSwaggerJSON", res)
+}
+
 func TestServer_Issue1816(t *testing.T) {
 	defer discardOutput()()
 
 	t.Run("should resolve $ref from embedded spec correctly", func(t *testing.T) {
 		// fixed regression: gob encoding in $ref
-		res := doGenAppTemplateWithEmbed(t, "../testdata/bugs/1816/fixture-1816.yaml", "swaggerJsonEmbed")
+		res := doGenAppSpecWithEmbed(t, "../testdata/bugs/1816/fixture-1816.yaml")
 		assertNotInCode(t, `"$ref": "#"`, res)
 	})
 
 	t.Run("should resolve security requirements from embedded spec correctly", func(t *testing.T) {
 		// fixed regression: gob encoding in operation security requirements
-		res := doGenAppTemplateWithEmbed(t, "../testdata/bugs/1824/swagger.json", "swaggerJsonEmbed")
+		res := doGenAppSpecWithEmbed(t, "../testdata/bugs/1824/swagger.json")
 		assertInCode(t, `"api_key": []`, res)
 		assertNotInCode(t, `"api_key": null`, res)
 	})
@@ -584,6 +594,23 @@ func doGenAppTemplate(t *testing.T, fixture, template string) string {
 	return string(formatted)
 }
 */
+
+// doGenAppSpecWithEmbed renders the swagger.json asset of a server for fixture, and checks that it is valid JSON.
+func doGenAppSpecWithEmbed(t *testing.T, fixture string) string {
+	t.Helper()
+
+	gen, err := testAppGeneratorWithEmbed(t, fixture, "generate: "+fixture)
+	require.NoError(t, err)
+
+	app, err := gen.makeCodegenApp()
+	require.NoError(t, err)
+
+	buf := bytes.NewBuffer(nil)
+	require.NoError(t, gen.GenOpts.templates.MustGet("swaggerJson").Execute(buf, app))
+	require.TrueT(t, json.Valid(buf.Bytes()), "swagger.json should be valid JSON")
+
+	return buf.String()
+}
 
 func doGenAppTemplateWithEmbed(t *testing.T, fixture, template string) string {
 	t.Helper()
