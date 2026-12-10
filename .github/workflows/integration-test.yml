@@ -157,6 +157,41 @@ jobs:
           name: 'codegen.coverage.${{ matrix.os }}-${{ matrix.go }}'
           retention-days: 1
 
+  server-runtime-test:
+    # description: |
+    #   Generate a server, build it and run it: TLS startup errors, graceful shutdown
+    #   on SIGTERM, and the path where the spec is served.
+    #
+    #   Linux only: the harness sends SIGTERM to the generated server.
+    name: server runtime test
+    needs: [changes]
+    if: ${{ needs.changes.outputs.changed == 'true' }}
+    strategy:
+      matrix:
+        go: ["oldstable", "stable"]
+    runs-on: ubuntu-latest
+    steps:
+      -
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          persist-credentials: false
+      -
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          check-latest: true
+          cache: true
+      -
+        name: Build binary
+        run: |
+          go install ./cmd/swagger
+      -
+        name: Run server runtime tests
+        run: |
+          go test -v -timeout 20m hack/server_runtime_nonreg_test.go
+
   collect-coverage:
     # description: |
     #   codegen-test produces coverage too (GOCOVERDIR + covdata textfmt), and that
@@ -195,7 +230,7 @@ jobs:
     #   NOTE: this used to be "if: !cancelled()" with no assertion at all, which reported
     #   success even when build-test failed.
     name: Integration tests completed
-    needs: [changes, build-test, codegen-test, docker-test]
+    needs: [changes, build-test, codegen-test, server-runtime-test, docker-test]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
