@@ -328,9 +328,15 @@
         continue
       }
         {{- else if and (.Required) (not .IsArray) }}{{/* Required slice is processed below */}}
+          {{- if .IsInterface }}{{/* validate.Required would reject zero values such as "", 0 or false: only reject null */}}
+      if {{ $validatedValues }}[{{ $keyVar }}] == nil {
+        return errors.Required({{ .ErrPath }}, {{ printf "%q" .Location }}, nil)
+      }
+          {{- else }}
       if err := validate.Required({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ $validatedValues }}[{{ $keyVar }}]); err != nil {
         return err
       }
+          {{- end }}
         {{- end }}
         {{- if and  .IsPrimitive (not .SkipExternalValidation ) }}
           {{- if .IsAliased }}
