@@ -1,0 +1,13 @@
+type: object
+required:
+  - id
+  - value
+properties:
+  id:
+    type: integer
+    format: int32
+    minimum: 1
+    example: 42
+  value:
+    type: string
+    example: "Test value"
