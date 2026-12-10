@@ -114,7 +114,8 @@ There are two cases:
 - the spec says `produces: [text/plain]`, but the server sends JSON under that media type. Fix the spec: add
   `application/json` to `produces`. `swagger generate` warns about it:
   `warning: operation "getItems" produces only text/plain, which cannot decode the object, array or map schema of
-  response(s) 200`.
+  response(s) 200`. It warns the same way about an object body parameter under `consumes: [text/plain]`: the
+  generated server cannot decode that body.
 
 If you cannot fix the server, decode `text/plain` as JSON on your side:
 
