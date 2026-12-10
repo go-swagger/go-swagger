@@ -61,6 +61,15 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   // To continue using redoc as your UI, uncomment the following line
   // api.UseRedoc()
 
+  // The spec is served at /swagger.json and the UI at {basePath}/docs.
+  // To serve the spec at another path (e.g. under the base path), uncomment the following lines.
+  // api.Middleware replaces the handler built by api.Serve: UseSwaggerUI and UseRedoc no longer
+  // apply, so pick the UI here. Use api.Context().APIHandler for ReDoc.
+  //
+  // api.Middleware = func(builder middleware.Builder) http.Handler {
+  //   return api.Context().APIHandlerSwaggerUI(builder, middleware.WithUISpecURL("/v1/swagger.json"))
+  // }
+
   {{ range .Consumes }}
     {{- if .Implementation }}
   api.{{ pascalize .Name }}Consumer = {{ .Implementation }}

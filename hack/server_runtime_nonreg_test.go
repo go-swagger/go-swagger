@@ -122,6 +122,116 @@ func TestServerRuntimeTLS(t *testing.T) {
 	}
 }
 
+// TestServerRuntimeSpecPath checks that a generated server can serve its spec under the base path
+// (issue #477), using the commented api.Middleware block of the generated configure_{name}.go.
+//
+// The fixture has basePath /v1. The test runs the same assertions twice in the generated module:
+// once on configure_{name}.go as generated, once with the api.Middleware block uncommented.
+func TestServerRuntimeSpecPath(t *testing.T) {
+	repo := repoRoot(t)
+	spec := filepath.Join(repo, filepath.FromSlash(specPathSpec))
+	require.FileExists(t, spec)
+
+	target := filepath.Join(t.TempDir(), "gen")
+	require.NoError(t, os.MkdirAll(target, 0o750))
+
+	run(t, "", "swagger", "generate", "server",
+		"--spec", spec,
+		"--name", "todo",
+		"--target", target,
+		"--init-module",
+		"--module-path", "specpath",
+		"--quiet",
+	)
+	writeFile(t, filepath.Join(target, "restapi"), "spec_path_test.go", []byte(specPathInnerTest))
+	run(t, target, "go", "mod", "tidy")
+
+	t.Run("spec at /swagger.json by default", func(t *testing.T) {
+		out := runEnv(t, target, []string{"EXPECT_SPEC_AT=/swagger.json", "EXPECT_NO_SPEC_AT=/v1/swagger.json"},
+			"go", "test", "-count=1", "-v", "-run", "TestSpecPath", "./restapi")
+		assert.Containsf(t, out, "--- PASS: TestSpecPath", "the generated module test did not run:\n%s", out)
+	})
+
+	t.Run("spec at /v1/swagger.json with api.Middleware uncommented", func(t *testing.T) {
+		configure := filepath.Join(target, "restapi", "configure_todo.go")
+		src, err := os.ReadFile(configure)
+		require.NoError(t, err)
+
+		code := string(src)
+		for _, line := range []string{
+			"// api.Middleware = func(builder middleware.Builder) http.Handler {",
+			`//   return api.Context().APIHandlerSwaggerUI(builder, middleware.WithUISpecURL("/v1/swagger.json"))`,
+			"// }",
+		} {
+			require.Equalf(t, 1, strings.Count(code, line), "configure_todo.go should hold the line once: %s", line)
+			code = strings.Replace(code, line, strings.TrimPrefix(line, "// "), 1)
+		}
+		require.NoError(t, os.WriteFile(configure, []byte(code), 0o600))
+
+		out := runEnv(t, target, []string{"EXPECT_SPEC_AT=/v1/swagger.json", "EXPECT_NO_SPEC_AT=/swagger.json"},
+			"go", "test", "-count=1", "-v", "-run", "TestSpecPath", "./restapi")
+		assert.Containsf(t, out, "--- PASS: TestSpecPath", "the generated module test did not run:\n%s", out)
+	})
+}
+
+// specPathSpec is the #477 fixture: one operation under basePath /v1.
+const specPathSpec = "testdata/bugs/477/fixture-477.yaml"
+
+// specPathInnerTest runs inside the generated module. It builds the handler with the generated
+// configureAPI and checks where the spec is served, and where the UI page loads it from.
+const specPathInnerTest = `package restapi
+
+import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/go-openapi/loads"
+
+	"specpath/restapi/operations"
+)
+
+func TestSpecPath(t *testing.T) {
+	specAt, noSpecAt := os.Getenv("EXPECT_SPEC_AT"), os.Getenv("EXPECT_NO_SPEC_AT")
+	if specAt == "" || noSpecAt == "" {
+		t.Fatal("EXPECT_SPEC_AT and EXPECT_NO_SPEC_AT must be set")
+	}
+
+	doc, err := loads.Analyzed(SwaggerJSON, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := configureAPI(operations.NewTodoAPI(doc))
+
+	get := func(path string) (int, string) {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		body, _ := io.ReadAll(rec.Result().Body)
+		return rec.Code, string(body)
+	}
+
+	if code, body := get(specAt); code != http.StatusOK || !strings.Contains(body, ` + "`" + `"basePath": "/v1"` + "`" + `) {
+		t.Errorf("GET %s: want the spec, got %d %.80s", specAt, code, body)
+	}
+	if code, _ := get(noSpecAt); code != http.StatusNotFound {
+		t.Errorf("GET %s: want 404, got %d", noSpecAt, code)
+	}
+
+	// the UI page escapes "/" as "\/" in its script
+	code, body := get("/v1/docs")
+	if code != http.StatusOK || !strings.Contains(strings.ReplaceAll(body, ` + "`" + `\/` + "`" + `, "/"), "'"+specAt+"'") {
+		t.Errorf("GET /v1/docs: %d, the page does not load the spec from %s", code, specAt)
+	}
+
+	if code, _ := get("/v1/items"); code != http.StatusNotImplemented {
+		t.Errorf("GET /v1/items: want 501 from the stub handler, got %d", code)
+	}
+}
+`
+
 // generateServer runs `swagger generate server` for the given spec into target.
 func generateServer(t *testing.T, spec, target string) {
 	t.Helper()
@@ -252,6 +362,20 @@ func writeCertificates(t *testing.T, dir string) certPaths {
 func repoRoot(t *testing.T) string {
 	t.Helper()
 	return strings.TrimSpace(run(t, "", "git", "rev-parse", "--show-toplevel"))
+}
+
+// runEnv is like run, with extra environment variables.
+func runEnv(t *testing.T, dir string, env []string, name string, args ...string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), env...)
+	out, err := cmd.CombinedOutput()
+	require.NoErrorf(t, err, "%s %s failed:\n%s", name, strings.Join(args, " "), out)
+	return string(out)
 }
 
 // run executes a command (optionally in dir) and fails the test on a non-zero exit.

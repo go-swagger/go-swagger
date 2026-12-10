@@ -25,7 +25,8 @@ The server takes care of a number of things when a request arrives:
 If you're unfamiliar with the concept of golang net/http middlewares you can read up on it here:
 [Making and Using HTTP Middleware](https://www.alexedwards.net/blog/making-and-using-middleware)
 
-The server also serves the spec document at `/swagger.json`, and the docs UI at `{basePath}/docs`.
+The server also serves the spec document at `/swagger.json`, and the docs UI at `{basePath}/docs`. To move them, see
+[Serve the docs or the spec at another path](../../docgen/_index.md#serve-the-docs-or-the-spec-at-another-path).
 
 ### Add middleware
 
