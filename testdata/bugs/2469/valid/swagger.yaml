@@ -1,0 +1,7 @@
+swagger: "2.0"
+info:
+  version: 0.1.0
+  title: Test case
+paths:
+  /test/{testId}:
+    $ref: 'paths/test.yaml'
