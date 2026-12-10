@@ -34,6 +34,22 @@ func main() {
 	}
 	doc.parser = clone
 
+	if len(os.Args) > 1 && (os.Args[1] == completeRequest || os.Args[1] == completeNoDescRequest) {
+		if err = completeScriptRequest(parser, os.Args[2:], os.Args[1] == completeNoDescRequest, os.Stdout); err != nil {
+			os.Exit(1)
+		}
+
+		return
+	}
+
+	if args, ok := bashCompletionArgs(os.Getenv); ok {
+		if err = completeBashCommand(parser, args, os.Stdout); err != nil {
+			os.Exit(1)
+		}
+
+		return
+	}
+
 	if err = run(parser, os.Args[1:]); err != nil {
 		os.Exit(1)
 	}
@@ -143,6 +159,11 @@ It aims to represent the contract of your API with a language agnostic descripti
 			cmd.ShortDescription = "generate a command line client tool from the swagger spec"
 			cmd.LongDescription = cmd.ShortDescription
 		}
+	}
+
+	_, err = parser.AddCommand("completion", "print the shell completion script", completionLongDescription, &completionCommand{})
+	if err != nil {
+		return nil, err
 	}
 
 	_, err = parser.AddCommand("doc", "generate CLI usage documentation as markdown", "", doc)
