@@ -258,3 +258,13 @@ func TestEnclosingModule(t *testing.T) {
 		assert.EqualT(t, root, modDir)
 	})
 }
+
+func TestDefaultGoBaseImportErr_NoModule(t *testing.T) {
+	t.Setenv("GOPATH", t.TempDir())
+	target := t.TempDir()
+
+	_, err := DefaultGoBaseImportErr(target)
+	require.Error(t, err)
+	assert.StringContainsT(t, err.Error(), "--init-module")
+	assert.StringContainsT(t, err.Error(), `"go mod init"`)
+}

@@ -158,7 +158,7 @@ func defaultGoBaseImportErr(target string) (string, error) {
 	}
 
 	if pth == "" {
-		return "", errors.New("target must reside inside a location within $GOPATH/src or be a module")
+		return "", errors.New(`target must reside inside a location within $GOPATH/src or be a module: generate with --init-module, or run "go mod init" in the target`)
 	}
 
 	return filepath.ToSlash(pth), nil
