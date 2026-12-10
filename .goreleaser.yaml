@@ -199,8 +199,10 @@ signs:
     - '{{ .Env.GPG_FINGERPRINT }}'
     - '--output'
     - '${signature}'
+    # without the artifact, gpg signs its standard input
+    - '${artifact}'
     artifacts: all
-    stdin: "{{ .Env.GPG_PASSPHRASE }}"
+    # no stdin: ghaction-import-gpg presets the passphrase in gpg-agent
     output: true
 
 release:
