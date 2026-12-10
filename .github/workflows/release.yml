@@ -154,20 +154,28 @@ jobs:
         with:
           api-key: ${{ secrets.CLOUDSMITH_API_KEY }}
       -
-        name: Push RPM package to CloudSmith
+        name: Push RPM packages (x86_64, arm64) to CloudSmith
         if: ${{ env.CLOUDSMITH_API_KEY != '' }}
         env:
           CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
-        run: >
-          cloudsmith push rpm --verbose
-          ${{ env.CLOUDSMITH_REPO }}/any-distro/any-version
-          dist/swagger-*.x86_64*.rpm
+        # one file per call: "cloudsmith push" may accept a single package file
+        # failglob: fail when an architecture's package is missing
+        run: |
+          shopt -s failglob
+          for pkg in dist/swagger-*.x86_64.rpm dist/swagger-*.arm64.rpm
+          do
+            cloudsmith push rpm --verbose "${{ env.CLOUDSMITH_REPO }}/any-distro/any-version" "${pkg}"
+          done
       -
-        name: Push Deb package to CloudSmith
+        name: Push Deb packages (x86_64, arm64) to CloudSmith
         if: ${{ env.CLOUDSMITH_API_KEY != '' }}
         env:
           CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
-        run: >
-          cloudsmith push deb --verbose
-          ${{ env.CLOUDSMITH_REPO }}/any-distro/any-version
-          dist/swagger-*.x86_64*.deb
+        # one file per call: "cloudsmith push" may accept a single package file
+        # failglob: fail when an architecture's package is missing
+        run: |
+          shopt -s failglob
+          for pkg in dist/swagger-*.x86_64.deb dist/swagger-*.arm64.deb
+          do
+            cloudsmith push deb --verbose "${{ env.CLOUDSMITH_REPO }}/any-distro/any-version" "${pkg}"
+          done
