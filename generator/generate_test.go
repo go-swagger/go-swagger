@@ -49,6 +49,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"runtime_panics":                   fixtureServerRuntimePanics(),
 		"external_novalidation_format":     fixtureServerExternalNoValidationFormat(),
 		"integer_bounds_2755":              fixtureServerIntegerBounds2755(),
+		"required_map_values_2635":         fixtureServerRequiredMapValues2635(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
 		"main_package":                     fixtureServerMainPackage(),
@@ -209,6 +210,32 @@ func fixtureServerIntegerBounds2755() generateFixture {
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should build the server", gentest.GoBuild(filepath.Join(target, defaultServerTarget)))
 				t.Run("should validate the bounds", gentest.GoExecInDir(modelsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerRequiredMapValues2635 validates the values of a required map of objects: zero values
+// such as "", 0 or false used to be rejected as missing.
+func fixtureServerRequiredMapValues2635() generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/2635/fixture-2635.yaml",
+		prepare: defaultServerOpts,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/2635/required_map_test.go")
+				require.NoError(t, err)
+				modelsTarget := filepath.Join(target, defaultModelsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(modelsTarget, "required_map_test.go"),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should accept zero values in a required map",
+					gentest.GoExecInDir(modelsTarget, "test", "."),
+				)
 			}
 		},
 	}
