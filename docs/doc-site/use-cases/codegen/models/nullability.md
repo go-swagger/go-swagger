@@ -286,6 +286,33 @@ definitions:
 generator decide this, and they disagree. Fixing it changes the generated code for every map, so the fix waits for v2.
 See [Extra properties and tuples](extensible.md).
 
+## Parameters
+
+Parameters of an operation follow the reverse rule. An optional query, header or formData parameter is a pointer,
+`nil` when the request leaves it out. A required parameter is a value, and so is a path parameter, which is always
+required.
+
+`allowEmptyValue: true` lets a client send a query or formData parameter with an empty value, as in `?name=`. The
+generated server keeps that apart from a missing parameter:
+
+| Request | `type: string` | other types |
+|---|---|---|
+| `?name=x` | `"x"` | the parsed value |
+| `?name=` | `""`, which replaces any default | not set: no value to parse |
+| no `name` | not set: `nil`, or the default | not set: `nil`, or the default |
+
+An empty value passes the other validations, such as `minLength` or `enum`. Without `allowEmptyValue`, `?name=` counts
+as a missing parameter.
+
+The generated client sends `name=` when the field points to `""`, and leaves the parameter out when the field is
+`nil`.
+
+{{% notice style="info" title="Changed in v0.38.0" %}}
+Before v0.38.0, an optional parameter with `allowEmptyValue` was a value, not a pointer, so `?name=` and a missing
+parameter both gave `""`. Code that reads or sets such a parameter must now use a pointer: `conv.Value(params.Name)`
+and `conv.Pointer("")`.
+{{% /notice %}}
+
 ## Working with pointers
 
 `github.com/go-openapi/swag/conv` has generic helpers to build and read pointer fields:
