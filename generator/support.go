@@ -4,7 +4,6 @@
 package generator
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -540,11 +539,6 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		basePath = sw.BasePath
 	}
 
-	jsonb, err := json.MarshalIndent(a.SpecDoc.OrigSpec(), "", "  ")
-	if err != nil {
-		return GenApp{}, err
-	}
-
 	return GenApp{
 		GenCommon: GenCommon{
 			Copyright:        a.GenOpts.Copyright,
@@ -575,29 +569,12 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		Operations:                 genOps,
 		OperationGroups:            opGroups,
 		Principal:                  pkgnames.PrincipalAlias(a.GenOpts.Principal),
-		SwaggerJSON:                generateReadableSpec(jsonb),
-		FlatSwaggerJSON:            generateReadableSpec(a.flatSpec),
+		SwaggerJSON:                string(a.flatSpec),
 		ExcludeSpec:                a.GenOpts.ExcludeSpec,
 		GenOpts:                    a.GenOpts,
 
 		PrincipalIsNullable: pkgnames.PrincipalIsNullable(a.GenOpts.Principal, a.GenOpts.PrincipalCustomIface),
 	}, nil
-}
-
-// generateReadableSpec makes swagger json spec as a string instead of bytes
-// the only character that needs to be escaped is '`' symbol, since it cannot be escaped in the GO string
-// that is quoted as `string data`. The function doesn't care about the beginning or the ending of the
-// string it escapes since all data that needs to be escaped is always in the middle of the swagger spec.
-func generateReadableSpec(spec []byte) string {
-	buf := &bytes.Buffer{}
-	for _, b := range string(spec) {
-		if b == '`' {
-			buf.WriteString("`+\"`\"+`")
-		} else {
-			buf.WriteRune(b)
-		}
-	}
-	return buf.String()
 }
 
 func trimExternalDoc(in *spec.ExternalDocumentation) *spec.ExternalDocumentation {

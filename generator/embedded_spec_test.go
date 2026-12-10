@@ -59,7 +59,7 @@ func TestEmbeddedSpec_NoCodegenDefinitions(t *testing.T) {
 	require.NoError(t, err)
 	require.StringContainsT(t, string(mutated), "Items0", "model generation should have added definitions to the spec")
 
-	assert.Equal(t, generateReadableSpec(gen.flatSpec), app.FlatSwaggerJSON)
+	assert.Equal(t, string(gen.flatSpec), app.SwaggerJSON)
 	assert.Equal(t, captured, string(gen.flatSpec), "building models should not change the captured spec")
-	assert.StringNotContainsT(t, app.FlatSwaggerJSON, "Items0")
+	assert.StringNotContainsT(t, app.SwaggerJSON, "Items0")
 }

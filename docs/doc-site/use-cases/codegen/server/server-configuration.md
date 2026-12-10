@@ -101,7 +101,7 @@ func (a *App) GetPets(params pet_operations.GetPetsParams) middleware.Responder 
 }
 
 func main() {
-	swaggerSpec, err := loads.Embedded(restapi.SwaggerJSON, restapi.FlatSwaggerJSON)
+	swaggerSpec, err := loads.Analyzed(restapi.SwaggerJSON, "")
 	if err != nil {
 		log.Fatalln(err)
 	}

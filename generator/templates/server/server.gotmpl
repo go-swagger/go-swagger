@@ -27,6 +27,13 @@ import (
   {{ if .UseGoStructFlags }}flags "github.com/jessevdk/go-flags"
   {{ end -}}
   "github.com/go-openapi/runtime/flagext"
+  {{- if .ExcludeSpec }}
+  "encoding/json"
+
+  "github.com/go-openapi/analysis"
+  "github.com/go-openapi/loads"
+  "github.com/go-openapi/loads/fmts"
+  {{- end }}
   {{ if .UsePFlags }}flag "github.com/spf13/pflag"
   {{ end -}}
   {{ if .UseFlags }}"flag"
@@ -45,6 +52,38 @@ const (
 )
 
 var defaultSchemes []string
+{{- if .ExcludeSpec }}
+
+func init() {
+  loads.AddLoader(fmts.YAMLMatcher, fmts.YAMLDoc)
+}
+
+// LoadFlatSpec loads the spec at path, JSON or YAML, and flattens it.
+//
+// Flattening pulls every remote $ref into definitions: the result is one document, which the server routes on and
+// serves at /swagger.json. The spec must still match the generated code.
+func LoadFlatSpec(path string) (*loads.Document, error) {
+  doc, err := loads.Spec(path)
+  if err != nil {
+    return nil, fmt.Errorf("could not load spec %q: %w", path, err)
+  }
+
+  if err := analysis.Flatten(analysis.FlattenOpts{
+    Spec:     analysis.New(doc.Spec()),
+    BasePath: doc.SpecFilePath(),
+    Minimal:  true,
+  }); err != nil {
+    return nil, fmt.Errorf("could not flatten spec %q: %w", path, err)
+  }
+
+  flat, err := json.Marshal(doc.Spec())
+  if err != nil {
+    return nil, fmt.Errorf("could not marshal flattened spec %q: %w", path, err)
+  }
+
+  return loads.Analyzed(flat, "")
+}
+{{- end }}
 
 func init() {
 	defaultSchemes = []string{ {{ if (hasInsecure .Schemes) }}

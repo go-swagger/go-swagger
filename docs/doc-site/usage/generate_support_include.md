@@ -25,6 +25,7 @@ petstore/restapi/operations
 petstore/restapi/operations/swagger_petstore_api.go
 petstore/restapi/doc.go
 petstore/restapi/embedded_spec.go
+petstore/restapi/swagger.json
 petstore/restapi/server.go
 ```
 

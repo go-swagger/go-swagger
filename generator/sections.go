@@ -162,10 +162,17 @@ func serverApplicationSection(gen *GenOpts) []TemplateOpts {
 	}
 
 	if !gen.ExcludeSpec {
-		opts = append(opts, TemplateOpts{
-			Name:   "embedded_spec",
-			Source: "swaggerJsonEmbed",
-		})
+		opts = append(opts,
+			TemplateOpts{
+				Name:       "swagger_json",
+				Source:     "swaggerJson",
+				SkipFormat: true,
+			},
+			TemplateOpts{
+				Name:   "embedded_spec",
+				Source: "swaggerJsonEmbed",
+			},
+		)
 	}
 
 	if gen.ImplementationPackage != "" {

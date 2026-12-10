@@ -14,11 +14,13 @@ Operations options:
 
 Server options:
 
-* `--skip-support`: do not generate the supporting files: `main.go`, `configure_{name}.go`, `doc.go`, `embedded_spec.go`,
-  `{name}_api.go` and `server.go`. Models and operations are generated. Use it to regenerate models and operations
+* `--skip-support`: do not generate the supporting files: `main.go`, `configure_{name}.go`, `doc.go`, `swagger.json`,
+  `embedded_spec.go`, `{name}_api.go` and `server.go`. Models and operations are generated. Use it to regenerate models and operations
   without touching the rest of the server.
-* `--exclude-spec`: do not write `embedded_spec.go`. The server no longer carries the spec: it loads it at startup
-  from the file given by its own `--spec` flag.
+* `--exclude-spec`: do not write `swagger.json` and `embedded_spec.go`. The server no longer carries the spec: it loads
+  it at startup from the file given by its own `--spec` flag, JSON or YAML, and flattens it (`LoadFlatSpec` in the
+  server package), so a spec split in several files works. Use it to change what needs no regeneration, such as the
+  security of an operation, or to remove or move a route. The spec must still match the generated code.
 * `--compatibility-mode=[modern|intermediate]`: the TLS settings of the HTTPS listener (default: `modern`).
   `modern` requires TLS 1.2 or later, restricts the cipher suites to six ECDHE suites with AES-GCM or ChaCha20-Poly1305,
   and advertises HTTP/2. `intermediate` sets none of these and leaves the Go `crypto/tls` defaults in place.
@@ -56,6 +58,7 @@ server
 server/configure_swagger_petstore.go
 server/doc.go
 server/embedded_spec.go
+server/swagger.json
 server/server.go
 server/handlers
 server/handlers/pet_operations

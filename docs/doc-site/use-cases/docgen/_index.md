@@ -52,7 +52,7 @@ A server generated with [`swagger generate server`](../codegen/server/server.md)
 | Path | Content |
 |---|---|
 | `{basePath}/docs` | Swagger UI, titled with the spec's `info.title` |
-| `/swagger.json` | the spec, as JSON |
+| `/swagger.json` | the spec, as JSON: the flattened spec the server routes on, from `restapi/swagger.json` |
 
 With `basePath: /v2`, the UI is at `/v2/docs`, and the spec stays at `/swagger.json`. To move the spec, see
 [Serve the docs or the spec at another path](#serve-the-docs-or-the-spec-at-another-path).
@@ -96,6 +96,23 @@ api.Middleware = func(builder middleware.Builder) http.Handler {
 `api.Middleware` replaces the handler that `api.Serve` builds, so `api.UseSwaggerUI()` and `api.UseRedoc()` no
 longer apply: pick the UI in `api.Middleware`. Use `api.Context().APIHandler(...)` for ReDoc. The generated
 `configure_{name}.go` holds this example as a comment.
+
+### Serve another spec
+
+The server serves the spec it routes on. Generation flattens it: a spec split in several files becomes one document,
+with its `$ref`s pulled into `definitions`. To serve another document at `/swagger.json`, e.g. a spec written for your
+users, wrap the handler in `setupGlobalMiddleware` with `docui.ServeSpec` from
+`github.com/go-openapi/runtime/server-middleware/docui`:
+
+```go
+func setupGlobalMiddleware(handler http.Handler) http.Handler {
+	handler = docui.ServeSpec(mySpec, handler) // mySpec is the JSON document, as []byte
+
+	return handler
+}
+```
+
+The server still routes on the embedded spec. The generated `configure_{name}.go` holds this example as a comment.
 
 ### Protect the docs
 

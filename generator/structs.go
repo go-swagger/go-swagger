@@ -814,16 +814,13 @@ type GenApp struct {
 	Models                     []GenDefinition
 	Operations                 GenOperations
 	OperationGroups            GenOperationGroups
-	SwaggerJSON                string
-	// Embedded specs: this is important for when the generated server adds routes.
-	// NOTE: there is a distinct advantage to having this in runtime rather than generated code.
-	// We are not ever going to generate the router.
-	// If embedding spec is an issue (e.g. memory usage), this can be excluded with the --exclude-spec
-	// generation option. Alternative methods to serve spec (e.g. from disk, ...) may be implemented by
-	// adding a middleware to the generated API.
-	FlatSwaggerJSON string
-	ExcludeSpec     bool
-	GenOpts         *GenOpts
+	// SwaggerJSON is the flattened spec as indented JSON, written to swagger.json in the server package.
+	//
+	// The generated server embeds it: the runtime routes on it and serves it. With --exclude-spec, the server
+	// loads its spec at startup instead.
+	SwaggerJSON string
+	ExcludeSpec bool
+	GenOpts     *GenOpts
 }
 
 // UseGoStructFlags returns true when no strategy is specified or it is set to "go-flags".
