@@ -4,6 +4,7 @@
 package commands
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -12,6 +13,8 @@ import (
 	"net/url"
 	"path"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/gorilla/handlers"
 	"github.com/toqueteos/webbrowser"
@@ -36,6 +39,9 @@ type ServeCmd struct {
 	Port      int    `description:"the port to serve this site"                                                      env:"PORT"                                                          long:"port"     short:"p"`
 	Host      string `default:"0.0.0.0"                                                                              description:"the interface to serve this site, defaults to 0.0.0.0" env:"HOST"      long:"host"`
 	Path      string `default:"docs"                                                                                 description:"the uri path at which the docs will be served"         long:"path"`
+	Watch     bool   `description:"reload the spec when its file, or with --flatten a file it references, changes"   long:"watch"`
+
+	debounce time.Duration // delay before a reload with --watch, defaultWatchDebounce when 0
 }
 
 // Execute the serve command.
@@ -48,9 +54,9 @@ func (s *ServeCmd) Execute(args []string) error {
 		log.Printf("warning: deprecated option --doc-url is ignored")
 	}
 
-	specJSON, err := s.loadSpec(args[0])
-	if err != nil {
-		return err
+	specPath := args[0]
+	if _, local := localFile(specPath); s.Watch && !local {
+		return errors.New("--watch needs a local spec file")
 	}
 
 	listener, err := net.Listen("tcp4", net.JoinHostPort(s.Host, strconv.Itoa(s.Port))) //nolint:noctx // that's ok for a demo server
@@ -65,7 +71,15 @@ func (s *ServeCmd) Execute(args []string) error {
 		sh = "localhost"
 	}
 
-	handler, visit := s.handler(specJSON, net.JoinHostPort(sh, strconv.Itoa(sp)))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	handler, visit, err := s.serveHandler(ctx, specPath, net.JoinHostPort(sh, strconv.Itoa(sp)))
+	if err != nil {
+		_ = listener.Close()
+
+		return err
+	}
 
 	errFuture := make(chan error)
 	go func() {
@@ -93,21 +107,80 @@ func (s *ServeCmd) Execute(args []string) error {
 	return <-errFuture
 }
 
+// serveHandler loads the spec at specPath and returns the handler serving it, and the URL to visit on host.
+//
+// With --watch, the handler serves the spec reloaded after each change, until ctx is done.
+func (s *ServeCmd) serveHandler(ctx context.Context, specPath, host string) (http.Handler, string, error) {
+	if !s.Watch {
+		specJSON, err := s.loadSpec(specPath, nil)
+		if err != nil {
+			return nil, "", err
+		}
+
+		handler, visit := s.handler(specJSON, host)
+
+		return handler, visit, nil
+	}
+
+	reload := func() (http.Handler, []string, error) {
+		rec := newRecordingLoader()
+		specJSON, err := s.loadSpec(specPath, rec.Load)
+		if err != nil {
+			return nil, rec.Files(), err
+		}
+
+		handler, _ := s.handler(specJSON, host)
+
+		return handler, rec.Files(), nil
+	}
+
+	rec := newRecordingLoader()
+	specJSON, err := s.loadSpec(specPath, rec.Load)
+	if err != nil {
+		return nil, "", err
+	}
+
+	handler, visit := s.handler(specJSON, host)
+	files := rec.Files()
+	live := newLiveHandler(handler)
+	watcher, err := newSpecWatcher(live, files, reload, s.debounce)
+	if err != nil {
+		return nil, "", err
+	}
+
+	go func() {
+		defer func() { _ = watcher.Close() }()
+		watcher.Run(ctx)
+	}()
+
+	log.Println("watching", strings.Join(files, ", "))
+
+	return live, visit, nil
+}
+
 // loadSpec loads the spec at specPath, flattens it with --flatten, and returns it as indented JSON.
 //
 // Flattening is minimal, as with swagger flatten: remote $ref's are imported into the definitions
 // of the spec, and the rest of the spec is served as written.
-func (s *ServeCmd) loadSpec(specPath string) ([]byte, error) {
-	specDoc, err := loads.Spec(specPath)
+//
+// A non-nil ldr loads the spec and the documents its $ref's point to.
+func (s *ServeCmd) loadSpec(specPath string, ldr loads.DocLoader) ([]byte, error) {
+	var opts []loads.LoaderOption
+	if ldr != nil {
+		opts = append(opts, loads.WithDocLoader(ldr))
+	}
+
+	specDoc, err := loads.Spec(specPath, opts...)
 	if err != nil {
 		return nil, err
 	}
 
 	if s.Flatten {
 		if err := analysis.Flatten(analysis.FlattenOpts{
-			Spec:     analysis.New(specDoc.Spec()),
-			BasePath: specDoc.SpecFilePath(),
-			Minimal:  true,
+			Spec:                  analysis.New(specDoc.Spec()),
+			BasePath:              specDoc.SpecFilePath(),
+			Minimal:               true,
+			PathLoaderWithOptions: ldr,
 		}); err != nil {
 			return nil, err
 		}
