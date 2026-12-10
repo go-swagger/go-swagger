@@ -95,17 +95,28 @@ the client returns it as the success value.
 
 Originally from issue [#2344](https://github.com/go-swagger/go-swagger/issues/2344).
 
-### Why do I get "... is not supported by the TextConsumer"?
+### Why do I get "cannot decode text into ..." or "... is not supported by the TextConsumer"?
 _Use-Case_: on a `400` response, or on a `200` from my test server, the client fails with
-`&{} (*models.ErrorResponse) is not supported by the TextConsumer, can be resolved by supporting TextUnmarshaler interface`.
-The spec says `produces: [application/json]`.
+`consume "text/plain" response (status 200): text consumer: cannot decode text into *models.ErrorResponse`.
+Older runtimes print `&{} (*models.ErrorResponse) is not supported by the TextConsumer, can be resolved by supporting
+TextUnmarshaler interface`.
 
 **Answer**: the client picks the consumer from the `Content-Type` of the response, not from `produces`. The server
 answered `text/plain`, so the text consumer got the body. It fills only a `*string` or an `encoding.TextUnmarshaler`,
-and fails on a struct. An empty `text/plain` body does not fail: the payload stays empty.
+and fails on a struct, a slice or a map. An empty `text/plain` body does not fail: the payload stays empty. The JSON
+in the body may be correct: the client never parsed it.
 
-Fix the server so it sends `Content-Type: application/json`. Mock servers often forget it: with `ghttp`, use
-`ghttp.RespondWithJSONEncodedPtr`. If you cannot fix the server, decode `text/plain` as JSON on your side:
+There are two cases:
+
+- the spec says `produces: [application/json]`, and the server sends `text/plain`. Fix the server so it sends
+  `Content-Type: application/json`. Mock servers often forget it: with `ghttp`, use
+  `ghttp.RespondWithJSONEncodedPtr`;
+- the spec says `produces: [text/plain]`, but the server sends JSON under that media type. Fix the spec: add
+  `application/json` to `produces`. `swagger generate` warns about it:
+  `warning: operation "getItems" produces only text/plain, which cannot decode the object, array or map schema of
+  response(s) 200`.
+
+If you cannot fix the server, decode `text/plain` as JSON on your side:
 
 ```go
 rt := httptransport.New(apiclient.DefaultHost, apiclient.DefaultBasePath, apiclient.DefaultSchemes)
@@ -114,7 +125,8 @@ rt.Consumers["text/plain"] = runtime.JSONConsumer()
 
 `DEBUG=1` shows the `Content-Type` the server sent.
 
-Originally from issues [#1929](https://github.com/go-swagger/go-swagger/issues/1929) and
+Originally from issues [#1787](https://github.com/go-swagger/go-swagger/issues/1787),
+[#1929](https://github.com/go-swagger/go-swagger/issues/1929) and
 [#2135](https://github.com/go-swagger/go-swagger/issues/2135).
 
 ## Media types, uploads and downloads
@@ -141,7 +153,8 @@ Originally from issue [#1244](https://github.com/go-swagger/go-swagger/issues/12
 ### How do I download a file (zip, text) with the generated client?
 _Use-Case_: the server returns `application/x-zip-compressed`. I registered `runtime.JSONConsumer()` for it and got
 `invalid character 'P' looking for beginning of value`. With a `text/plain` file, passing a `bytes.Buffer` as the
-writer fails with `(*bytes.Buffer) is not supported by the TextConsumer`.
+writer fails with `cannot decode text into *bytes.Buffer` (older runtimes: `(*bytes.Buffer) is not supported by the
+TextConsumer`).
 
 **Answer**: register `runtime.ByteStreamConsumer()` for the media type the server sends. It copies the body into the
 `io.Writer` you pass to the operation method. The JSON consumer tries to parse the zip, and the text consumer cannot
