@@ -671,7 +671,9 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 			// Propagates HasValidations from child array
 			hasChildValidations = pi.HasValidations
 		}
-		res.IsNullable = !param.Required && !param.AllowEmptyValue
+		// An optional parameter is a pointer: nil when the request leaves it out. With allowEmptyValue,
+		// a non-nil pointer to "" tells a parameter sent empty from a missing one.
+		res.IsNullable = !param.Required
 		res.HasValidations, res.HasSliceValidations = b.HasValidations(param.CommonValidations, res.resolvedType)
 		res.HasValidations = res.HasValidations || hasChildValidations
 		res.IsEnumCI = b.GenOpts.AllowEnumCI || hasEnumCI(param.Extensions)

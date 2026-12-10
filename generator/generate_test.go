@@ -50,6 +50,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"external_novalidation_format":     fixtureServerExternalNoValidationFormat(),
 		"integer_bounds_2755":              fixtureServerIntegerBounds2755(),
 		"required_map_values_2635":         fixtureServerRequiredMapValues2635(),
+		"empty_param_values_2670":          fixtureServerEmptyParamValues2670(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
 		"main_package":                     fixtureServerMainPackage(),
@@ -71,6 +72,7 @@ func generateClientFixtures() map[string]generateFixture {
 		"issue1083":                       fixtureClientRoundTrip1083(),
 		"conflict_name_client_issue_2730": fixtureClientNameConflict2730(),
 		"type conversions":                fixtureClientTypeConversions(),
+		"empty_param_values_2670":         fixtureClientEmptyParamValues2670(),
 		"cli_enum_completion":             fixtureCliEnumCompletion(),
 	}
 }
@@ -236,6 +238,30 @@ func fixtureServerRequiredMapValues2635() generateFixture {
 				t.Run("should accept zero values in a required map",
 					gentest.GoExecInDir(modelsTarget, "test", "."),
 				)
+			}
+		},
+	}
+}
+
+// fixtureServerEmptyParamValues2670 binds query and formData parameters sent with an empty value: with
+// allowEmptyValue, a string parameter binds "" and a missing one stays nil.
+func fixtureServerEmptyParamValues2670() generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/2670/fixture-2670.yaml",
+		prepare: defaultServerOpts,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/2670/server_params_test.go")
+				require.NoError(t, err)
+				operationsTarget := filepath.Join(target, defaultServerTarget, defaultOperationsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(operationsTarget, "server_params_test.go"),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should bind empty values", gentest.GoExecInDir(operationsTarget, "test", "."))
 			}
 		},
 	}
@@ -920,6 +946,30 @@ func fixtureClientTypeConversions() generateFixture {
 				require.DirExists(t, location)
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("building generated client", gentest.GoBuild(location))
+			}
+		},
+	}
+}
+
+// fixtureClientEmptyParamValues2670 writes query and formData parameters: with allowEmptyValue, an empty
+// value is sent and a nil pointer is left out.
+func fixtureClientEmptyParamValues2670() generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/2670/fixture-2670.yaml",
+		prepare: defaultClientOpts,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/2670/client_params_test.go")
+				require.NoError(t, err)
+				operationsTarget := filepath.Join(target, defaultClientTarget, defaultOperationsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(operationsTarget, "client_params_test.go"),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should write empty values", gentest.GoExecInDir(operationsTarget, "test", "."))
 			}
 		},
 	}
