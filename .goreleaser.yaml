@@ -4,7 +4,7 @@
 # a github release with the following content:
 #
 # * signed binaries (linux, windows, macos)
-# * signed packages for linux distros
+# * packages for linux distros: deb and rpm (signed), apk (unsigned)
 # * signed source archive
 # * signed checksum files
 # * released documentation site
@@ -160,7 +160,7 @@ nfpms:
 
       Generates an API from a swagger spec or a swagger spec from go source.
     license: Apache 2.0
-    formats: [ deb, rpm ]
+    formats: [ deb, rpm, apk ]
     recommends: [ go, git ]
     bindir: /usr/bin
     mtime: "{{ .CommitDate }}"
@@ -168,6 +168,8 @@ nfpms:
     rpm:
       signature:
         key_file: "{{ .Env.GPG_NFPM_KEY_FILE }}"
+    # apk packages are not signed: the apk signature takes an RSA key, not the GPG key above.
+    # Alpine users install from Cloudsmith, which signs the repository index.
     deb:
       signature:
         key_file: "{{ .Env.GPG_NFPM_KEY_FILE }}"

@@ -6,11 +6,11 @@ description: Installation instructions for go-swagger, from a distribution packa
 
 `go-swagger` packages for linux distributions are shipped courtesy of the [CloudSmith](https://broadcasts.cloudsmith.com/go-swagger/go-swagger) service.
 
-The repositories serve packages for `amd64` (`x86_64`) and `arm64` (`aarch64`): `apt` and `dnf` pick the one for your
-machine. Packages for `armv6`, `ppc64le` and `s390x` are attached to each [GitHub release](https://github.com/go-swagger/go-swagger/releases).
+The repositories serve packages for `amd64` (`x86_64`) and `arm64` (`aarch64`): `apt`, `dnf` and `apk` pick the one for
+your machine. Packages for `armv6`, `ppc64le` and `s390x` are attached to each [GitHub release](https://github.com/go-swagger/go-swagger/releases).
 
 {{% notice style="warning" %}}
-At this moment, we do not support pre-packaged binaries for Windows and Alpine Linux.
+At this moment, we do not support pre-packaged binaries for Windows.
 {{% /notice %}}
 
 ## Installing from distribution package
@@ -88,6 +88,29 @@ dnf remove swagger
 ```
 {{% /notice %}}
 {{% /tab %}}
+
+{{% tab title="Alpine Linux (apk)" %}}
+### Alpine packages ![alpine logo](images/alpine.png)
+
+This package works on any Alpine release. The only file it contains gets copied to `/usr/bin`
+
+* Register our repository signing key and the repository
+```cmd
+wget -qO /etc/apk/keys/go-swagger@go-swagger-EB8028EFE35B32AD.rsa.pub 'https://dl.cloudsmith.io/public/go-swagger/go-swagger/rsa.EB8028EFE35B32AD.key'
+echo 'https://dl.cloudsmith.io/public/go-swagger/go-swagger/alpine/any-version/main' >> /etc/apk/repositories
+```
+
+* Install
+
+```cmd
+apk update
+apk add go-swagger
+```
+
+The package itself is not signed: `apk` checks it against the repository index, which is signed with the key above.
+To install a package downloaded from a GitHub release instead, use `apk add --allow-untrusted swagger-*.apk`.
+
+{{% /tab %}}
 {{< /tabs >}}
 
 ## Uninstall
@@ -115,7 +138,17 @@ sudo rm /etc/yum.repos.d/go-swagger-go-swagger.repo
 ```
 
 {{% /tab %}}
+{{% tab title="Alpine Linux (apk)" %}}
+
+Remove the package, then the repository line and the signing key:
+
+```cmd
+apk del go-swagger
+sed -i '\|dl.cloudsmith.io/public/go-swagger/go-swagger|d' /etc/apk/repositories
+rm /etc/apk/keys/go-swagger@go-swagger-EB8028EFE35B32AD.rsa.pub
+```
+
+{{% /tab %}}
 {{< /tabs >}}
 
-<!-- TODO apk package for alpine -->
 <!-- TODO msi package for windows -->
