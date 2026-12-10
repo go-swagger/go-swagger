@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/go-openapi/testify/v2/assert"
@@ -1602,6 +1603,33 @@ func TestGenServer_1659_Principal(t *testing.T) {
 					assertNotInCode(t, line, bufO.String())
 				}
 			}
+		})
+	}
+}
+
+func TestUndecodableResponses1787(t *testing.T) {
+	for _, tc := range []struct {
+		operation string
+		want      []string
+	}{
+		{operation: "textArray", want: []string{"200"}},
+		{operation: "textDefault", want: []string{"default"}},
+		{operation: "textAndJSON"},
+		{operation: "binary"},
+		{operation: "textDate"},
+		{operation: "custom"},
+	} {
+		t.Run(tc.operation, func(t *testing.T) {
+			b, err := opBuilder(t, tc.operation, "../testdata/bugs/1787/fixture-1787.yaml")
+			require.NoError(t, err)
+			op, err := b.MakeOperation()
+			require.NoError(t, err)
+
+			responses := slices.Clone(op.Responses)
+			if op.DefaultResponse != nil {
+				responses = append(responses, *op.DefaultResponse)
+			}
+			assert.Equal(t, tc.want, undecodableResponses(op.ProducesMediaTypes, responses...))
 		})
 	}
 }

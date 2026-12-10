@@ -65,3 +65,20 @@ func TestImport(t *testing.T) {
 	_, _, ok = Import("custom.FunnyConsumer()")
 	assert.FalseT(t, ok)
 }
+
+func TestIsTextOnly(t *testing.T) {
+	for mediaType, want := range map[string]bool{
+		"text/plain":                true,
+		"text/plain; charset=utf-8": true,
+		"text/html":                 true,
+		"application/octet-stream":  true,
+		"application/json":          false,
+		"application/problem+json":  false,
+		"application/xml":           false,
+		"application/x-yaml":        false,
+		"text/csv":                  false, // CSVConsumer fills a [][]string
+		"application/x-custom":      false, // may have a custom consumer
+	} {
+		assert.Equal(t, want, IsTextOnly(mediaType), mediaType)
+	}
+}
