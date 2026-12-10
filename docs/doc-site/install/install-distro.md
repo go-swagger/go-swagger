@@ -107,8 +107,14 @@ apk update
 apk add go-swagger
 ```
 
-The package itself is not signed: `apk` checks it against the repository index, which is signed with the key above.
-To install a package downloaded from a GitHub release instead, use `apk add --allow-untrusted swagger-*.apk`.
+To install a package downloaded from a [GitHub release](https://github.com/go-swagger/go-swagger/releases) instead,
+register our package signing key first. The release attaches it as `go-swagger.rsa.pub`: it is the key that signs our
+deb and rpm packages too.
+
+```cmd
+wget -qO /etc/apk/keys/go-swagger.rsa.pub 'https://github.com/go-swagger/go-swagger/releases/latest/download/go-swagger.rsa.pub'
+apk add ./swagger-*.apk
+```
 
 {{% /tab %}}
 {{< /tabs >}}

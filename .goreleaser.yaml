@@ -4,7 +4,7 @@
 # a github release with the following content:
 #
 # * signed binaries (linux, windows, macos)
-# * packages for linux distros: deb and rpm (signed), apk (unsigned)
+# * signed packages for linux distros (deb, rpm, apk)
 # * signed source archive
 # * signed checksum files
 # * released documentation site
@@ -29,6 +29,8 @@ env: # these env are useful to allow usage from a fork
   - GITHUB_TOKEN={{ .Env.GITHUB_TOKEN }}  # being explicit about this requirement, fails if not defined
   - NFPM_PASSPHRASE={{ .Env.GPG_PASSPHRASE }}  # being explicit about this requirement
   - GPG_NFPM_KEY_FILE={{ .Env.GPG_NFPM_KEY_FILE }}  # being explicit about this requirement
+  - APK_KEY_FILE={{ .Env.APK_KEY_FILE }}  # PEM RSA key extracted from GPG_NFPM_KEY, being explicit about this requirement
+  - APK_PUBLIC_KEY_FILE={{ .Env.APK_PUBLIC_KEY_FILE }}  # its public key, attached to the release
   - GPG_FINGERPRINT={{ .Env.GPG_FINGERPRINT }}  # being explicit about this requirement
 
 builds:
@@ -168,8 +170,12 @@ nfpms:
     rpm:
       signature:
         key_file: "{{ .Env.GPG_NFPM_KEY_FILE }}"
-    # apk packages are not signed: the apk signature takes an RSA key, not the GPG key above.
-    # Alpine users install from Cloudsmith, which signs the repository index.
+    apk:
+      signature:
+        # the same RSA key as above, as PEM: apk does not take OpenPGP keys
+        key_file: "{{ .Env.APK_KEY_FILE }}"
+        # apk matches the signature to /etc/apk/keys/go-swagger.rsa.pub
+        key_name: go-swagger
     deb:
       signature:
         key_file: "{{ .Env.GPG_NFPM_KEY_FILE }}"
@@ -201,6 +207,10 @@ release:
   github:
     owner: '{{ .Env.GIT_OWNER }}'
     name: '{{ .Env.GIT_REPO }}'
+
+  extra_files:
+    - glob: "{{ .Env.APK_PUBLIC_KEY_FILE }}"
+      name_template: go-swagger.rsa.pub
 
   replace_existing_draft: true
   make_latest: true
