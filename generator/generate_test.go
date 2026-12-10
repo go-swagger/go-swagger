@@ -55,6 +55,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"multi_file_spec_2469":             fixtureServerMultiFileSpec2469(),
 		"custom_served_spec":               fixtureServerCustomServedSpec(),
 		"exclude_spec_multi_file_2469":     fixtureServerExcludeSpecMultiFile2469(),
+		"x_go_type_builtin_1863":           fixtureServerXGoTypeBuiltin1863(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
 		"main_package":                     fixtureServerMainPackage(),
@@ -77,7 +78,32 @@ func generateClientFixtures() map[string]generateFixture {
 		"conflict_name_client_issue_2730": fixtureClientNameConflict2730(),
 		"type conversions":                fixtureClientTypeConversions(),
 		"empty_param_values_2670":         fixtureClientEmptyParamValues2670(),
+		"x_go_type_builtin_1863":          fixtureClientXGoTypeBuiltin1863(),
 		"cli_enum_completion":             fixtureCliEnumCompletion(),
+	}
+}
+
+// fixtureClientXGoTypeBuiltin1863 runs a client whose binary bodies use x-go-type with a builtin type (string,
+// []byte) and no import, against an echo server.
+func fixtureClientXGoTypeBuiltin1863() generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/1863/fixture-x-go-type-builtin.yaml",
+		prepare: defaultClientOpts,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/1863/client_builtin_test.go")
+				require.NoError(t, err)
+				operationsTarget := filepath.Join(target, defaultClientTarget, defaultOperationsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(operationsTarget, "client_builtin_test.go"),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should send builtin bodies", gentest.GoExecInDir(operationsTarget, "test", "."))
+			}
+		},
 	}
 }
 
@@ -305,6 +331,44 @@ func fixtureServerMultiFileSpec2469() generateFixture {
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should route and serve the flattened spec", gentest.GoExecInDir(serverTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerXGoTypeBuiltin1863 runs a server whose binary bodies use x-go-type with a builtin type (string,
+// []byte) and no import: the handlers get the octets as that type, not as a stream.
+func fixtureServerXGoTypeBuiltin1863() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/1863/fixture-x-go-type-builtin.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/1863/server_builtin_test.go")
+				require.NoError(t, err)
+
+				// rewrite imports for the relocated test program
+				rebased := bytes.ReplaceAll(
+					input,
+					[]byte("github.com/go-swagger/go-swagger/testdata/bugs/1863"),
+					[]byte(gentest.SanitizeGoModPath(target)),
+				)
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(serverTarget, "server_builtin_test.go"),
+					removeBuildTags(rebased),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should bind builtin bodies", gentest.GoExecInDir(serverTarget, "test", "."))
 			}
 		},
 	}

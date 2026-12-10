@@ -1,0 +1,64 @@
+swagger: '2.0'
+info:
+  title: x-go-type builtin
+  version: '1.0'
+  description: |
+    x-go-type with a builtin type and no import (#1863): the type is used as is, unqualified, without validation.
+    On a binary body or response, it replaces the stream.
+consumes: [application/octet-stream]
+produces: [application/octet-stream]
+paths:
+  /string:
+    post:
+      operationId: postString
+      parameters:
+        - in: body
+          name: data
+          required: true
+          schema: {type: string, format: binary, x-go-type: {type: string}}
+      responses:
+        200:
+          description: the same bytes
+          schema: {type: string, format: binary, x-go-type: {type: string}}
+  /bytes:
+    post:
+      operationId: postBytes
+      parameters:
+        - in: body
+          name: data
+          required: true
+          schema: {$ref: '#/definitions/blob'}
+      responses:
+        200:
+          description: the same bytes
+          schema: {$ref: '#/definitions/blob'}
+  /model:
+    post:
+      operationId: postModel
+      consumes: [application/json]
+      produces: [application/json]
+      parameters:
+        - in: body
+          name: data
+          required: true
+          schema: {$ref: '#/definitions/withBuiltin'}
+      responses:
+        200:
+          description: the same model
+          schema: {$ref: '#/definitions/withBuiltin'}
+definitions:
+  blob:
+    type: string
+    format: binary
+    x-go-type: {type: '[]byte'}
+  withBuiltin:
+    type: object
+    required: [count]
+    properties:
+      label:
+        type: string
+        format: binary
+        x-go-type: {type: string}
+      count:
+        type: integer
+        x-go-type: {type: int32}

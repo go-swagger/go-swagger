@@ -62,6 +62,36 @@ definitions:
 
 `Tags` becomes `[]MyTag`. Write `MyTag` yourself, in its own file in the `models` package.
 
+### Use a builtin type
+
+A Go builtin type needs no `import`: a predeclared basic type such as `string`, `bool`, `int32` or `float64`, or
+`[]byte`. The generator uses it as is, unqualified, and does not call `Validate` on it.
+
+Use it to receive a binary body or response as a value instead of a stream. A schema with `format: binary` in a body or
+a response is an `io.ReadCloser` by default:
+
+<!-- example: models/external-types/builtin -->
+```yaml
+paths:
+  /upload:
+    post:
+      consumes: [application/octet-stream]
+      parameters:
+        - in: body
+          name: data
+          required: true
+          schema:
+            type: string
+            format: binary
+            x-go-type:
+              type: '[]byte'
+```
+
+The parameter `Data` is a `[]byte`, read in full from the body. Quote `'[]byte'` in YAML. Any other composite type,
+such as `[]string`, needs a named type in a package of yours.
+
+A builtin type gets `hints.kind: primitive` and `hints.noValidation: true` unless the spec gives other hints.
+
 ## Replace a property or an array item
 
 <!-- example: models/external-types/property -->

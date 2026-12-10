@@ -57,6 +57,28 @@ func TestIsQualifiedType(t *testing.T) {
 	}
 }
 
+func TestIsBuiltinType(t *testing.T) {
+	valid := []string{"string", "bool", "int32", "uint64", "float64", "byte", "rune", "[]byte"}
+	for _, s := range valid {
+		assert.Truef(t, IsBuiltinType(s), "expected %q to be a builtin type", s)
+	}
+
+	invalid := []string{
+		"",
+		"String",                // not predeclared
+		"any",                   // an interface: use hints.kind instead
+		"error",                 // an interface
+		"[]string",              // only []byte is allowed among composites
+		"[] byte",               // not the exact spelling
+		"[]byte;func init(){}",  // injection payload
+		"string\nfunc init(){}", // newline breakout
+		"pkg.string",            // qualified
+	}
+	for _, s := range invalid {
+		assert.Falsef(t, IsBuiltinType(s), "expected %q to be rejected", s)
+	}
+}
+
 func TestValidateGoIdentifierExtension(t *testing.T) {
 	require.NoError(t, validateGoIdentifierExtension("MyName"))
 	require.Error(t, validateGoIdentifierExtension("My Name"))

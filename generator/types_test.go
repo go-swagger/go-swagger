@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 
 	"github.com/go-openapi/loads"
@@ -372,6 +373,73 @@ func TestShortCircuitResolveExternal(t *testing.T) {
 			require.Equal(t, fixture.resolved, resolved, "fixture %d", i)
 		})
 	}
+}
+
+func TestResolveExternalType_Builtin(t *testing.T) {
+	defer discardOutput()()
+
+	const jazon = `{"swagger":"2.0","info":{"title":"x","version":"1"},"paths":{}}`
+	doc, err := loads.Embedded([]byte(jazon), []byte(jazon))
+	require.NoError(t, err)
+	r := newTypeResolver("models", doc, opts(t))
+
+	ext := func(v any) spec.Extensions { return spec.Extensions{"x-go-type": v} }
+
+	t.Run("should leave a builtin type unqualified, primitive and without validation", func(t *testing.T) {
+		for _, tpe := range []string{"string", "[]byte", "int32"} {
+			schema := spec.Schema{VendorExtensible: spec.VendorExtensible{Extensions: ext(map[string]any{"type": tpe})}}
+			schema.Typed("string", "binary")
+
+			extType, ok := r.resolveExternalType(schema.Extensions)
+			require.TrueT(t, ok)
+			assert.EqualT(t, "", extType.Import.Package)
+			assert.EqualT(t, "", extType.Import.Alias)
+			assert.EqualT(t, "primitive", extType.Hints.Kind)
+			require.NotNil(t, extType.Hints.NoValidation)
+			assert.TrueT(t, *extType.Hints.NoValidation)
+
+			goType, pkg, alias := r.knownDefGoType("A", schema, r.goTypeName)
+			assert.EqualT(t, tpe, goType)
+			assert.EqualT(t, "", pkg)
+			assert.EqualT(t, "", alias)
+
+			resolved, err := r.ResolveSchema(&schema, true, false)
+			require.NoError(t, err)
+			assert.EqualT(t, tpe, resolved.GoType)
+			assert.FalseT(t, resolved.IsStream, "a builtin x-go-type replaces the binary stream")
+			assert.TrueT(t, resolved.SkipExternalValidation)
+		}
+	})
+
+	t.Run("should keep the hints given in the spec", func(t *testing.T) {
+		schema := spec.Schema{VendorExtensible: spec.VendorExtensible{Extensions: ext(map[string]any{
+			"type":  "string",
+			"hints": map[string]any{"kind": "stream", "noValidation": false},
+		})}}
+
+		extType, ok := r.resolveExternalType(schema.Extensions)
+		require.TrueT(t, ok)
+		assert.EqualT(t, "stream", extType.Hints.Kind)
+		require.NotNil(t, extType.Hints.NoValidation)
+		assert.FalseT(t, *extType.Hints.NoValidation)
+	})
+
+	t.Run("should keep the import of a builtin name given with one", func(t *testing.T) {
+		schema := spec.Schema{VendorExtensible: spec.VendorExtensible{Extensions: ext(map[string]any{
+			"type":   "string",
+			"import": map[string]any{"package": "example.com/mytypes"},
+		})}}
+
+		extType, ok := r.resolveExternalType(schema.Extensions)
+		require.TrueT(t, ok)
+		assert.EqualT(t, "example.com/mytypes", extType.Import.Package)
+		assert.EqualT(t, "", extType.Hints.Kind)
+	})
+
+	t.Run("should skip a composite type other than []byte", func(t *testing.T) {
+		_, ok := hasExternalType(ext(map[string]any{"type": "[]string"}))
+		assert.FalseT(t, ok)
+	})
 }
 
 type guardValidationsFixture struct {
