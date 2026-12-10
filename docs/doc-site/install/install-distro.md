@@ -6,6 +6,9 @@ description: Installation instructions for go-swagger, from a distribution packa
 
 `go-swagger` packages for linux distributions are shipped courtesy of the [CloudSmith](https://broadcasts.cloudsmith.com/go-swagger/go-swagger) service.
 
+The repositories serve packages for `amd64` (`x86_64`) and `arm64` (`aarch64`): `apt` and `dnf` pick the one for your
+machine. Packages for `armv6`, `ppc64le` and `s390x` are attached to each [GitHub release](https://github.com/go-swagger/go-swagger/releases).
+
 {{% notice style="warning" %}}
 At this moment, we do not support pre-packaged binaries for Windows and Alpine Linux.
 {{% /notice %}}
