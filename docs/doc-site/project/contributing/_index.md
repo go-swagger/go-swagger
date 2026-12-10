@@ -2,6 +2,9 @@
 title: Contributing
 description: Contributing guide
 weight: 10
+# badges are links: the relearn lightbox would wrap each image in a second link, which drops the badge's own
+imageEffects:
+  lightbox: false
 ---
 {{<forkme url="https://github.com/go-swagger/go-swagger/fork">}}
 

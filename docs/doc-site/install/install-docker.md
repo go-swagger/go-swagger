@@ -3,6 +3,9 @@ title: Install from Docker
 date: 2023-01-01T01:01:01-08:00
 weight: 20
 description: Installation instructions for go-swagger, from a docker image
+# badges are links: the relearn lightbox would wrap each image in a second link, which drops the badge's own
+imageEffects:
+  lightbox: false
 ---
 
 ## Running from Docker

@@ -2,6 +2,9 @@
 title: Installing
 weight: 30
 description: Installation instructions
+# badges are links: the relearn lightbox would wrap each image in a second link, which drops the badge's own
+imageEffects:
+  lightbox: false
 ---
 [![GitHub Downloads (all assets, latest release)](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2Fgo-swagger%2Fgo-swagger%2Freleases%2Flatest&label=Latest%20release&query=%24.tag_name)](https://github.com/go-swagger/go-swagger/releases/latest)
 
