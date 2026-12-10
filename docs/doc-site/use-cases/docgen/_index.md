@@ -54,7 +54,8 @@ A server generated with [`swagger generate server`](../codegen/server/server.md)
 | `{basePath}/docs` | Swagger UI, titled with the spec's `info.title` |
 | `/swagger.json` | the spec, as JSON |
 
-With `basePath: /v2`, the UI is at `/v2/docs`, and the spec stays at `/swagger.json`.
+With `basePath: /v2`, the UI is at `/v2/docs`, and the spec stays at `/swagger.json`. To move the spec, see
+[Serve the docs or the spec at another path](#serve-the-docs-or-the-spec-at-another-path).
 
 The choice of UI is made in `restapi/configure_{name}.go`, which you own:
 
@@ -70,7 +71,7 @@ Call `api.UseRedoc()` instead of `api.UseSwaggerUI()` to serve ReDoc 3 at the sa
 page loads the UI scripts from a CDN.
 Without either call, the server serves ReDoc.
 
-### Serve the docs at another path
+### Serve the docs or the spec at another path
 
 Set `api.Middleware` in `configureAPI`. It replaces the handler that serves the operations, the UI and the spec. This
 serves Swagger UI at `/api-docs`:
@@ -81,7 +82,20 @@ api.Middleware = func(builder middleware.Builder) http.Handler {
 }
 ```
 
-Use `api.Context().APIHandler(...)` for ReDoc. The spec stays at `/swagger.json`.
+`middleware.WithUISpecURL` moves the spec. The handler serves the spec at that path, and the UI page loads it from
+there. This serves the spec under the base path, at `/v2/swagger.json`:
+
+```go
+api.Middleware = func(builder middleware.Builder) http.Handler {
+	return api.Context().APIHandlerSwaggerUI(builder, middleware.WithUISpecURL("/v2/swagger.json"))
+}
+```
+
+`/swagger.json` then returns 404. This helps when a gateway exposes the service under its base path only.
+
+`api.Middleware` replaces the handler that `api.Serve` builds, so `api.UseSwaggerUI()` and `api.UseRedoc()` no
+longer apply: pick the UI in `api.Middleware`. Use `api.Context().APIHandler(...)` for ReDoc. The generated
+`configure_{name}.go` holds this example as a comment.
 
 ### Protect the docs
 
