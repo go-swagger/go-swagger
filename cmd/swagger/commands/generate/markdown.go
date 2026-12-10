@@ -20,6 +20,9 @@ type Markdown struct {
 	Operations operationOptionsCommon `group:"Options for selecting the documented operations"`
 
 	Output flags.Filename `default:"markdown.md" description:"the file to write the generated markdown." long:"output" short:""`
+
+	// Anchors has no default here, so that a `markdown: {anchors: ...}` configuration applies when the flag is not set.
+	Anchors string `choice:"github" choice:"attributes" description:"how headings declare link targets: github (ids from the heading text) or attributes ({#id}). Defaults to github" long:"markdown-anchors"`
 }
 
 // Usage documents the spec argument in the help message.
@@ -48,6 +51,7 @@ func (m *Markdown) apply(opts *generator.GenOpts) {
 	m.Models.apply(opts)
 	m.Operations.apply(opts)
 	opts.MarkdownOutput = string(m.Output) // GenerateMarkdown resolves it against the target
+	opts.MarkdownAnchors = m.Anchors
 }
 
 func (m *Markdown) generate(opts *generator.GenOpts) error {

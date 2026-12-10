@@ -21,6 +21,8 @@ Help Options:
 
 [markdown command options]
           --output=                                                                          the file to write the generated markdown. (default: markdown.md)
+          --markdown-anchors=[github|attributes]                                             how headings declare link targets: github (ids from the heading text) or
+                                                                                             attributes ({#id}). Defaults to github
 
     Options for reading the spec and writing the documentation:
           --with-expand                                                                      expands all $ref's in the spec (shorthand to --with-flatten=expand)

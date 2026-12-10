@@ -6,7 +6,6 @@ hidden: true
 ---
 
 
-
 # Swagger Petstore
 This is a sample server Petstore server.  You can find out more about Swagger at [http://swagger.io](http://swagger.io) or on [irc.freenode.net, #swagger](http://swagger.io/irc/).  For this sample, you can use the api key `special-key` to test the authorization filters.
   
@@ -32,15 +31,15 @@ http://swagger.io/terms/
 
 ## Tags
 
-  ### <span id="tag-pet"></span>[pet](http://swagger.io "Find out more")
+  ### [pet](http://swagger.io "Find out more")
 
 Everything about your Pets
 
-  ### <span id="tag-store"></span>store
+  ### store
 
 Access to Petstore orders
 
-  ### <span id="tag-user"></span>[user](http://swagger.io "Find out more about our store")
+  ### [user](http://swagger.io "Find out more about our store")
 
 Operations about user
 
@@ -96,14 +95,14 @@ read:pets | read your pets
 
 | Method  | URI     | Name   | Summary |
 |---------|---------|--------|---------|
-| POST | /v2/pet | [add pet](#add-pet) | Add a new pet to the store |
-| DELETE | /v2/pet/{petId} | [delete pet](#delete-pet) | Deletes a pet |
-| GET | /v2/pet/findByStatus | [find pets by status](#find-pets-by-status) | Finds Pets by status |
-| GET | /v2/pet/findByTags | [find pets by tags](#find-pets-by-tags) | Finds Pets by tags |
-| GET | /v2/pet/{petId} | [get pet by ID](#get-pet-by-id) | Find pet by ID |
-| PUT | /v2/pet | [update pet](#update-pet) | Update an existing pet |
-| POST | /v2/pet/{petId} | [update pet with form](#update-pet-with-form) | Updates a pet in the store with form data |
-| POST | /v2/pet/{petId}/uploadImage | [upload file](#upload-file) | uploads an image |
+| POST | /v2/pet | [add pet](#operation-addpet) | Add a new pet to the store |
+| DELETE | /v2/pet/{petId} | [delete pet](#operation-deletepet) | Deletes a pet |
+| GET | /v2/pet/findByStatus | [find pets by status](#operation-findpetsbystatus) | Finds Pets by status |
+| GET | /v2/pet/findByTags | [find pets by tags](#operation-findpetsbytags) | Finds Pets by tags |
+| GET | /v2/pet/{petId} | [get pet by ID](#operation-getpetbyid) | Find pet by ID |
+| PUT | /v2/pet | [update pet](#operation-updatepet) | Update an existing pet |
+| POST | /v2/pet/{petId} | [update pet with form](#operation-updatepetwithform) | Updates a pet in the store with form data |
+| POST | /v2/pet/{petId}/uploadImage | [upload file](#operation-uploadfile) | uploads an image |
   
 
 
@@ -113,10 +112,10 @@ read:pets | read your pets
 
 | Method  | URI     | Name   | Summary |
 |---------|---------|--------|---------|
-| DELETE | /v2/store/order/{orderId} | [delete order](#delete-order) | Delete purchase order by ID |
-| GET | /v2/store/inventory | [get inventory](#get-inventory) | Returns pet inventories by status |
-| GET | /v2/store/order/{orderId} | [get order by ID](#get-order-by-id) | Find purchase order by ID |
-| POST | /v2/store/order | [place order](#place-order) | Place an order for a pet |
+| DELETE | /v2/store/order/{orderId} | [delete order](#operation-deleteorder) | Delete purchase order by ID |
+| GET | /v2/store/inventory | [get inventory](#operation-getinventory) | Returns pet inventories by status |
+| GET | /v2/store/order/{orderId} | [get order by ID](#operation-getorderbyid) | Find purchase order by ID |
+| POST | /v2/store/order | [place order](#operation-placeorder) | Place an order for a pet |
   
 
 
@@ -127,20 +126,20 @@ read:pets | read your pets
 
 | Method  | URI     | Name   | Summary |
 |---------|---------|--------|---------|
-| POST | /v2/user | [create user](#create-user) | Create user |
-| POST | /v2/user/createWithArray | [create users with array input](#create-users-with-array-input) | Creates list of users with given input array |
-| POST | /v2/user/createWithList | [create users with list input](#create-users-with-list-input) | Creates list of users with given input array |
-| DELETE | /v2/user/{username} | [delete user](#delete-user) | Delete user |
-| GET | /v2/user/{username} | [get user by name](#get-user-by-name) | Get user by user name |
-| GET | /v2/user/login | [login user](#login-user) | Logs user into the system |
-| GET | /v2/user/logout | [logout user](#logout-user) | Logs out current logged in user session |
-| PUT | /v2/user/{username} | [update user](#update-user) | Updated user |
+| POST | /v2/user | [create user](#operation-createuser) | Create user |
+| POST | /v2/user/createWithArray | [create users with array input](#operation-createuserswitharrayinput) | Creates list of users with given input array |
+| POST | /v2/user/createWithList | [create users with list input](#operation-createuserswithlistinput) | Creates list of users with given input array |
+| DELETE | /v2/user/{username} | [delete user](#operation-deleteuser) | Delete user |
+| GET | /v2/user/{username} | [get user by name](#operation-getuserbyname) | Get user by user name |
+| GET | /v2/user/login | [login user](#operation-loginuser) | Logs user into the system |
+| GET | /v2/user/logout | [logout user](#operation-logoutuser) | Logs out current logged in user session |
+| PUT | /v2/user/{username} | [update user](#operation-updateuser) | Updated user |
   
 
 
 ## Paths
 
-### <span id="add-pet"></span> Add a new pet to the store (*addPet*)
+### Add a new pet to the store (*addPet*) {#operation-addpet}
 
 ```
 POST /v2/pet
@@ -161,22 +160,23 @@ POST /v2/pet
 
 | Name | Source | Type | Go type | Separator | Required | Default | Description |
 |------|--------|------|---------|-----------| :------: |---------|-------------|
-| body | `body` | [Pet](#pet) | `models.Pet` | | ✓ | | Pet object that needs to be added to the store |
+| body | `body` | [Pet](#model-pet) | `models.Pet` | | ✓ | | Pet object that needs to be added to the store |
 
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [405](#add-pet-405) | Method Not Allowed | Invalid input |  | [schema](#add-pet-405-schema) |
+| [405](#addpet-405) | Method Not Allowed | Invalid input |  | [schema](#addpet-405-schema) |
 
 #### Responses
 
 
-##### <span id="add-pet-405"></span> 405 - Invalid input
+##### 405 - Invalid input {#addpet-405}
+
 Status: Method Not Allowed
 
-###### <span id="add-pet-405-schema"></span> Schema
+###### Schema {#addpet-405-schema}
 
-### <span id="create-user"></span> Create user (*createUser*)
+### Create user (*createUser*) {#operation-createuser}
 
 ```
 POST /v2/user
@@ -192,23 +192,24 @@ This can only be done by the logged in user.
 
 | Name | Source | Type | Go type | Separator | Required | Default | Description |
 |------|--------|------|---------|-----------| :------: |---------|-------------|
-| body | `body` | [User](#user) | `models.User` | | ✓ | | Created user object |
+| body | `body` | [User](#model-user) | `models.User` | | ✓ | | Created user object |
 
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [default](#create-user-default) | | successful operation |  | [schema](#create-user-default-schema) |
+| [default](#createuser-default) | | successful operation |  | [schema](#createuser-default-schema) |
 
 #### Responses
 
 
-##### <span id="create-user-default"></span> Default Response
+##### Default Response {#createuser-default}
+
 successful operation
 
-###### <span id="create-user-default-schema"></span> Schema
+###### Schema {#createuser-default-schema}
 empty schema
 
-### <span id="create-users-with-array-input"></span> Creates list of users with given input array (*createUsersWithArrayInput*)
+### Creates list of users with given input array (*createUsersWithArrayInput*) {#operation-createuserswitharrayinput}
 
 ```
 POST /v2/user/createWithArray
@@ -222,23 +223,24 @@ POST /v2/user/createWithArray
 
 | Name | Source | Type | Go type | Separator | Required | Default | Description |
 |------|--------|------|---------|-----------| :------: |---------|-------------|
-| body | `body` | [][User](#user) | `[]*models.User` | | ✓ | | List of user object |
+| body | `body` | [][User](#model-user) | `[]*models.User` | | ✓ | | List of user object |
 
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [default](#create-users-with-array-input-default) | | successful operation |  | [schema](#create-users-with-array-input-default-schema) |
+| [default](#createuserswitharrayinput-default) | | successful operation |  | [schema](#createuserswitharrayinput-default-schema) |
 
 #### Responses
 
 
-##### <span id="create-users-with-array-input-default"></span> Default Response
+##### Default Response {#createuserswitharrayinput-default}
+
 successful operation
 
-###### <span id="create-users-with-array-input-default-schema"></span> Schema
+###### Schema {#createuserswitharrayinput-default-schema}
 empty schema
 
-### <span id="create-users-with-list-input"></span> Creates list of users with given input array (*createUsersWithListInput*)
+### Creates list of users with given input array (*createUsersWithListInput*) {#operation-createuserswithlistinput}
 
 ```
 POST /v2/user/createWithList
@@ -252,23 +254,24 @@ POST /v2/user/createWithList
 
 | Name | Source | Type | Go type | Separator | Required | Default | Description |
 |------|--------|------|---------|-----------| :------: |---------|-------------|
-| body | `body` | [][User](#user) | `[]*models.User` | | ✓ | | List of user object |
+| body | `body` | [][User](#model-user) | `[]*models.User` | | ✓ | | List of user object |
 
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [default](#create-users-with-list-input-default) | | successful operation |  | [schema](#create-users-with-list-input-default-schema) |
+| [default](#createuserswithlistinput-default) | | successful operation |  | [schema](#createuserswithlistinput-default-schema) |
 
 #### Responses
 
 
-##### <span id="create-users-with-list-input-default"></span> Default Response
+##### Default Response {#createuserswithlistinput-default}
+
 successful operation
 
-###### <span id="create-users-with-list-input-default-schema"></span> Schema
+###### Schema {#createuserswithlistinput-default-schema}
 empty schema
 
-### <span id="delete-order"></span> Delete purchase order by ID (*deleteOrder*)
+### Delete purchase order by ID (*deleteOrder*) {#operation-deleteorder}
 
 ```
 DELETE /v2/store/order/{orderId}
@@ -289,23 +292,25 @@ For valid response try integer IDs with positive integer value. Negative or non-
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [400](#delete-order-400) | Bad Request | Invalid ID supplied |  | [schema](#delete-order-400-schema) |
-| [404](#delete-order-404) | Not Found | Order not found |  | [schema](#delete-order-404-schema) |
+| [400](#deleteorder-400) | Bad Request | Invalid ID supplied |  | [schema](#deleteorder-400-schema) |
+| [404](#deleteorder-404) | Not Found | Order not found |  | [schema](#deleteorder-404-schema) |
 
 #### Responses
 
 
-##### <span id="delete-order-400"></span> 400 - Invalid ID supplied
+##### 400 - Invalid ID supplied {#deleteorder-400}
+
 Status: Bad Request
 
-###### <span id="delete-order-400-schema"></span> Schema
+###### Schema {#deleteorder-400-schema}
 
-##### <span id="delete-order-404"></span> 404 - Order not found
+##### 404 - Order not found {#deleteorder-404}
+
 Status: Not Found
 
-###### <span id="delete-order-404-schema"></span> Schema
+###### Schema {#deleteorder-404-schema}
 
-### <span id="delete-pet"></span> Deletes a pet (*deletePet*)
+### Deletes a pet (*deletePet*) {#operation-deletepet}
 
 ```
 DELETE /v2/pet/{petId}
@@ -328,23 +333,25 @@ DELETE /v2/pet/{petId}
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [400](#delete-pet-400) | Bad Request | Invalid ID supplied |  | [schema](#delete-pet-400-schema) |
-| [404](#delete-pet-404) | Not Found | Pet not found |  | [schema](#delete-pet-404-schema) |
+| [400](#deletepet-400) | Bad Request | Invalid ID supplied |  | [schema](#deletepet-400-schema) |
+| [404](#deletepet-404) | Not Found | Pet not found |  | [schema](#deletepet-404-schema) |
 
 #### Responses
 
 
-##### <span id="delete-pet-400"></span> 400 - Invalid ID supplied
+##### 400 - Invalid ID supplied {#deletepet-400}
+
 Status: Bad Request
 
-###### <span id="delete-pet-400-schema"></span> Schema
+###### Schema {#deletepet-400-schema}
 
-##### <span id="delete-pet-404"></span> 404 - Pet not found
+##### 404 - Pet not found {#deletepet-404}
+
 Status: Not Found
 
-###### <span id="delete-pet-404-schema"></span> Schema
+###### Schema {#deletepet-404-schema}
 
-### <span id="delete-user"></span> Delete user (*deleteUser*)
+### Delete user (*deleteUser*) {#operation-deleteuser}
 
 ```
 DELETE /v2/user/{username}
@@ -365,23 +372,25 @@ This can only be done by the logged in user.
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [400](#delete-user-400) | Bad Request | Invalid username supplied |  | [schema](#delete-user-400-schema) |
-| [404](#delete-user-404) | Not Found | User not found |  | [schema](#delete-user-404-schema) |
+| [400](#deleteuser-400) | Bad Request | Invalid username supplied |  | [schema](#deleteuser-400-schema) |
+| [404](#deleteuser-404) | Not Found | User not found |  | [schema](#deleteuser-404-schema) |
 
 #### Responses
 
 
-##### <span id="delete-user-400"></span> 400 - Invalid username supplied
+##### 400 - Invalid username supplied {#deleteuser-400}
+
 Status: Bad Request
 
-###### <span id="delete-user-400-schema"></span> Schema
+###### Schema {#deleteuser-400-schema}
 
-##### <span id="delete-user-404"></span> 404 - User not found
+##### 404 - User not found {#deleteuser-404}
+
 Status: Not Found
 
-###### <span id="delete-user-404-schema"></span> Schema
+###### Schema {#deleteuser-404-schema}
 
-### <span id="find-pets-by-status"></span> Finds Pets by status (*findPetsByStatus*)
+### Finds Pets by status (*findPetsByStatus*) {#operation-findpetsbystatus}
 
 ```
 GET /v2/pet/findByStatus
@@ -405,27 +414,29 @@ Multiple status values can be provided with comma separated strings
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [200](#find-pets-by-status-200) | OK | successful operation |  | [schema](#find-pets-by-status-200-schema) |
-| [400](#find-pets-by-status-400) | Bad Request | Invalid status value |  | [schema](#find-pets-by-status-400-schema) |
+| [200](#findpetsbystatus-200) | OK | successful operation |  | [schema](#findpetsbystatus-200-schema) |
+| [400](#findpetsbystatus-400) | Bad Request | Invalid status value |  | [schema](#findpetsbystatus-400-schema) |
 
 #### Responses
 
 
-##### <span id="find-pets-by-status-200"></span> 200 - successful operation
+##### 200 - successful operation {#findpetsbystatus-200}
+
 Status: OK
 
-###### <span id="find-pets-by-status-200-schema"></span> Schema
+###### Schema {#findpetsbystatus-200-schema}
    
   
 
-[][Pet](#pet)
+[][Pet](#model-pet)
 
-##### <span id="find-pets-by-status-400"></span> 400 - Invalid status value
+##### 400 - Invalid status value {#findpetsbystatus-400}
+
 Status: Bad Request
 
-###### <span id="find-pets-by-status-400-schema"></span> Schema
+###### Schema {#findpetsbystatus-400-schema}
 
-### <span id="find-pets-by-tags"></span> Finds Pets by tags (*findPetsByTags*)
+### Finds Pets by tags (*findPetsByTags*) {#operation-findpetsbytags}
 
 ```
 GET /v2/pet/findByTags
@@ -449,27 +460,29 @@ Multiple tags can be provided with comma separated strings. Use tag1, tag2, tag3
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [200](#find-pets-by-tags-200) | OK | successful operation |  | [schema](#find-pets-by-tags-200-schema) |
-| [400](#find-pets-by-tags-400) | Bad Request | Invalid tag value |  | [schema](#find-pets-by-tags-400-schema) |
+| [200](#findpetsbytags-200) | OK | successful operation |  | [schema](#findpetsbytags-200-schema) |
+| [400](#findpetsbytags-400) | Bad Request | Invalid tag value |  | [schema](#findpetsbytags-400-schema) |
 
 #### Responses
 
 
-##### <span id="find-pets-by-tags-200"></span> 200 - successful operation
+##### 200 - successful operation {#findpetsbytags-200}
+
 Status: OK
 
-###### <span id="find-pets-by-tags-200-schema"></span> Schema
+###### Schema {#findpetsbytags-200-schema}
    
   
 
-[][Pet](#pet)
+[][Pet](#model-pet)
 
-##### <span id="find-pets-by-tags-400"></span> 400 - Invalid tag value
+##### 400 - Invalid tag value {#findpetsbytags-400}
+
 Status: Bad Request
 
-###### <span id="find-pets-by-tags-400-schema"></span> Schema
+###### Schema {#findpetsbytags-400-schema}
 
-### <span id="get-inventory"></span> Returns pet inventories by status (*getInventory*)
+### Returns pet inventories by status (*getInventory*) {#operation-getinventory}
 
 ```
 GET /v2/store/inventory
@@ -486,21 +499,22 @@ Returns a map of status codes to quantities
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [200](#get-inventory-200) | OK | successful operation |  | [schema](#get-inventory-200-schema) |
+| [200](#getinventory-200) | OK | successful operation |  | [schema](#getinventory-200-schema) |
 
 #### Responses
 
 
-##### <span id="get-inventory-200"></span> 200 - successful operation
+##### 200 - successful operation {#getinventory-200}
+
 Status: OK
 
-###### <span id="get-inventory-200-schema"></span> Schema
+###### Schema {#getinventory-200-schema}
    
   
 
 map of int32 (formatted integer)
 
-### <span id="get-order-by-id"></span> Find purchase order by ID (*getOrderById*)
+### Find purchase order by ID (*getOrderById*) {#operation-getorderbyid}
 
 ```
 GET /v2/store/order/{orderId}
@@ -521,33 +535,36 @@ For valid response try integer IDs with value >= 1 and <= 10. Other values will 
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [200](#get-order-by-id-200) | OK | successful operation |  | [schema](#get-order-by-id-200-schema) |
-| [400](#get-order-by-id-400) | Bad Request | Invalid ID supplied |  | [schema](#get-order-by-id-400-schema) |
-| [404](#get-order-by-id-404) | Not Found | Order not found |  | [schema](#get-order-by-id-404-schema) |
+| [200](#getorderbyid-200) | OK | successful operation |  | [schema](#getorderbyid-200-schema) |
+| [400](#getorderbyid-400) | Bad Request | Invalid ID supplied |  | [schema](#getorderbyid-400-schema) |
+| [404](#getorderbyid-404) | Not Found | Order not found |  | [schema](#getorderbyid-404-schema) |
 
 #### Responses
 
 
-##### <span id="get-order-by-id-200"></span> 200 - successful operation
+##### 200 - successful operation {#getorderbyid-200}
+
 Status: OK
 
-###### <span id="get-order-by-id-200-schema"></span> Schema
+###### Schema {#getorderbyid-200-schema}
    
   
 
-[Order](#order)
+[Order](#model-order)
 
-##### <span id="get-order-by-id-400"></span> 400 - Invalid ID supplied
+##### 400 - Invalid ID supplied {#getorderbyid-400}
+
 Status: Bad Request
 
-###### <span id="get-order-by-id-400-schema"></span> Schema
+###### Schema {#getorderbyid-400-schema}
 
-##### <span id="get-order-by-id-404"></span> 404 - Order not found
+##### 404 - Order not found {#getorderbyid-404}
+
 Status: Not Found
 
-###### <span id="get-order-by-id-404-schema"></span> Schema
+###### Schema {#getorderbyid-404-schema}
 
-### <span id="get-pet-by-id"></span> Find pet by ID (*getPetById*)
+### Find pet by ID (*getPetById*) {#operation-getpetbyid}
 
 ```
 GET /v2/pet/{petId}
@@ -571,33 +588,36 @@ Returns a single pet
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [200](#get-pet-by-id-200) | OK | successful operation |  | [schema](#get-pet-by-id-200-schema) |
-| [400](#get-pet-by-id-400) | Bad Request | Invalid ID supplied |  | [schema](#get-pet-by-id-400-schema) |
-| [404](#get-pet-by-id-404) | Not Found | Pet not found |  | [schema](#get-pet-by-id-404-schema) |
+| [200](#getpetbyid-200) | OK | successful operation |  | [schema](#getpetbyid-200-schema) |
+| [400](#getpetbyid-400) | Bad Request | Invalid ID supplied |  | [schema](#getpetbyid-400-schema) |
+| [404](#getpetbyid-404) | Not Found | Pet not found |  | [schema](#getpetbyid-404-schema) |
 
 #### Responses
 
 
-##### <span id="get-pet-by-id-200"></span> 200 - successful operation
+##### 200 - successful operation {#getpetbyid-200}
+
 Status: OK
 
-###### <span id="get-pet-by-id-200-schema"></span> Schema
+###### Schema {#getpetbyid-200-schema}
    
   
 
-[Pet](#pet)
+[Pet](#model-pet)
 
-##### <span id="get-pet-by-id-400"></span> 400 - Invalid ID supplied
+##### 400 - Invalid ID supplied {#getpetbyid-400}
+
 Status: Bad Request
 
-###### <span id="get-pet-by-id-400-schema"></span> Schema
+###### Schema {#getpetbyid-400-schema}
 
-##### <span id="get-pet-by-id-404"></span> 404 - Pet not found
+##### 404 - Pet not found {#getpetbyid-404}
+
 Status: Not Found
 
-###### <span id="get-pet-by-id-404-schema"></span> Schema
+###### Schema {#getpetbyid-404-schema}
 
-### <span id="get-user-by-name"></span> Get user by user name (*getUserByName*)
+### Get user by user name (*getUserByName*) {#operation-getuserbyname}
 
 ```
 GET /v2/user/{username}
@@ -616,33 +636,36 @@ GET /v2/user/{username}
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [200](#get-user-by-name-200) | OK | successful operation |  | [schema](#get-user-by-name-200-schema) |
-| [400](#get-user-by-name-400) | Bad Request | Invalid username supplied |  | [schema](#get-user-by-name-400-schema) |
-| [404](#get-user-by-name-404) | Not Found | User not found |  | [schema](#get-user-by-name-404-schema) |
+| [200](#getuserbyname-200) | OK | successful operation |  | [schema](#getuserbyname-200-schema) |
+| [400](#getuserbyname-400) | Bad Request | Invalid username supplied |  | [schema](#getuserbyname-400-schema) |
+| [404](#getuserbyname-404) | Not Found | User not found |  | [schema](#getuserbyname-404-schema) |
 
 #### Responses
 
 
-##### <span id="get-user-by-name-200"></span> 200 - successful operation
+##### 200 - successful operation {#getuserbyname-200}
+
 Status: OK
 
-###### <span id="get-user-by-name-200-schema"></span> Schema
+###### Schema {#getuserbyname-200-schema}
    
   
 
-[User](#user)
+[User](#model-user)
 
-##### <span id="get-user-by-name-400"></span> 400 - Invalid username supplied
+##### 400 - Invalid username supplied {#getuserbyname-400}
+
 Status: Bad Request
 
-###### <span id="get-user-by-name-400-schema"></span> Schema
+###### Schema {#getuserbyname-400-schema}
 
-##### <span id="get-user-by-name-404"></span> 404 - User not found
+##### 404 - User not found {#getuserbyname-404}
+
 Status: Not Found
 
-###### <span id="get-user-by-name-404-schema"></span> Schema
+###### Schema {#getuserbyname-404-schema}
 
-### <span id="login-user"></span> Logs user into the system (*loginUser*)
+### Logs user into the system (*loginUser*) {#operation-loginuser}
 
 ```
 GET /v2/user/login
@@ -662,16 +685,17 @@ GET /v2/user/login
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [200](#login-user-200) | OK | successful operation | ✓ | [schema](#login-user-200-schema) |
-| [400](#login-user-400) | Bad Request | Invalid username/password supplied |  | [schema](#login-user-400-schema) |
+| [200](#loginuser-200) | OK | successful operation | ✓ | [schema](#loginuser-200-schema) |
+| [400](#loginuser-400) | Bad Request | Invalid username/password supplied |  | [schema](#loginuser-400-schema) |
 
 #### Responses
 
 
-##### <span id="login-user-200"></span> 200 - successful operation
+##### 200 - successful operation {#loginuser-200}
+
 Status: OK
 
-###### <span id="login-user-200-schema"></span> Schema
+###### Schema {#loginuser-200-schema}
    
   
 
@@ -684,12 +708,13 @@ Status: OK
 | X-Expires-After | date-time (formatted string) | `strfmt.DateTime` |  |  | date in UTC when token expires |
 | X-Rate-Limit | int32 (formatted integer) | `int32` |  |  | calls per hour allowed by the user |
 
-##### <span id="login-user-400"></span> 400 - Invalid username/password supplied
+##### 400 - Invalid username/password supplied {#loginuser-400}
+
 Status: Bad Request
 
-###### <span id="login-user-400-schema"></span> Schema
+###### Schema {#loginuser-400-schema}
 
-### <span id="logout-user"></span> Logs out current logged in user session (*logoutUser*)
+### Logs out current logged in user session (*logoutUser*) {#operation-logoutuser}
 
 ```
 GET /v2/user/logout
@@ -702,18 +727,19 @@ GET /v2/user/logout
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [default](#logout-user-default) | | successful operation |  | [schema](#logout-user-default-schema) |
+| [default](#logoutuser-default) | | successful operation |  | [schema](#logoutuser-default-schema) |
 
 #### Responses
 
 
-##### <span id="logout-user-default"></span> Default Response
+##### Default Response {#logoutuser-default}
+
 successful operation
 
-###### <span id="logout-user-default-schema"></span> Schema
+###### Schema {#logoutuser-default-schema}
 empty schema
 
-### <span id="place-order"></span> Place an order for a pet (*placeOrder*)
+### Place an order for a pet (*placeOrder*) {#operation-placeorder}
 
 ```
 POST /v2/store/order
@@ -727,32 +753,34 @@ POST /v2/store/order
 
 | Name | Source | Type | Go type | Separator | Required | Default | Description |
 |------|--------|------|---------|-----------| :------: |---------|-------------|
-| body | `body` | [Order](#order) | `models.Order` | | ✓ | | order placed for purchasing the pet |
+| body | `body` | [Order](#model-order) | `models.Order` | | ✓ | | order placed for purchasing the pet |
 
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [200](#place-order-200) | OK | successful operation |  | [schema](#place-order-200-schema) |
-| [400](#place-order-400) | Bad Request | Invalid Order |  | [schema](#place-order-400-schema) |
+| [200](#placeorder-200) | OK | successful operation |  | [schema](#placeorder-200-schema) |
+| [400](#placeorder-400) | Bad Request | Invalid Order |  | [schema](#placeorder-400-schema) |
 
 #### Responses
 
 
-##### <span id="place-order-200"></span> 200 - successful operation
+##### 200 - successful operation {#placeorder-200}
+
 Status: OK
 
-###### <span id="place-order-200-schema"></span> Schema
+###### Schema {#placeorder-200-schema}
    
   
 
-[Order](#order)
+[Order](#model-order)
 
-##### <span id="place-order-400"></span> 400 - Invalid Order
+##### 400 - Invalid Order {#placeorder-400}
+
 Status: Bad Request
 
-###### <span id="place-order-400-schema"></span> Schema
+###### Schema {#placeorder-400-schema}
 
-### <span id="update-pet"></span> Update an existing pet (*updatePet*)
+### Update an existing pet (*updatePet*) {#operation-updatepet}
 
 ```
 PUT /v2/pet
@@ -773,34 +801,37 @@ PUT /v2/pet
 
 | Name | Source | Type | Go type | Separator | Required | Default | Description |
 |------|--------|------|---------|-----------| :------: |---------|-------------|
-| body | `body` | [Pet](#pet) | `models.Pet` | | ✓ | | Pet object that needs to be added to the store |
+| body | `body` | [Pet](#model-pet) | `models.Pet` | | ✓ | | Pet object that needs to be added to the store |
 
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [400](#update-pet-400) | Bad Request | Invalid ID supplied |  | [schema](#update-pet-400-schema) |
-| [404](#update-pet-404) | Not Found | Pet not found |  | [schema](#update-pet-404-schema) |
-| [405](#update-pet-405) | Method Not Allowed | Validation exception |  | [schema](#update-pet-405-schema) |
+| [400](#updatepet-400) | Bad Request | Invalid ID supplied |  | [schema](#updatepet-400-schema) |
+| [404](#updatepet-404) | Not Found | Pet not found |  | [schema](#updatepet-404-schema) |
+| [405](#updatepet-405) | Method Not Allowed | Validation exception |  | [schema](#updatepet-405-schema) |
 
 #### Responses
 
 
-##### <span id="update-pet-400"></span> 400 - Invalid ID supplied
+##### 400 - Invalid ID supplied {#updatepet-400}
+
 Status: Bad Request
 
-###### <span id="update-pet-400-schema"></span> Schema
+###### Schema {#updatepet-400-schema}
 
-##### <span id="update-pet-404"></span> 404 - Pet not found
+##### 404 - Pet not found {#updatepet-404}
+
 Status: Not Found
 
-###### <span id="update-pet-404-schema"></span> Schema
+###### Schema {#updatepet-404-schema}
 
-##### <span id="update-pet-405"></span> 405 - Validation exception
+##### 405 - Validation exception {#updatepet-405}
+
 Status: Method Not Allowed
 
-###### <span id="update-pet-405-schema"></span> Schema
+###### Schema {#updatepet-405-schema}
 
-### <span id="update-pet-with-form"></span> Updates a pet in the store with form data (*updatePetWithForm*)
+### Updates a pet in the store with form data (*updatePetWithForm*) {#operation-updatepetwithform}
 
 ```
 POST /v2/pet/{petId}
@@ -827,17 +858,18 @@ POST /v2/pet/{petId}
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [405](#update-pet-with-form-405) | Method Not Allowed | Invalid input |  | [schema](#update-pet-with-form-405-schema) |
+| [405](#updatepetwithform-405) | Method Not Allowed | Invalid input |  | [schema](#updatepetwithform-405-schema) |
 
 #### Responses
 
 
-##### <span id="update-pet-with-form-405"></span> 405 - Invalid input
+##### 405 - Invalid input {#updatepetwithform-405}
+
 Status: Method Not Allowed
 
-###### <span id="update-pet-with-form-405-schema"></span> Schema
+###### Schema {#updatepetwithform-405-schema}
 
-### <span id="update-user"></span> Updated user (*updateUser*)
+### Updated user (*updateUser*) {#operation-updateuser}
 
 ```
 PUT /v2/user/{username}
@@ -854,28 +886,30 @@ This can only be done by the logged in user.
 | Name | Source | Type | Go type | Separator | Required | Default | Description |
 |------|--------|------|---------|-----------| :------: |---------|-------------|
 | username | `path` | string | `string` |  | ✓ |  | name that need to be updated |
-| body | `body` | [User](#user) | `models.User` | | ✓ | | Updated user object |
+| body | `body` | [User](#model-user) | `models.User` | | ✓ | | Updated user object |
 
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [400](#update-user-400) | Bad Request | Invalid user supplied |  | [schema](#update-user-400-schema) |
-| [404](#update-user-404) | Not Found | User not found |  | [schema](#update-user-404-schema) |
+| [400](#updateuser-400) | Bad Request | Invalid user supplied |  | [schema](#updateuser-400-schema) |
+| [404](#updateuser-404) | Not Found | User not found |  | [schema](#updateuser-404-schema) |
 
 #### Responses
 
 
-##### <span id="update-user-400"></span> 400 - Invalid user supplied
+##### 400 - Invalid user supplied {#updateuser-400}
+
 Status: Bad Request
 
-###### <span id="update-user-400-schema"></span> Schema
+###### Schema {#updateuser-400-schema}
 
-##### <span id="update-user-404"></span> 404 - User not found
+##### 404 - User not found {#updateuser-404}
+
 Status: Not Found
 
-###### <span id="update-user-404-schema"></span> Schema
+###### Schema {#updateuser-404-schema}
 
-### <span id="upload-file"></span> uploads an image (*uploadFile*)
+### uploads an image (*uploadFile*) {#operation-uploadfile}
 
 ```
 POST /v2/pet/{petId}/uploadImage
@@ -901,23 +935,24 @@ POST /v2/pet/{petId}/uploadImage
 #### All responses
 | Code | Status | Description | Has headers | Schema |
 |------|--------|-------------|:-----------:|--------|
-| [200](#upload-file-200) | OK | successful operation |  | [schema](#upload-file-200-schema) |
+| [200](#uploadfile-200) | OK | successful operation |  | [schema](#uploadfile-200-schema) |
 
 #### Responses
 
 
-##### <span id="upload-file-200"></span> 200 - successful operation
+##### 200 - successful operation {#uploadfile-200}
+
 Status: OK
 
-###### <span id="upload-file-200-schema"></span> Schema
+###### Schema {#uploadfile-200-schema}
    
   
 
-[APIResponse](#api-response)
+[APIResponse](#model-apiresponse)
 
 ## Models
 
-### <span id="api-response"></span> ApiResponse
+### ApiResponse {#model-apiresponse}
 
 
   
@@ -934,7 +969,7 @@ Status: OK
 
 
 
-### <span id="category"></span> Category
+### Category {#model-category}
 
 
   
@@ -950,7 +985,7 @@ Status: OK
 
 
 
-### <span id="order"></span> Order
+### Order {#model-order}
 
 
   
@@ -970,7 +1005,7 @@ Status: OK
 
 
 
-### <span id="pet"></span> Pet
+### Pet {#model-pet}
 
 
   
@@ -981,16 +1016,16 @@ Status: OK
 
 | Name | Type | Go type | Required | Default | Description | Example |
 |------|------|---------|:--------:| ------- |-------------|---------|
-| category | [Category](#category)| `Category` |  | |  |  |
+| category | [Category](#model-category)| `Category` |  | |  |  |
 | id | int64 (formatted integer)| `int64` |  | |  |  |
 | name | string| `string` | ✓ | |  | `doggie` |
 | photoUrls | []string| `[]string` | ✓ | |  |  |
 | status | string| `string` |  | | pet status in the store |  |
-| tags | [][Tag](#tag)| `[]*Tag` |  | |  |  |
+| tags | [][Tag](#model-tag)| `[]*Tag` |  | |  |  |
 
 
 
-### <span id="tag"></span> Tag
+### Tag {#model-tag}
 
 
   
@@ -1006,7 +1041,7 @@ Status: OK
 
 
 
-### <span id="user"></span> User
+### User {#model-user}
 
 
   

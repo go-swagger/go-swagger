@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,6 +58,10 @@ func (g *GenOpts) Prepare() error {
 	}
 
 	if err := g.readConfig(); err != nil {
+		return err
+	}
+
+	if err := g.resolveMarkdownAnchors(); err != nil {
 		return err
 	}
 
@@ -156,6 +161,7 @@ func (g *GenOpts) buildMachinery() {
 	}
 
 	g.funcMap = funcmaps.DefaultFuncMap(g.LanguageOpts, g.WithSprig) // extra features for specific scopes may be merged later
+	maps.Copy(g.funcMap, funcmaps.MarkdownFuncMap(g.LanguageOpts, g.MarkdownAnchors))
 
 	// set defaults for flattening options
 	if g.FlattenOpts == nil {
@@ -226,7 +232,7 @@ func (g *GenOpts) resolveSections() error {
 //
 // A `formatting:` section replaces [GenOpts.Formatting]. A `naming:` or `templates:` section may turn on
 // [GenOpts.LegacyNaming], [GenOpts.TitleCaseCapsRuns] or [GenOpts.WithSprig]; it never turns off what a flag turned
-// on.
+// on. A `markdown:` section sets [GenOpts.MarkdownAnchors] when no flag did.
 func (g *GenOpts) readConfig() error {
 	if g.Viper == nil {
 		return nil
@@ -243,6 +249,24 @@ func (g *GenOpts) readConfig() error {
 	g.LegacyNaming = g.LegacyNaming || g.config.Naming.Legacy
 	g.TitleCaseCapsRuns = g.TitleCaseCapsRuns || g.config.Naming.TitleCaseCapsRuns
 	g.WithSprig = g.WithSprig || g.config.Templates.Sprig
+	if g.MarkdownAnchors == "" {
+		g.MarkdownAnchors = g.config.Markdown.Anchors
+	}
+
+	return nil
+}
+
+// resolveMarkdownAnchors defaults [GenOpts.MarkdownAnchors] to [MarkdownAnchorsGitHub], and rejects an unknown value,
+// such as one read from a configuration file.
+func (g *GenOpts) resolveMarkdownAnchors() error {
+	switch g.MarkdownAnchors {
+	case "":
+		g.MarkdownAnchors = MarkdownAnchorsGitHub
+	case MarkdownAnchorsGitHub, MarkdownAnchorsAttributes:
+	default:
+		return fmt.Errorf("invalid markdown anchors %q: use %q or %q",
+			g.MarkdownAnchors, MarkdownAnchorsGitHub, MarkdownAnchorsAttributes)
+	}
 
 	return nil
 }
