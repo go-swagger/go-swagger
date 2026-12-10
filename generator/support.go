@@ -65,6 +65,10 @@ type appGenerator struct {
 	DefaultConsumes   string
 	GenOpts           *GenOpts
 
+	// flatSpec holds the flattened spec as JSON, marshaled before any model is built: model generation adds
+	// definitions to the spec (e.g. for anonymous structs) in an order that varies from one run to the next.
+	flatSpec []byte
+
 	mangler naming.Mangler
 }
 
@@ -74,6 +78,11 @@ func newAppGenerator(name string, modelNames, operationIDs []string, opts *GenOp
 	}
 
 	specDoc, analyzed, err := analyzeSpec(opts)
+	if err != nil {
+		return nil, err
+	}
+
+	flatSpec, err := marshalFlatSpec(specDoc)
 	if err != nil {
 		return nil, err
 	}
@@ -119,8 +128,17 @@ func newAppGenerator(name string, modelNames, operationIDs []string, opts *GenOp
 		DefaultProduces:   opts.DefaultProduces,
 		DefaultConsumes:   opts.DefaultConsumes,
 		GenOpts:           opts,
+		flatSpec:          flatSpec,
 		mangler:           mangler,
 	}, nil
+}
+
+// marshalFlatSpec marshals the flattened spec of doc to indented JSON.
+//
+// Call it before building models, so the result holds the spec as flattened, without the definitions model
+// generation adds.
+func marshalFlatSpec(doc *loads.Document) ([]byte, error) {
+	return json.MarshalIndent(doc.Spec(), "", "  ")
 }
 
 func (a *appGenerator) Generate() error {
@@ -526,10 +544,6 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 	if err != nil {
 		return GenApp{}, err
 	}
-	flatjsonb, err := json.MarshalIndent(a.SpecDoc.Spec(), "", "  ")
-	if err != nil {
-		return GenApp{}, err
-	}
 
 	return GenApp{
 		GenCommon: GenCommon{
@@ -562,7 +576,7 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		OperationGroups:            opGroups,
 		Principal:                  pkgnames.PrincipalAlias(a.GenOpts.Principal),
 		SwaggerJSON:                generateReadableSpec(jsonb),
-		FlatSwaggerJSON:            generateReadableSpec(flatjsonb),
+		FlatSwaggerJSON:            generateReadableSpec(a.flatSpec),
 		ExcludeSpec:                a.GenOpts.ExcludeSpec,
 		GenOpts:                    a.GenOpts,
 
