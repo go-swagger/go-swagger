@@ -30,6 +30,7 @@ Help Options:
       -p, --port=                     the port to serve this site [$PORT]
           --host=                     the interface to serve this site, defaults to 0.0.0.0 (default: 0.0.0.0) [$HOST]
           --path=                     the uri path at which the docs will be served (default: docs)
+          --watch                     reload the spec when its file, or with --flatten a file it references, changes
 
 ```
 
