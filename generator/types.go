@@ -288,6 +288,19 @@ func (t typeResolver) resolveExternalType(ext spec.Extensions) (*externalTypeDef
 		return nil, false
 	}
 
+	if goident.IsBuiltinType(extType.Type) && extType.Import.Package == "" && extType.Import.Alias == "" {
+		// a builtin type, e.g. string or []byte: no package, and nothing to validate.
+		// Its kind does not follow the spec: a format such as binary must not turn it into a stream.
+		if extType.Hints.Kind == "" {
+			extType.Hints.Kind = "primitive"
+		}
+		if extType.Hints.NoValidation == nil {
+			extType.Hints.NoValidation = new(true)
+		}
+
+		return extType, true
+	}
+
 	// NOTE:
 	// * basic deconfliction of the default alias
 	// * if no package is specified, defaults to models (as provided from CLI or defaut generation location for models)
@@ -1286,7 +1299,7 @@ func hasExternalType(ext spec.Extensions) (*externalTypeDefinition, bool) {
 	// The import package is rendered as a %q string literal and is left as-is —
 	// its capability (importing an arbitrary package) is documented, not a
 	// syntactic injection.
-	if extType.Type != "" && !goident.IsQualifiedType(extType.Type) {
+	if extType.Type != "" && !goident.IsQualifiedType(extType.Type) && !goident.IsBuiltinType(extType.Type) {
 		log.Printf("warning: %s type %q is not a valid Go type name. Skipped for security reasons", extensions.GoType, extType.Type)
 		return nil, false
 	}

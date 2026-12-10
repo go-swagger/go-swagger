@@ -56,6 +56,24 @@ func IsQualifiedType(s string) bool {
 	return true
 }
 
+// builtinTypes lists the Go types an x-go-type may name without an import: the predeclared basic types, and []byte.
+var builtinTypes = map[string]struct{}{
+	"bool": {}, "string": {}, "byte": {}, "rune": {}, "[]byte": {},
+	"int": {}, "int8": {}, "int16": {}, "int32": {}, "int64": {},
+	"uint": {}, "uint8": {}, "uint16": {}, "uint32": {}, "uint64": {}, "uintptr": {},
+	"float32": {}, "float64": {}, "complex64": {}, "complex128": {},
+}
+
+// IsBuiltinType reports whether s is a Go builtin type that needs no import: a predeclared basic type such as
+// "string" or "int64", or "[]byte".
+//
+// It is an allowlist: "[]byte" is the only accepted type that is not a plain identifier.
+func IsBuiltinType(s string) bool {
+	_, ok := builtinTypes[s]
+
+	return ok
+}
+
 // validateGoIdentifierExtension validates an x-go-name value that is emitted as a
 // Go identifier. It returns a descriptive error when the value is not a plain Go
 // identifier.
