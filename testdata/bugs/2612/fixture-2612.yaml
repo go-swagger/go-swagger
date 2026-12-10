@@ -1,0 +1,97 @@
+swagger: '2.0'
+info:
+  title: markdown anchors
+  version: '1.0'
+tags:
+  - name: pet
+    description: same slug as the model Pet
+  - name: user
+    externalDocs:
+      url: https://example.com/users
+paths:
+  /pets:
+    get:
+      operationId: Pets.List
+      summary: List the *pets*
+      tags: [pet]
+      responses:
+        200:
+          description: the pets
+          schema:
+            type: array
+            items:
+              $ref: '#/definitions/Pet'
+        default:
+          description: an error
+          schema:
+            $ref: '#/definitions/Error'
+  /user:
+    get:
+      operationId: user
+      tags: [user]
+      responses:
+        200:
+          description: same slug as the model User
+          schema:
+            $ref: '#/definitions/User'
+        404:
+          description: not found
+          schema:
+            $ref: '#/definitions/Error'
+  /version:
+    get:
+      operationId: getVersion
+      responses:
+        200:
+          description: same slug as the "Version" heading under Informations
+          schema:
+            $ref: '#/definitions/Version'
+definitions:
+  Pet:
+    type: object
+    properties:
+      category:
+        $ref: '#/definitions/pet-category'
+      owner:
+        $ref: '#/definitions/Owner.Info'
+  pet-category:
+    type: object
+    properties:
+      inline:
+        type: object
+        properties:
+          x:
+            type: string
+  Owner.Info:
+    type: object
+    properties:
+      name:
+        type: string
+  User:
+    type: object
+    properties:
+      pets:
+        type: array
+        items:
+          $ref: '#/definitions/Pet'
+      tags:
+        type: object
+        additionalProperties:
+          $ref: '#/definitions/Tags'
+  Tags:
+    type: object
+    properties:
+      list:
+        type: array
+        items:
+          type: string
+  Version:
+    type: object
+    properties:
+      number:
+        type: string
+  Error:
+    type: object
+    properties:
+      message:
+        type: string
