@@ -20,6 +20,9 @@ A multi-arch docker image is published on both Quay.io and ghcr.io.
 `go-swagger` works on all unix platforms as well as Windows OS.
 
 After a successful installation, make sure that your development environment meets [the prerequisites](../use-cases/codegen/requirements.md).
+
+To complete `swagger` commands in your shell, see [Shell completion](../usage/cli_helpers.md). In bash, add
+`source <(swagger completion bash)` to your `~/.bashrc`.
 {{% /notice %}}
 
 Feel free to post issues if you think we should extend the list of supported platforms or distros.
