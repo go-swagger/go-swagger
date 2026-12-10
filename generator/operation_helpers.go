@@ -193,22 +193,13 @@ func rename(preferences []string) func(map[string]any, string, int) string {
 //
 // It returns nil when one media type in produces may decode them, such as application/json.
 func undecodableResponses(produces []string, responses ...GenResponse) []string {
-	if len(produces) == 0 {
+	if !allTextOnly(produces) {
 		return nil
-	}
-	for _, mediaType := range produces {
-		if !mediatypes.IsTextOnly(mediaType) {
-			return nil
-		}
 	}
 
 	var names []string
 	for _, resp := range responses {
-		schema := resp.Schema
-		if schema == nil || schema.IsStream {
-			continue
-		}
-		if !schema.IsComplexObject && !schema.IsArray && !schema.IsMap {
+		if !needsStructuredCodec(resp.Schema) {
 			continue
 		}
 
@@ -220,6 +211,50 @@ func undecodableResponses(produces []string, responses ...GenResponse) []string 
 	}
 
 	return names
+}
+
+// undecodableBody returns the name of the body parameter when it has an object, an array or a map schema
+// and every media type in consumes is text-only (see [mediatypes.IsTextOnly]). A runtime consumer for such
+// a media type cannot decode this body.
+//
+// It returns "" when there is no such body parameter.
+func undecodableBody(consumes []string, params ...GenParameter) string {
+	if !allTextOnly(consumes) {
+		return ""
+	}
+
+	for _, param := range params {
+		if param.IsBodyParam() && needsStructuredCodec(param.Schema) {
+			return param.Name
+		}
+	}
+
+	return ""
+}
+
+// allTextOnly reports whether mediaTypes is not empty and holds only text-only media types.
+func allTextOnly(mediaTypes []string) bool {
+	if len(mediaTypes) == 0 {
+		return false
+	}
+
+	for _, mediaType := range mediaTypes {
+		if !mediatypes.IsTextOnly(mediaType) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// needsStructuredCodec reports whether schema is an object, an array or a map, which only a structured
+// codec such as JSON can decode. A stream is not.
+func needsStructuredCodec(schema *GenSchema) bool {
+	if schema == nil || schema.IsStream {
+		return false
+	}
+
+	return schema.IsComplexObject || schema.IsArray || schema.IsMap
 }
 
 func producesOrDefault(produces []string, fallback []string, defaultProduces string) []string {

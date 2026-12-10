@@ -323,6 +323,13 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 			b.Name, strings.Join(produces, ", "), strings.Join(undecodable, ", "),
 		)
 	}
+	if body := undecodableBody(consumes, splitParams.params...); body != "" {
+		log.Printf(
+			`warning: operation %q consumes only %s, which cannot decode the object, array or map schema of body parameter %q. `+
+				`If the client sends JSON, add application/json to "consumes"`,
+			b.Name, strings.Join(consumes, ", "), body,
+		)
+	}
 
 	var importTarget string
 	if !b.GenOpts.skipImports {

@@ -1607,7 +1607,7 @@ func TestGenServer_1659_Principal(t *testing.T) {
 	}
 }
 
-func TestUndecodableResponses1787(t *testing.T) {
+func TestUndecodableSchemas1787(t *testing.T) {
 	for _, tc := range []struct {
 		operation string
 		want      []string
@@ -1630,6 +1630,21 @@ func TestUndecodableResponses1787(t *testing.T) {
 				responses = append(responses, *op.DefaultResponse)
 			}
 			assert.Equal(t, tc.want, undecodableResponses(op.ProducesMediaTypes, responses...))
+		})
+	}
+
+	for operation, want := range map[string]string{
+		"textBody":       "item",
+		"textBodyString": "",
+		"jsonBody":       "",
+	} {
+		t.Run(operation, func(t *testing.T) {
+			b, err := opBuilder(t, operation, "../testdata/bugs/1787/fixture-1787.yaml")
+			require.NoError(t, err)
+			op, err := b.MakeOperation()
+			require.NoError(t, err)
+
+			assert.Equal(t, want, undecodableBody(op.ConsumesMediaTypes, op.Params...))
 		})
 	}
 }
