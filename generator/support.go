@@ -25,18 +25,28 @@ import (
 )
 
 // GenerateServer generates a server application.
+//
+// It returns an error when two selected operations would get the same route on the server, such as GET /a and GET /a/.
 func GenerateServer(name string, modelNames, operationIDs []string, opts *GenOpts) error {
 	generator, err := newAppGenerator(name, modelNames, operationIDs, opts)
 	if err != nil {
+		return err
+	}
+	if err := generator.checkServerRoutes(operationIDs); err != nil {
 		return err
 	}
 	return generator.Generate()
 }
 
 // GenerateSupport generates the supporting files for an API.
+//
+// It returns an error when two selected operations would get the same route on the server, such as GET /a and GET /a/.
 func GenerateSupport(name string, modelNames, operationIDs []string, opts *GenOpts) error {
 	generator, err := newAppGenerator(name, modelNames, operationIDs, opts)
 	if err != nil {
+		return err
+	}
+	if err := generator.checkServerRoutes(operationIDs); err != nil {
 		return err
 	}
 	return generator.GenerateSupport(nil)
@@ -245,6 +255,15 @@ func (a *appGenerator) GenerateSupport(ap *GenApp) error {
 	}
 
 	return newRenderer(a.GenOpts).renderApplication(app)
+}
+
+// checkServerRoutes checks the routes of the server support files: the handler table lives there.
+func (a *appGenerator) checkServerRoutes(operationIDs []string) error {
+	if a.GenOpts.IsClient || !a.GenOpts.IncludeSupport {
+		return nil
+	}
+
+	return checkServerRoutes(a.GenOpts, a.Analyzed, operationIDs)
 }
 
 func (a *appGenerator) makeSecuritySchemes() GenSecuritySchemes {
