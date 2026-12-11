@@ -7,8 +7,11 @@ import (
 	"testing"
 
 	"github.com/go-openapi/loads"
+	"github.com/go-openapi/spec"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 )
 
 // binaryContract is the resolved type expected for "format": "binary" in one position.
@@ -154,5 +157,59 @@ func TestBinaryFormat_Contract(t *testing.T) {
 		require.NotNil(t, body.Schema)
 		assert.EqualT(t, "[]byte", body.Schema.GoType, "the x-go-type of the definition replaces it")
 		assert.FalseT(t, body.Schema.IsStream)
+	})
+}
+
+func TestApplyGoFile(t *testing.T) {
+	t.Parallel()
+	defer discardOutput()()
+
+	param := func(in, tpe string, ext any) spec.Parameter {
+		p := spec.Parameter{ParamProps: spec.ParamProps{Name: "content", In: in}}
+		p.Type = tpe
+		p.Format = binary
+		if ext != nil {
+			p.AddExtension(extensions.GoFile, ext)
+		}
+
+		return p
+	}
+
+	t.Run("should turn a formData string into a file", func(t *testing.T) {
+		p, err := applyGoFile(param(formData, str, true), "POST", "/upload")
+		require.NoError(t, err)
+		assert.EqualT(t, file, p.Type)
+		assert.EqualT(t, "", p.Format)
+	})
+
+	t.Run("should leave the parameter alone without x-go-file or with false", func(t *testing.T) {
+		for _, ext := range []any{nil, false} {
+			p, err := applyGoFile(param(formData, str, ext), "POST", "/upload")
+			require.NoError(t, err)
+			assert.EqualT(t, str, p.Type)
+			assert.EqualT(t, binary, p.Format)
+		}
+	})
+
+	t.Run("should ignore x-go-file outside a formData string", func(t *testing.T) {
+		p, err := applyGoFile(param("query", str, true), "POST", "/upload")
+		require.NoError(t, err)
+		assert.EqualT(t, str, p.Type)
+
+		p, err = applyGoFile(param(formData, integer, true), "POST", "/upload")
+		require.NoError(t, err)
+		assert.EqualT(t, integer, p.Type)
+	})
+
+	t.Run("should reject x-go-file on an array", func(t *testing.T) {
+		_, err := applyGoFile(param(formData, array, true), "POST", "/upload")
+		require.Error(t, err)
+		assert.StringContainsT(t, err.Error(), "not supported on an array")
+	})
+
+	t.Run("should reject a value that is not a boolean", func(t *testing.T) {
+		_, err := applyGoFile(param(formData, str, "yes"), "POST", "/upload")
+		require.Error(t, err)
+		assert.StringContainsT(t, err.Error(), "must be a boolean")
 	})
 }

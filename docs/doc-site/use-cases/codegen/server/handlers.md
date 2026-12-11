@@ -106,6 +106,31 @@ case the PublicListTravelsError will be returned, otherwise the PublicListTravel
 
 The code generator has written the remaining code to render that response with the headers etc.
 
+### File uploads from a converted OpenAPI 3 spec: `x-go-file`
+
+OpenAPI 3 has no `type: file`. A spec converted from OpenAPI 3 declares an upload as a `formData` string with
+`format: binary`, which the generator makes a `strfmt.Binary` form value, not a file. Add `x-go-file: true` to get a
+file parameter:
+
+```yaml
+consumes:
+  - multipart/form-data
+parameters:
+  - name: content
+    in: formData
+    type: string
+    format: binary
+    x-go-file: true
+```
+
+The generator then handles `content` as `type: file`: the server parameter is an `io.ReadCloser` (a `*runtime.File`,
+with the file name in `Header.Filename`), and the client parameter is a `runtime.NamedReadCloser`, sent as a file
+part. `x-go-server-streaming` works on such a parameter too. The spec the server embeds keeps `type: string`.
+
+`x-go-file` applies only to a `formData` parameter of type `string`. Elsewhere the generator ignores it with a
+warning. On an array of files (`type: array` with `items: {type: string, format: binary}`), generation fails: declare
+one parameter per file.
+
 ### Advanced usage: streaming multipart forms
 
 A server operation may opt out of the generated `formData` binding and hand the

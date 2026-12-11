@@ -57,6 +57,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"exclude_spec_multi_file_2469":     fixtureServerExcludeSpecMultiFile2469(),
 		"x_go_type_builtin_1863":           fixtureServerXGoTypeBuiltin1863(),
 		"binary_format_1863":               fixtureServerBinaryFormat1863(),
+		"x_go_file_1863":                   fixtureServerGoFile1863(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
 		"main_package":                     fixtureServerMainPackage(),
@@ -81,6 +82,7 @@ func generateClientFixtures() map[string]generateFixture {
 		"empty_param_values_2670":         fixtureClientEmptyParamValues2670(),
 		"x_go_type_builtin_1863":          fixtureClientXGoTypeBuiltin1863(),
 		"binary_format_1863":              fixtureClientBinaryFormat1863(),
+		"x_go_file_1863":                  fixtureClientGoFile1863(),
 		"cli_enum_completion":             fixtureCliEnumCompletion(),
 	}
 }
@@ -128,6 +130,30 @@ func fixtureClientBinaryFormat1863() generateFixture {
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should send binary values", gentest.GoExecInDir(operationsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureClientGoFile1863 runs a client whose upload is a formData string with "x-go-file": true: it sends a file
+// part.
+func fixtureClientGoFile1863() generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/1863/fixture-x-go-file.yaml",
+		prepare: defaultClientOpts,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/1863/client_go_file_test.go")
+				require.NoError(t, err)
+				operationsTarget := filepath.Join(target, defaultClientTarget, defaultOperationsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(operationsTarget, "client_go_file_test.go"),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should upload a file", gentest.GoExecInDir(operationsTarget, "test", "."))
 			}
 		},
 	}
@@ -433,6 +459,44 @@ func fixtureServerBinaryFormat1863() generateFixture {
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should bind binary values", gentest.GoExecInDir(serverTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerGoFile1863 runs a server whose upload is a formData string with "x-go-file": true: the handler
+// gets the uploaded file.
+func fixtureServerGoFile1863() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/1863/fixture-x-go-file.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/1863/server_go_file_test.go")
+				require.NoError(t, err)
+
+				// rewrite imports for the relocated test program
+				rebased := bytes.ReplaceAll(
+					input,
+					[]byte("github.com/go-swagger/go-swagger/testdata/bugs/1863"),
+					[]byte(gentest.SanitizeGoModPath(target)),
+				)
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(serverTarget, "server_go_file_test.go"),
+					removeBuildTags(rebased),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should bind an uploaded file", gentest.GoExecInDir(serverTarget, "test", "."))
 			}
 		},
 	}

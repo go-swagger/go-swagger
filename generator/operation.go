@@ -1365,6 +1365,11 @@ func (f *paramFlags) handleParameters(params map[string]spec.Parameter) error {
 
 // handleParameter builds the parameter and categorizes it.
 func (f *paramFlags) handleParameter(p spec.Parameter) error {
+	p, err := applyGoFile(p, f.builder.Method, f.builder.Path)
+	if err != nil {
+		return err
+	}
+
 	cp, err := f.builder.MakeParameter(f.receiver, f.resolver, p, f.paramMappings)
 	if err != nil {
 		return err
