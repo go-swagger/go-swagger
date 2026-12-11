@@ -54,8 +54,12 @@ Help Options:
           --after-decl-comments          allow swagger annotations inside a declaration body (leading comment of a struct body) or as a trailing inline comment
           --clean-godoc                  rewrite godoc-specific syntax (doc-link brackets, reference-style link definitions) when carried from a Go doc comment into the spec
           --prune                        with --scan-models, drop discovered definitions not transitively referenced from a path, response, parameter or input spec
-          --colorized                    enable colorized diagnostics on stderr
+
+    Diagnostics:
       -q, --quiet                        mute diagnostics on stderr
+          --colorized                    enable colorized diagnostics on stderr
+          --min-severity=[hint|info|warning|error]
+                                         the lowest severity of the diagnostics shown (default: info)
 
 ```
 

@@ -4,7 +4,6 @@
 package generate
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -17,9 +16,10 @@ import (
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
 
-	"github.com/SladkyCitron/slogcolor"
 	"github.com/jessevdk/go-flags"
 	"go.yaml.in/yaml/v3"
+
+	"github.com/go-swagger/go-swagger/cmd/swagger/internal/diag"
 )
 
 const (
@@ -28,6 +28,8 @@ const (
 
 // SpecFile command to generate a swagger spec from a go application.
 type SpecFile struct {
+	diag.Options `group:"Diagnostics"`
+
 	WorkDir                        string         `default:"."                                                                                                                                                       description:"the base path to use" long:"work-dir" short:"w"`
 	BuildTags                      string         `default:""                                                                                                                                                        description:"build tags"           long:"tags"     short:"t"`
 	ScanModels                     bool           `description:"includes models that were annotated with 'swagger:model'"                                                                                            long:"scan-models"                 short:"m"`
@@ -58,8 +60,6 @@ type SpecFile struct {
 	AfterDeclComments              bool           `description:"allow swagger annotations inside a declaration body (leading comment of a struct body) or as a trailing inline comment"                              long:"after-decl-comments"         short:""`
 	CleanGoDoc                     bool           `description:"rewrite godoc-specific syntax (doc-link brackets, reference-style link definitions) when carried from a Go doc comment into the spec"                long:"clean-godoc"                 short:""`
 	PruneUnusedModels              bool           `description:"with --scan-models, drop discovered definitions not transitively referenced from a path, response, parameter or input spec"                          long:"prune"                       short:""`
-	Colorized                      bool           `description:"enable colorized diagnostics on stderr"                                                                                                              long:"colorized"                   short:""`
-	Quiet                          bool           `description:"mute diagnostics on stderr"                                                                                                                          long:"quiet"                       short:"q"`
 }
 
 // Execute runs this command.
@@ -79,19 +79,13 @@ func (s *SpecFile) Execute(args []string) error {
 	}
 
 	skipExt := s.SkipExtensions || os.Getenv("SWAGGER_GENERATE_EXTENSION") == "false"
-	debug := os.Getenv("DEBUG") != "" || os.Getenv("SWAGGER_DEBUG") != ""
-	var logger *slog.Logger
-	switch {
-	case s.Quiet:
-		logger = noopLogger()
-	case s.Colorized:
-		logger = colorizedLogger()
-	default:
-		logger = slog.Default()
+	logger, err := diag.New(s.Options)
+	if err != nil {
+		return err
 	}
 
 	opts := s.toOptions(args, input, skipExt)
-	opts.OnDiagnostic = s.diagnosticHandler(logger, debug)
+	opts.OnDiagnostic = s.diagnosticHandler(logger)
 
 	swspec, err := codescan.Run(&opts)
 	if err != nil {
@@ -140,39 +134,37 @@ func (s *SpecFile) toOptions(packages []string, input *spec.Swagger, skipExt boo
 }
 
 // diagnosticHandler builds the OnDiagnostic callback that routes codescan diagnostics to logger.
-//
-// Hints are muted unless debug is set.
-func (s *SpecFile) diagnosticHandler(logger *slog.Logger, debug bool) func(codescan.Diagnostic) {
-	return func(diag codescan.Diagnostic) {
-		if diag.Severity == codescan.SeverityHint && !debug {
+func (s *SpecFile) diagnosticHandler(logger *diag.Logger) func(codescan.Diagnostic) {
+	return func(d codescan.Diagnostic) {
+		severity := codescanSeverity(d.Severity)
+		if !logger.Enabled(severity) {
 			return
 		}
 
-		var l func(string, ...any)
-		switch diag.Severity {
-		case codescan.SeverityError:
-			l = logger.Error
-		case codescan.SeverityWarning:
-			l = logger.Warn
-		case codescan.SeverityHint:
-			fallthrough
-		default:
-			l = logger.Info
-		}
-
-		pth := diag.Pos.Filename
+		pth := d.Pos.Filename
 		wkdir, err := filepath.Abs(s.WorkDir)
 		if err == nil {
-			pth, _ = filepath.Rel(wkdir, diag.Pos.Filename)
+			pth, _ = filepath.Rel(wkdir, d.Pos.Filename)
 		}
 
-		l(diag.Message,
-			slog.String("severity", diag.Severity.String()),
-			slog.String("diagnostic", string(diag.Code)),
+		logger.Log(severity, d.Message,
+			slog.String("diagnostic", string(d.Code)),
 			slog.String("file", pth),
-			slog.Int("line", diag.Pos.Line),
-			slog.Int("column", diag.Pos.Column),
+			slog.Int("line", d.Pos.Line),
+			slog.Int("column", d.Pos.Column),
 		)
+	}
+}
+
+// codescanSeverity maps a codescan severity to a [diag.Severity]. codescan has no info level.
+func codescanSeverity(severity codescan.Severity) diag.Severity {
+	switch severity {
+	case codescan.SeverityError:
+		return diag.SeverityError
+	case codescan.SeverityWarning:
+		return diag.SeverityWarning
+	default:
+		return diag.SeverityHint
 	}
 }
 
@@ -242,30 +234,4 @@ func marshalToYAMLFormat(swspec *spec.Swagger) ([]byte, error) {
 	}
 
 	return yaml.Marshal(jsonObj)
-}
-
-func noopLogger() *slog.Logger {
-	return slog.New(&noopHandler{})
-}
-
-type noopHandler struct{}
-
-func (h noopHandler) Enabled(context.Context, slog.Level) bool {
-	return false
-}
-
-func (h noopHandler) Handle(context.Context, slog.Record) error {
-	return nil
-}
-
-func (h noopHandler) WithAttrs([]slog.Attr) slog.Handler {
-	return h
-}
-
-func (h noopHandler) WithGroup(string) slog.Handler {
-	return h
-}
-
-func colorizedLogger() *slog.Logger {
-	return slog.New(slogcolor.NewHandler(os.Stderr, slogcolor.DefaultOptions))
 }
