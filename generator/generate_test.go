@@ -60,6 +60,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"nested_array_enum":                fixtureServerNestedArrayEnum(),
 		"nested_array_enum_params":         fixtureServerNestedArrayEnumParams(),
 		"trailing_slash_1858":              fixtureServerTrailingSlash1858(),
+		"handler_for":                      fixtureServerHandlerFor(),
 		"x_go_file_1863":                   fixtureServerGoFile1863(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
@@ -246,6 +247,43 @@ func fixtureServerNestedArrayEnum() generateFixture {
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should validate enums in nested arrays", gentest.GoExecInDir(modelsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerHandlerFor serves requests with a handler from HandlerFor, without api.Serve.
+func fixtureServerHandlerFor() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/handler-for/fixture-handler-for.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/handler-for/handler_for_test.go")
+				require.NoError(t, err)
+
+				// rewrite imports for the relocated test program
+				rebased := bytes.ReplaceAll(
+					input,
+					[]byte("github.com/go-swagger/go-swagger/testdata/bugs/handler-for"),
+					[]byte(gentest.SanitizeGoModPath(target)),
+				)
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(serverTarget, "handler_for_test.go"),
+					removeBuildTags(rebased),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should serve requests with a handler from HandlerFor", gentest.GoExecInDir(serverTarget, "test", "-race", "."))
 			}
 		},
 	}

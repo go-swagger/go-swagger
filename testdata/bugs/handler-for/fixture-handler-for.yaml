@@ -1,0 +1,25 @@
+swagger: '2.0'
+info:
+  title: handler for
+  version: '1.0'
+  description: |
+    A handler from HandlerFor serves requests before api.Serve builds the routes: the runtime builds its router on
+    first use.
+basePath: /v1
+produces:
+  - application/json
+paths:
+  /items/{id}:
+    get:
+      operationId: getItem
+      parameters:
+        - in: path
+          name: id
+          required: true
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: OK
+          schema:
+            type: integer
