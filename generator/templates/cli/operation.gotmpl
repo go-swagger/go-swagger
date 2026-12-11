@@ -2,7 +2,7 @@
 
 {{ if .Copyright -}}{{ lineComment .Copyright -}}{{ end }}
 
-package cli {{/* TODO: do not hardcode cli pkg */}}
+package {{ toPackageName .GenOpts.CliPackage }}
 
 import (
 {{- template "importsStdlib" }}
