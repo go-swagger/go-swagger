@@ -6,6 +6,7 @@ package language
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -267,4 +268,109 @@ func TestDefaultGoBaseImportErr_NoModule(t *testing.T) {
 	require.Error(t, err)
 	assert.StringContainsT(t, err.Error(), "--init-module")
 	assert.StringContainsT(t, err.Error(), `"go mod init"`)
+}
+
+func TestDefaultGoBaseImportErr_ModuleBeforeGoPath(t *testing.T) {
+	const module = "example.com/mod"
+
+	// layout returns a GOPATH, and a target in its src tree.
+	layout := func(t *testing.T) (gopath, target string) {
+		t.Helper()
+
+		gopath = t.TempDir()
+		target = filepath.Join(gopath, "src", "example.org", "project", "gen")
+		require.NoError(t, os.MkdirAll(target, 0o700))
+
+		return gopath, target
+	}
+	writeGoMod := func(t *testing.T, target, content string) {
+		t.Helper()
+		require.NoError(t, os.WriteFile(filepath.Join(filepath.Dir(target), "go.mod"), []byte(content), 0o600))
+	}
+	// notADir returns a GOPATH that is a regular file: stat of its src fails with ENOTDIR on unix.
+	notADir := func(t *testing.T) string {
+		t.Helper()
+		file := filepath.Join(t.TempDir(), "file")
+		require.NoError(t, os.WriteFile(file, nil, 0o600))
+
+		return file
+	}
+	noHome := func(t *testing.T) {
+		t.Helper()
+		for _, key := range []string{"GOPATH", "HOME", "USERPROFILE", "home"} {
+			t.Setenv(key, "")
+		}
+	}
+
+	t.Run("should prefer the module inside GOPATH", func(t *testing.T) {
+		gopath, target := layout(t)
+		writeGoMod(t, target, "module "+module+"\n")
+		t.Setenv("GOPATH", gopath)
+
+		base, err := DefaultGoBaseImportErr(target)
+		require.NoError(t, err)
+		assert.EqualT(t, module+"/gen", base)
+	})
+
+	t.Run("should use GOPATH without a go.mod", func(t *testing.T) {
+		gopath, target := layout(t)
+		t.Setenv("GOPATH", gopath)
+
+		base, err := DefaultGoBaseImportErr(target)
+		require.NoError(t, err)
+		assert.EqualT(t, "example.org/project/gen", base)
+	})
+
+	t.Run("should use GOPATH when go.mod declares no module", func(t *testing.T) {
+		gopath, target := layout(t)
+		writeGoMod(t, target, "go 1.26\n")
+		t.Setenv("GOPATH", gopath)
+
+		base, err := DefaultGoBaseImportErr(target)
+		require.NoError(t, err)
+		assert.EqualT(t, "example.org/project/gen", base)
+	})
+
+	t.Run("should use the module when GOPATH is unusable", func(t *testing.T) {
+		_, target := layout(t)
+		writeGoMod(t, target, "module "+module+"\n")
+		t.Setenv("GOPATH", notADir(t))
+
+		base, err := DefaultGoBaseImportErr(target)
+		require.NoError(t, err)
+		assert.EqualT(t, module+"/gen", base)
+	})
+
+	t.Run("should use the module without GOPATH and home directory", func(t *testing.T) {
+		_, target := layout(t)
+		writeGoMod(t, target, "module "+module+"\n")
+		noHome(t)
+
+		base, err := DefaultGoBaseImportErr(target)
+		require.NoError(t, err)
+		assert.EqualT(t, module+"/gen", base)
+	})
+
+	t.Run("should return the GOPATH error without a go.mod", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("windows reports a path below a regular file as not found")
+		}
+
+		_, target := layout(t)
+		gopath := notADir(t)
+		t.Setenv("GOPATH", gopath)
+
+		_, err := DefaultGoBaseImportErr(target)
+		require.Error(t, err)
+		assert.StringContainsT(t, err.Error(), gopath)
+	})
+
+	t.Run("should return the home directory error without a go.mod", func(t *testing.T) {
+		_, target := layout(t)
+		noHome(t)
+
+		_, err := DefaultGoBaseImportErr(target)
+		require.Error(t, err)
+		assert.StringContainsT(t, err.Error(), "home dir")
+	})
 }
