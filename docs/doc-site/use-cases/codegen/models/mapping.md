@@ -214,7 +214,9 @@ To receive a binary body or response as a value instead of a stream, give it an 
 `string` or `[]byte`: see [Use a builtin type](external-types.md#use-a-builtin-type). An `x-go-type` with no
 `hints.kind` on a `format: binary` schema is a stream: set `hints.kind` to use your type as a value.
 
-To upload a file in a form, use `type: file`, which stays a stream.
+To upload a file in a form, use `type: file`, which stays a stream. In a spec converted from OpenAPI 3, which has no
+file type, add `x-go-file: true` to the `formData` string: see
+[File uploads from a converted OpenAPI 3 spec](../server/handlers.md#file-uploads-from-a-converted-openapi-3-spec-x-go-file).
 
 ## Dates, UUIDs and other formats {#formatted-types}
 

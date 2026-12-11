@@ -18,5 +18,6 @@ const (
 	GoJSONString       = "x-go-json-string"
 	GoEnumCI           = "x-go-enum-ci"          // make string enumeration case-insensitive
 	GoServerStreaming  = "x-go-server-streaming" // stream multipart form payloads directly to server handlers
+	GoFile             = "x-go-file"             // turn a formData string parameter into a file parameter
 	GoOperationTag     = "x-go-operation-tag"    // additional tag to override generation in operation groups
 )

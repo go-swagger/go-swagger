@@ -1,0 +1,44 @@
+swagger: '2.0'
+info:
+  title: xgofile1863
+  version: '1.0'
+  description: |
+    An upload converted from OpenAPI 3, which has no file type (issue #1863): x-go-file turns the formData string back
+    into a file parameter.
+basePath: /api
+produces:
+  - application/json
+paths:
+  /upload:
+    post:
+      operationId: upload
+      consumes:
+        - multipart/form-data
+      parameters:
+        - in: formData
+          name: content
+          type: string
+          format: binary
+          required: true
+          x-go-file: true
+        - in: formData
+          name: note
+          type: string
+          format: binary
+      responses:
+        200:
+          description: what the server received
+          schema:
+            $ref: '#/definitions/received'
+definitions:
+  received:
+    type: object
+    properties:
+      filename:
+        type: string
+      content:
+        description: hex-encoded content of the file
+        type: string
+      note:
+        description: hex-encoded note
+        type: string

@@ -2,6 +2,7 @@ package generator
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"slices"
 	"sort"
@@ -114,6 +115,52 @@ func hasStreamingFormEnabled(param spec.Parameter, method, path string) (bool, e
 	}
 
 	return true, nil
+}
+
+// applyGoFile returns param as a "type": "file" parameter when it has "x-go-file": true.
+//
+// OpenAPI 3 has no file type: a converted spec declares an upload as a formData string with "format": "binary".
+// x-go-file turns such a parameter back into a file. It applies to a formData parameter of type string; elsewhere
+// the generator ignores it with a warning. An array of files is not supported yet: the server binds one file per
+// parameter.
+//
+// The parameter is a copy: the spec, and the spec the server embeds, keep "type": "string".
+func applyGoFile(param spec.Parameter, method, path string) (spec.Parameter, error) {
+	raw, found := param.Extensions[extensions.GoFile]
+	if !found {
+		return param, nil
+	}
+
+	isFile, ok := raw.(bool)
+	if !ok {
+		return param, fmt.Errorf(
+			`%s %s, parameter %q: %q must be a boolean, not a %T`,
+			method, path, param.Name, extensions.GoFile, raw,
+		)
+	}
+	if !isFile {
+		return param, nil
+	}
+
+	switch {
+	case param.In == formData && param.Type == array:
+		return param, fmt.Errorf(
+			`%s %s, parameter %q: %q is not supported on an array: declare one file parameter per file`,
+			method, path, param.Name, extensions.GoFile,
+		)
+	case param.In != formData || param.Type != str:
+		log.Printf(
+			"warning: %s %s, parameter %q: %q applies only to a formData parameter of type string: ignored",
+			method, path, param.Name, extensions.GoFile,
+		)
+
+		return param, nil
+	}
+
+	param.Type = file
+	param.Format = ""
+
+	return param, nil
 }
 
 // filterServerParameters filters parameters that are _not handled_ by codegen.
