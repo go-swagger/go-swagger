@@ -927,6 +927,10 @@ func (b *codeGenOpBuilder) paramMappings(params map[string]spec.Parameter) (map[
 				return nil, "", "", fmt.Errorf("%s %s, parameter %q: %w", b.Method, b.Path, prevParam.Name, err)
 			}
 
+			unique, _ := goident.ExtensionNameOrError(p.Extensions, p.Name, mangler) // checked: the extension is valid
+			b.reportParameterRenamed(p.Name, p.In, unique, goID, previous.in)
+			b.reportParameterRenamed(prevParam.Name, previous.in, idMapping[previous.in][prevParam.Name], prevGoID, p.In)
+
 			idMapping[p.In][p.Name] = goID
 			// rewrite the previously found one
 			idMapping[previous.in][p.Name] = prevGoID
@@ -943,8 +947,32 @@ func (b *codeGenOpBuilder) paramMappings(params map[string]spec.Parameter) (map[
 	// pick a deconflicted private name for timeout for this operation
 	timeoutName := rename(timeoutVarNamePreferences)(seenIDs, timeoutVarNamePreferences[0], 0)
 	ctxName := rename(contextVarNamePreferences)(seenIDs, contextVarNamePreferences[0], 0)
+	b.reportFieldRenamed(timeoutVarNamePreferences[0], timeoutName)
+	b.reportFieldRenamed(contextVarNamePreferences[0], ctxName)
 
 	return idMapping, timeoutName, ctxName, nil
+}
+
+// reportParameterRenamed reports the Go name given to parameter name in location in, to tell it from the parameter
+// with the same name in location other. The hint names the parameter only once, when its name changes.
+func (b *codeGenOpBuilder) reportParameterRenamed(name, in, before, after, other string) {
+	if after == before {
+		return
+	}
+
+	b.GenOpts.diagnostics.reportf(SeverityHint, CodeParameterRenamed, pointerTo("paths", b.Path, strings.ToLower(b.Method)),
+		"parameter %q in %s is named %s: a parameter in %s has the same name", name, in, after, other)
+}
+
+// reportFieldRenamed reports the name given to a field of the parameters struct, when a parameter takes the preferred
+// one.
+func (b *codeGenOpBuilder) reportFieldRenamed(preferred, name string) {
+	if name == preferred {
+		return
+	}
+
+	b.GenOpts.diagnostics.reportf(SeverityHint, CodeParameterRenamed, pointerTo("paths", b.Path, strings.ToLower(b.Method)),
+		"the %s field of the parameters is named %s: a parameter is named %s", preferred, name, preferred)
 }
 
 func (b *codeGenOpBuilder) setBodyParamValidation(p *GenParameter) {
@@ -1357,6 +1385,7 @@ func (f *paramFlags) handleParameters(params map[string]spec.Parameter) error {
 	if f.hasStreamingForm {
 		f.serverParams = filterServerParameters(f.params)
 		f.multipartFormName = deconflictMultipartFormName(f.serverParams)
+		f.builder.reportFieldRenamed(multipartFormNamePreferences[0], f.multipartFormName)
 	} else {
 		f.serverParams = f.params
 	}

@@ -235,3 +235,62 @@ func TestDiagnosticsReported(t *testing.T) {
 		assert.Regexp(t, `^wrote [1-9][0-9]* files in ".+": [1-9][0-9]* models?$`, summary.Message)
 	})
 }
+
+func TestDiagnosticsRenames(t *testing.T) {
+	t.Parallel()
+
+	const fixture = "../testdata/enhancements/diagnostics/fixture-renamed-parameters.yaml"
+
+	operationHints := func(t *testing.T, operation string) string {
+		t.Helper()
+
+		b, err := opBuilder(t, operation, fixture)
+		require.NoError(t, err)
+		diagnostics := collectDiagnostics(b.GenOpts)
+		_, err = b.MakeOperation()
+		require.NoError(t, err)
+
+		return diagnostics.String()
+	}
+
+	t.Run("should hint at parameters renamed for a name in two locations", func(t *testing.T) {
+		t.Parallel()
+
+		hints := operationHints(t, "getItem")
+		assert.StringContainsT(t, hints,
+			`/paths/~1items~1{id}/get: hint: parameter "id" in path is named PathID: a parameter in query has the same name [codegen.parameter-renamed]`)
+		assert.StringContainsT(t, hints,
+			`/paths/~1items~1{id}/get: hint: parameter "id" in query is named QueryID: a parameter in path has the same name [codegen.parameter-renamed]`)
+		assert.StringContainsT(t, hints,
+			`hint: the timeout field of the parameters is named requestTimeout: a parameter is named timeout [codegen.parameter-renamed]`)
+	})
+
+	t.Run("should hint at the multipart form field renamed for a parameter", func(t *testing.T) {
+		t.Parallel()
+
+		assert.StringContainsT(t, operationHints(t, "upload"),
+			`the MultipartForm field of the parameters is named RequestMultipartForm: a parameter is named MultipartForm`)
+	})
+
+	t.Run("should not hint when nothing is renamed", func(t *testing.T) {
+		t.Parallel()
+
+		assert.StringNotContainsT(t, operationHints(t, "plain"), "codegen.parameter-renamed")
+	})
+
+	t.Run("should hint at an operation renamed for a duplicate operationId", func(t *testing.T) {
+		t.Parallel()
+
+		opts := NewGenOpts(ForServer(), WithSpec("../testdata/enhancements/diagnostics/fixture-duplicate-operation-id.yaml"))
+		ensureMachinery(t, opts)
+		diagnostics := collectDiagnostics(opts)
+		doc, err := loads.Spec(opts.Spec)
+		require.NoError(t, err)
+
+		operations := gatherOperations(opts, analysis.New(doc.Spec()), nil)
+		assert.Len(t, operations, 2)
+		assert.EqualT(t,
+			"/paths/~1others/post: hint: operation \"listItems\" is named PostOthers: GET /items has the same operationId [codegen.operation-renamed]\n",
+			diagnostics.String())
+	})
+}
