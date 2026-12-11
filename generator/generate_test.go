@@ -59,6 +59,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"binary_format_1863":               fixtureServerBinaryFormat1863(),
 		"nested_array_enum":                fixtureServerNestedArrayEnum(),
 		"nested_array_enum_params":         fixtureServerNestedArrayEnumParams(),
+		"trailing_slash_1858":              fixtureServerTrailingSlash1858(),
 		"x_go_file_1863":                   fixtureServerGoFile1863(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
@@ -245,6 +246,44 @@ func fixtureServerNestedArrayEnum() generateFixture {
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should validate enums in nested arrays", gentest.GoExecInDir(modelsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerTrailingSlash1858 runs a server for GET /fruit/banana and POST /fruit/banana/: it starts, and routes each
+// method to its operation with or without the trailing slash.
+func fixtureServerTrailingSlash1858() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/1858/fixture-1858.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/1858/server_test.go")
+				require.NoError(t, err)
+
+				// rewrite imports for the relocated test program
+				rebased := bytes.ReplaceAll(
+					input,
+					[]byte("github.com/go-swagger/go-swagger/testdata/bugs/1858"),
+					[]byte(gentest.SanitizeGoModPath(target)),
+				)
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(serverTarget, "trailing_slash_test.go"),
+					removeBuildTags(rebased),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should route both methods with or without the trailing slash", gentest.GoExecInDir(serverTarget, "test", "."))
 			}
 		},
 	}
