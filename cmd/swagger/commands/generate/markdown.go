@@ -18,6 +18,8 @@ import (
 type Markdown struct {
 	Shared      markdownSharedOptions  `group:"Options for reading the spec and writing the documentation"`
 	Diagnostics diag.Options           `group:"Diagnostics"`
+
+	onDiagnostic func(generator.Diagnostic)
 	Models      modelOptionsCommon     `group:"Options for selecting the documented models"`
 	Operations  operationOptionsCommon `group:"Options for selecting the documented operations"`
 
@@ -43,6 +45,15 @@ func (m Markdown) getConfigFile() string {
 
 func (m Markdown) diagnosticOptions() diag.Options {
 	return m.Diagnostics
+}
+
+// SetOnDiagnostic sends the diagnostics of the command to fn instead of logging them.
+func (m *Markdown) SetOnDiagnostic(fn func(generator.Diagnostic)) {
+	m.onDiagnostic = fn
+}
+
+func (m Markdown) diagnosticHandler() func(generator.Diagnostic) {
+	return m.onDiagnostic
 }
 
 func (m *Markdown) initOptions(opts ...generator.Option) *generator.GenOpts {

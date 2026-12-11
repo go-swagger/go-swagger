@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/go-openapi/testify/v2/assert"
@@ -35,13 +36,26 @@ func TestRun(t *testing.T) {
 			require.Contains(t, env.Args, "--restricted")
 			require.False(t, env.Build.Checked)
 			require.Equal(t, "no export data in this build", env.Build.Reason)
-			require.NotEmpty(t, env.Log, "the generator log is captured")
+			require.True(t, slices.ContainsFunc(env.Diagnostics, func(d Diagnostic) bool {
+				return d.Severity == SeverityInfo && d.Source == SourceGenerate && d.Code == "codegen.summary"
+			}), "the generator diagnostics are collected: %v", env.Diagnostics)
 			require.Positive(t, env.Timings.Run)
 			for _, f := range env.Files {
 				require.FileExists(t, filepath.Join(out, filepath.FromSlash(f)))
 			}
 		})
 	}
+
+	t.Run("generator warnings carry their code and location", func(t *testing.T) {
+		out := filepath.Join(t.TempDir(), "out")
+		env := Run(Config{Action: "model", Spec: "../../../../testdata/bugs/1787/fixture-1787.yaml", Out: out})
+		require.True(t, env.OK, "%v", env.Diagnostics)
+		require.Contains(t, env.Diagnostics, Diagnostic{
+			Severity: SeverityWarning, Source: SourceGenerate, Code: "codegen.undecodable-media", Location: "/paths/~1text-array/get",
+			Message: `operation "textArray" produces only text/plain, which cannot decode the object, array or map schema of ` +
+				`response(s) 200. If the server sends JSON, add application/json to "produces"`,
+		})
+	})
 
 	t.Run("generate markdown", func(t *testing.T) {
 		out := filepath.Join(t.TempDir(), "out")
@@ -115,8 +129,9 @@ definitions:
 
 		env := Run(Config{Action: "model", Spec: spec, Out: filepath.Join(t.TempDir(), "out")})
 		require.False(t, env.OK)
-		require.Len(t, env.Diagnostics, 1)
-		require.Contains(t, env.Diagnostics[0].Message, "blocked dial to a non-public address")
+		errs := slices.DeleteFunc(slices.Clone(env.Diagnostics), func(d Diagnostic) bool { return d.Severity != SeverityError })
+		require.Len(t, errs, 1)
+		require.Contains(t, errs[0].Message, "blocked dial to a non-public address")
 	})
 
 	t.Run("unknown action", func(t *testing.T) {

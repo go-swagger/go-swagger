@@ -88,6 +88,7 @@ type sharedCommand interface {
 	apply(options *generator.GenOpts)
 	getConfigFile() string
 	diagnosticOptions() diag.Options
+	diagnosticHandler() func(generator.Diagnostic)
 	generate(options *generator.GenOpts) error
 	log(options *generator.GenOpts)
 }
@@ -122,6 +123,17 @@ func (m mediaOptions) apply(opts *generator.GenOpts) {
 type WithShared struct {
 	Shared      sharedOptions `group:"Options common to all code generation commands"`
 	Diagnostics diag.Options  `group:"Diagnostics"`
+
+	onDiagnostic func(generator.Diagnostic)
+}
+
+// SetOnDiagnostic sends the diagnostics of the command to fn instead of logging them.
+func (w *WithShared) SetOnDiagnostic(fn func(generator.Diagnostic)) {
+	w.onDiagnostic = fn
+}
+
+func (w WithShared) diagnosticHandler() func(generator.Diagnostic) {
+	return w.onDiagnostic
 }
 
 func (w WithShared) getConfigFile() string {
@@ -296,7 +308,7 @@ func createSwagger(s sharedCommand, args []string) error {
 		err error
 	)
 
-	logger, err := diag.New(s.diagnosticOptions())
+	onDiagnostic, err := diagnosticCallback(s)
 	if err != nil {
 		return err
 	}
@@ -310,7 +322,7 @@ func createSwagger(s sharedCommand, args []string) error {
 	}
 
 	// initialize option with the profile for that command
-	opts := s.initOptions(generator.WithViper(cfg), generator.WithDiagnostics(generatorDiagnosticHandler(logger)))
+	opts := s.initOptions(generator.WithViper(cfg), generator.WithDiagnostics(onDiagnostic))
 	s.apply(opts)
 
 	if err = specFromArgs(opts, args); err != nil {

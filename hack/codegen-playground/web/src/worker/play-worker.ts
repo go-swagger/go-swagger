@@ -94,7 +94,7 @@ async function run(request: RunRequest, report: (p: Progress) => void): Promise<
   }
 
   const outDir = (work.dir.contents.get('out') ?? {}) as Node;
-  const diagnostics: Diagnostic[] = envelope.diagnostics.map(({ source, ...d }) => ({ ...d, code: source }));
+  const diagnostics: Diagnostic[] = envelope.diagnostics.map(({ source, code, ...d }) => ({ ...d, code: code || source }));
 
   return {
     ok: true,
@@ -102,7 +102,6 @@ async function run(request: RunRequest, report: (p: Progress) => void): Promise<
     files: readFiles(outDir, envelope.files),
     diagnostics,
     build: envelope.build,
-    log: envelope.log,
     runMs: envelope.timings.runMs,
     typecheckMs: envelope.timings.typecheckMs ?? 0,
     compileMs,

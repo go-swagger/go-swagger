@@ -66,7 +66,7 @@ func TestFlagCatalog(t *testing.T) {
 			for _, action := range f.Actions {
 				require.True(t, slices.Contains(Actions, action), "flag %q: unknown action %q", f.Flag, action)
 				for _, v := range values {
-					parser, err := newParser()
+					parser, err := newParser(nil)
 					require.NoError(t, err)
 					var ran string
 					parser.CommandHandler = func(_ flags.Commander, _ []string) error {

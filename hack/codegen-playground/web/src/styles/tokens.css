@@ -49,6 +49,8 @@
     --cs-error-soft: #fdecea;
     --cs-warning: #8a5a00;
     --cs-warning-soft: #fdf3e2;
+    --cs-info: #4f5866;
+    --cs-info-soft: #eef0f3;
     --cs-hint: #40708f;
     --cs-hint-soft: #eaf2f7;
 
@@ -125,6 +127,8 @@
     --cs-error-soft: #33201e;
     --cs-warning: #e0b25c;
     --cs-warning-soft: #2f2718;
+    --cs-info: #b4bcc8;
+    --cs-info-soft: #23272d;
     --cs-hint: #8fb8d1;
     --cs-hint-soft: #1b2830;
 
