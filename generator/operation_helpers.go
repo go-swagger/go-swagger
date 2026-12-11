@@ -2,7 +2,6 @@ package generator
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"slices"
 	"sort"
@@ -125,7 +124,7 @@ func hasStreamingFormEnabled(param spec.Parameter, method, path string) (bool, e
 // parameter.
 //
 // The parameter is a copy: the spec, and the spec the server embeds, keep "type": "string".
-func applyGoFile(param spec.Parameter, method, path string) (spec.Parameter, error) {
+func applyGoFile(diagnostics *diagnostics, param spec.Parameter, method, path string) (spec.Parameter, error) {
 	raw, found := param.Extensions[extensions.GoFile]
 	if !found {
 		return param, nil
@@ -149,9 +148,9 @@ func applyGoFile(param spec.Parameter, method, path string) (spec.Parameter, err
 			method, path, param.Name, extensions.GoFile,
 		)
 	case param.In != formData || param.Type != str:
-		log.Printf(
-			"warning: %s %s, parameter %q: %q applies only to a formData parameter of type string: ignored",
-			method, path, param.Name, extensions.GoFile,
+		diagnostics.reportf(SeverityWarning, CodeInvalidExtension, pointerTo("paths", path, strings.ToLower(method)),
+			"parameter %q: %q applies only to a formData parameter of type string: ignored",
+			param.Name, extensions.GoFile,
 		)
 
 		return param, nil

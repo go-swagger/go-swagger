@@ -6,7 +6,6 @@ package generator
 import (
 	"errors"
 	"fmt"
-	"log"
 	"maps"
 	"os"
 	"path"
@@ -59,7 +58,7 @@ func GenerateModels(modelNames []string, opts *GenOpts) error {
 		return err
 	}
 
-	return generator.Generate()
+	return opts.summarize(generator.Generate())
 }
 
 // GenerateDefinition generates a single model file for some schema definitions.
@@ -112,7 +111,6 @@ func GenerateDefinition(modelNames []string, opts *GenOpts) error {
 	}
 
 	limit := max(opts.Parallel, 1)
-	log.Printf("rendering %d models (parallel: %d)", len(built), limit)
 
 	var genGroup errgroup.Group
 	genGroup.SetLimit(limit)
@@ -121,13 +119,12 @@ func GenerateDefinition(modelNames []string, opts *GenOpts) error {
 			if err := newRenderer(opts).renderDefinition(mod); err != nil {
 				return fmt.Errorf("could not generate model %s: %w", mod.Name, err)
 			}
-			log.Println("generated model", mod.Name)
 
 			return nil
 		})
 	}
 
-	return genGroup.Wait()
+	return opts.summarize(genGroup.Wait())
 }
 
 func dumpDefinition(mod *GenDefinition) error {
@@ -176,8 +173,16 @@ func makeGenDefinitionWithAnalysis(name, pkg string, schema spec.Schema, specDoc
 		// We do this at the top level because of the possibility of aliased types which always bubble up validation to types which
 		// are referring to them. This results in correct but inelegant code with empty validations.
 		gd.HasValidations = shallowValidationLookup(gd.GenSchema)
+		warnEmptyAdditionalProperties(opts.diagnostics, gd.GenSchema)
 	}
 	return gd, err
+}
+
+// warnEmptyAdditionalProperties reports a schema with an empty additionalProperties schema.
+func warnEmptyAdditionalProperties(diagnostics *diagnostics, sch GenSchema) {
+	if sch.HasAdditionalProperties && sch.AdditionalProperties == nil {
+		diagnostics.reportf(SeverityWarning, CodeEmptySchema, "", "the additionalProperties schema of %q is empty: skipped", sch.Name)
+	}
 }
 
 //nolint:gocognit,gocyclo,cyclop // TODO(fredbi): refactor
@@ -189,10 +194,6 @@ func shallowValidationLookup(sch GenSchema) bool {
 	// to establish a distinction between HasValidations (e.g. carries on validations)
 	// and NeedsValidation (e.g. should have a Validate method with something in it).
 	// The latter was almost not used anyhow.
-
-	if sch.HasAdditionalProperties && sch.AdditionalProperties == nil {
-		log.Printf("warning: schema for additional properties in schema %q is empty. skipped", sch.Name)
-	}
 
 	if sch.IsArray && sch.HasValidations {
 		return true
@@ -239,7 +240,7 @@ func shallowValidationLookup(sch GenSchema) bool {
 }
 
 func isExternal(schema spec.Schema) bool {
-	extType, ok := hasExternalType(schema.Extensions)
+	extType, ok := hasExternalType(nil, schema.Extensions) // the type resolver reports a bad x-go-type
 	return ok && !extType.Embedded
 }
 
@@ -338,7 +339,8 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		swsp := specDoc.Spec()
 		for i, ss := range schema.AllOf {
 			if pg.GenSchema.AllOf == nil {
-				log.Printf("warning: resolved schema for subtype %q.AllOf[%d] is empty. skipped", name, i)
+				opts.diagnostics.reportf(SeverityWarning, CodeEmptySchema, pointerTo("definitions", name, "allOf", strconv.Itoa(i)),
+					"the resolved schema of allOf[%d] in %q is empty: skipped", i, name)
 				continue
 			}
 			ref := ss.Ref
@@ -430,7 +432,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		GenSchema:      pg.GenSchema,
 		DependsOn:      pg.Dependencies,
 		DefaultImports: defaultImports,
-		ExtraSchemas:   gatherExtraSchemas(pg.ExtraSchemas),
+		ExtraSchemas:   gatherExtraSchemas(opts.diagnostics, pg.ExtraSchemas),
 		Imports:        imports,
 		External:       isExternal(schema),
 	}, nil
@@ -728,7 +730,8 @@ func (sg *schemaGenContext) schemaValidations() sharedValidations {
 		// when readOnly or default is specified, this disables Required validation (Swagger-specific)
 		isRequired = false
 		if sg.Required {
-			log.Printf("warning: properties with a default value or readOnly should not be required [%s]", sg.Name)
+			sg.diagnostics.reportf(SeverityWarning, CodeRequiredDefault, "",
+				"property %q is required, with a default value or readOnly: the required validation is skipped", sg.Name)
 		}
 	}
 
@@ -911,7 +914,8 @@ func (sg *schemaGenContext) buildProperties() error {
 			if ok {
 				emprop.GenSchema.CustomTag = tagAsStr
 			} else {
-				log.Printf("warning: expect %s extension to be a string, got: %v. Skipped", extensions.GoCustomTag, customTag)
+				sg.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, "",
+					"%s extension on %q must be a string, got %v: skipped", extensions.GoCustomTag, sg.Name, customTag)
 			}
 		}
 		sg.GenSchema.Properties = append(sg.GenSchema.Properties, emprop.GenSchema)
@@ -1009,7 +1013,8 @@ func (sg *schemaGenContext) buildAllOf() error {
 	}
 
 	if hasArray > 1 || (hasArray > 0 && hasNonArray > 0) {
-		log.Printf("warning: cannot generate serializable allOf with conflicting array definitions in %s", sg.Container)
+		sg.diagnostics.reportf(SeverityWarning, CodeAllOfConflict, "",
+			"allOf in %q has conflicting array definitions: its JSON serialization is not supported", sg.Container)
 	}
 
 	// AllOf types are always considered nullable, except when an extension says otherwise
@@ -1880,7 +1885,8 @@ func (sg *schemaGenContext) makeGenSchema() error {
 			sg.GenSchema.HasValidations = !tpe.IsInterface && !tpe.IsStream && !tpe.SkipExternalValidation
 			sg.GenSchema.IsAliased = sg.GenSchema.HasValidations
 
-			log.Printf("INFO: type %s is external, with inferred spec type %s, referred to as %s", sg.GenSchema.Name, sg.GenSchema.GoType, extType)
+			sg.diagnostics.reportf(SeverityHint, CodeExternalType, "",
+				"type %s is external, with inferred spec type %s, referred to as %s", sg.GenSchema.Name, sg.GenSchema.GoType, extType)
 			sg.GenSchema.GoType = extType
 			sg.GenSchema.AliasedType = extType
 			sg.assignOwnValidationConstants()

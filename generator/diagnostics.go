@@ -5,7 +5,9 @@ package generator
 
 import (
 	"fmt"
+	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // Severity of a [Diagnostic], lowest first: hint < info < warning < error.
@@ -41,6 +43,35 @@ func (s Severity) String() string {
 // Code identifies the kind of a [Diagnostic]. Codes start with "codegen.".
 type Code string
 
+// Codes of the diagnostics of the generator.
+const (
+	// CodeSummary marks the summary of a run, at the info level.
+	CodeSummary Code = "codegen.summary"
+	// CodeModule marks a note about the go.mod of the target, with --init-module.
+	CodeModule Code = "codegen.module"
+	// CodeTemplateOverride marks a template in --template-dir that replaces no built-in template.
+	CodeTemplateOverride Code = "codegen.template-override"
+	// CodeInvalidExtension marks a vendor extension (x-go-name, x-go-type, x-go-custom-tag, x-go-file) that the
+	// generator skipped.
+	CodeInvalidExtension Code = "codegen.invalid-extension"
+	// CodeExternalType marks the spec type the generator inferred for an external type, at the hint level.
+	CodeExternalType Code = "codegen.external-type"
+	// CodeMultipleTypes marks a schema with several types, of which the generator keeps the first one.
+	CodeMultipleTypes Code = "codegen.multiple-types"
+	// CodeIncompatibleValidation marks a validation that does not fit the type, which the generator skipped.
+	CodeIncompatibleValidation Code = "codegen.incompatible-validation"
+	// CodeEmptySchema marks an empty schema the generator skipped, in additionalProperties or allOf.
+	CodeEmptySchema Code = "codegen.empty-schema"
+	// CodeRequiredDefault marks a required property with a default value or readOnly.
+	CodeRequiredDefault Code = "codegen.required-default"
+	// CodeAllOfConflict marks an allOf whose members define conflicting arrays, which cannot be serialized.
+	CodeAllOfConflict Code = "codegen.allof-conflict"
+	// CodeInvalidParameter marks a parameter the generator skipped: no name, or an invalid "in".
+	CodeInvalidParameter Code = "codegen.invalid-parameter"
+	// CodeUndecodableMedia marks a body or response schema that no media type of the operation can decode.
+	CodeUndecodableMedia Code = "codegen.undecodable-media"
+)
+
 // Diagnostic is an observation of the generator about the spec or the run.
 //
 // Errors that stop the generation are returned, not reported as diagnostics.
@@ -72,13 +103,15 @@ func (d Diagnostic) String() string {
 type diagnostics struct {
 	mx       sync.Mutex
 	callback func(Diagnostic)
+	seen     map[Diagnostic]struct{}
+	written  atomic.Int64 // files written since the last summary
 }
 
 func newDiagnostics(callback func(Diagnostic)) *diagnostics {
-	return &diagnostics{callback: callback}
+	return &diagnostics{callback: callback, seen: make(map[Diagnostic]struct{})}
 }
 
-// report delivers diagnostic.
+// report delivers diagnostic, once: the generator resolves a schema several times, and drops the repeats.
 func (d *diagnostics) report(diagnostic Diagnostic) {
 	if d == nil || d.callback == nil {
 		return
@@ -87,5 +120,57 @@ func (d *diagnostics) report(diagnostic Diagnostic) {
 	d.mx.Lock()
 	defer d.mx.Unlock()
 
+	if _, repeated := d.seen[diagnostic]; repeated {
+		return
+	}
+	d.seen[diagnostic] = struct{}{}
+
 	d.callback(diagnostic)
 }
+
+// reportf delivers a diagnostic with a formatted message.
+func (d *diagnostics) reportf(severity Severity, code Code, location, format string, args ...any) {
+	if d == nil || d.callback == nil {
+		return
+	}
+
+	d.report(Diagnostic{Severity: severity, Code: code, Location: location, Message: fmt.Sprintf(format, args...)})
+}
+
+// fileWritten counts a file the renderer wrote, for the summary of the run.
+func (d *diagnostics) fileWritten() {
+	if d == nil {
+		return
+	}
+
+	d.written.Add(1)
+}
+
+// summarize reports the summary of a successful run and resets the count of written files. It returns err.
+func (g *GenOpts) summarize(err error) error {
+	if err != nil || g.diagnostics == nil {
+		return err
+	}
+
+	written := g.diagnostics.written.Swap(0)
+	if g.DumpData {
+		return nil
+	}
+
+	g.diagnostics.reportf(SeverityInfo, CodeSummary, "", "wrote %d files in %q", written, g.Target)
+
+	return nil
+}
+
+// pointerTo returns the JSON pointer made of tokens, such as /paths/~1pets/get for "paths", "/pets", "get".
+func pointerTo(tokens ...string) string {
+	var b strings.Builder
+	for _, token := range tokens {
+		b.WriteByte('/')
+		b.WriteString(pointerEscaper.Replace(token))
+	}
+
+	return b.String()
+}
+
+var pointerEscaper = strings.NewReplacer("~", "~0", "/", "~1") //nolint:gochecknoglobals // stateless replacer

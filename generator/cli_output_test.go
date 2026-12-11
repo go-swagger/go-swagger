@@ -14,8 +14,6 @@ import (
 )
 
 func TestCLIYAMLOutput(t *testing.T) {
-	defer discardOutput()()
-
 	target := t.TempDir()
 	gentest.GoModInit(target)(t)
 	opts := NewGenOpts(ForCli(),

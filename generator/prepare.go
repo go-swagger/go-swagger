@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log"
 	"maps"
 	"os"
 	"path/filepath"
@@ -421,7 +420,8 @@ func (g *GenOpts) warnIdleTemplateFiles() {
 			return nil
 		}
 
-		log.Printf("warning: template %q in --template-dir doesn't override anything", asset)
+		g.diagnostics.reportf(SeverityWarning, CodeTemplateOverride, "",
+			"template %q in --template-dir does not override any built-in template", asset)
 
 		return nil
 	})

@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"strings"
 
 	"github.com/go-openapi/analysis"
@@ -86,7 +85,6 @@ func (g *Analyzer) ValidateAndFlatten() (*loads.Document, error) {
 	//
 	// NOTE: since v0.26.4, [validate.Spec] no longer mutates silently the spec.
 	if g.ValidateSpec {
-		log.Printf("validating spec %v", g.Spec)
 		validationErrors := validate.Spec(specDoc, strfmt.Default, validate.WithPathLoader(g.loader))
 		if validationErrors != nil {
 			var b strings.Builder
@@ -134,8 +132,6 @@ func (g *Analyzer) ValidateAndFlatten() (*loads.Document, error) {
 	g.FlattenOpts.Spec = analysis.New(specDoc.Spec())
 	g.FlattenOpts.PathLoaderWithOptions = g.loader
 
-	g.printFlattenOpts()
-
 	if err = analysis.Flatten(*g.FlattenOpts); err != nil {
 		return nil, err
 	}
@@ -165,19 +161,6 @@ func (g *Analyzer) Analyze() (*loads.Document, *analysis.Spec, error) {
 	analyzed := analysis.New(specDoc.Spec())
 
 	return specDoc, analyzed, nil
-}
-
-func (g *Analyzer) printFlattenOpts() {
-	var preprocessingOption string
-	switch {
-	case g.FlattenOpts.Expand:
-		preprocessingOption = "expand"
-	case g.FlattenOpts.Minimal:
-		preprocessingOption = "minimal flattening"
-	default:
-		preprocessingOption = "full flattening"
-	}
-	log.Printf("preprocessing spec with option:  %s", preprocessingOption)
 }
 
 // setLoaderOptions builds the document loader used for spec loading, validation and flattening.

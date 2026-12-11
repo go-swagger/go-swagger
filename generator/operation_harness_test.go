@@ -16,8 +16,6 @@ import (
 func methodPathOpBuilder(t *testing.T, method, path, fname string) (codeGenOpBuilder, error) {
 	t.Helper()
 
-	defer discardOutput()()
-
 	if fname == "" {
 		fname = fixtureTodoList
 	}
@@ -52,8 +50,6 @@ func methodPathOpBuilder(t *testing.T, method, path, fname string) (codeGenOpBui
 
 func methodPathClientOpBuilder(t *testing.T, method, path, fname string) (codeGenOpBuilder, error) {
 	t.Helper()
-
-	defer discardOutput()()
 
 	if fname == "" {
 		fname = fixtureTodoList
@@ -90,8 +86,6 @@ func methodPathClientOpBuilder(t *testing.T, method, path, fname string) (codeGe
 // methodPathOpBuilderWithFlatten prepares an operation build based on method and path, with spec full flattening.
 func methodPathOpBuilderWithFlatten(t *testing.T, method, path, fname string) (codeGenOpBuilder, error) {
 	t.Helper()
-
-	defer discardOutput()()
 
 	if fname == "" {
 		fname = fixtureTodoList
@@ -151,8 +145,6 @@ func opBuilderWithExpand(t *testing.T, name, fname string) (codeGenOpBuilder, er
 
 // opBuilderWithOpts prepares the making of an operation with spec flattening options.
 func opBuilderWithOpts(name, fname string, o *GenOpts) (codeGenOpBuilder, error) {
-	defer discardOutput()()
-
 	if fname == "" {
 		// default fixture
 		fname = fixtureTodoList

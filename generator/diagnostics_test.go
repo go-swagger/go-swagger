@@ -4,6 +4,10 @@
 package generator
 
 import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -12,6 +16,9 @@ import (
 
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
+	"github.com/go-openapi/spec"
+
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 )
 
 func TestDiagnostic(t *testing.T) {
@@ -47,6 +54,19 @@ func TestDiagnosticsSink(t *testing.T) {
 		})
 	})
 
+	t.Run("should drop repeated diagnostics", func(t *testing.T) {
+		t.Parallel()
+
+		var got []Diagnostic
+		sink := newDiagnostics(func(d Diagnostic) { got = append(got, d) })
+		warning := Diagnostic{Severity: SeverityWarning, Code: "codegen.test", Message: "once"}
+		sink.report(warning)
+		sink.report(warning)
+		sink.report(Diagnostic{Severity: SeverityWarning, Code: "codegen.test", Message: "once", Location: "/definitions/Pet"})
+
+		assert.Len(t, got, 2)
+	})
+
 	t.Run("should serialize concurrent reports", func(t *testing.T) {
 		t.Parallel()
 
@@ -55,8 +75,10 @@ func TestDiagnosticsSink(t *testing.T) {
 
 		const reports = 64
 		var wg sync.WaitGroup
-		for range reports {
-			wg.Go(func() { sink.report(Diagnostic{Severity: SeverityInfo, Code: "codegen.test", Message: "report"}) })
+		for i := range reports {
+			wg.Go(func() {
+				sink.report(Diagnostic{Severity: SeverityInfo, Code: "codegen.test", Message: strconv.Itoa(i)})
+			})
 		}
 		wg.Wait()
 
@@ -99,5 +121,117 @@ func TestDiagnosticsPlumbing(t *testing.T) {
 		opts.diagnostics.report(Diagnostic{Severity: SeverityWarning, Code: "codegen.test", Location: "/definitions/Pet", Message: "reached"})
 		require.Len(t, got, 1)
 		assert.EqualT(t, "/definitions/Pet: warning: reached [codegen.test]", got[0].String())
+	})
+}
+
+// diagnosticsCollector collects the diagnostics of a generator run, for tests.
+type diagnosticsCollector struct {
+	mx  sync.Mutex
+	got []Diagnostic
+}
+
+// collectDiagnostics installs a new collector on opts, prepared or not, and returns it.
+func collectDiagnostics(opts *GenOpts) *diagnosticsCollector {
+	c := &diagnosticsCollector{}
+	opts.OnDiagnostic = c.collect
+	opts.diagnostics = newDiagnostics(c.collect)
+
+	return c
+}
+
+// Len returns the number of diagnostics collected so far.
+func (c *diagnosticsCollector) Len() int {
+	c.mx.Lock()
+	defer c.mx.Unlock()
+
+	return len(c.got)
+}
+
+// Since returns the diagnostics collected after the first n, one [Diagnostic.String] per line.
+func (c *diagnosticsCollector) Since(n int) string {
+	c.mx.Lock()
+	defer c.mx.Unlock()
+
+	var b strings.Builder
+	for _, d := range c.got[n:] {
+		b.WriteString(d.String())
+		b.WriteByte('\n')
+	}
+
+	return b.String()
+}
+
+// String returns all the diagnostics collected, one per line.
+func (c *diagnosticsCollector) String() string {
+	return c.Since(0)
+}
+
+func (c *diagnosticsCollector) collect(d Diagnostic) {
+	c.mx.Lock()
+	defer c.mx.Unlock()
+
+	c.got = append(c.got, d)
+}
+
+func TestDiagnosticsReported(t *testing.T) {
+	t.Parallel()
+
+	t.Run("should report an enum on a binary format", func(t *testing.T) {
+		t.Parallel()
+
+		var got []Diagnostic
+		schema := new(spec.Schema).Typed(str, "binary").WithEnum("a", "b")
+		guardFormatConflicts(newDiagnostics(func(d Diagnostic) { got = append(got, d) }), "binary", schema)
+
+		require.Len(t, got, 1)
+		assert.EqualT(t, CodeIncompatibleValidation, got[0].Code)
+		assert.StringContainsT(t, got[0].Message, "validation enum")
+		assert.Empty(t, schema.Enum)
+	})
+
+	t.Run("should report an unknown kind hint of x-go-type", func(t *testing.T) {
+		t.Parallel()
+
+		var got []Diagnostic
+		ext := spec.Extensions{}
+		ext.Add(extensions.GoType, map[string]any{"type": "Thing", "hints": map[string]any{"kind": "blob"}})
+		_, ok := hasExternalType(newDiagnostics(func(d Diagnostic) { got = append(got, d) }), ext)
+
+		assert.TrueT(t, ok)
+		require.Len(t, got, 1)
+		assert.EqualT(t, `x-go-type hint kind "blob" is not supported: ignored`, got[0].Message)
+	})
+
+	t.Run("should locate an undecodable response at its operation", func(t *testing.T) {
+		t.Parallel()
+
+		b, err := opBuilder(t, "textArray", "../testdata/bugs/1787/fixture-1787.yaml")
+		require.NoError(t, err)
+		diagnostics := collectDiagnostics(b.GenOpts)
+		_, err = b.MakeOperation()
+		require.NoError(t, err)
+
+		assert.StringContainsT(t, diagnostics.String(),
+			`/paths/~1text-array/get: warning: operation "textArray" produces only text/plain`)
+	})
+
+	t.Run("should summarize a run", func(t *testing.T) {
+		t.Parallel()
+
+		var got []Diagnostic
+		target := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(target, "go.mod"), []byte("module example.com/summary\n"), 0o600))
+		opts := NewGenOpts(ForServer(),
+			WithSpec("../testdata/codegen/todolist.simple.yml"),
+			WithTarget(target),
+			WithDiagnostics(func(d Diagnostic) { got = append(got, d) }),
+		)
+		require.NoError(t, GenerateModels(nil, opts))
+
+		require.NotEmpty(t, got)
+		summary := got[len(got)-1]
+		assert.EqualT(t, CodeSummary, summary.Code)
+		assert.EqualT(t, SeverityInfo, summary.Severity)
+		assert.Regexp(t, `^wrote [1-9][0-9]* files in "`, summary.Message)
 	})
 }

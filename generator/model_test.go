@@ -2370,8 +2370,6 @@ func TestGenModel_Issue2911(t *testing.T) {
 
 // This tests makes sure model definitions from inline schema in response are properly flattened and get validation.
 func TestGenModel_Issue866(t *testing.T) {
-	defer discardOutput()()
-
 	specDoc, err := loads.Spec("../testdata/bugs/866/fixture-866.yaml")
 	require.NoError(t, err)
 

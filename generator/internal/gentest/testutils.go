@@ -6,57 +6,17 @@ package gentest
 import (
 	"context"
 	"fmt"
-	"io"
-	"log"
 	"os/exec"
 	"path"
 	"path/filepath"
 	"runtime/debug"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/go-openapi/codegen/genapp"
 	"github.com/go-openapi/testify/v2/require"
 )
-
-var lockLogger sync.Mutex
-
-// DiscardOutput discards the standard logger and returns
-// a rollback function.
-//
-// Typical usage:
-//
-//	defer gentest.DiscardOutput()()
-func DiscardOutput() func() {
-	return setOutput(io.Discard)
-}
-
-// CaptureOutput captures the standard logger to the passed writer
-// and returns a rollback function.
-// Typical usage:
-//
-//	var buf bytes.Buffer
-//	defer gentest.CaptureOutput(&buf)()
-func CaptureOutput(w io.Writer) func() {
-	return setOutput(w)
-}
-
-func setOutput(w io.Writer) func() {
-	lockLogger.Lock()
-	defer lockLogger.Unlock()
-
-	original := log.Writer()
-	// discards log output then sends a function to set it back to its original value
-	log.SetOutput(w)
-
-	return func() {
-		lockLogger.Lock()
-		log.SetOutput(original)
-		lockLogger.Unlock()
-	}
-}
 
 const minute = 60 * time.Second
 

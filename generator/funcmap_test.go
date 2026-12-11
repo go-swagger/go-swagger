@@ -24,8 +24,6 @@ import (
 //
 // The context-free funcs are tested in internal/funcmaps.
 func TestTemplates_FuncMap_Model(t *testing.T) {
-	defer discardOutput()()
-
 	const modelTpl = `
 ContainsString={{ contains .DependsOn "x"}}
 DoesNotContainString={{ contains .DependsOn "y"}}

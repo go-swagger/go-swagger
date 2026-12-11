@@ -262,8 +262,6 @@ func TestMakeOperation(t *testing.T) {
 }
 
 func TestRenderOperation_InstagramSearch(t *testing.T) {
-	defer discardOutput()()
-
 	b, err := methodPathOpBuilder(t, "get", "/media/search", "../testdata/codegen/instagram.yml")
 	require.NoError(t, err)
 
@@ -373,8 +371,6 @@ func TestDateFormat_Spec2(t *testing.T) {
 }
 
 func TestBuilder_Issue1703(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -411,8 +407,6 @@ func TestBuilder_Issue1703(t *testing.T) {
 }
 
 func TestBuilder_Issue287(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -446,8 +440,6 @@ func TestBuilder_Issue287(t *testing.T) {
 }
 
 func TestBuilder_Issue465(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -482,8 +474,6 @@ func TestBuilder_Issue465(t *testing.T) {
 }
 
 func TestBuilder_Issue500(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -562,8 +552,6 @@ func TestGenClient_Issue733(t *testing.T) {
 }
 
 func TestGenServerIssue890_ValidationTrueFlatteningTrue(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -608,8 +596,6 @@ func TestGenServerIssue890_ValidationTrueFlatteningTrue(t *testing.T) {
 const fixture890 = "../testdata/bugs/890/swagger.yaml"
 
 func TestGenClientIssue890_ValidationTrueFlatteningTrue(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 	defer func() {
 		_ = os.RemoveAll(filepath.Join(filepath.FromSlash(dr), "restapi"))
@@ -626,8 +612,6 @@ func TestGenClientIssue890_ValidationTrueFlatteningTrue(t *testing.T) {
 }
 
 func TestGenServerIssue890_ValidationFalseFlattenTrue(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -669,8 +653,6 @@ func TestGenServerIssue890_ValidationFalseFlattenTrue(t *testing.T) {
 }
 
 func TestGenClientIssue890_ValidationFalseFlatteningTrue(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 	defer func() {
 		_ = os.RemoveAll(filepath.Join(filepath.FromSlash(dr), "restapi"))
@@ -688,8 +670,6 @@ func TestGenClientIssue890_ValidationFalseFlatteningTrue(t *testing.T) {
 }
 
 func TestGenServerIssue890_ValidationFalseFlattenFalse(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -719,8 +699,6 @@ func TestGenServerIssue890_ValidationFalseFlattenFalse(t *testing.T) {
 }
 
 func TestGenClientIssue890_ValidationFalseFlattenFalse(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 	defer func() {
 		_ = os.RemoveAll(filepath.Join(filepath.FromSlash(dr), "restapi"))
@@ -738,8 +716,6 @@ func TestGenClientIssue890_ValidationFalseFlattenFalse(t *testing.T) {
 }
 
 func TestGenServerIssue890_ValidationTrueFlattenFalse(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -770,8 +746,6 @@ func TestGenServerIssue890_ValidationTrueFlattenFalse(t *testing.T) {
 }
 
 func TestGenServerWithTemplate(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	tests := []struct {
@@ -850,8 +824,6 @@ func TestGenServerWithTemplate(t *testing.T) {
 }
 
 func TestGenClientIssue890_ValidationTrueFlattenFalse(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 	defer func() {
 		_ = os.RemoveAll(filepath.Join(filepath.FromSlash(dr), "restapi"))
@@ -868,8 +840,6 @@ func TestGenClientIssue890_ValidationTrueFlattenFalse(t *testing.T) {
 
 // This tests that securityDefinitions generate stable code.
 func TestBuilder_Issue1214(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 	const matchAny = `(.|\n)+`
 
@@ -1036,8 +1006,6 @@ func TestGenSecurityRequirements(t *testing.T) {
 }
 
 func TestGenerateServerOperation(t *testing.T) {
-	defer discardOutput()()
-
 	fname := fixtureTodoList
 
 	tgt := t.TempDir()
@@ -1123,8 +1091,6 @@ func TestGenerateServerOperation(t *testing.T) {
 
 // This tests that mimetypes generate stable code.
 func TestBuilder_Issue1646(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -1162,8 +1128,6 @@ func TestBuilder_Issue1646(t *testing.T) {
 }
 
 func TestGenServer_StrictAdditionalProperties(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -1248,7 +1212,6 @@ func TestParamMappings(t *testing.T) {
 
 func TestGenServer_2161_panic(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	generated := t.TempDir()
 	t.Run("shoud init go.mod", gentest.GoModInit(generated, gentest.WithGoModuleName("fixture-2161")))
@@ -1304,8 +1267,6 @@ func TestGenServer_2161_panic(t *testing.T) {
 
 //nolint:maintidx // TODO(fredbi): refactor
 func TestGenServer_1659_Principal(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	for _, toPin := range []struct {

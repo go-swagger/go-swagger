@@ -219,8 +219,6 @@ var bug163Properties = []paramTestContext{
 }
 
 func TestGenParameters_Simple(t *testing.T) {
-	defer discardOutput()()
-
 	b, err := opBuilder(t, "getSearch", "../testdata/bugs/163/swagger.yml")
 	require.NoError(t, err)
 
@@ -233,7 +231,6 @@ func TestGenParameters_Simple(t *testing.T) {
 func TestGenParameters_SameNameStableOrder(t *testing.T) {
 	// Parameters come from a map (analysis.Spec.ParamsFor), and several parameters may share a name
 	// in different locations. The sort order must not depend on the map iteration order.
-	defer discardOutput()()
 
 	order := func(params GenParameters) []string {
 		keys := make([]string, 0, len(params))
@@ -257,8 +254,6 @@ func TestGenParameters_SameNameStableOrder(t *testing.T) {
 }
 
 func TestGenParameter_Enhancement936(t *testing.T) {
-	defer discardOutput()()
-
 	b, err := opBuilder(t, "find", "../testdata/enhancements/936/fixture-936.yml")
 	require.NoError(t, err)
 
@@ -278,8 +273,6 @@ func TestGenParameter_Enhancement936(t *testing.T) {
 }
 
 func TestGenParameter_Issue163(t *testing.T) {
-	defer discardOutput()()
-
 	b, err := opBuilder(t, "getSearch", "../testdata/bugs/163/swagger.yml")
 	require.NoError(t, err)
 	op, err := b.MakeOperation()
@@ -299,8 +292,6 @@ func TestGenParameter_Issue163(t *testing.T) {
 }
 
 func TestGenParameter_Issue195(t *testing.T) {
-	defer discardOutput()()
-
 	b, err := opBuilder(t, "getTesting", "../testdata/bugs/195/swagger.json")
 	require.NoError(t, err)
 
@@ -319,8 +310,6 @@ func TestGenParameter_Issue195(t *testing.T) {
 
 func TestGenParameter_Issue196(t *testing.T) {
 	t.Parallel()
-
-	defer discardOutput()()
 
 	t.Run("should construct an operation builder", func(t *testing.T) {
 		b, err := opBuilder(t, "postEvents", "../testdata/bugs/196/swagger.yml")
@@ -715,8 +704,6 @@ func TestGenParameter_Issue1010_Server(t *testing.T) {
 }
 
 func TestGenParameter_Issue710(t *testing.T) {
-	defer discardOutput()()
-
 	gen, err := opBuilder(t, "createTask", "../testdata/codegen/todolist.allparams.yml")
 	require.NoError(t, err)
 
@@ -734,8 +721,6 @@ func TestGenParameter_Issue710(t *testing.T) {
 }
 
 func TestGenParameter_Issue776_LocalFileRef(t *testing.T) {
-	defer discardOutput()()
-
 	b, err := opBuilderWithFlatten(t, "GetItem", "../testdata/bugs/776/param.yaml")
 	require.NoError(t, err)
 
@@ -811,8 +796,6 @@ func TestGenParameter_Issue1199(t *testing.T) {
 }
 
 func TestGenParameter_Issue1325(t *testing.T) {
-	defer discardOutput()()
-
 	gen, err := opBuilder(t, "uploadFile", "../testdata/bugs/1325/swagger.yaml")
 	require.NoError(t, err)
 
@@ -1030,8 +1013,6 @@ func assertParams(t *testing.T, fixtureConfig map[string]map[string][]string, fi
 
 //nolint:dupword // OK: false positives on code assertions
 func TestGenParameter_Issue909(t *testing.T) {
-	defer discardOutput()()
-
 	fixtureConfig := map[string]map[string][]string{
 		"1": { // fixture index
 			"serverParameter": { // executed template
@@ -1312,8 +1293,6 @@ func TestGenParameter_Issue909(t *testing.T) {
 
 // Verifies that validation method is called on body param with $ref.
 func TestGenParameter_Issue1237(t *testing.T) {
-	defer discardOutput()()
-
 	fixtureConfig := map[string]map[string][]string{
 		"1": { // fixture index
 			"serverParameter": { // executed template
@@ -1356,8 +1335,6 @@ func TestGenParameter_Issue1237(t *testing.T) {
 }
 
 func TestGenParameter_Issue1392(t *testing.T) {
-	defer discardOutput()()
-
 	fixtureConfig := map[string]map[string][]string{
 		"1": { // fixture index
 			"serverParameter": { // executed template
@@ -1551,8 +1528,6 @@ func TestGenParameter_Issue1392(t *testing.T) {
 }
 
 func TestGenParameter_Issue1513(t *testing.T) {
-	defer discardOutput()()
-
 	assertion := `r.SetBodyParam(o.Something)`
 
 	gen, err := opBuilderWithFlatten(t, "put-enum", "../testdata/bugs/1513/enums.yaml")
@@ -1576,8 +1551,6 @@ func TestGenParameter_Issue1513(t *testing.T) {
 //
 //nolint:dupword // OK: false positives on code assertions
 func TestGenParameter_Issue1536(t *testing.T) {
-	defer discardOutput()()
-
 	// testing fixture-1536.yaml with flatten
 	// param body with array of empty objects
 
@@ -1894,8 +1867,6 @@ func TestGenParameter_Issue1536(t *testing.T) {
 
 //nolint:dupword // OK: false positives on code assertions
 func TestGenParameter_Issue15362(t *testing.T) {
-	defer discardOutput()()
-
 	fixtureConfig := map[string]map[string][]string{
 		// load expectations for parameters in operation get_nested_with_validations_parameters.go
 		"getNestedWithValidations": { // fixture index
@@ -2125,7 +2096,6 @@ func TestGenParameter_Issue15362(t *testing.T) {
 //nolint:dupword,maintidx // OK: false positives on code assertions // the maintenance index is correct, but there is not much we can do at this moment
 func TestGenParameter_Issue1536_Maps(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	fixtureConfig := map[string]map[string][]string{
 		// load expectations for parameters in operation get_map_interface_parameters.go
@@ -2753,7 +2723,6 @@ func TestGenParameter_Issue1536_Maps(t *testing.T) {
 //nolint:dupword // OK: false positives on code assertions
 func TestGenParameter_Issue1536_MapsWithExpand(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	fixtureConfig := map[string]map[string][]string{
 		// load expectations for parameters in operation get_map_of_array_of_map_parameters.go
@@ -2999,7 +2968,6 @@ func TestGenParameter_Issue1536_MapsWithExpand(t *testing.T) {
 //nolint:dupword,maintidx // OK: false positives on code assertions
 func TestGenParameter_Issue1536_MoreMaps(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	// testing fixture-1536-4.yaml with flatten
 	// param body with maps
@@ -3737,7 +3705,6 @@ func TestGenParameter_Issue1536_MoreMaps(t *testing.T) {
 //nolint:dupword // OK: false positives on code assertions
 func TestGenParameter_Issue15362_WithExpand(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	fixtureConfig := map[string]map[string][]string{
 		// load expectations for parameters in operation get_nested_required_parameters.go
@@ -3804,7 +3771,6 @@ func TestGenParameter_Issue15362_WithExpand(t *testing.T) {
 
 func TestGenParameter_Issue1548_base64(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	// testing fixture-1548.yaml with flatten
 	// My App API
@@ -3878,7 +3844,6 @@ func TestGenParameter_Issue1548_base64(t *testing.T) {
 
 func TestGenParameter_1572(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	// testing fixture-1572.yaml with minimal flatten
 	// edge cases for operations schemas
@@ -4010,7 +3975,6 @@ func TestGenParameter_1572(t *testing.T) {
 
 func TestGenParameter_1637(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	// testing fixture-1637.yaml with minimal flatten
 	// slice of polymorphic type in body param
@@ -4028,7 +3992,6 @@ func TestGenParameter_1637(t *testing.T) {
 
 func TestGenParameter_1755(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	// testing fixture-1755.yaml with minimal flatten
 	// body param is array with slice validation (e.g. minItems): initialize array with body
@@ -4047,7 +4010,6 @@ func TestGenParameter_1755(t *testing.T) {
 
 func TestGenClientParameter_1490(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	// testing fixture-1490.yaml with minimal flatten
 	// body param is interface
@@ -4075,7 +4037,6 @@ func TestGenClientParameter_1490(t *testing.T) {
 
 func TestGenClientParameter_973(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	// testing fixture-973.yaml with minimal flatten
 	// header param is UUID, with or without required constraint
@@ -4094,7 +4055,6 @@ func TestGenClientParameter_973(t *testing.T) {
 
 func TestGenClientParameter_1020(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	// testing fixture-1020.yaml with minimal flatten
 	// param is File
@@ -4112,7 +4072,6 @@ func TestGenClientParameter_1020(t *testing.T) {
 
 func TestGenClientParameter_1339(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	// testing fixture-1339.yaml with minimal flatten
 	// param is binary
@@ -4130,7 +4089,6 @@ func TestGenClientParameter_1339(t *testing.T) {
 
 func TestGenClientParameter_1937(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	// names starting with a number
 
@@ -4151,7 +4109,6 @@ func TestGenClientParameter_1937(t *testing.T) {
 
 func TestGenParameter_Issue2167(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	gen, err := opBuilder(t, "xGoNameInParams", "../testdata/enhancements/2167/swagger.yml")
 	require.NoError(t, err)
@@ -4175,7 +4132,6 @@ func TestGenParameter_Issue2167(t *testing.T) {
 
 func TestGenParameter_Issue2273(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	gen, err := opBuilder(t, "postSnapshot", "../testdata/bugs/2273/swagger.json")
 	require.NoError(t, err)
@@ -4195,7 +4151,6 @@ func TestGenParameter_Issue2273(t *testing.T) {
 
 func TestGenParameter_Issue2448_Numbers(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	gen, err := opBuilder(t, "getNumbers", "../testdata/bugs/2448/fixture-2448.yaml")
 	require.NoError(t, err)
@@ -4224,7 +4179,6 @@ func TestGenParameter_Issue2448_Numbers(t *testing.T) {
 
 func TestGenParameter_Issue2448_Integers(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	gen, err := opBuilder(t, "getIntegers", "../testdata/bugs/2448/fixture-2448.yaml")
 	require.NoError(t, err)
@@ -4266,8 +4220,6 @@ func TestGenParameter_Issue2448_Integers(t *testing.T) {
 }
 
 func TestGenParameter_StreamingMultipartForm(t *testing.T) {
-	defer discardOutput()()
-
 	b, err := opBuilder(t, "streamingUpload", "../testdata/codegen/streaming-form.yml")
 	require.NoError(t, err)
 
@@ -4327,8 +4279,6 @@ func TestGenParameter_StreamingMultipartForm(t *testing.T) {
 }
 
 func TestGenParameter_BufferedMultipartFormUnaffected(t *testing.T) {
-	defer discardOutput()()
-
 	b, err := opBuilder(t, "bufferedUpload", "../testdata/codegen/streaming-form.yml")
 	require.NoError(t, err)
 
@@ -4352,8 +4302,6 @@ func TestGenParameter_BufferedMultipartFormUnaffected(t *testing.T) {
 }
 
 func TestGenParameter_StreamingMultipartFormExtensionValidation(t *testing.T) {
-	defer discardOutput()()
-
 	tests := []struct {
 		name      string
 		operation string
@@ -4399,8 +4347,6 @@ func TestGenParameter_StreamingMultipartFormNameIsDeconflicted(t *testing.T) {
 // This test exercises the variety of return types (scalar, pointer, slice, date-time)
 // and asserts that the default output is unchanged when the option is not set.
 func TestGenerateParameterGetters(t *testing.T) {
-	defer discardOutput()()
-
 	render := func(t *testing.T, wantsGetters bool) string {
 		t.Helper()
 
@@ -4458,8 +4404,6 @@ func TestGenerateParameterGetters(t *testing.T) {
 
 // TestValidationConstantParameters covers exported constants on simple operation parameters.
 func TestValidationConstantParameters(t *testing.T) {
-	defer discardOutput()()
-
 	render := func(t *testing.T, enabled bool) string {
 		t.Helper()
 

@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"maps"
 	"path/filepath"
 	"regexp"
@@ -129,7 +128,6 @@ func GenerateServerOperation(operationNames []string, opts *GenOpts) error {
 	}
 
 	limit := max(opts.Parallel, 1)
-	log.Printf("rendering %d operations (parallel: %d)", len(built), limit)
 
 	var genGroup errgroup.Group
 	genGroup.SetLimit(limit)
@@ -140,7 +138,7 @@ func GenerateServerOperation(operationNames []string, opts *GenOpts) error {
 		})
 	}
 
-	return genGroup.Wait()
+	return opts.summarize(genGroup.Wait())
 }
 
 type operationGenerator struct {
@@ -317,15 +315,15 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		allResponses = append(allResponses, *splitResponses.defaultResponse)
 	}
 	if undecodable := undecodableResponses(produces, allResponses...); len(undecodable) > 0 {
-		log.Printf(
-			`warning: operation %q produces only %s, which cannot decode the object, array or map schema of response(s) %s. `+
+		b.GenOpts.diagnostics.reportf(SeverityWarning, CodeUndecodableMedia, pointerTo("paths", b.Path, strings.ToLower(b.Method)),
+			`operation %q produces only %s, which cannot decode the object, array or map schema of response(s) %s. `+
 				`If the server sends JSON, add application/json to "produces"`,
 			b.Name, strings.Join(produces, ", "), strings.Join(undecodable, ", "),
 		)
 	}
 	if body := undecodableBody(consumes, splitParams.params...); body != "" {
-		log.Printf(
-			`warning: operation %q consumes only %s, which cannot decode the object, array or map schema of body parameter %q. `+
+		b.GenOpts.diagnostics.reportf(SeverityWarning, CodeUndecodableMedia, pointerTo("paths", b.Path, strings.ToLower(b.Method)),
+			`operation %q consumes only %s, which cannot decode the object, array or map schema of body parameter %q. `+
 				`If the client sends JSON, add application/json to "consumes"`,
 			b.Name, strings.Join(consumes, ", "), body,
 		)
@@ -383,7 +381,7 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		DefaultResponse:      splitResponses.defaultResponse,
 		SuccessResponse:      splitResponses.successResponse,
 		SuccessResponses:     splitResponses.successResponses,
-		ExtraSchemas:         gatherExtraSchemas(b.ExtraSchemas),
+		ExtraSchemas:         gatherExtraSchemas(b.GenOpts.diagnostics, b.ExtraSchemas),
 		Schemes:              schemeOrDefault(schemes, b.DefaultScheme),
 		SchemeOverrides:      originalSchemes,      // raw operation schemes, for doc
 		ProducesMediaTypes:   produces,             // resolved produces, for codegen
@@ -468,7 +466,7 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 }
 
 func (b *codeGenOpBuilder) MakeHeader(receiver, name string, hdr spec.Header) (GenHeader, error) {
-	tpe := simpleResolvedType(hdr.Type, hdr.Format, hdr.Items, &hdr.CommonValidations)
+	tpe := simpleResolvedType(b.GenOpts.diagnostics, hdr.Type, hdr.Format, hdr.Items, &hdr.CommonValidations)
 
 	id := goident.ExtensionName(hdr.Extensions, name, b.GenOpts.LanguageOpts.Mangler)
 	res := GenHeader{
@@ -522,7 +520,7 @@ func itemVarName(mangler naming.Mangler, name string) string {
 
 func (b *codeGenOpBuilder) MakeHeaderItem(receiver, paramName, indexVar, path, valueExpression string, items, _ *spec.Items) (GenItems, error) {
 	var res GenItems
-	res.resolvedType = simpleResolvedType(items.Type, items.Format, items.Items, &items.CommonValidations)
+	res.resolvedType = simpleResolvedType(b.GenOpts.diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations)
 	res.sharedValidations = sharedValidations{
 		Required:          false,
 		SchemaValidations: items.Validations(),
@@ -569,7 +567,7 @@ func (b *codeGenOpBuilder) HasValidations(sh spec.CommonValidations, rt resolved
 
 func (b *codeGenOpBuilder) MakeParameterItem(receiver, paramName, indexVar, path, valueExpression, location string, resolver *typeResolver, items, _ *spec.Items) (GenItems, error) {
 	var res GenItems
-	res.resolvedType = simpleResolvedType(items.Type, items.Format, items.Items, &items.CommonValidations)
+	res.resolvedType = simpleResolvedType(b.GenOpts.diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations)
 
 	res.sharedValidations = sharedValidations{
 		Required:          false,
@@ -670,7 +668,7 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 		}
 	} else {
 		// Process parameters declared in other inputs: path, query, header (SimpleSchema)
-		res.resolvedType = simpleResolvedType(param.Type, param.Format, param.Items, &param.CommonValidations)
+		res.resolvedType = simpleResolvedType(b.GenOpts.diagnostics, param.Type, param.Format, param.Items, &param.CommonValidations)
 		res.sharedValidations = sharedValidations{
 			Required:          param.Required,
 			SchemaValidations: param.Validations(),
@@ -902,11 +900,13 @@ func (b *codeGenOpBuilder) paramMappings(params map[string]spec.Parameter) (map[
 	for id, p := range params {
 		// guard against possible validation failures and/or skipped issues
 		if _, found := idMapping[p.In]; !found {
-			log.Printf(`warning: parameter named %q has an invalid "in": %q. Skipped`, p.Name, p.In)
+			b.GenOpts.diagnostics.reportf(SeverityWarning, CodeInvalidParameter, pointerTo("paths", b.Path, strings.ToLower(b.Method)),
+				`parameter %q has an invalid "in": %q. Skipped`, p.Name, p.In)
 			continue
 		}
 		if p.Name == "" {
-			log.Printf(`warning: unnamed parameter (%+v). Skipped`, p)
+			b.GenOpts.diagnostics.reportf(SeverityWarning, CodeInvalidParameter, pointerTo("paths", b.Path, strings.ToLower(b.Method)),
+				`parameter in %q has no name. Skipped`, p.In)
 			continue
 		}
 
@@ -1366,7 +1366,7 @@ func (f *paramFlags) handleParameters(params map[string]spec.Parameter) error {
 
 // handleParameter builds the parameter and categorizes it.
 func (f *paramFlags) handleParameter(p spec.Parameter) error {
-	p, err := applyGoFile(p, f.builder.Method, f.builder.Path)
+	p, err := applyGoFile(f.builder.GenOpts.diagnostics, p, f.builder.Method, f.builder.Path)
 	if err != nil {
 		return err
 	}

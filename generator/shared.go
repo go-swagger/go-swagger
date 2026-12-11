@@ -410,7 +410,7 @@ func gatherSecuritySchemes(securitySchemes map[string]spec.SecurityScheme, appNa
 // gatherExtraSchemas produces a sorted list of extra schemas.
 //
 // ExtraSchemas are inlined types rendered in the same model file.
-func gatherExtraSchemas(extraMap map[string]GenSchema) (extras GenSchemaList) {
+func gatherExtraSchemas(diagnostics *diagnostics, extraMap map[string]GenSchema) (extras GenSchemaList) {
 	extraKeys := make([]string, 0, len(extraMap))
 	for k := range extraMap {
 		extraKeys = append(extraKeys, k)
@@ -420,6 +420,7 @@ func gatherExtraSchemas(extraMap map[string]GenSchema) (extras GenSchemaList) {
 		// figure out if top level validations are needed
 		p := extraMap[k]
 		p.HasValidations = shallowValidationLookup(p)
+		warnEmptyAdditionalProperties(diagnostics, p)
 		extras = append(extras, p)
 	}
 	return extras

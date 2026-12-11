@@ -16,8 +16,6 @@ import (
 //
 // eve-online used to embed a different spec from one generation to the next.
 func TestEmbeddedSpec_FlattenIsStable(t *testing.T) {
-	defer discardOutput()()
-
 	specPath := filepath.Join("..", "testdata", "bugs", "1062", "eve-online-esi.json")
 
 	capture := func(t *testing.T) []byte {
@@ -42,8 +40,6 @@ func TestEmbeddedSpec_FlattenIsStable(t *testing.T) {
 // TestEmbeddedSpec_NoCodegenDefinitions checks that the embedded spec is the spec as flattened, without the
 // definitions model generation adds for anonymous structs.
 func TestEmbeddedSpec_NoCodegenDefinitions(t *testing.T) {
-	defer discardOutput()()
-
 	opts := testGenOpts(t)
 	opts.Spec = filepath.Join("..", "testdata", "codegen", "anonymous-items.yaml")
 

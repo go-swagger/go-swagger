@@ -51,6 +51,12 @@ linters:
           deny:
             - pkg: github.com/pkg/errors
               desc: Use errors or fmt instead of github.com/pkg/errors
+        generator:
+          files:
+            - "**/generator/**"
+          deny:
+            - pkg: log
+              desc: The generator reports through GenOpts.OnDiagnostic and returns errors
     dupl:
       threshold: 200
     goconst:

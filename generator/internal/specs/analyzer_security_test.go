@@ -10,15 +10,12 @@ import (
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
-	"github.com/go-swagger/go-swagger/generator/internal/gentest"
 )
 
 // TestSpec_RootedLoader verifies that the "-Rooted" codegen option produces a document loader that
 // confines local reads to the root directory: in-root documents load, anything escaping the root
 // (traversal or an absolute path outside it) is rejected.
 func TestSpec_RootedLoader(t *testing.T) {
-	defer gentest.DiscardOutput()()
-
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "child.json"), []byte(`{"type":"string"}`), 0o600))
 	parent := filepath.Dir(root)
@@ -49,8 +46,6 @@ func TestSpec_RootedLoader(t *testing.T) {
 // loader that refuses remote fetches to forbidden (loopback / private / link-local) addresses,
 // including cloud-metadata endpoints.
 func TestSpec_RestrictedLoader(t *testing.T) {
-	defer gentest.DiscardOutput()()
-
 	sa := NewAnalyzer(Options{Restricted: true})
 	sa.setLoaderOptions()
 	require.NotNil(t, sa.loader)
@@ -71,8 +66,6 @@ func TestSpec_RestrictedLoader(t *testing.T) {
 // (validate + flatten) refuses to resolve a $ref escaping the root when run in rooted mode, while
 // the same spec processes normally without confinement.
 func TestSpec_RootedModeBlocksEscapingRef(t *testing.T) {
-	defer gentest.DiscardOutput()()
-
 	root := t.TempDir()
 	parent := filepath.Dir(root)
 	require.NoError(t, os.WriteFile(filepath.Join(parent, "secret.json"),

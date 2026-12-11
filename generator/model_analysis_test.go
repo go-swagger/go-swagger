@@ -17,8 +17,6 @@ import (
 // TestModelAnalysis_SharedIsEquivalentToPerModelAnalysis checks that the shared analysis yields the
 // same definitions as analyzing the spec afresh for every model.
 func TestModelAnalysis_SharedIsEquivalentToPerModelAnalysis(t *testing.T) {
-	defer discardOutput()()
-
 	const specPath = "../testdata/codegen/todolist.discriminators.yml"
 
 	opts := opts(t)
@@ -52,8 +50,6 @@ func TestModelAnalysis_SharedIsEquivalentToPerModelAnalysis(t *testing.T) {
 // TestModelAnalysis_IsSnapshotNotAnalysis checks that model generation is not affected by spec mutations:
 // the shared discriminator info is a snapshot taken before any model is built.
 func TestModelAnalysis_IsSnapshotNotAnalysis(t *testing.T) {
-	defer discardOutput()()
-
 	raw, err := json.Marshal(nestedAllOfSpec())
 	require.NoError(t, err)
 
