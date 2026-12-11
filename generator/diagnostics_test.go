@@ -278,6 +278,24 @@ func TestDiagnosticsRenames(t *testing.T) {
 		assert.StringNotContainsT(t, operationHints(t, "plain"), "codegen.parameter-renamed")
 	})
 
+	t.Run("should rename an operation with the operationId of another method on the same path", func(t *testing.T) {
+		t.Parallel()
+
+		opts := NewGenOpts(ForServer(), WithSpec("../testdata/enhancements/diagnostics/fixture-duplicate-operation-id-same-path.yaml"))
+		ensureMachinery(t, opts)
+		diagnostics := collectDiagnostics(opts)
+		doc, err := loads.Spec(opts.Spec)
+		require.NoError(t, err)
+
+		operations := gatherOperations(opts, analysis.New(doc.Spec()), nil)
+		require.Len(t, operations, 2)
+		assert.EqualT(t, "GET", operations["items"].Method)
+		assert.EqualT(t, "POST", operations["PostItems"].Method)
+		assert.EqualT(t,
+			"/paths/~1items/post: hint: operation \"items\" is named PostItems: GET /items has the same operationId [codegen.operation-renamed]\n",
+			diagnostics.String())
+	})
+
 	t.Run("should hint at an operation renamed for a duplicate operationId", func(t *testing.T) {
 		t.Parallel()
 
