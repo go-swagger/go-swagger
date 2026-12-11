@@ -281,6 +281,8 @@ type sharedValidations struct {
 	Required              bool
 	HasSliceValidations   bool
 	ItemsEnum             []any
+	// ItemsEnumSchema is the items schema that carries ItemsEnum: the innermost items of nested arrays.
+	ItemsEnumSchema *GenSchema
 
 	// NOTE: "patternProperties" and "dependencies" not supported by Swagger 2.0
 }

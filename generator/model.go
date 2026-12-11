@@ -1272,7 +1272,13 @@ func (sg *schemaGenContext) buildArray() error {
 	sg.MergeResult(elProp, false)
 
 	sg.GenSchema.IsBaseType = elProp.GenSchema.IsBaseType
+	// ItemsEnum is the enum of the innermost items, through nested arrays: every depth calls the same
+	// validate<Name>ItemsEnum helper.
 	sg.GenSchema.ItemsEnum = elProp.GenSchema.Enum
+	nestedItemsEnum := len(sg.GenSchema.ItemsEnum) == 0 && elProp.GenSchema.IsArray && len(elProp.GenSchema.ItemsEnum) > 0
+	if nestedItemsEnum {
+		sg.GenSchema.ItemsEnum = elProp.GenSchema.ItemsEnum
+	}
 	elProp.GenSchema.Suffix = "Items"
 
 	elProp.GenSchema.IsNullable = tpe.IsNullable && !tpe.HasDiscriminator
@@ -1316,6 +1322,12 @@ func (sg *schemaGenContext) buildArray() error {
 	sg.GenSchema.IsCustomFormatter = false
 
 	sg.GenSchema.Items = &schemaCopy
+	switch {
+	case nestedItemsEnum:
+		sg.GenSchema.ItemsEnumSchema = schemaCopy.ItemsEnumSchema
+	case len(sg.GenSchema.ItemsEnum) > 0:
+		sg.GenSchema.ItemsEnumSchema = &schemaCopy
+	}
 	if sg.Named {
 		sg.GenSchema.AliasedType = sg.GenSchema.GoType
 	}

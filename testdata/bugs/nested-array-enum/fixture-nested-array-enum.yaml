@@ -1,0 +1,54 @@
+swagger: '2.0'
+info:
+  title: nested array enum
+  version: '1.0'
+  description: |
+    An enum on the items of nested arrays: the generated code called a validate<Prop>ItemsEnum helper it never
+    defined, and did not compile.
+paths:
+  /board:
+    post:
+      operationId: postBoard
+      parameters:
+        - in: body
+          name: board
+          schema:
+            $ref: '#/definitions/board'
+      responses:
+        204:
+          description: accepted
+definitions:
+  board:
+    type: object
+    properties:
+      grid:
+        type: array
+        items:
+          type: array
+          items:
+            type: string
+            enum: [red, green]
+      cube:
+        type: array
+        items:
+          type: array
+          items:
+            type: array
+            items:
+              type: integer
+              enum: [1, 2]
+      sparse:
+        type: array
+        items:
+          type: array
+          items:
+            type: string
+            x-nullable: true
+            enum: [red, green]
+  grid:
+    type: array
+    items:
+      type: array
+      items:
+        type: string
+        enum: [red, green]
