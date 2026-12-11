@@ -53,7 +53,7 @@
     return err
   }
   {{- end }}
-  {{ if and .IsCustomFormatter (not .IsStream) (not .IsBase64) }}
+  {{ if and .IsCustomFormatter (not .IsStream) (not .IsBase64) (not .IsBinary) }}
     {{ template "validationCustomformat" . }}
   {{- end }}
 {{ end }}
@@ -228,7 +228,7 @@
             {{ template "primitivefieldcontextvalidator" . }}
           {{ end }}
         {{- else if and .IsCustomFormatter (or .HasValidations .Required) }}{{/* custom format not captured as primitive */}}
-          {{- if and (not .IsStream) (not .IsBase64) }}{{/* TODO: IsStream and CustomFormattershould be mutually exclusive in type resolver */}}
+          {{- if and (not .IsStream) (not .IsBase64) (not .IsBinary) }}{{/* TODO: IsStream and CustomFormattershould be mutually exclusive in type resolver */}}
       // TODO: context validating custom formatter items should go here, if you see this raise an issue
       // at https://github.com/go-swagger/go-swagger/issues
             {{/*
@@ -384,7 +384,7 @@
         return err
       }
           {{- end }}
-          {{- if and (not .IsStream) (not .IsBase64) (not .SkipExternalValidation) }}{{/* TODO: IsStream and CustomFormattershould be mutually exclusive in type resolver */}}
+          {{- if and (not .IsStream) (not .IsBase64) (not .IsBinary) (not .SkipExternalValidation) }}{{/* TODO: IsStream and CustomFormattershould be mutually exclusive in type resolver */}}
             {{ template "validationCustomformat" . }}
           {{- end }}
         {{- else if .IsArray }}
@@ -662,7 +662,7 @@
     return err
   }
     {{- end }}
-    {{- if and (not .IsStream) (not .IsBase64) }}
+    {{- if and (not .IsStream) (not .IsBase64) (not .IsBinary) }}
   // TODO: context validating properties with custom formatter should go here, if you see this raise an issue
   // at https://github.com/go-swagger/go-swagger/issues
     {{/*{{ template "validationCustomformat" . }}*/}}
@@ -695,7 +695,7 @@
     return err
   }
     {{- end }}
-    {{- if and (not .IsStream) (not .IsBase64) }}
+    {{- if and (not .IsStream) (not .IsBase64) (not .IsBinary) }}
       {{ template "validationCustomformat" . }}
     {{- end }}
    {{- else if .IsArray }}
@@ -733,7 +733,7 @@
   {{- if .IsPrimitive }}
     {{ template "primitivefieldcontextvalidator" . }}
   {{- else if and .IsCustomFormatter (or .HasValidations .Required) }}{{/* custom format not captured as primitive */}}
-    {{- if and (not .IsStream) (not .IsBase64) }}
+    {{- if and (not .IsStream) (not .IsBase64) (not .IsBinary) }}
       // TODO: context validating properties with custom formatter should go here, if you see this raise an issue
       // at https://github.com/go-swagger/go-swagger/issues
       {{/*
@@ -757,7 +757,7 @@
     return err
   }
     {{- end }}
-    {{- if and (not .IsStream) (not .IsBase64) }}
+    {{- if and (not .IsStream) (not .IsBase64) (not .IsBinary) }}
       {{ template "validationCustomformat" . }}
     {{- end }}
   {{- else if .IsArray }}

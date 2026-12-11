@@ -1,0 +1,138 @@
+swagger: '2.0'
+info:
+  title: bin1863
+  version: '1.0'
+  description: |
+    Format binary in every position (issue #1863). Format binary is a stream only at the top of a body or a response.
+    Everywhere else it is strfmt.Binary.
+basePath: /api
+produces:
+  - application/json
+consumes:
+  - application/json
+paths:
+  /stream:
+    post:
+      operationId: postStream
+      consumes:
+        - application/octet-stream
+      produces:
+        - application/octet-stream
+      parameters:
+        - in: body
+          name: data
+          required: true
+          schema:
+            type: string
+            format: binary
+      responses:
+        200:
+          description: the body, streamed back
+          schema:
+            type: string
+            format: binary
+  /stream-ref:
+    post:
+      operationId: postStreamRef
+      consumes:
+        - application/octet-stream
+      produces:
+        - application/octet-stream
+      parameters:
+        - in: body
+          name: data
+          required: true
+          schema:
+            $ref: '#/definitions/blob'
+      responses:
+        200:
+          description: the body, streamed back
+          schema:
+            $ref: '#/definitions/blob'
+  /simple/{pathBin}:
+    post:
+      operationId: postSimple
+      consumes:
+        - application/x-www-form-urlencoded
+      parameters:
+        - in: path
+          name: pathBin
+          type: string
+          format: binary
+          required: true
+        - in: query
+          name: queryBin
+          type: string
+          format: binary
+          required: true
+        - in: query
+          name: queryBins
+          type: array
+          items:
+            type: string
+            format: binary
+        - in: header
+          name: X-Bin
+          type: string
+          format: binary
+        - in: formData
+          name: formBin
+          type: string
+          format: binary
+          required: true
+      responses:
+        200:
+          description: the decoded values
+          headers:
+            X-Bin:
+              type: string
+              format: binary
+          schema:
+            $ref: '#/definitions/echo'
+  /model:
+    post:
+      operationId: postModel
+      parameters:
+        - in: body
+          name: data
+          required: true
+          schema:
+            $ref: '#/definitions/withBinary'
+      responses:
+        200:
+          description: the model, echoed
+          schema:
+            $ref: '#/definitions/withBinary'
+definitions:
+  blob:
+    type: string
+    format: binary
+  withBinary:
+    type: object
+    required: [raw]
+    properties:
+      raw:
+        type: string
+        format: binary
+      blob:
+        $ref: '#/definitions/blob'
+      raws:
+        type: array
+        items:
+          type: string
+          format: binary
+  echo:
+    type: object
+    properties:
+      pathBin:
+        type: string
+      queryBin:
+        type: string
+      queryBins:
+        type: array
+        items:
+          type: string
+      header:
+        type: string
+      formBin:
+        type: string
