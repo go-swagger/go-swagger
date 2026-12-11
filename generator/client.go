@@ -6,7 +6,6 @@ package generator
 import (
 	"context"
 	"errors"
-	"log"
 	"os"
 	"path"
 
@@ -62,7 +61,7 @@ func GenerateClient(name string, modelNames, operationIDs []string, opts *GenOpt
 		mangler:           mangler,
 	}
 	generator.Receiver = "o"
-	return (&clientGenerator{generator}).Generate()
+	return opts.summarize((&clientGenerator{generator}).Generate())
 }
 
 type clientGenerator struct {
@@ -122,7 +121,6 @@ func (c *clientGenerator) Generate() error {
 	if c.GenOpts.IncludeModel {
 		genGroup, _ := errgroup.WithContext(context.Background())
 		genGroup.SetLimit(limit)
-		log.Printf("rendering %d models (parallel: %d)", len(app.Models), limit)
 
 		for _, mod := range app.Models {
 			if mod.IsStream {
@@ -146,11 +144,9 @@ func (c *clientGenerator) Generate() error {
 	if c.GenOpts.IncludeHandler {
 		genGroup, _ := errgroup.WithContext(context.Background())
 		genGroup.SetLimit(limit)
-		log.Printf("rendering %d operation groups (tags)", app.OperationGroups.Len())
 
 		for _, g := range app.OperationGroups {
 			opg := g
-			log.Printf("rendering %d operations for %s (parallel: %d)", opg.Operations.Len(), opg.Name, limit)
 			for _, o := range opg.Operations {
 				op := o
 				genGroup.Go(func() error {

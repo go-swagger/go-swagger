@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"path"
 	"path/filepath"
@@ -35,7 +34,7 @@ func GenerateServer(name string, modelNames, operationIDs []string, opts *GenOpt
 	if err := generator.checkServerRoutes(operationIDs); err != nil {
 		return err
 	}
-	return generator.Generate()
+	return opts.summarize(generator.Generate())
 }
 
 // GenerateSupport generates the supporting files for an API.
@@ -49,7 +48,7 @@ func GenerateSupport(name string, modelNames, operationIDs []string, opts *GenOp
 	if err := generator.checkServerRoutes(operationIDs); err != nil {
 		return err
 	}
-	return generator.GenerateSupport(nil)
+	return opts.summarize(generator.GenerateSupport(nil))
 }
 
 type appGenerator struct {
@@ -165,7 +164,6 @@ func (a *appGenerator) Generate() error {
 		var genGroup errgroup.Group
 		genGroup.SetLimit(limit)
 
-		log.Printf("rendering %d models (parallel: %d)", len(app.Models), limit)
 		for _, mod := range app.Models {
 			mod.IncludeModel = true
 			mod.IncludeValidator = a.GenOpts.IncludeValidator
@@ -185,12 +183,10 @@ func (a *appGenerator) Generate() error {
 	}
 
 	if a.GenOpts.IncludeHandler {
-		log.Printf("rendering %d operation groups (tags)", app.OperationGroups.Len())
 		var genGroup errgroup.Group
 		genGroup.SetLimit(limit)
 
 		for _, opg := range app.OperationGroups {
-			log.Printf("rendering %d operations for %s (parallel: %d)", opg.Operations.Len(), opg.Name, limit)
 			for _, p := range opg.Operations {
 				op := p
 
@@ -215,7 +211,6 @@ func (a *appGenerator) Generate() error {
 	}
 
 	if a.GenOpts.IncludeSupport {
-		log.Printf("rendering support")
 		if err := a.GenerateSupport(&app); err != nil {
 			return err
 		}
@@ -278,16 +273,12 @@ func (a *appGenerator) makeSecuritySchemes() GenSecuritySchemes {
 
 //nolint:gocognit,gocyclo,cyclop,maintidx // TODO(fredbi): refactor
 func (a *appGenerator) makeCodegenApp() (GenApp, error) {
-	log.Println("building a plan for generation")
-
 	sw := a.SpecDoc.Spec()
 	receiver := a.Receiver
 
 	consumes, _ := a.makeConsumes()
 	produces, _ := a.makeProduces()
 	security := a.makeSecuritySchemes()
-
-	log.Println("generation target", a.Target)
 
 	var (
 		baseImport     string
@@ -327,8 +318,6 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		imports[implAlias] = a.GenOpts.ImplementationPackage
 	}
 
-	log.Printf("planning definitions (found: %d)", len(a.Models))
-
 	sharedAnalysis := newModelAnalysis(a.SpecDoc, a.Analyzed, a.GenOpts)
 
 	genModels := make(GenDefinitions, 0, len(a.Models))
@@ -365,8 +354,6 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 	}
 
 	sort.Sort(genModels)
-
-	log.Printf("planning operations (found: %d)", len(a.Operations))
 
 	genOps := make(GenOperations, 0, len(a.Operations))
 	consumesIndex := make(map[string][]string)
@@ -467,13 +454,10 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		opsGroupedByPackage[operation.PackageAlias] = append(opsGroupedByPackage[operation.PackageAlias], operation)
 	}
 
-	log.Printf("grouping operations into packages (packages: %d)", len(opsGroupedByPackage))
-
 	opGroups := make(GenOperationGroups, 0, len(opsGroupedByPackage))
 	const sensibleConsumesAlloc = 2
 
 	for k, v := range opsGroupedByPackage {
-		log.Printf("operations for package %q (found: %d)", k, len(v))
 		sort.Sort(v)
 
 		consumesInGroup := make([]string, 0, sensibleConsumesAlloc)
@@ -535,8 +519,6 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		opGroups = append(opGroups, opGroup)
 	}
 	sort.Sort(opGroups)
-
-	log.Println("planning meta data and facades")
 
 	var collectedSchemes, extraSchemes []string
 	for _, op := range genOps {

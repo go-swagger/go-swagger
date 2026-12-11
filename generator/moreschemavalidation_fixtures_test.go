@@ -242,10 +242,9 @@ func initFixtureGuardFormats() {
 			`validate.FormatOf(`,
 		},
 		[]string{
-			// disable log assertions (dodgy with parallel tests)
-			// `warning: validation pattern`,
-			// `warning: validation minLength (value: 16) not compatible with type for format "binary". Skipped`,
-			// `warning: validation maxLength (value: 20) not compatible with type for format "binary". Skipped`,
+			`warning: validation pattern`,
+			`warning: validation minLength (value: 16) does not fit type for format "binary": skipped`,
+			`warning: validation maxLength (value: 20) does not fit type for format "binary": skipped`,
 		}, noLines,
 	)
 
@@ -343,11 +342,10 @@ func initFixtureGuardFormats() {
 		`	if err := validate.Required("p9", "body", m.P9); err != nil {`,
 	}, todo,
 		[]string{
-			// disable log assertions (dodgy with parallel tests)
 			// warnings about no validations for binary
-			// `warning: validation minLength (value: 12) not compatible with type for format "binary". Skipped`,
-			// `warning: validation maxLength (value: 16) not compatible with type for format "binary". Skipped`,
-			// `warning: validation pattern`,
+			`warning: validation minLength (value: 12) does not fit type for format "binary": skipped`,
+			`warning: validation maxLength (value: 16) does not fit type for format "binary": skipped`,
+			`warning: validation pattern`,
 		}, noLines)
 }
 

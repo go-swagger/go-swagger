@@ -5,7 +5,6 @@ package generator
 
 import (
 	"fmt"
-	"log"
 	"path"
 	"path/filepath"
 	"strings"
@@ -72,7 +71,7 @@ func (g *GenOpts) initModule() error {
 			g.ModulePath, g.Target, modulePath, filepath.Join(moduleDir, "go.mod"),
 		)
 	case modulePath != "":
-		log.Printf("target %q is already in module %q, declared in %q: no go.mod written",
+		g.diagnostics.reportf(SeverityInfo, CodeModule, "", "target %q is already in module %q, declared in %q: no go.mod written",
 			g.Target, modulePath, filepath.Join(moduleDir, "go.mod"),
 		)
 
@@ -90,7 +89,7 @@ func (g *GenOpts) initModule() error {
 		return fmt.Errorf("cannot initialize module %q in %q: %w", declared, g.Target, err)
 	}
 
-	log.Printf("initialized module %q in %q", declared, g.Target)
+	g.diagnostics.reportf(SeverityInfo, CodeModule, "", "initialized module %q in %q", declared, g.Target)
 
 	return nil
 }

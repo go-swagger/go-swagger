@@ -6,7 +6,6 @@ package generator
 import (
 	"errors"
 	"io"
-	"log"
 	"os"
 	"path"
 	"path/filepath"
@@ -31,7 +30,6 @@ const (
 // This allows to run tests unitarily (e.g. go test -run xxx ).
 func TestMain(m *testing.M) {
 	// initializations to run tests in this package
-	log.SetFlags(log.LstdFlags | log.Lshortfile)
 	initSchemaValidationTest()
 
 	code := m.Run()
@@ -118,7 +116,6 @@ func testGenOpts(t *testing.T) *GenOpts {
 // Windows style path is difficult to test on unix
 // since the filepath pkg is platform dependent.
 func TestShared_CheckOpts(t *testing.T) {
-	defer discardOutput()()
 	testPath := filepath.Join("a", "b", "b")
 
 	opts := new(GenOpts)
@@ -177,8 +174,6 @@ func TestShared_EnsureDefaults(t *testing.T) {
 // {{ .SpecPath }}, to construct the go generate
 // directive.
 func TestShared_TargetPath(t *testing.T) {
-	defer discardOutput()()
-
 	cwd, _ := os.Getwd()
 
 	// relative target
@@ -222,7 +217,6 @@ func TestShared_TargetPath(t *testing.T) {
 func TestShared_SpecPath(t *testing.T) {
 	t.Parallel()
 
-	defer discardOutput()()
 	cwd, _ := os.Getwd()
 	const fullPackage = "y/z"
 
@@ -316,8 +310,6 @@ func TestShared_SpecPath(t *testing.T) {
 
 // Low level testing: templates not found (higher level calls raise panic(), see above).
 func TestShared_NotFoundTemplate(t *testing.T) {
-	defer discardOutput()()
-
 	opts := testGenOpts(t)
 	tplOpts := TemplateOpts{
 		Name:       "NotFound",
@@ -335,8 +327,6 @@ func TestShared_NotFoundTemplate(t *testing.T) {
 
 // Low level testing: invalid template => Get() returns not found (higher level calls raise panic(), see above).
 func TestShared_GarbledTemplate(t *testing.T) {
-	defer discardOutput()()
-
 	opts := testGenOpts(t)
 	t.Run("should fail on invalid template", func(t *testing.T) {
 		const garbled = "func x {{;;; garbled"
@@ -367,8 +357,6 @@ func (*myTemplateData) MyFaultyMethod() (string, error) {
 }
 
 func TestShared_ExecTemplate(t *testing.T) {
-	defer discardOutput()()
-
 	t.Run("should not fail: no value data", func(t *testing.T) {
 		const execfailure1 = "func x {{ .NotInData }}"
 
@@ -413,7 +401,6 @@ func TestShared_ExecTemplate(t *testing.T) {
 
 // Test correctly parsed templates, with bad formatting.
 func TestShared_BadFormatTemplate(t *testing.T) {
-	defer discardOutput()()
 	tmp := t.TempDir()
 
 	t.Run("should add template producing bad formatted go", func(t *testing.T) {
@@ -446,7 +433,7 @@ func TestShared_BadFormatTemplate(t *testing.T) {
 				require.FileExistsf(t, filepath.Join(tmp, tplOpts.FileName),
 					"the badly formatted file should have been dumped for debugging purposes, but couldn't find it",
 				)
-				assert.StringContainsT(t, err.Error(), "source formatting on generated source")
+				assert.StringContainsT(t, err.Error(), "source formatting failed on")
 			})
 		})
 
@@ -480,8 +467,6 @@ func TestShared_BadFormatTemplate(t *testing.T) {
 
 // Test dir creation.
 func TestShared_DirectoryTemplate(t *testing.T) {
-	defer discardOutput()()
-
 	t.Cleanup(func() {
 		_ = os.RemoveAll("TestGenDir")
 	})
@@ -519,8 +504,6 @@ func TestShared_DirectoryTemplate(t *testing.T) {
 
 // Test a section naming a template the repository does not hold.
 func TestShared_LoadTemplate(t *testing.T) {
-	defer discardOutput()()
-
 	opts := testGenOpts(t)
 	tplOpts := TemplateOpts{
 		Name:       "File",

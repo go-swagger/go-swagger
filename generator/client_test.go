@@ -28,7 +28,6 @@ const (
 
 func TestGenerateClient(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	ts := httptest.NewServer(serveTestRemotes(t))
 	t.Cleanup(func() {
@@ -165,7 +164,6 @@ func TestGenerateClient(t *testing.T) {
 
 func TestGenClientFixtures(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	root := t.TempDir()
 
@@ -213,7 +211,6 @@ func TestGenClientFixtures(t *testing.T) {
 
 func TestGenClient_1518(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	// test client response handling when unexpected success response kicks in
 	root := t.TempDir()
@@ -270,7 +267,6 @@ func TestGenClient_1518(t *testing.T) {
 
 func TestGenClient_2945(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	root := t.TempDir()
 	opts := testClientGenOpts(t)
@@ -299,7 +295,6 @@ func TestGenClient_2945(t *testing.T) {
 
 func TestGenClient_2471(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	root := t.TempDir()
 	opts := testClientGenOpts(t)
@@ -360,7 +355,6 @@ func TestGenClient_2471(t *testing.T) {
 
 func TestGenClient_2096(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	root := t.TempDir()
 	opts := testClientGenOpts(t)
@@ -400,7 +394,6 @@ func TestGenClient_2096(t *testing.T) {
 
 func TestGenClient_909_3(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	root := t.TempDir()
 	opts := testClientGenOpts(t)
@@ -502,7 +495,6 @@ func TestGenClient_909_3(t *testing.T) {
 
 func TestGenClient_909_5(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	root := t.TempDir()
 	opts := testClientGenOpts(t)
@@ -670,7 +662,6 @@ func TestGenClient_909_5(t *testing.T) {
 
 func TestGenClient_909_6(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	root := t.TempDir()
 	opts := testClientGenOpts(t)
@@ -951,7 +942,6 @@ func TestGenClient_909_6(t *testing.T) {
 
 func TestGenClient_2590(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	root := t.TempDir()
 	opts := testClientGenOpts(t)
@@ -982,7 +972,6 @@ func TestGenClient_2590(t *testing.T) {
 
 func TestGenClient_2773(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	root := t.TempDir()
 	opts := testClientGenOpts(t)
@@ -1052,7 +1041,6 @@ func TestGenClient_2773(t *testing.T) {
 
 func TestGenClient_3432(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	root := t.TempDir()
 	opts := testClientGenOpts(t)

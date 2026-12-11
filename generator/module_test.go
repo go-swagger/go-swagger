@@ -15,8 +15,6 @@ import (
 )
 
 func TestInitModule(t *testing.T) {
-	defer discardOutput()()
-
 	readModule := func(t *testing.T, dir string) string {
 		t.Helper()
 

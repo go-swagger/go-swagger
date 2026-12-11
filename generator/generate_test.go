@@ -31,7 +31,6 @@ func TestGenerateAndTest(t *testing.T) {
 	//
 	// All generated code is built as go modules in t.TempDir().
 	t.Parallel()
-	defer discardOutput()()
 
 	root := t.TempDir()
 	t.Run("server build", testHarnessBuildServers(root, generateServerFixtures())) // debugging mode: add selected fixture keys to limit the scope

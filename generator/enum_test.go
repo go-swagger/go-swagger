@@ -293,8 +293,6 @@ func TestEnum_MapThing(t *testing.T) {
 }
 
 func TestEnum_ObjectThing(t *testing.T) {
-	defer discardOutput()()
-
 	// verify that additionalItems render the same from an expanded and a flattened spec
 	// known issue: there are some slight differences in generated code and variables for enum,
 	// depending on how the spec has been preprocessed
@@ -411,8 +409,6 @@ func TestEnum_ComputeInstance(t *testing.T) {
 }
 
 func TestEnum_Cluster(t *testing.T) {
-	defer discardOutput()()
-
 	// ensure that the enum validation for the anonymous object under the delegate property
 	// is rendered.
 	specDoc, err := loads.Spec("../testdata/codegen/todolist.enums.yml")

@@ -40,7 +40,7 @@ func GenerateMarkdown(modelNames, operationIDs []string, opts *GenOpts) error {
 		return err
 	}
 
-	return generator.GenerateMarkdown()
+	return opts.summarize(generator.GenerateMarkdown())
 }
 
 func (a *appGenerator) GenerateMarkdown() error {

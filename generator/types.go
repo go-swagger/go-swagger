@@ -5,7 +5,6 @@ package generator
 
 import (
 	"fmt"
-	"log"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -198,9 +197,13 @@ func (t *typeResolver) ResolveSchema(schema *spec.Schema, isAnonymous, isRequire
 	}
 
 	tpe := t.firstType(schema)
+	if len(schema.Type) > 1 {
+		t.diagnostics.reportf(SeverityWarning, CodeMultipleTypes, "",
+			"a schema with several types %v is not supported: the first type, %q, is used", []string(schema.Type), tpe)
+	}
 	var returns bool
 
-	guardValidations(tpe, schema, schema.Type...)
+	guardValidations(t.diagnostics, tpe, schema, schema.Type...)
 
 	returns, result, err = t.resolveSchemaRef(schema, isRequired)
 
@@ -306,7 +309,7 @@ func (t *typeResolver) setDefs() {
 }
 
 func (t typeResolver) resolveExternalType(ext spec.Extensions) (*externalTypeDefinition, bool) {
-	extType, hasExt := hasExternalType(ext)
+	extType, hasExt := hasExternalType(t.diagnostics, ext)
 	if !hasExt {
 		return nil, false
 	}
@@ -360,8 +363,11 @@ func (t typeResolver) knownDefGoType(def string, schema spec.Schema, clearFunc f
 	// x-go-name tells the Go identifier here, verbatim. Ignore a value that is not
 	// a plain identifier so it cannot break out and inject unwanted declarations downstream.
 	if hasGoName {
-		if nm = goident.SanitizeNameOverride(nm); nm != "" {
-			def = nm
+		if override, ok := goident.SanitizeNameOverride(nm); !ok {
+			t.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, "",
+				"%s value %q is not a valid Go identifier: skipped", extensions.GoName, nm)
+		} else if override != "" {
+			def = override
 		}
 	}
 	extType, isExternalType := t.resolveExternalType(ext)
@@ -507,7 +513,7 @@ func (t *typeResolver) resolveFormat(schema *spec.Schema, isAnonymous bool, isRe
 		}
 	}
 
-	guardFormatConflicts(schema.Format, schema)
+	guardFormatConflicts(t.diagnostics, schema.Format, schema)
 	return returns, result
 }
 
@@ -550,11 +556,8 @@ func (t *typeResolver) firstType(schema *spec.Schema) string {
 	if len(schema.Type) == 0 || schema.Type[0] == "" {
 		return object
 	}
-	if len(schema.Type) > 1 {
-		// JSON-Schema multiple types, e.g. {"type": [ "object", "array" ]} are not supported.
-		// TODO: should keep the first _supported_ type, e.g. skip null
-		log.Printf("warning: JSON-Schema type definition as array with several types is not supported in %#v. Taking the first type: %s", schema.Type, schema.Type[0])
-	}
+	// JSON-Schema multiple types, e.g. {"type": [ "object", "array" ]} are not supported: keep the first one.
+	// TODO: should keep the first _supported_ type, e.g. skip null
 	return schema.Type[0]
 }
 
@@ -919,17 +922,18 @@ func hasEnumCI(ve spec.Extensions) bool {
 	return ok && isEnumCI
 }
 
-func warnSkipValidation(types any) func(string, any) {
+func warnSkipValidation(diagnostics *diagnostics, types any) func(string, any) {
 	return func(validation string, value any) {
 		value = reflect.Indirect(reflect.ValueOf(value)).Interface()
-		log.Printf("warning: validation %s (value: %v) not compatible with type %v. Skipped", validation, value, types)
+		diagnostics.reportf(SeverityWarning, CodeIncompatibleValidation, "",
+			"validation %s (value: %v) does not fit type %v: skipped", validation, value, types)
 	}
 }
 
 // guardValidations removes (with a warning) validations that don't fit with the schema type.
 //
 // Notice that the "enum" validation is allowed on any type but file.
-func guardValidations(tpe string, schema interface {
+func guardValidations(diagnostics *diagnostics, tpe string, schema interface {
 	Validations() spec.SchemaValidations
 	SetValidations(validations spec.SchemaValidations)
 }, types ...string,
@@ -943,29 +947,29 @@ func guardValidations(tpe string, schema interface {
 	}()
 
 	if tpe != array {
-		v.ClearArrayValidations(warnSkipValidation(types))
+		v.ClearArrayValidations(warnSkipValidation(diagnostics, types))
 	}
 
 	if tpe != str && tpe != file {
-		v.ClearStringValidations(warnSkipValidation(types))
+		v.ClearStringValidations(warnSkipValidation(diagnostics, types))
 	}
 
 	if tpe != object {
-		v.ClearObjectValidations(warnSkipValidation(types))
+		v.ClearObjectValidations(warnSkipValidation(diagnostics, types))
 	}
 
 	if tpe != number && tpe != integer {
-		v.ClearNumberValidations(warnSkipValidation(types))
+		v.ClearNumberValidations(warnSkipValidation(diagnostics, types))
 	}
 
 	if tpe == file {
 		// keep MinLength/MaxLength on file
 		if v.Pattern != "" {
-			warnSkipValidation(types)("pattern", v.Pattern)
+			warnSkipValidation(diagnostics, types)("pattern", v.Pattern)
 			v.Pattern = ""
 		}
 		if v.HasEnum() {
-			warnSkipValidation(types)("enum", v.Enum)
+			warnSkipValidation(diagnostics, types)("enum", v.Enum)
 			v.Enum = nil
 		}
 	}
@@ -978,7 +982,7 @@ func guardValidations(tpe string, schema interface {
 //
 // At this moment, validation guards already handle all known conflicts, but for the
 // special case of binary: string validations count runes, not bytes, and an enum of octets is not supported.
-func guardFormatConflicts(format string, schema interface {
+func guardFormatConflicts(diagnostics *diagnostics, format string, schema interface {
 	Validations() spec.SchemaValidations
 	SetValidations(validations spec.SchemaValidations)
 },
@@ -989,9 +993,9 @@ func guardFormatConflicts(format string, schema interface {
 	// for this format, no additional validations are supported
 	if format == "binary" {
 		// no string validations on binary values (strfmt.Binary or a stream)
-		v.ClearStringValidations(warnSkipValidation(msg))
+		v.ClearStringValidations(warnSkipValidation(diagnostics, msg))
 		if v.HasEnum() {
-			warnSkipValidation(msg)
+			warnSkipValidation(diagnostics, msg)("enum", v.Enum)
 			v.Enum = nil
 		}
 		schema.SetValidations(v)
@@ -1059,12 +1063,12 @@ type resolvedType struct {
 	SkipExternalValidation bool
 }
 
-func simpleResolvedType(tn, fmt string, items *spec.Items, v *spec.CommonValidations) (result resolvedType) {
+func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.Items, v *spec.CommonValidations) (result resolvedType) {
 	result.SwaggerType = tn
 	result.SwaggerFormat = fmt
 
 	defer func() {
-		guardValidations(result.SwaggerType, v)
+		guardValidations(diagnostics, result.SwaggerType, v)
 	}()
 
 	if tn == file {
@@ -1077,7 +1081,7 @@ func simpleResolvedType(tn, fmt string, items *spec.Items, v *spec.CommonValidat
 
 	if fmt != "" {
 		defer func() {
-			guardFormatConflicts(result.SwaggerFormat, v)
+			guardFormatConflicts(diagnostics, result.SwaggerFormat, v)
 		}()
 
 		fmtn := strings.ReplaceAll(fmt, "-", "")
@@ -1110,7 +1114,7 @@ func simpleResolvedType(tn, fmt string, items *spec.Items, v *spec.CommonValidat
 			result.GoType = "[]" + iface
 			return result
 		}
-		res := simpleResolvedType(items.Type, items.Format, items.Items, &items.CommonValidations)
+		res := simpleResolvedType(diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations)
 		result.GoType = "[]" + res.GoType
 		return result
 	}
@@ -1277,10 +1281,7 @@ func (rt *resolvedType) setKind(kind string) {
 		rt.IsStream = false
 		rt.IsTuple = false
 		rt.IsPrimitive = true
-	case "":
-		break
-	default:
-		log.Printf("warning: unsupported hint value for external type: %q. Skipped", kind)
+	default: // empty, or unknown: hasExternalType reports an unknown kind
 	}
 }
 
@@ -1308,7 +1309,7 @@ type externalTypeDefinition struct {
 	Embedded bool
 }
 
-func hasExternalType(ext spec.Extensions) (*externalTypeDefinition, bool) {
+func hasExternalType(diagnostics *diagnostics, ext spec.Extensions) (*externalTypeDefinition, bool) {
 	v, ok := ext[extensions.GoType]
 	if !ok {
 		return nil, false
@@ -1317,7 +1318,7 @@ func hasExternalType(ext spec.Extensions) (*externalTypeDefinition, bool) {
 	var extType externalTypeDefinition
 	err := mapstructure.Decode(v, &extType)
 	if err != nil {
-		log.Printf("warning: x-go-type extension could not be decoded (%v). Skipped", v)
+		diagnostics.reportf(SeverityWarning, CodeInvalidExtension, "", "%s extension %v cannot be decoded: skipped", extensions.GoType, v)
 		return nil, false
 	}
 
@@ -1332,13 +1333,24 @@ func hasExternalType(ext spec.Extensions) (*externalTypeDefinition, bool) {
 	// its capability (importing an arbitrary package) is documented, not a
 	// syntactic injection.
 	if extType.Type != "" && !goident.IsQualifiedType(extType.Type) && !goident.IsBuiltinType(extType.Type) {
-		log.Printf("warning: %s type %q is not a valid Go type name. Skipped for security reasons", extensions.GoType, extType.Type)
+		diagnostics.reportf(SeverityWarning, CodeInvalidExtension, "",
+			"%s type %q is not a valid Go type name: skipped", extensions.GoType, extType.Type)
 		return nil, false
 	}
 	if extType.Import.Alias != "" && !goident.IsIdentifier(extType.Import.Alias) {
-		log.Printf("warning: %s import alias %q is not a valid Go identifier. Skipped for security reasons", extensions.GoType, extType.Import.Alias)
+		diagnostics.reportf(SeverityWarning, CodeInvalidExtension, "",
+			"%s import alias %q is not a valid Go identifier: skipped", extensions.GoType, extType.Import.Alias)
 		return nil, false
+	}
+	if _, known := externalTypeKinds[extType.Hints.Kind]; !known {
+		diagnostics.reportf(SeverityWarning, CodeInvalidExtension, "",
+			"%s hint kind %q is not supported: ignored", extensions.GoType, extType.Hints.Kind)
 	}
 
 	return &extType, true
+}
+
+// externalTypeKinds are the values of the kind hint of x-go-type that [resolvedType.setKind] supports.
+var externalTypeKinds = map[string]struct{}{ //nolint:gochecknoglobals // read-only lookup table
+	"": {}, "map": {}, "object": {}, "array": {}, "interface": {}, "null": {}, "primitive": {}, "stream": {}, "tuple": {},
 }

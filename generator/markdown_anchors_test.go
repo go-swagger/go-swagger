@@ -23,8 +23,6 @@ import (
 // TestMarkdownAnchors generates markdown in each anchors mode and checks that every internal link points at a
 // heading of the document (#2612).
 func TestMarkdownAnchors(t *testing.T) {
-	defer discardOutput()()
-
 	specs := []string{
 		"../testdata/bugs/2612/fixture-2612.yaml",       // names that collide once slugged
 		"../testdata/enhancements/184/fixture-184.yaml", // the markdown demo

@@ -40,8 +40,6 @@ const (
 // Building a tuple adds an anonymous struct to the shared spec (see makeNewStruct),
 // so a build running concurrently with another one races on the spec definitions.
 func TestParallelGenerate(t *testing.T) {
-	defer discardOutput()()
-
 	spec := tupleSpec(t, stressSize)
 
 	cases := []struct {

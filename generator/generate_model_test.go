@@ -14,7 +14,6 @@ import (
 
 func TestGenerateModels(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	root := t.TempDir()
 

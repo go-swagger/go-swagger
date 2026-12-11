@@ -330,8 +330,6 @@ func makeResolveExternalTypes() []externalTypeFixture {
 }
 
 func TestShortCircuitResolveExternal(t *testing.T) {
-	defer discardOutput()()
-
 	for i, toPin := range makeResolveExternalTypes() {
 		fixture := toPin
 		var title string
@@ -354,7 +352,7 @@ func TestShortCircuitResolveExternal(t *testing.T) {
 			err = json.Unmarshal([]byte(jazonDoc), &schema)
 			require.NoErrorf(t, err, "fixture %d", i)
 
-			extType, ok := hasExternalType(schema.Extensions)
+			extType, ok := hasExternalType(nil, schema.Extensions)
 			require.TrueTf(t, ok, "fixture %d", i)
 			require.NotNil(t, extType)
 
@@ -376,8 +374,6 @@ func TestShortCircuitResolveExternal(t *testing.T) {
 }
 
 func TestResolveExternalType_Builtin(t *testing.T) {
-	defer discardOutput()()
-
 	const jazon = `{"swagger":"2.0","info":{"title":"x","version":"1"},"paths":{}}`
 	doc, err := loads.Embedded([]byte(jazon), []byte(jazon))
 	require.NoError(t, err)
@@ -437,7 +433,7 @@ func TestResolveExternalType_Builtin(t *testing.T) {
 	})
 
 	t.Run("should skip a composite type other than []byte", func(t *testing.T) {
-		_, ok := hasExternalType(ext(map[string]any{"type": "[]string"}))
+		_, ok := hasExternalType(nil, ext(map[string]any{"type": "[]string"}))
 		assert.FalseT(t, ok)
 	})
 }
@@ -545,14 +541,12 @@ func makeGuardValidationFixtures() []guardValidationsFixture {
 }
 
 func TestGuardValidations(t *testing.T) {
-	defer discardOutput()()
-
 	for _, toPin := range makeGuardValidationFixtures() {
 		testCase := toPin
 		t.Run(testCase.Title, func(t *testing.T) {
 			t.Parallel()
 			input := testCase.Type
-			guardValidations(testCase.ResolvedType, input)
+			guardValidations(nil, testCase.ResolvedType, input)
 			if testCase.Asserter != nil {
 				testCase.Asserter(t, input.Validations())
 			}
@@ -598,14 +592,12 @@ func makeGuardFormatFixtures() []guardValidationsFixture {
 }
 
 func TestGuardFormatConflicts(t *testing.T) {
-	defer discardOutput()()
-
 	for _, toPin := range makeGuardFormatFixtures() {
 		testCase := toPin
 		t.Run(testCase.Title, func(t *testing.T) {
 			t.Parallel()
 			input := testCase.Type
-			guardFormatConflicts(testCase.ResolvedType, input)
+			guardFormatConflicts(nil, testCase.ResolvedType, input)
 			if testCase.Asserter != nil {
 				testCase.Asserter(t, input.Validations())
 			}

@@ -33,7 +33,6 @@ func TestGenerateAndBuild(t *testing.T) {
 	//
 	// NOTE: test cases are randomized (map)
 	t.Parallel()
-	defer gentest.DiscardOutput()()
 
 	cases := map[string]struct {
 		spec string

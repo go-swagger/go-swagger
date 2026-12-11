@@ -6,7 +6,6 @@ package goident
 import (
 	"fmt"
 	"go/token"
-	"log"
 	"strings"
 
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
@@ -85,19 +84,17 @@ func validateGoIdentifierExtension(value string) error {
 	return fmt.Errorf("%s value %q is not a valid Go identifier: a spec-supplied Go name is emitted verbatim into generated source and must match the Go identifier syntax", extensions.GoName, value)
 }
 
-// SanitizeNameOverride returns an x-go-name override when it is a valid Go
-// identifier (or empty), and "" with a warning otherwise.
+// SanitizeNameOverride returns an x-go-name override and true when it is a valid Go
+// identifier (or empty), and "" and false otherwise.
 //
 // It is used at the call sites that consume x-go-name raw and cannot return an
 // error: returning "" makes the caller fall back to its default, mangled name,
 // so a hostile value can neither break out of an identifier position nor leak
-// into a comment.
-func SanitizeNameOverride(value string) string {
+// into a comment. The caller reports the skipped value.
+func SanitizeNameOverride(value string) (string, bool) {
 	if value == "" || IsIdentifier(value) {
-		return value
+		return value, true
 	}
 
-	log.Printf("warning: %s value %q is not a valid Go identifier. Skipped for security reasons", extensions.GoName, value)
-
-	return ""
+	return "", false
 }

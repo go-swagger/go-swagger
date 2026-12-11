@@ -8,7 +8,6 @@ import (
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
-	"github.com/go-swagger/go-swagger/generator/internal/gentest"
 )
 
 func TestIsIdentifier(t *testing.T) {
@@ -86,10 +85,17 @@ func TestValidateGoIdentifierExtension(t *testing.T) {
 }
 
 func TestSanitizeNameOverride(t *testing.T) {
-	defer gentest.DiscardOutput()()
-
-	assert.Equal(t, "", SanitizeNameOverride(""))
-	assert.Equal(t, "MyName", SanitizeNameOverride("MyName"))
-	assert.Equal(t, "", SanitizeNameOverride("My Name"))
-	assert.Equal(t, "", SanitizeNameOverride("`; func init(){}"))
+	for _, tc := range []struct {
+		value, want string
+		ok          bool
+	}{
+		{value: "", want: "", ok: true},
+		{value: "MyName", want: "MyName", ok: true},
+		{value: "My Name", want: "", ok: false},
+		{value: "`; func init(){}", want: "", ok: false},
+	} {
+		name, ok := SanitizeNameOverride(tc.value)
+		assert.Equal(t, tc.want, name)
+		assert.Equal(t, tc.ok, ok)
+	}
 }
