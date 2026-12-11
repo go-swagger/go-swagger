@@ -282,6 +282,10 @@ func (g *renderer) renderApplication(app *GenApp) error {
 }
 
 func (g *renderer) renderOperationGroup(gg *GenOperationGroup) error {
+	if g.shouldRenderOperations() && len(gg.Operations) > 0 {
+		g.diagnostics.rendered(&g.diagnostics.packages)
+	}
+
 	for _, tp := range g.Sections.OperationGroups {
 		templ := tp
 		if !g.shouldRenderOperations() {
@@ -297,6 +301,10 @@ func (g *renderer) renderOperationGroup(gg *GenOperationGroup) error {
 }
 
 func (g *renderer) renderOperation(gg *GenOperation) error {
+	if g.shouldRenderOperations() && len(g.Sections.Operations) > 0 {
+		g.diagnostics.rendered(&g.diagnostics.operations)
+	}
+
 	for _, tp := range g.Sections.Operations {
 		templ := tp
 		if !g.shouldRenderOperations() {
@@ -312,6 +320,10 @@ func (g *renderer) renderOperation(gg *GenOperation) error {
 }
 
 func (g *renderer) renderDefinition(gg *GenDefinition) error {
+	if g.IncludeModel && len(g.Sections.Models) > 0 {
+		g.diagnostics.rendered(&g.diagnostics.models)
+	}
+
 	for _, tp := range g.Sections.Models {
 		templ := tp
 		if !g.IncludeModel {

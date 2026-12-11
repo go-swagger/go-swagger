@@ -104,7 +104,12 @@ type diagnostics struct {
 	mx       sync.Mutex
 	callback func(Diagnostic)
 	seen     map[Diagnostic]struct{}
-	written  atomic.Int64 // files written since the last summary
+
+	// counts since the last summary
+	written    atomic.Int64 // files
+	models     atomic.Int64
+	operations atomic.Int64
+	packages   atomic.Int64 // operation groups
 }
 
 func newDiagnostics(callback func(Diagnostic)) *diagnostics {
@@ -146,20 +151,58 @@ func (d *diagnostics) fileWritten() {
 	d.written.Add(1)
 }
 
-// summarize reports the summary of a successful run and resets the count of written files. It returns err.
+// rendered counts a model, an operation or an operation group, for the summary of the run.
+func (d *diagnostics) rendered(counter *atomic.Int64) {
+	if d == nil {
+		return
+	}
+
+	counter.Add(1)
+}
+
+// summarize reports the summary of a successful run and resets the counts. It returns err.
+//
+// The summary gives the number of files written, then the number of models, operations and operation packages
+// rendered, when not zero: "wrote 44 files in "./api": 3 models, 12 operations in 4 packages".
 func (g *GenOpts) summarize(err error) error {
 	if err != nil || g.diagnostics == nil {
 		return err
 	}
 
-	written := g.diagnostics.written.Swap(0)
+	d := g.diagnostics
+	written, models, operations, packages := d.written.Swap(0), d.models.Swap(0), d.operations.Swap(0), d.packages.Swap(0)
 	if g.DumpData {
 		return nil
 	}
 
-	g.diagnostics.reportf(SeverityInfo, CodeSummary, "", "wrote %d files in %q", written, g.Target)
+	var parts []string
+	if models > 0 {
+		parts = append(parts, plural(models, "model"))
+	}
+	if operations > 0 {
+		ops := plural(operations, "operation")
+		if packages > 0 {
+			ops += " in " + plural(packages, "package")
+		}
+		parts = append(parts, ops)
+	}
+
+	message := fmt.Sprintf("wrote %s in %q", plural(written, "file"), g.Target)
+	if len(parts) > 0 {
+		message += ": " + strings.Join(parts, ", ")
+	}
+	d.report(Diagnostic{Severity: SeverityInfo, Code: CodeSummary, Message: message})
 
 	return nil
+}
+
+// plural returns n and noun, with an s when n is not 1.
+func plural(n int64, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+
+	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 // pointerTo returns the JSON pointer made of tokens, such as /paths/~1pets/get for "paths", "/pets", "get".

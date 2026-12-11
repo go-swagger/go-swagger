@@ -232,6 +232,6 @@ func TestDiagnosticsReported(t *testing.T) {
 		summary := got[len(got)-1]
 		assert.EqualT(t, CodeSummary, summary.Code)
 		assert.EqualT(t, SeverityInfo, summary.Severity)
-		assert.Regexp(t, `^wrote [1-9][0-9]* files in "`, summary.Message)
+		assert.Regexp(t, `^wrote [1-9][0-9]* files in ".+": [1-9][0-9]* models?$`, summary.Message)
 	})
 }
