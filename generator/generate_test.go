@@ -57,6 +57,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"exclude_spec_multi_file_2469":     fixtureServerExcludeSpecMultiFile2469(),
 		"x_go_type_builtin_1863":           fixtureServerXGoTypeBuiltin1863(),
 		"binary_format_1863":               fixtureServerBinaryFormat1863(),
+		"nested_array_enum":                fixtureServerNestedArrayEnum(),
 		"x_go_file_1863":                   fixtureServerGoFile1863(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
@@ -219,6 +220,30 @@ func fixtureServerNullArrayItems2382() generateFixture {
 				t.Run("should validate generated models",
 					gentest.GoExecInDir(modelsTarget, "test", "."),
 				)
+			}
+		},
+	}
+}
+
+// fixtureServerNestedArrayEnum validates enums on the items of nested arrays: the validator called a
+// validate<Prop>ItemsEnum helper defined for one level of items only.
+func fixtureServerNestedArrayEnum() generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/nested-array-enum/fixture-nested-array-enum.yaml",
+		prepare: defaultServerOpts,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/nested-array-enum/nested_enum_test.go")
+				require.NoError(t, err)
+				modelsTarget := filepath.Join(target, defaultModelsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(modelsTarget, "nested_enum_test.go"),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should validate enums in nested arrays", gentest.GoExecInDir(modelsTarget, "test", "."))
 			}
 		},
 	}
