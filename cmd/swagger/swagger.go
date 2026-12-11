@@ -4,6 +4,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"log"
 	"os"
@@ -56,8 +58,25 @@ func main() {
 	}
 }
 
+// printError prints err as go-flags does with its PrintErrors option: help on stdout, other errors on stderr. It
+// skips an error that a command logged as a diagnostic.
+func printError(err error) {
+	if diag.IsReported(err) {
+		return
+	}
+
+	if flagsErr, ok := errors.AsType[*flags.Error](err); ok && flagsErr.Type == flags.ErrHelp {
+		fmt.Fprintln(os.Stdout, err)
+
+		return
+	}
+
+	fmt.Fprintln(os.Stderr, err)
+}
+
 func register(doc *docCommand) (*flags.Parser, error) {
-	parser := flags.NewNamedParser("swagger", flags.Default)
+	// run prints the errors, and leaves out those a command logged as a diagnostic
+	parser := flags.NewNamedParser("swagger", flags.HelpFlag|flags.PassDoubleDash)
 	_, err := parser.AddGroup("Application Options", "", &opts)
 	if err != nil {
 		return nil, err
@@ -191,6 +210,9 @@ func run(parser *flags.Parser, args []string) error {
 	}
 
 	_, err := parser.ParseArgs(args)
+	if err != nil {
+		printError(err)
+	}
 
 	return err
 }

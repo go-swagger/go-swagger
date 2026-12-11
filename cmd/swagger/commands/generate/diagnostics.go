@@ -11,6 +11,9 @@ import (
 	"github.com/go-swagger/go-swagger/generator"
 )
 
+// CodeFailed marks the error that stopped a generate command. The command returns this error too.
+const CodeFailed generator.Code = "cmd.failed"
+
 // Codes of the diagnostics of the generate commands.
 const (
 	codeDeprecatedOption generator.Code = "cmd.deprecated-option"
@@ -19,18 +22,18 @@ const (
 )
 
 // diagnosticCallback returns the callback set with SetOnDiagnostic, or one that logs according to the diagnostics
-// options of the command.
-func diagnosticCallback(s sharedCommand) (func(generator.Diagnostic), error) {
-	if onDiagnostic := s.diagnosticHandler(); onDiagnostic != nil {
-		return onDiagnostic, nil
+// options of the command. reportsErrors is false when the callback drops errors: with --quiet.
+func diagnosticCallback(s sharedCommand) (onDiagnostic func(generator.Diagnostic), reportsErrors bool, err error) {
+	if onDiagnostic = s.diagnosticHandler(); onDiagnostic != nil {
+		return onDiagnostic, true, nil
 	}
 
 	logger, err := diag.New(s.diagnosticOptions())
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
-	return generatorDiagnosticHandler(logger), nil
+	return generatorDiagnosticHandler(logger), logger.Enabled(diag.SeverityError), nil
 }
 
 // generatorDiagnosticHandler builds the OnDiagnostic callback that routes generator diagnostics to logger.

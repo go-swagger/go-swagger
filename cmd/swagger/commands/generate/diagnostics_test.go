@@ -123,3 +123,40 @@ func TestGenerateModelDiagnostics(t *testing.T) {
 	assert.StringContainsT(t, out, "diagnostic=codegen.summary")
 	assert.StringContainsT(t, out, "diagnostic=cmd.imports")
 }
+
+func TestCommandErrorDiagnostic(t *testing.T) {
+	t.Parallel()
+
+	missing := filepath.Join(t.TempDir(), "missing.yaml")
+
+	t.Run("should report the error of the command as a diagnostic", func(t *testing.T) {
+		t.Parallel()
+
+		var got []generator.Diagnostic
+		m := &Model{}
+		_, _ = flags.ParseArgs(m, nil)
+		m.Shared.Spec = flags.Filename(missing)
+		m.SetOnDiagnostic(func(d generator.Diagnostic) { got = append(got, d) })
+
+		err := m.Execute(nil)
+		require.Error(t, err)
+		assert.TrueT(t, diag.IsReported(err))
+		require.Len(t, got, 1)
+		assert.EqualT(t, CodeFailed, got[0].Code)
+		assert.EqualT(t, generator.SeverityError, got[0].Severity)
+		assert.EqualT(t, err.Error(), got[0].Message)
+	})
+
+	t.Run("should leave the error to the root command with --quiet", func(t *testing.T) {
+		t.Parallel()
+
+		m := &Model{}
+		_, _ = flags.ParseArgs(m, nil)
+		m.Shared.Spec = flags.Filename(missing)
+		m.Diagnostics.Quiet = true
+
+		err := m.Execute(nil)
+		require.Error(t, err)
+		assert.FalseT(t, diag.IsReported(err))
+	})
+}

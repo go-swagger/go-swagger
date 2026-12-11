@@ -302,16 +302,29 @@ func specFromArgs(opts *generator.GenOpts, args []string) error {
 	}
 }
 
+// createSwagger runs a code generation command. It reports the error it returns as a diagnostic, unless diagnostics
+// are muted.
 func createSwagger(s sharedCommand, args []string) error {
+	onDiagnostic, reportsErrors, err := diagnosticCallback(s)
+	if err != nil {
+		return err
+	}
+
+	err = generateWith(s, args, onDiagnostic)
+	if err == nil || !reportsErrors {
+		return err
+	}
+
+	onDiagnostic(generator.Diagnostic{Severity: generator.SeverityError, Code: CodeFailed, Message: err.Error()})
+
+	return diag.Reported(err)
+}
+
+func generateWith(s sharedCommand, args []string, onDiagnostic func(generator.Diagnostic)) error {
 	var (
 		cfg *viper.Viper
 		err error
 	)
-
-	onDiagnostic, err := diagnosticCallback(s)
-	if err != nil {
-		return err
-	}
 
 	if configFile := s.getConfigFile(); configFile != "" {
 		// process explicit config file argument
