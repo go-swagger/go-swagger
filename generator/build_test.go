@@ -94,6 +94,74 @@ func TestGenerateAndBuild(t *testing.T) {
 	})
 }
 
+func TestGenerateAndBuildPackageOptions(t *testing.T) {
+	// The client and the cli import the client, cli, operations and models packages: their paths follow the package
+	// options, not the default layout.
+	t.Parallel()
+
+	const spec = "../testdata/bugs/client-packages/fixture-client-packages.yaml"
+
+	clientWith := func(configure func(*generate.Client)) func(string, string) func(*testing.T) {
+		return func(specPath, target string) func(*testing.T) {
+			return func(t *testing.T) {
+				c := newTestClient(specPath, target)
+				configure(c)
+				require.NoError(t, c.Execute(nil))
+			}
+		}
+	}
+	cliWith := func(configure func(*generate.Cli)) func(string, string) func(*testing.T) {
+		return func(specPath, target string) func(*testing.T) {
+			return func(t *testing.T) {
+				c := &generate.Cli{Client: *newTestClient(specPath, target), CliAppName: "cli", CliPackage: "cli"}
+				configure(c)
+				require.NoError(t, c.Execute(nil))
+			}
+		}
+	}
+
+	cases := map[string]func(string, string) func(*testing.T){
+		"client with --client-package": clientWith(func(c *generate.Client) {
+			c.ClientPackage = "users"
+		}),
+		"client with nested --client-package, --api-package and --model-package": clientWith(func(c *generate.Client) {
+			c.ClientPackage = "foo/bar"
+			c.Operations.APIPackage = "ops"
+			c.Models.ModelPackage = "dto"
+		}),
+		"client with --client-package and --skip-tag-packages": clientWith(func(c *generate.Client) {
+			c.ClientPackage = "users"
+			c.Operations.SkipTagPackages = true
+		}),
+		"cli with nested --cli-package, --client-package and --model-package": cliWith(func(c *generate.Cli) {
+			c.CliPackage = "tools/mycli"
+			c.ClientPackage = "foo/bar"
+			c.Models.ModelPackage = "dto"
+		}),
+		"cli with --client-package and --api-package": cliWith(func(c *generate.Cli) {
+			c.ClientPackage = "users"
+			c.Operations.APIPackage = "ops"
+		}),
+	}
+
+	for name, generateIn := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			specPath := filepath.Clean(filepath.FromSlash(spec))
+			generatedLocation := filepath.Join(t.TempDir(), "generated")
+			require.NoError(t, os.MkdirAll(generatedLocation, fs.ModePerm))
+
+			module := gentest.SanitizeGoModPath(generatedLocation)
+			t.Run("should initialize module", gentest.GoModInit(generatedLocation, gentest.WithGoModuleName(module)))
+			t.Run("should generate", generateIn(specPath, generatedLocation))
+			t.Run("should go get imports", gentest.GoExecInDir(generatedLocation, "get", "./..."))
+			t.Run("should go mod tidy", gentest.GoExecInDir(generatedLocation, "mod", "tidy"))
+			t.Run("should build", gentest.GoExecInDir(generatedLocation, "build", "./..."))
+		})
+	}
+}
+
 func newTestClient(input, output string) *generate.Client {
 	c := &generate.Client{}
 
