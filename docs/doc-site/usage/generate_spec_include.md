@@ -101,11 +101,12 @@ The positional arguments are package patterns, as for `go build` (default: `./..
 
 #### Diagnostics
 
-codescan reports errors, warnings and hints about your annotations on the standard error. Hints are shown only when
-`DEBUG` or `SWAGGER_DEBUG` is set in the environment.
+codescan reports errors, warnings and hints about your annotations on the standard error.
 
+* `--min-severity`: the lowest severity shown, from lowest to highest `hint`, `info`, `warning`, `error`. The default,
+  `info`, shows warnings and errors: codescan reports no info. Use `--min-severity=hint` to see the hints.
 * `--colorized`: color the diagnostics.
-* `-q`, `--quiet`: write no diagnostics.
+* `-q`, `--quiet`: write no diagnostics. The global `-q` and `--log-output` apply to the diagnostics too.
 
 ### Example
 
