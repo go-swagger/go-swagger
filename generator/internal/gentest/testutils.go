@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"testing"
@@ -129,6 +130,11 @@ func GoModInit(pth string, opts ...GoModOption) func(*testing.T) {
 	}
 }
 
+// GoModTidy runs go mod tidy in pth.
+//
+// It first requires the go-openapi modules at the versions this test binary is built with, so the generated code
+// builds against the dependencies go-swagger pins (possibly unreleased pseudo-versions), not the latest releases.
+// go mod tidy drops the requirements the generated code does not import.
 func GoModTidy(pth string) func(*testing.T) {
 	return func(t *testing.T) {
 		t.Helper()
@@ -136,6 +142,13 @@ func GoModTidy(pth string) func(*testing.T) {
 		t.Run("should tidy go.mod", func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), minute)
 			defer cancel()
+
+			if requires := pinnedRequires(); len(requires) > 0 {
+				edit := exec.CommandContext(ctx, "go", append([]string{"mod", "edit"}, requires...)...) //nolint:gosec // G204: is okay for tests
+				edit.Dir = pth
+				output, err := edit.CombinedOutput()
+				require.NoError(t, err, string(output))
+			}
 
 			vet := exec.CommandContext(ctx, "go", "mod", "tidy")
 			vet.Dir = pth
@@ -175,4 +188,23 @@ func GoBuild(pth string) func(*testing.T) {
 			require.NoErrorf(t, err, "go build returned: %s", string(output))
 		})
 	}
+}
+
+// pinnedRequires returns a "-require=module@version" argument for each go-openapi module this test binary depends
+// on, at the version it is built with.
+func pinnedRequires() []string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return nil
+	}
+
+	var requires []string
+	for _, dep := range info.Deps {
+		if !strings.HasPrefix(dep.Path, "github.com/go-openapi/") || dep.Replace != nil || dep.Version == "(devel)" {
+			continue
+		}
+		requires = append(requires, "-require="+dep.Path+"@"+dep.Version)
+	}
+
+	return requires
 }
