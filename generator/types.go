@@ -60,6 +60,9 @@ type typeResolver struct {
 	// Only the builder of a body parameter or a response sets it, on its own copy of the resolver, when the schema is a
 	// binary string: a string has no properties or items, so the flag never reaches a nested schema.
 	streamBinary bool
+
+	// diagnostics receives the observations of the resolver, see [GenOpts.OnDiagnostic].
+	diagnostics *diagnostics
 }
 
 func newTypeResolver(pkg string, doc *loads.Document, opts *GenOpts) *typeResolver {
@@ -70,6 +73,7 @@ func newTypeResolver(pkg string, doc *loads.Document, opts *GenOpts) *typeResolv
 		mangler:            opts.LanguageOpts.Mangler,
 		pkgMangler:         opts.LanguageOpts.ManglePackageName,
 		noDefaultOmitEmpty: opts.NoDefaultOmitEmpty,
+		diagnostics:        opts.diagnostics,
 	}
 
 	resolver.setDefs()
@@ -95,6 +99,7 @@ func (t *typeResolver) NewWithModelName(name string) *typeResolver {
 	tt.knownDefsKept = t.knownDefsKept
 	tt.definitionPkg = t.definitionPkg
 	tt.noDefaultOmitEmpty = t.noDefaultOmitEmpty
+	tt.diagnostics = t.diagnostics
 
 	return tt
 }

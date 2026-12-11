@@ -146,6 +146,9 @@ func dumpDefinition(mod *GenDefinition) error {
 // quadratic in the size of the spec (go-swagger/go-swagger#3151).
 type modelAnalysis struct {
 	discriminators *discInfo
+
+	// diagnostics receives the observations of the analysis, see [GenOpts.OnDiagnostic].
+	diagnostics *diagnostics
 }
 
 func newModelAnalysis(specDoc *loads.Document, analyzed *analysis.Spec, opts *GenOpts) *modelAnalysis {
@@ -155,6 +158,7 @@ func newModelAnalysis(specDoc *loads.Document, analyzed *analysis.Spec, opts *Ge
 
 	return &modelAnalysis{
 		discriminators: discriminatorInfo(analyzed, opts),
+		diagnostics:    opts.diagnostics,
 	}
 }
 
@@ -264,6 +268,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 	}
 
 	pg := schemaGenContext{
+		diagnostics:                opts.diagnostics,
 		Path:                       "",
 		Name:                       name,
 		Receiver:                   receiver,
@@ -531,6 +536,9 @@ type schemaGenContext struct {
 	mangler   naming.Mangler
 	pascalize func(string) string
 	jsonify   func(any) (string, error)
+
+	// diagnostics receives the observations of the model builder, see [GenOpts.OnDiagnostic]. Branches share it.
+	diagnostics *diagnostics
 }
 
 func (sg *schemaGenContext) NewSliceBranch(schema *spec.Schema) *schemaGenContext {
@@ -1207,6 +1215,7 @@ func (sg *schemaGenContext) makeNewStruct(name string, schema spec.Schema) *sche
 	}
 	sp.Definitions[name] = schema
 	pg := schemaGenContext{
+		diagnostics:                sg.diagnostics,
 		Path:                       "",
 		Name:                       name,
 		Receiver:                   sg.Receiver,

@@ -57,6 +57,8 @@ func (g *GenOpts) Prepare() error {
 		return nil
 	}
 
+	g.diagnostics = newDiagnostics(g.OnDiagnostic)
+
 	if err := g.readConfig(); err != nil {
 		return err
 	}

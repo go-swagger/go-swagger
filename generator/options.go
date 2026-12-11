@@ -44,6 +44,7 @@ type GenOpts struct {
 	specNormalized             bool               // guards normalize (spec path resolution)
 	targetEnsured              bool               // guards ensureTarget (target directory checks)
 	prepared                   bool               // guards Prepare
+	diagnostics                *diagnostics       // wraps OnDiagnostic, see Prepare
 	PropertiesSpecOrder        bool
 	StrictAdditionalProperties bool
 	WithGoRunGoGenerate        bool
@@ -136,6 +137,10 @@ type GenOpts struct {
 	// on [GenOpts.LegacyNaming], [GenOpts.TitleCaseCapsRuns] and [GenOpts.WithSprig].
 	Viper *viper.Viper
 
+	// OnDiagnostic receives the diagnostics of the generator: warnings about the spec, the summary of a run.
+	// The generator calls it from one goroutine at a time. When nil, diagnostics are dropped.
+	OnDiagnostic func(Diagnostic) `json:"-"`
+
 	templates   *templatesrepo.Repository
 	funcMap     template.FuncMap
 	novalidate  bool
@@ -163,6 +168,13 @@ func NewGenOpts(opts ...Option) *GenOpts {
 	}
 
 	return g
+}
+
+// WithDiagnostics sets the callback that receives the diagnostics of the generator.
+//
+// The generator calls it from one goroutine at a time.
+func WithDiagnostics(onDiagnostic func(Diagnostic)) Option {
+	return func(g *GenOpts) { g.OnDiagnostic = onDiagnostic }
 }
 
 // WithSpec sets the source spec location (a file path or an http[s] URL).
