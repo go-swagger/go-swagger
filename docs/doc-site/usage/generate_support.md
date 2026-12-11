@@ -22,7 +22,6 @@ Help Options:
 [support command options]
       -c, --client-package=                                                                  the package to save the client specific code (default: client)
       -s, --server-package=                                                                  the package to save the server specific code (default: restapi)
-          --main-package=                                                                    the location of the generated main. Defaults to cmd/{name}-server
           --implementation-package=                                                          the location of the backend implementation of the server, which will be
                                                                                              autowired with api
       -P, --principal=                                                                       the model to use for the security principal

@@ -21,7 +21,6 @@ Help Options:
 
 [server command options]
       -s, --server-package=                                                                  the package to save the server specific code (default: restapi)
-          --main-package=                                                                    the location of the generated main. Defaults to cmd/{name}-server
           --implementation-package=                                                          the location of the backend implementation of the server, which will be
                                                                                              autowired with api
       -P, --principal=                                                                       the model to use for the security principal
@@ -29,6 +28,7 @@ Help Options:
           --principal-is-interface                                                           the security principal provided is an interface, not a struct
           --default-produces=                                                                the default mime type that API operations produce (default: application/json)
           --default-consumes=                                                                the default mime type that API operations consume (default: application/json)
+          --main-package=                                                                    the location of the generated main. Defaults to cmd/{name}-server
           --skip-models                                                                      no models will be generated when this flag is specified
           --skip-operations                                                                  no operations will be generated when this flag is specified
           --skip-support                                                                     no supporting files will be generated when this flag is specified
