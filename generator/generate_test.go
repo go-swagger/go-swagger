@@ -58,6 +58,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"x_go_type_builtin_1863":           fixtureServerXGoTypeBuiltin1863(),
 		"binary_format_1863":               fixtureServerBinaryFormat1863(),
 		"nested_array_enum":                fixtureServerNestedArrayEnum(),
+		"nested_array_enum_params":         fixtureServerNestedArrayEnumParams(),
 		"x_go_file_1863":                   fixtureServerGoFile1863(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
@@ -244,6 +245,44 @@ func fixtureServerNestedArrayEnum() generateFixture {
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should validate enums in nested arrays", gentest.GoExecInDir(modelsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerNestedArrayEnumParams runs a server with nested array parameters in every location: it binds them and
+// validates the enum of their innermost items at every depth.
+func fixtureServerNestedArrayEnumParams() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/nested-array-enum/fixture-nested-params.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/nested-array-enum/nested_params_test.go")
+				require.NoError(t, err)
+
+				// rewrite imports for the relocated test program
+				rebased := bytes.ReplaceAll(
+					input,
+					[]byte("github.com/go-swagger/go-swagger/testdata/bugs/nested-array-enum"),
+					[]byte(gentest.SanitizeGoModPath(target)),
+				)
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(serverTarget, "nested_params_test.go"),
+					removeBuildTags(rebased),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should validate nested array parameters", gentest.GoExecInDir(serverTarget, "test", "."))
 			}
 		},
 	}

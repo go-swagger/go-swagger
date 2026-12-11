@@ -1,0 +1,75 @@
+swagger: '2.0'
+info:
+  title: nested params
+  version: '1.0'
+  description: |
+    Enums on the items of nested array parameters: the server validates the innermost items at every depth.
+consumes:
+  - application/x-www-form-urlencoded
+produces:
+  - application/json
+paths:
+  /two/{p}:
+    post:
+      operationId: postTwo
+      parameters:
+        - in: path
+          name: p
+          required: true
+          type: array
+          collectionFormat: pipes
+          items:
+            type: array
+            items:
+              type: string
+              enum: [red, green]
+        - in: query
+          name: q
+          type: array
+          collectionFormat: pipes
+          items:
+            type: array
+            items:
+              type: string
+              enum: [red, green]
+        - in: header
+          name: X-H
+          type: array
+          collectionFormat: pipes
+          items:
+            type: array
+            items:
+              type: integer
+              enum: [1, 2]
+        - in: formData
+          name: f
+          type: array
+          collectionFormat: pipes
+          items:
+            type: array
+            items:
+              type: string
+              enum: [red, green]
+      responses:
+        204:
+          description: accepted
+  /three:
+    get:
+      operationId: getThree
+      parameters:
+        - in: query
+          name: q
+          type: array
+          collectionFormat: pipes
+          items:
+            type: array
+            collectionFormat: csv
+            items:
+              type: array
+              collectionFormat: ssv
+              items:
+                type: integer
+                enum: [1, 2]
+      responses:
+        204:
+          description: accepted
