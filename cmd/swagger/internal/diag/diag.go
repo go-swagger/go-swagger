@@ -120,7 +120,7 @@ func New(opts Options) (*Logger, error) {
 	case opts.Quiet || quiet:
 		logger = slog.New(slog.DiscardHandler)
 	case opts.Colorized:
-		logger = slog.New(slogcolor.NewHandler(output, slogcolor.DefaultOptions))
+		logger = slog.New(slogcolor.NewHandler(output, colorOptions()))
 	default:
 		logger = slog.Default()
 	}
@@ -161,4 +161,12 @@ func (l *Logger) Log(sev Severity, msg string, attrs ...slog.Attr) {
 	all = append(all, slog.String("severity", sev.String()))
 	all = append(all, attrs...)
 	l.logger.LogAttrs(context.Background(), level, msg, all...)
+}
+
+// colorOptions returns the slogcolor options, without the source file: every record would point at [Logger.Log].
+func colorOptions() *slogcolor.Options {
+	opts := *slogcolor.DefaultOptions
+	opts.SrcFileMode = slogcolor.Nop
+
+	return &opts
 }

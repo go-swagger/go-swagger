@@ -4,7 +4,6 @@
 package generate
 
 import (
-	"log"
 	"strings"
 
 	"github.com/go-swagger/go-swagger/generator"
@@ -66,7 +65,7 @@ func (s *Server) initOptions(opts ...generator.Option) *generator.GenOpts {
 // apply options.
 func (s *Server) apply(opts *generator.GenOpts) {
 	if s.WithContext {
-		log.Printf("warning: deprecated option --with-context is ignored")
+		deprecated(opts, "--with-context")
 		s.WithContext = false
 	}
 
@@ -101,7 +100,7 @@ func (s *Server) generate(opts *generator.GenOpts) error {
 	return generator.GenerateServer(s.Name, s.Models.Models, s.Operations.Operations, opts)
 }
 
-func (s Server) log(_ string) {
+func (s Server) log(opts *generator.GenOpts) {
 	var flagsPackage string
 	switch {
 	case strings.HasPrefix(s.FlagStrategy, "pflag"):
@@ -112,5 +111,5 @@ func (s Server) log(_ string) {
 		flagsPackage = "github.com/jessevdk/go-flags"
 	}
 
-	noticeImports(flagsPackage)
+	noticeImports(opts, flagsPackage)
 }

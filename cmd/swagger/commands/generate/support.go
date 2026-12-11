@@ -54,6 +54,6 @@ func (s *Support) generate(opts *generator.GenOpts) error {
 }
 
 // log after generation.
-func (s Support) log(_ string) {
-	noticeImports()
+func (s Support) log(opts *generator.GenOpts) {
+	noticeImports(opts)
 }
