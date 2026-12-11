@@ -63,7 +63,25 @@ type SpecFile struct {
 }
 
 // Execute runs this command.
+//
+// It logs the error it returns as a diagnostic, unless diagnostics are muted.
 func (s *SpecFile) Execute(args []string) error {
+	logger, err := diag.New(s.Options)
+	if err != nil {
+		return err
+	}
+
+	err = s.scan(args, logger)
+	if err == nil || !logger.Enabled(diag.SeverityError) {
+		return err
+	}
+
+	logger.Log(diag.SeverityError, err.Error(), slog.String("diagnostic", string(CodeFailed)))
+
+	return diag.Reported(err)
+}
+
+func (s *SpecFile) scan(args []string, logger *diag.Logger) error {
 	if len(args) == 0 { // by default consider all the paths under the working directory
 		args = []string{allFromCurrent}
 	}
@@ -79,11 +97,6 @@ func (s *SpecFile) Execute(args []string) error {
 	}
 
 	skipExt := s.SkipExtensions || os.Getenv("SWAGGER_GENERATE_EXTENSION") == "false"
-	logger, err := diag.New(s.Options)
-	if err != nil {
-		return err
-	}
-
 	opts := s.toOptions(args, input, skipExt)
 	opts.OnDiagnostic = s.diagnosticHandler(logger)
 

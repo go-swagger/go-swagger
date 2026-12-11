@@ -163,7 +163,13 @@ func Run(cfg Config) (env Envelope) {
 		return env
 	}
 
-	if err = dispatch(args, func(d generator.Diagnostic) { env.Diagnostics = append(env.Diagnostics, fromGenerator(d)) }); err != nil {
+	// the error of the command comes back from dispatch too, where generateDiagnostics splits it: skip its diagnostic
+	collect := func(d generator.Diagnostic) {
+		if d.Code != generate.CodeFailed {
+			env.Diagnostics = append(env.Diagnostics, fromGenerator(d))
+		}
+	}
+	if err = dispatch(args, collect); err != nil {
 		env.Diagnostics = append(env.Diagnostics, generateDiagnostics(err)...)
 		env.Build.Reason = "generation failed"
 

@@ -106,7 +106,8 @@ codescan reports errors, warnings and hints about your annotations on the standa
 * `--min-severity`: the lowest severity shown, from lowest to highest `hint`, `info`, `warning`, `error`. The default,
   `info`, shows warnings and errors: codescan reports no info. Use `--min-severity=hint` to see the hints.
 * `--colorized`: color the diagnostics.
-* `-q`, `--quiet`: write no diagnostics. The global `-q` and `--log-output` apply to the diagnostics too.
+* `-q`, `--quiet`: write no diagnostics. An error that stops the scan is still printed. The global `-q` and
+  `--log-output` apply to the diagnostics too.
 
 ### Example
 

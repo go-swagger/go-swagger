@@ -5,6 +5,8 @@ package diag
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 
@@ -128,4 +130,24 @@ func TestNew(t *testing.T) {
 		logger.Log(SeverityError, "muted")
 		assert.EqualT(t, "", buf.String())
 	})
+}
+
+func TestReported(t *testing.T) {
+	t.Parallel()
+
+	assert.NoError(t, Reported(nil))
+	cause := errors.New("cause")
+	assert.FalseT(t, IsReported(cause))
+	assert.TrueT(t, IsReported(Reported(cause)))
+	assert.TrueT(t, IsReported(fmt.Errorf("wrapped: %w", Reported(cause))))
+	assert.ErrorIs(t, Reported(cause), cause)
+	assert.EqualT(t, "cause", Reported(cause).Error())
+}
+
+func TestQuietLoggerEnablesNothing(t *testing.T) {
+	t.Parallel()
+
+	logger, err := New(Options{Quiet: true})
+	require.NoError(t, err)
+	assert.FalseT(t, logger.Enabled(SeverityError))
 }

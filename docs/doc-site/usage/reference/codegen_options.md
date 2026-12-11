@@ -129,15 +129,18 @@ operation goes in `{api-package}`.
 #### Diagnostics
 
 The generator writes diagnostics on the standard error: warnings about the parts of the spec it skipped or worked
-around, then one line with the number of files written and the packages your `go.mod` needs. Each diagnostic has a
-severity, a code such as `codegen.undecodable-media` and, when it is about an operation, the JSON pointer of that
-operation in the spec.
+around, then one line with the number of files, models, operations and operation packages written, and one with the
+packages your `go.mod` needs. An error that stops the generation is an `error` diagnostic, with the code `cmd.failed`.
+Each diagnostic has a severity, a code such as `codegen.undecodable-media` and, when it is about an operation, the JSON
+pointer of that operation in the spec.
 
 * `--min-severity`: the lowest severity shown, from lowest to highest `hint`, `info`, `warning`, `error`. The default,
-  `info`, shows everything but the hints. A hint records a choice the generator made, such as the spec type it infers
-  for an external type.
+  `info`, shows everything but the hints. A hint records a choice the generator made: the spec type it infers for an
+  external type, the name it gives an operation whose `operationId` is taken, or the names it gives parameters that
+  share a name across locations, such as `PathID` and `QueryID`.
 * `--colorized`: color the diagnostics.
-* `-q`, `--quiet`: write no diagnostics. `swagger -q` does the same for every command.
+* `-q`, `--quiet`: write no diagnostics. An error that stops the command is still printed, without the diagnostic
+  format. `swagger -q` does the same for every command.
 
 #### Consumers & Producers
 

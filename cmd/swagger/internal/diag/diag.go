@@ -10,6 +10,7 @@ package diag
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -96,6 +97,7 @@ func SetOutput(w io.Writer) {
 type Logger struct {
 	logger *slog.Logger
 	min    Severity
+	quiet  bool
 }
 
 // New builds a [Logger] from the options of a command.
@@ -125,7 +127,7 @@ func New(opts Options) (*Logger, error) {
 		logger = slog.Default()
 	}
 
-	return &Logger{logger: logger, min: minSeverity}, nil
+	return &Logger{logger: logger, min: minSeverity, quiet: opts.Quiet || quiet}, nil
 }
 
 // NewLogger returns a [Logger] that logs through logger the diagnostics at or above minSeverity.
@@ -133,9 +135,9 @@ func NewLogger(logger *slog.Logger, minSeverity Severity) *Logger {
 	return &Logger{logger: logger, min: minSeverity}
 }
 
-// Enabled reports whether a diagnostic of severity sev is logged.
+// Enabled reports whether a diagnostic of severity sev is logged: never with --quiet.
 func (l *Logger) Enabled(sev Severity) bool {
-	return sev >= l.min
+	return !l.quiet && sev >= l.min
 }
 
 // Log logs msg with attrs when sev is at or above the minimum severity.
@@ -169,4 +171,29 @@ func colorOptions() *slogcolor.Options {
 	opts.SrcFileMode = slogcolor.Nop
 
 	return &opts
+}
+
+// reportedError marks an error that a command logged as a diagnostic.
+type reportedError struct {
+	error
+}
+
+func (e reportedError) Unwrap() error {
+	return e.error
+}
+
+// Reported marks err as logged by the command, so that the root command does not print it again.
+func Reported(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	return reportedError{error: err}
+}
+
+// IsReported reports whether err, or an error it wraps, was marked with [Reported].
+func IsReported(err error) bool {
+	_, ok := errors.AsType[reportedError](err)
+
+	return ok
 }
