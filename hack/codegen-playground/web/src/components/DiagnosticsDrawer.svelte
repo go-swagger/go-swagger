@@ -19,15 +19,16 @@
     }
   });
 
-  const order: Record<Severity, number> = { error: 0, warning: 1, hint: 2 };
+  const order: Record<Severity, number> = { error: 0, warning: 1, info: 2, hint: 3 };
   const sorted = $derived(
     [...playground.visibleDiagnostics].sort((a, b) => order[a.severity] - order[b.severity]),
   );
 
-  const severities: Severity[] = ['error', 'warning', 'hint'];
+  const severities: Severity[] = ['error', 'warning', 'info', 'hint'];
   const tally = $derived({
     error: counts.errors,
     warning: counts.warnings,
+    info: counts.infos,
     hint: counts.hints,
   } as Record<Severity, number>);
 
@@ -288,6 +289,7 @@
               <span class="msg">{d.message}</span>
               <span class="meta cs-mono cs-faint">
                 {#if d.file}<span>{where(d.file, d.line)}</span>{/if}
+                {#if d.location}<span title="JSON pointer into the spec">{d.location}</span>{/if}
                 <span>{d.code}</span>
               </span>
             </li>
@@ -426,6 +428,7 @@
 
   .sev-error { color: var(--cs-error); }
   .sev-warning { color: var(--cs-warning); }
+  .sev-info { color: var(--cs-info); }
   .sev-hint { color: var(--cs-hint); }
 
   .msg {

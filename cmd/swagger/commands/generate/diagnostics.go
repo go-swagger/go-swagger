@@ -18,6 +18,21 @@ const (
 	codeImports          generator.Code = "cmd.imports"
 )
 
+// diagnosticCallback returns the callback set with SetOnDiagnostic, or one that logs according to the diagnostics
+// options of the command.
+func diagnosticCallback(s sharedCommand) (func(generator.Diagnostic), error) {
+	if onDiagnostic := s.diagnosticHandler(); onDiagnostic != nil {
+		return onDiagnostic, nil
+	}
+
+	logger, err := diag.New(s.diagnosticOptions())
+	if err != nil {
+		return nil, err
+	}
+
+	return generatorDiagnosticHandler(logger), nil
+}
+
 // generatorDiagnosticHandler builds the OnDiagnostic callback that routes generator diagnostics to logger.
 func generatorDiagnosticHandler(logger *diag.Logger) func(generator.Diagnostic) {
 	return func(d generator.Diagnostic) {

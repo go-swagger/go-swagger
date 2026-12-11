@@ -7,11 +7,9 @@
 package play
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
-	"log"
 	"os"
 	"path/filepath"
 	"slices"
@@ -28,6 +26,7 @@ import (
 	"github.com/go-openapi/validate"
 
 	"github.com/go-swagger/go-swagger/cmd/swagger/commands/generate"
+	"github.com/go-swagger/go-swagger/generator"
 )
 
 // Actions that do not generate Go code.
@@ -66,10 +65,12 @@ type Config struct {
 	Exports []byte
 }
 
-// Severity of a [Diagnostic].
+// Severity of a [Diagnostic], highest first.
 const (
 	SeverityError   = "error"
 	SeverityWarning = "warning"
+	SeverityInfo    = "info"
+	SeverityHint    = "hint"
 )
 
 // Source of a [Diagnostic].
@@ -80,11 +81,15 @@ const (
 	SourceTypecheck = "typecheck"
 )
 
-// Diagnostic is one error or warning.
+// Diagnostic is one error, warning, info or hint.
 type Diagnostic struct {
 	Severity string `json:"severity"`
 	Source   string `json:"source"`
 	Message  string `json:"message"`
+	// Code is the code of a generator diagnostic, such as codegen.undecodable-media.
+	Code string `json:"code,omitempty"`
+	// Location is the JSON pointer of a generator diagnostic into the spec, such as /paths/~1pets/get.
+	Location string `json:"location,omitempty"`
 	File     string `json:"file,omitempty"`
 	Line     int    `json:"line,omitempty"`
 	Col      int    `json:"col,omitempty"`
@@ -118,14 +123,13 @@ type Envelope struct {
 	Files       []string     `json:"files"`
 	Diagnostics []Diagnostic `json:"diagnostics"`
 	Build       Build        `json:"build"`
-	Log         []string     `json:"log"`
 	Timings     Timings      `json:"timings"`
 }
 
 // Run runs the action described by cfg.
 func Run(cfg Config) (env Envelope) {
 	start := time.Now()
-	env = Envelope{Action: cfg.Action, Files: []string{}, Diagnostics: []Diagnostic{}, Log: []string{}}
+	env = Envelope{Action: cfg.Action, Files: []string{}, Diagnostics: []Diagnostic{}}
 
 	if cfg.Module == "" {
 		cfg.Module = DefaultModule
@@ -134,11 +138,7 @@ func Run(cfg Config) (env Envelope) {
 		cfg.Work = filepath.Dir(cfg.Spec)
 	}
 
-	var logBuf bytes.Buffer
-	restore := captureLog(&logBuf)
 	defer func() {
-		restore()
-		env.Log = splitLines(logBuf.String())
 		env.Timings.Run = time.Since(start).Milliseconds()
 	}()
 
@@ -163,7 +163,7 @@ func Run(cfg Config) (env Envelope) {
 		return env
 	}
 
-	if err = dispatch(args); err != nil {
+	if err = dispatch(args, func(d generator.Diagnostic) { env.Diagnostics = append(env.Diagnostics, fromGenerator(d)) }); err != nil {
 		env.Diagnostics = append(env.Diagnostics, generateDiagnostics(err)...)
 		env.Build.Reason = "generation failed"
 
@@ -217,9 +217,10 @@ func generateArgs(cfg Config) ([]string, error) {
 	return append(args, cfg.Args...), nil
 }
 
-// dispatch runs the swagger generate command given by args, as the swagger CLI would.
-func dispatch(args []string) error {
-	parser, err := newParser()
+// dispatch runs the swagger generate command given by args, as the swagger CLI would, and sends its diagnostics
+// to onDiagnostic.
+func dispatch(args []string, onDiagnostic func(generator.Diagnostic)) error {
+	parser, err := newParser(onDiagnostic)
 	if err != nil {
 		return err
 	}
@@ -229,8 +230,9 @@ func dispatch(args []string) error {
 	return err
 }
 
-// newParser returns a parser holding the swagger generate commands [Run] accepts.
-func newParser() (*flags.Parser, error) {
+// newParser returns a parser holding the swagger generate commands [Run] accepts. The commands send their diagnostics
+// to onDiagnostic, or log them when it is nil.
+func newParser(onDiagnostic func(generator.Diagnostic)) (*flags.Parser, error) {
 	parser := flags.NewParser(nil, flags.HelpFlag|flags.PassDoubleDash)
 	commands := map[string]any{
 		"model":        &generate.Model{},
@@ -242,6 +244,11 @@ func newParser() (*flags.Parser, error) {
 		ActionMarkdown: &generate.Markdown{},
 	}
 	for name, data := range commands {
+		if c, ok := data.(interface {
+			SetOnDiagnostic(fn func(generator.Diagnostic))
+		}); ok && onDiagnostic != nil {
+			c.SetOnDiagnostic(onDiagnostic)
+		}
 		if _, err := parser.AddCommand(name, "", "", data); err != nil {
 			return nil, err
 		}
@@ -336,17 +343,21 @@ func listFiles(dir string) []string {
 	return files
 }
 
-// captureLog sends the standard logger to w until the returned function is called.
-func captureLog(w *bytes.Buffer) func() {
-	out, prefix, logFlags := log.Writer(), log.Prefix(), log.Flags()
-	log.SetOutput(w)
-	log.SetFlags(0)
-
-	return func() {
-		log.SetOutput(out)
-		log.SetPrefix(prefix)
-		log.SetFlags(logFlags)
+// fromGenerator converts a diagnostic of the generator, or of the generate command.
+func fromGenerator(d generator.Diagnostic) Diagnostic {
+	var severity string
+	switch d.Severity {
+	case generator.SeverityError:
+		severity = SeverityError
+	case generator.SeverityWarning:
+		severity = SeverityWarning
+	case generator.SeverityInfo:
+		severity = SeverityInfo
+	default:
+		severity = SeverityHint
 	}
+
+	return Diagnostic{Severity: severity, Source: SourceGenerate, Message: d.Message, Code: string(d.Code), Location: d.Location}
 }
 
 func splitLines(s string) []string {
