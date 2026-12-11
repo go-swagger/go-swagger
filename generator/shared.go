@@ -264,6 +264,8 @@ func gatherOperations(opts *GenOpts, specDoc *analysis.Spec, operationIDs []stri
 
 		oo, found := operations[nm]
 		if found && oo.Method != opr.Method && oo.Path != opr.Path {
+			opts.diagnostics.reportf(SeverityHint, CodeOperationRenamed, pointerTo("paths", opr.Path, strings.ToLower(opr.Method)),
+				"operation %q is named %s: %s %s has the same operationId", nm, opr.Key, strings.ToUpper(oo.Method), oo.Path)
 			nm = opr.Key
 		}
 		if len(operationIDs) == 0 || slices.Contains(operationIDs, opr.ID) || slices.Contains(operationIDs, nm) {

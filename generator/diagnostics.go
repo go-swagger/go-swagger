@@ -68,6 +68,13 @@ const (
 	CodeAllOfConflict Code = "codegen.allof-conflict"
 	// CodeInvalidParameter marks a parameter the generator skipped: no name, or an invalid "in".
 	CodeInvalidParameter Code = "codegen.invalid-parameter"
+	// CodeOperationRenamed marks an operation the generator named after its method and path, at the hint level:
+	// another operation has the same operationId.
+	CodeOperationRenamed Code = "codegen.operation-renamed"
+	// CodeParameterRenamed marks a name the generator changed to tell apart the parameters of an operation, at the hint
+	// level: two parameters with the same name in different locations, or a parameter that takes the name of a field
+	// of the parameters struct, such as timeout.
+	CodeParameterRenamed Code = "codegen.parameter-renamed"
 	// CodeUndecodableMedia marks a body or response schema that no media type of the operation can decode.
 	CodeUndecodableMedia Code = "codegen.undecodable-media"
 )
