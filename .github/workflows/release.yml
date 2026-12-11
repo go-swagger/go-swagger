@@ -60,7 +60,7 @@ jobs:
           cache: true
       -
         name: Install UPX
-        uses: crazy-max/ghaction-upx@v4.0.0
+        uses: crazy-max/ghaction-upx@v4.1.0
         with:
           install-only: true
       -
@@ -68,13 +68,13 @@ jobs:
         run: upx --version
       -
         name: Install git-cliff
-        uses: taiki-e/install-action@v2.90.14
+        uses: taiki-e/install-action@v2.90.16
         with:
           tool: git-cliff
       -
         name: Import GPG key
         id: import-gpg
-        uses: crazy-max/ghaction-import-gpg@v7.0.0
+        uses: crazy-max/ghaction-import-gpg@v7.1.0
         with:
           gpg_private_key: ${{ secrets.CI_BOT_GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.CI_BOT_GPG_PASSPHRASE }}
