@@ -1807,7 +1807,7 @@ func TestGenModel_Issue340(t *testing.T) {
 
 	res := string(ct)
 
-	assertInCode(t, "type "+mangle(k)+" io.ReadCloser", res)
+	assertInCode(t, "type "+mangle(k)+" strfmt.Binary", res)
 	assertNotInCode(t, "func (m ImageTar) Validate(formats strfmt.Registry) error", res)
 }
 

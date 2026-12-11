@@ -154,7 +154,7 @@ definitions:
 | `string` | none, or a format the generator does not know | `string` |
 | `string` | `password` | `strfmt.Password` |
 | `string` | `byte` (base64) | `strfmt.Base64` |
-| `string` | `binary` | `io.ReadCloser` |
+| `string` | `binary` | `strfmt.Binary`; a stream at the top of a body or a response: see [Binary data](#binary) |
 | `string` | `date`, `date-time`, `uuid`, ... | a `strfmt` type: see [Dates, UUIDs and other formats](#formatted-types) |
 | `boolean` | | `bool` |
 | `number` | none, `double` | `float64` |
@@ -187,6 +187,34 @@ definitions:
 
 `id` is `int64` with the tag `json:"id,omitempty,string"`. `json.Unmarshal` accepts `{"id":"9007199254740993"}` and
 rejects `{"id":42}`. See [Struct tags](tags.md).
+
+## Binary data: `format: binary` {#binary}
+
+`format: binary` means raw octets. The generator makes it a stream only where the octets are the whole HTTP body:
+
+| Position | Server | Client |
+|---|---|---|
+| Body parameter, inline or `$ref` | `io.ReadCloser` | `io.ReadCloser` |
+| Response, inline or `$ref` | `io.ReadCloser` | `io.Writer`, passed to the operation method |
+| Path, query, header or `formData` parameter, response header | `strfmt.Binary` | `strfmt.Binary` |
+| Property, array item or additional property in a model | `strfmt.Binary` | `strfmt.Binary` |
+| A definition with `format: binary` | `type Blob strfmt.Binary` | `type Blob strfmt.Binary` |
+
+`strfmt.Binary` is a `[]byte` that holds the octets as the transport delivers them. The server decodes a percent-encoded
+path, query or `application/x-www-form-urlencoded` value before binding it; a `multipart/form-data` part arrives as is.
+The client encodes the value the same way. To encode a URL value yourself, use `PathEscape` or `QueryEscape`.
+
+In JSON, a `strfmt.Binary` is a string, so it must hold valid UTF-8: `MarshalJSON` returns an error otherwise. To send
+arbitrary octets inside JSON, use `format: byte` (base64) instead.
+
+The generator skips `minLength`, `maxLength`, `pattern` and `enum` on `format: binary`, with a warning: they count
+characters, not octets.
+
+To receive a binary body or response as a value instead of a stream, give it an `x-go-type` with a builtin type such as
+`string` or `[]byte`: see [Use a builtin type](external-types.md#use-a-builtin-type). An `x-go-type` with no
+`hints.kind` on a `format: binary` schema is a stream: set `hints.kind` to use your type as a value.
+
+To upload a file in a form, use `type: file`, which stays a stream.
 
 ## Dates, UUIDs and other formats {#formatted-types}
 

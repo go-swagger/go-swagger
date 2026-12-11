@@ -725,6 +725,11 @@ func (sg *schemaGenContext) schemaValidations() sharedValidations {
 	}
 
 	v := model.Validations()
+	if model.Format == binary {
+		// the type resolver clears these later on, with a warning: see [guardFormatConflicts]
+		v.ClearStringValidations()
+		v.Enum = nil
+	}
 	return sharedValidations{
 		Required:            sg.Required, /* TODO(fred): guard for cases with discriminator field, default and readOnly*/
 		SchemaValidations:   v,
@@ -2002,7 +2007,7 @@ func hasValidations(model *spec.Schema, isRequired bool) bool {
 }
 
 func hasFormatValidation(tpe resolvedType) bool {
-	if tpe.IsCustomFormatter && !tpe.IsStream && !tpe.IsBase64 {
+	if tpe.IsCustomFormatter && !tpe.IsStream && !tpe.IsBase64 && !tpe.IsBinary {
 		return true
 	}
 	if tpe.IsArray && tpe.ElemType != nil {

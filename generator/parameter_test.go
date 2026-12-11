@@ -4190,7 +4190,7 @@ func TestGenParameter_Issue2273(t *testing.T) {
 	ff, err := opts.LanguageOpts.FormatContent("post_snapshot_parameters.go", buf.Bytes())
 	require.NoErrorf(t, err, "unexpected format error: %s\n%s", err, buf.String())
 
-	assertInCode(t, "o.Snapshot = *(value.(*io.ReadCloser))", string(ff))
+	assertInCode(t, "o.Snapshot = *(value.(*strfmt.Binary))", string(ff))
 }
 
 func TestGenParameter_Issue2448_Numbers(t *testing.T) {

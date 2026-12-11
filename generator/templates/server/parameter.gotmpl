@@ -240,7 +240,7 @@ if err := validate.EnumCase(
   {{- if .IsPrimitive }}
     {{ template "validationPrimitive" . }}
   {{- end }}
-  {{- if and .IsCustomFormatter (not .IsStream) (not .IsBase64) }}
+  {{- if and .IsCustomFormatter (not .IsStream) (not .IsBase64) (not .IsBinary) }}
 
 if err := validate.FormatOf({{.Path}}, {{ printf "%q" .Location }}, {{ printf "%q" .SwaggerFormat }}, {{ .ValueExpression}}.String(), formats); err != nil {
   return err

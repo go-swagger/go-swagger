@@ -232,7 +232,7 @@ func initFixtureGuardFormats() {
 
 	flattenRun.AddExpectations("aliased_reader.go",
 		[]string{
-			`type AliasedReader io.ReadCloser`,
+			`type AliasedReader strfmt.Binary`,
 		},
 		// no validations for binary
 		[]string{
@@ -2929,8 +2929,8 @@ func initFixtureItching() {
 
 	// load expectations for model: aliased_nullable_file.go
 	flattenRun.AddExpectations("aliased_nullable_file.go", []string{
-		`"io"`,
-		`type AliasedNullableFile io.ReadCloser`,
+		`"github.com/go-openapi/strfmt"`,
+		`type AliasedNullableFile strfmt.Binary`,
 	},
 		// not expected
 		todo,
@@ -3026,7 +3026,7 @@ func initFixtureItching() {
 		noLines)
 
 	expandRun.AddExpectations("slice_of_aliased_files.go", []string{
-		`type SliceOfAliasedFiles []io.ReadCloser`,
+		`type SliceOfAliasedFiles []strfmt.Binary`,
 		`func (m SliceOfAliasedFiles) Validate(formats strfmt.Registry) error {`,
 		`	iSliceOfAliasedFilesSize := int64(len(m)`,
 		`	if err := validate.MinItems("", "body", iSliceOfAliasedFilesSize, 4); err != nil {`,
@@ -3059,9 +3059,9 @@ func initFixtureItching() {
 	flattenRun.AddExpectations("good_old_format_issue.go", []string{
 		`type GoodOldFormatIssue struct {`,
 		"	AlternateFile GoodOldFormatIssueAlternateFile `json:\"alternateFile,omitempty\"`",
-		"	AnotherFile io.ReadCloser `json:\"anotherFile,omitempty\"`",
+		"	AnotherFile strfmt.Binary `json:\"anotherFile,omitempty\"`",
 		"	MyBytes strfmt.Base64 `json:\"myBytes,omitempty\"`",
-		"	MyFile io.ReadCloser `json:\"myFile\"`",
+		"	MyFile strfmt.Binary `json:\"myFile\"`",
 		"	ThisAliasedFile AliasedFile `json:\"thisAliasedFile,omitempty\"`",
 		"	ThisAlternateAliasedFile AliasedTypeFile `json:\"thisAlternateAliasedFile,omitempty\"`",
 		"	ThisNullableAliasedFile *AliasedNullableFile `json:\"thisNullableAliasedFile,omitempty\"`",
@@ -3085,12 +3085,12 @@ func initFixtureItching() {
 	expandRun.AddExpectations("good_old_format_issue.go", []string{
 		`type GoodOldFormatIssue struct {`,
 		"	AlternateFile io.ReadCloser `json:\"alternateFile,omitempty\"`",
-		"	AnotherFile io.ReadCloser `json:\"anotherFile,omitempty\"`",
+		"	AnotherFile strfmt.Binary `json:\"anotherFile,omitempty\"`",
 		"	MyBytes strfmt.Base64 `json:\"myBytes,omitempty\"`",
-		"	MyFile io.ReadCloser `json:\"myFile\"`",
-		"	ThisAliasedFile io.ReadCloser `json:\"thisAliasedFile,omitempty\"`",
+		"	MyFile strfmt.Binary `json:\"myFile\"`",
+		"	ThisAliasedFile strfmt.Binary `json:\"thisAliasedFile,omitempty\"`",
 		"	ThisAlternateAliasedFile io.ReadCloser `json:\"thisAlternateAliasedFile,omitempty\"`",
-		"	ThisNullableAliasedFile io.ReadCloser `json:\"thisNullableAliasedFile,omitempty\"`",
+		"	ThisNullableAliasedFile strfmt.Binary `json:\"thisNullableAliasedFile,omitempty\"`",
 		"	ThisNullableAlternateAliasedFile io.ReadCloser `json:\"thisNullableAlternateAliasedFile,omitempty\"`",
 		`func (m *GoodOldFormatIssue) Validate(formats strfmt.Registry) error {`,
 		`	if err := m.validateMyFile(formats); err != nil {`,
@@ -3217,8 +3217,8 @@ func initFixtureItching() {
 
 	// load expectations for model: aliased_file.go
 	flattenRun.AddExpectations("aliased_file.go", []string{
-		`"io"`,
-		`type AliasedFile io.ReadCloser`,
+		`"github.com/go-openapi/strfmt"`,
+		`type AliasedFile strfmt.Binary`,
 	},
 		// not expected
 		todo,
@@ -3336,7 +3336,7 @@ func initFixtureItching() {
 	flattenRun.AddExpectations("additional_file.go", []string{
 		`type AdditionalFile struct {`,
 		"	DirName string `json:\"dirName,omitempty\"`",
-		"	AdditionalFile map[string]io.ReadCloser `json:\"-\"`",
+		"	AdditionalFile map[string]strfmt.Binary `json:\"-\"`",
 		// empty validation
 		"func (m *AdditionalFile) Validate(_ strfmt.Registry) error {\n	return nil\n}",
 	},
@@ -3365,7 +3365,7 @@ func initFixtureItching() {
 	flattenRun.AddExpectations("top_level_format_issue.go", []string{
 		`type TopLevelFormatIssue struct {`,
 		"	MyAlternateFile TopLevelFormatIssueMyAlternateFile `json:\"myAlternateFile,omitempty\"`",
-		"	MyFile io.ReadCloser `json:\"myFile,omitempty\"`",
+		"	MyFile strfmt.Binary `json:\"myFile,omitempty\"`",
 		// empty validation
 		"func (m *TopLevelFormatIssue) Validate(_ strfmt.Registry) error {\n	return nil\n}",
 	},
@@ -3378,7 +3378,7 @@ func initFixtureItching() {
 	expandRun.AddExpectations("top_level_format_issue.go", []string{
 		`type TopLevelFormatIssue struct {`,
 		"	MyAlternateFile io.ReadCloser `json:\"myAlternateFile,omitempty\"`",
-		"	MyFile io.ReadCloser `json:\"myFile,omitempty\"`",
+		"	MyFile strfmt.Binary `json:\"myFile,omitempty\"`",
 		// empty validation
 		"func (m *TopLevelFormatIssue) Validate(_ strfmt.Registry) error {\n	return nil\n}",
 	},

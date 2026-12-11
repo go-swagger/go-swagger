@@ -35,6 +35,9 @@ const (
 	body     = "body"
 	formData = "formData"
 	b64      = "byte"
+
+	// ioReadCloser is the Go type of a stream: "type": "file", or "format": "binary" at the top of a body or a response.
+	ioReadCloser = "io.ReadCloser"
 )
 
 type typeResolver struct {
@@ -51,6 +54,12 @@ type typeResolver struct {
 	mangler            naming.Mangler
 	pkgMangler         func(string, string) string
 	noDefaultOmitEmpty bool
+
+	// streamBinary resolves "format": "binary" as a stream (io.ReadCloser) instead of strfmt.Binary.
+	//
+	// Only the builder of a body parameter or a response sets it, on its own copy of the resolver, when the schema is a
+	// binary string: a string has no properties or items, so the flag never reaches a nested schema.
+	streamBinary bool
 }
 
 func newTypeResolver(pkg string, doc *loads.Document, opts *GenOpts) *typeResolver {
@@ -122,6 +131,15 @@ func (t *typeResolver) ResolveSchema(schema *spec.Schema, isAnonymous, isRequire
 			// mark this type as an embedded external definition if requested
 			result.IsEmbedded = extType.Embedded
 			result.IsExternal = isAnonymous // for non-embedded, mark anonymous external types only, not definitions
+
+			if extType.Hints.Kind == "" && result.IsBinary {
+				// with no hint, an external type for "format": "binary" is a stream (an interface such as io.Reader):
+				// it gets no validation. Use hints.kind to say otherwise.
+				result.IsBinary = false
+				result.IsCustomFormatter = false
+				result.IsPrimitive = false
+				result.IsStream = true
+			}
 
 			result.IsAnonymous = false
 			result.IsAliased = true
@@ -199,7 +217,7 @@ func (t *typeResolver) ResolveSchema(schema *spec.Schema, isAnonymous, isRequire
 		result.SwaggerType = file
 		result.IsPrimitive = true
 		result.IsNullable = false
-		result.GoType = formatMapping[str][binary]
+		result.GoType = ioReadCloser
 		result.IsStream = true
 		return result, nil
 	}
@@ -407,6 +425,10 @@ func (t *typeResolver) resolveSchemaRef(schema *spec.Schema, isRequired bool) (r
 
 	tn := filepath.Base(schema.Ref.GetURL().Fragment)
 	tpe, pkg, alias := t.knownDefGoType(tn, *ref, t.goTypeName)
+	if t.streamBinary && result.IsStream {
+		// a streamed body or response uses io.ReadCloser, not the definition (generated as strfmt.Binary)
+		tpe = ""
+	}
 	if tpe != "" {
 		result.GoType = tpe
 		result.Pkg = pkg
@@ -457,11 +479,16 @@ func (t *typeResolver) resolveFormat(schema *spec.Schema, isAnonymous bool, isRe
 
 		result.SwaggerFormat = schema.Format
 		t.inferAliasing(&result, schema, isAnonymous, isRequired)
-		// special case of swagger format "binary", rendered as io.ReadCloser interface and is therefore not a primitive type
-		// TODO: should set IsCustomFormatter=false in this case.
-		result.IsPrimitive = schFmt != binary
-		result.IsStream = schFmt == binary
+		result.IsPrimitive = true
+		if schFmt == binary && t.streamBinary {
+			// a binary body or response is a stream: an io.ReadCloser interface, not a primitive type
+			result.GoType = ioReadCloser
+			result.IsCustomFormatter = false
+			result.IsPrimitive = false
+			result.IsStream = true
+		}
 		result.IsBase64 = schFmt == b64
+		result.IsBinary = schFmt == binary && !result.IsStream
 		// propagate extensions in resolvedType
 		result.Extensions = schema.Extensions
 
@@ -945,7 +972,7 @@ func guardValidations(tpe string, schema interface {
 // (for schema model or simple schema) when a format is set.
 //
 // At this moment, validation guards already handle all known conflicts, but for the
-// special case of binary (i.e. io.Reader).
+// special case of binary: string validations count runes, not bytes, and an enum of octets is not supported.
 func guardFormatConflicts(format string, schema interface {
 	Validations() spec.SchemaValidations
 	SetValidations(validations spec.SchemaValidations)
@@ -956,7 +983,7 @@ func guardFormatConflicts(format string, schema interface {
 
 	// for this format, no additional validations are supported
 	if format == "binary" {
-		// no validations supported on binary fields at this moment (io.Reader)
+		// no string validations on binary values (strfmt.Binary or a stream)
 		v.ClearStringValidations(warnSkipValidation(msg))
 		if v.HasEnum() {
 			warnSkipValidation(msg)
@@ -985,7 +1012,9 @@ type resolvedType struct {
 	IsJSONString   bool
 	IsEnumCI       bool
 	IsBase64       bool
-	IsExternal     bool
+	// IsBinary marks "format": "binary" resolved as strfmt.Binary: like IsBase64, it gets no format validation.
+	IsBinary   bool
+	IsExternal bool
 
 	// A tuple gets rendered as an anonymous struct with P{index} as property name
 	IsTuple            bool
@@ -1036,7 +1065,7 @@ func simpleResolvedType(tn, fmt string, items *spec.Items, v *spec.CommonValidat
 	if tn == file {
 		// special case of swagger type "file", rendered as io.ReadCloser interface
 		result.IsPrimitive = true
-		result.GoType = formatMapping[str][binary]
+		result.GoType = ioReadCloser
 		result.IsStream = true
 		return result
 	}
@@ -1052,11 +1081,9 @@ func simpleResolvedType(tn, fmt string, items *spec.Items, v *spec.CommonValidat
 				result.GoType = tpe
 				result.IsPrimitive = true
 				_, result.IsCustomFormatter = customFormatters[tpe]
-				// special case of swagger format "binary", rendered as io.ReadCloser interface
-				// TODO(fredbi): should set IsCustomFormatter=false when binary
-				result.IsStream = fmt == binary
 				// special case of swagger format "byte", rendered as a strfmt.Base64 type: no validation
 				result.IsBase64 = fmt == b64
+				result.IsBinary = fmt == binary
 				return result
 			}
 		}
