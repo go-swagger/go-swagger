@@ -66,6 +66,12 @@ Help Options:
           --module-path=                                                                     module path for --init-module (default: target dir name)
       -p, --template-plugin=                                                                 the template plugin to use
 
+    Diagnostics:
+      -q, --quiet                                                                            mute diagnostics on stderr
+          --colorized                                                                        enable colorized diagnostics on stderr
+          --min-severity=[hint|info|warning|error]
+                                                                                             the lowest severity of the diagnostics shown (default: info)
+
     Options for operation generation:
       -O, --operation=                                                                       specify an operation to include, repeat for multiple (defaults to all)
           --tags=                                                                            the tags to include, if not specified defaults to all

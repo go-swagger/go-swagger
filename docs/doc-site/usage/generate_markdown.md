@@ -45,6 +45,12 @@ Help Options:
           --parallel=                                                                        number of parallel generation routines (1 is sequential) (default: 1)
       -p, --template-plugin=                                                                 the template plugin to use
 
+    Diagnostics:
+      -q, --quiet                                                                            mute diagnostics on stderr
+          --colorized                                                                        enable colorized diagnostics on stderr
+          --min-severity=[hint|info|warning|error]
+                                                                                             the lowest severity of the diagnostics shown (default: info)
+
     Options for selecting the documented models:
       -M, --model=                                                                           specify a model to include in generation, repeat for multiple (defaults to all)
           --keep-spec-order                                                                  keep schema properties order identical to spec file

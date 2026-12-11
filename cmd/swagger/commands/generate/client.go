@@ -70,6 +70,6 @@ func (c *Client) generate(opts *generator.GenOpts) error {
 	return generator.GenerateClient(c.Name, c.Models.Models, c.Operations.Operations, opts)
 }
 
-func (c *Client) log(_ string) {
-	noticeImports()
+func (c *Client) log(opts *generator.GenOpts) {
+	noticeImports(opts)
 }

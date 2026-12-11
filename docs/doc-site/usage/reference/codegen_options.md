@@ -110,8 +110,8 @@ operation goes in `{api-package}`.
 * `--parallel`: the number of files rendered at the same time (default: 1, one after the other). go-swagger builds the
   data for every file first, one at a time, then renders the files concurrently: the generated code is the same
   whatever the value. Use it to speed up large specs.
-* `-q`, `--quiet`: silence the logs. This option, and `--log-output`, apply to every `swagger` command.
-* `--log-output`: write the logs to this file instead of the standard error. The file is overwritten.
+* `--log-output`: write the logs and the diagnostics to this file instead of the standard error. The file is
+  overwritten. This option applies to every `swagger` command.
 
 * `--additional-initialism`: drives the name mangler - consecutive capitals that should be considered initialisms, 
 
@@ -125,6 +125,19 @@ operation goes in `{api-package}`.
   (see [Naming](../../migrate/naming.md#words-in-upper-case))
 * `--with-custom-formatter`: deprecated and ignored. go-swagger always formats with `codegen/formatting`
   (see [Formatting generated code](../../use-cases/codegen/customization/templates/template_layout.md#formatting-generated-code))
+
+#### Diagnostics
+
+The generator writes diagnostics on the standard error: warnings about the parts of the spec it skipped or worked
+around, then one line with the number of files written and the packages your `go.mod` needs. Each diagnostic has a
+severity, a code such as `codegen.undecodable-media` and, when it is about an operation, the JSON pointer of that
+operation in the spec.
+
+* `--min-severity`: the lowest severity shown, from lowest to highest `hint`, `info`, `warning`, `error`. The default,
+  `info`, shows everything but the hints. A hint records a choice the generator made, such as the spec type it infers
+  for an external type.
+* `--colorized`: color the diagnostics.
+* `-q`, `--quiet`: write no diagnostics. `swagger -q` does the same for every command.
 
 #### Consumers & Producers
 
