@@ -9,14 +9,22 @@ import (
 	"github.com/go-swagger/go-swagger/generator"
 )
 
+// serverOptions locates the server package, for the commands that write or import it.
 type serverOptions struct {
-	ServerPackage         string `default:"restapi" description:"the package to save the server specific code"                                               long:"server-package"         short:"s"`
-	MainTarget            string `default:""        description:"the location of the generated main. Defaults to cmd/{name}-server"                          long:"main-package"           short:""`
-	ImplementationPackage string `default:""        description:"the location of the backend implementation of the server, which will be autowired with api" long:"implementation-package" short:""`
+	ServerPackage string `default:"restapi" description:"the package to save the server specific code" long:"server-package" short:"s"`
 }
 
 func (cs serverOptions) apply(opts *generator.GenOpts) {
 	opts.ServerPackage = cs.ServerPackage
+}
+
+// implementationOptions selects the configure file of the server, for the commands that write the supporting files.
+type implementationOptions struct {
+	ImplementationPackage string `default:"" description:"the location of the backend implementation of the server, which will be autowired with api" long:"implementation-package" short:""`
+}
+
+func (i implementationOptions) apply(opts *generator.GenOpts) {
+	opts.ImplementationPackage = i.ImplementationPackage
 }
 
 // Server is the command to generate an entire server application.
@@ -26,8 +34,11 @@ type Server struct {
 	WithOperations
 
 	serverOptions
+	implementationOptions
 	schemeOptions
 	mediaOptions
+
+	MainTarget string `default:"" description:"the location of the generated main. Defaults to cmd/{name}-server" long:"main-package" short:""`
 
 	SkipModels             bool   `description:"no models will be generated when this flag is specified"                                                                     long:"skip-models"`
 	SkipOperations         bool   `description:"no operations will be generated when this flag is specified"                                                                 long:"skip-operations"`
@@ -73,6 +84,7 @@ func (s *Server) apply(opts *generator.GenOpts) {
 	s.Models.apply(opts)
 	s.Operations.apply(opts)
 	s.serverOptions.apply(opts)
+	s.implementationOptions.apply(opts)
 	s.schemeOptions.apply(opts)
 	s.mediaOptions.apply(opts)
 
@@ -92,8 +104,6 @@ func (s *Server) apply(opts *generator.GenOpts) {
 
 	opts.Name = s.Name
 	opts.MainPackage = s.MainTarget
-
-	opts.ImplementationPackage = s.ImplementationPackage
 }
 
 func (s *Server) generate(opts *generator.GenOpts) error {

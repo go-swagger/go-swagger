@@ -29,7 +29,7 @@ Server options:
   `New()` from your package and expects the returned value to implement the `Handler` interface it declares
   (one method per operation, plus the security and configuration hooks).
   See the [auto-configure example](https://goswagger.io/examples/guides/servers/auto-configure/).
-  `generate support` and `generate operation` accept this flag but ignore it.
+  `generate support` takes this flag too.
 * `--with-go-run`: the `//go:generate` line in the configure file runs
   `go run github.com/go-swagger/go-swagger/cmd/swagger` instead of the `swagger` binary on your `$PATH`.
   Your module must then require go-swagger, for instance with a `tool` directive in `go.mod`.
