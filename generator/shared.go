@@ -262,8 +262,9 @@ func gatherOperations(opts *GenOpts, specDoc *analysis.Spec, operationIDs []stri
 			nm = opr.Key
 		}
 
+		// a name already taken always belongs to another operation: each method and path pair is unique
 		oo, found := operations[nm]
-		if found && oo.Method != opr.Method && oo.Path != opr.Path {
+		if found {
 			opts.diagnostics.reportf(SeverityHint, CodeOperationRenamed, pointerTo("paths", opr.Path, strings.ToLower(opr.Method)),
 				"operation %q is named %s: %s %s has the same operationId", nm, opr.Key, strings.ToUpper(oo.Method), oo.Path)
 			nm = opr.Key

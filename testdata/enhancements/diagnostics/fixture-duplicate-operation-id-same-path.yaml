@@ -1,0 +1,16 @@
+# invalid: two operations on the same path share an operationId. The generator names the second one after its method
+# and path.
+swagger: "2.0"
+info:
+  title: duplicate operationId on one path
+  version: "1"
+paths:
+  /items:
+    get:
+      operationId: items
+      responses:
+        200: {description: ok}
+    post:
+      operationId: items
+      responses:
+        200: {description: ok}
