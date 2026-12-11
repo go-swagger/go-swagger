@@ -20,7 +20,7 @@ require (
 	github.com/go-openapi/runtime v0.33.6
 	github.com/go-openapi/runtime/server-middleware v0.33.5
 	github.com/go-openapi/spec v1.0.2
-	github.com/go-openapi/strfmt v0.27.5
+	github.com/go-openapi/strfmt v0.28.0
 	github.com/go-openapi/swag/conv v0.29.3
 	github.com/go-openapi/swag/jsonutils v0.29.3
 	github.com/go-openapi/swag/loading v0.29.3
