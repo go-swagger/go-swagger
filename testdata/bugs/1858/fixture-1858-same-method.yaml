@@ -1,0 +1,47 @@
+swagger: '2.0'
+info:
+  title: banana
+  version: 0.0.0
+  description: |
+    Operations with the same method on paths that differ only by a trailing slash (#1858).
+    The generated server would serve one of each pair only: generation must fail.
+produces:
+  - application/json
+paths:
+  /fruit/banana:
+    get:
+      operationId: GetBanana
+      responses:
+        '200':
+          description: OK
+  /fruit/banana/:
+    get:
+      operationId: GetBananaSlash
+      responses:
+        '200':
+          description: OK
+    post:
+      operationId: PostBanana
+      responses:
+        '200':
+          description: OK
+  /linkers/{key}/values:
+    parameters:
+      - in: path
+        name: key
+        required: true
+        type: string
+    get:
+      responses:
+        '200':
+          description: OK
+  /linkers/{key}/values/:
+    parameters:
+      - in: path
+        name: key
+        required: true
+        type: string
+    get:
+      responses:
+        '200':
+          description: OK

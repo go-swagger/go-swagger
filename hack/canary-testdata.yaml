@@ -1,6 +1,8 @@
+# The server is rejected: DELETE and GET are declared on both /addon/linkers/{linker_key}/values and .../values/,
+# and the server routes these paths as one.
 - dir: testdata/canary/bitbucket.org
-  #skipped:
-  #  knownFailure: true
+  skipped:
+    knownServerFailure: true
 # Known bug in doc.go with */* media types (garbled generated comment)
 - dir: testdata/canary/kubernetes
   spec: swagger.json

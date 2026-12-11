@@ -5,6 +5,7 @@ package generator
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -238,13 +239,12 @@ func (o opRefs) Less(i, j int) bool { return o[i].Key < o[j].Key }
 func gatherOperations(opts *GenOpts, specDoc *analysis.Spec, operationIDs []string) map[string]opRef {
 	operationIDs = pruneEmpty(operationIDs)
 	var oprefs opRefs
-	mangler := opts.LanguageOpts.Mangler
 
 	for method, pathItem := range specDoc.Operations() {
 		for path, operation := range pathItem {
 			vv := *operation
 			oprefs = append(oprefs, opRef{
-				Key:    mangler.GoName(strings.ToLower(method) + " " + mangler.TitleName(strings.TrimLeft(path, "/"))),
+				Key:    opKey(opts, method, path),
 				Method: method,
 				Path:   path,
 				ID:     vv.ID,
@@ -274,6 +274,75 @@ func gatherOperations(opts *GenOpts, specDoc *analysis.Spec, operationIDs []stri
 	}
 
 	return operations
+}
+
+// errSameRoute wraps the error from checkServerRoutes.
+var errSameRoute = errors.New("operations with the same method get the same server route")
+
+// opKey returns the name of an operation without an operationId, built from its method and path.
+func opKey(opts *GenOpts, method, pth string) string {
+	mangler := opts.LanguageOpts.Mangler
+
+	return mangler.GoName(strings.ToLower(method) + " " + mangler.TitleName(strings.TrimLeft(pth, "/")))
+}
+
+// checkServerRoutes returns an error when two selected operations have the same method and paths that path.Clean
+// makes equal, such as /a and /a/.
+//
+// The generated server keys its handlers by method and cleaned path, and the runtime router cleans the request path:
+// such a server would serve one operation for both paths and never the other. Operations with different methods on
+// /a and /a/ share the route and are accepted.
+func checkServerRoutes(opts *GenOpts, specDoc *analysis.Spec, operationIDs []string) error {
+	operationIDs = pruneEmpty(operationIDs)
+
+	type route struct {
+		method, path, name string
+	}
+	routes := make(map[string][]route)
+
+	for method, pathItem := range specDoc.Operations() {
+		for pth, operation := range pathItem {
+			key := opKey(opts, method, pth)
+			if len(operationIDs) > 0 && !slices.Contains(operationIDs, operation.ID) && !slices.Contains(operationIDs, key) {
+				continue
+			}
+
+			name := operation.ID
+			if name == "" {
+				name = key
+			}
+
+			upper := strings.ToUpper(method)
+			cleaned := upper + " " + path.Clean(pth)
+			routes[cleaned] = append(routes[cleaned], route{method: upper, path: pth, name: name})
+		}
+	}
+
+	var conflicts []string
+	for _, rr := range routes {
+		if len(rr) == 1 {
+			continue
+		}
+
+		slices.SortFunc(rr, func(a, b route) int { return strings.Compare(a.path, b.path) })
+		described := make([]string, 0, len(rr))
+		for _, r := range rr {
+			described = append(described, fmt.Sprintf("%q (%s %s)", r.name, r.method, r.path))
+		}
+		conflicts = append(conflicts, strings.Join(described, " and "))
+	}
+
+	if len(conflicts) == 0 {
+		return nil
+	}
+
+	slices.Sort(conflicts)
+
+	return fmt.Errorf(
+		"%w: %s. The server routes paths that differ only by a trailing slash as one path, "+
+			"so it would serve one operation of each group. Merge each group under one path, or change a method",
+		errSameRoute, strings.Join(conflicts, "; "),
+	)
 }
 
 func pruneEmpty(in []string) (out []string) {
