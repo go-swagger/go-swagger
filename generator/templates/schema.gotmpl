@@ -130,6 +130,15 @@ func ({{ $.ReceiverName }} *{{ $.GoName }}) Get{{ .GoName }}() {{ template "sche
   {{- end }}
 {{- end }}
 
+{{- /* len guard: emits nothing for a nil slice and for an empty non-nil slice alike */}}
+{{- if len .ValidationConstants }}
+const (
+{{- range .ValidationConstants }}
+	{{ .Name }} = {{ .Value }}
+{{- end }}
+)
+
+{{ end }}
 {{- define "mapOrSliceGetter" }}{{/* signature for AdditionalProperties and AdditionalItems getter funcs */}}
   {{- if not .IsBaseType }}
     {{- if .HasAdditionalProperties }}

@@ -320,6 +320,9 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		}
 	}
 
+	extras := gatherExtraSchemas(b.ExtraSchemas)
+	buildExtraSchemaValidationConstants(extras)
+
 	return GenOperation{
 		GenCommon: GenCommon{
 			Copyright:        b.GenOpts.Copyright,
@@ -364,7 +367,7 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		DefaultResponse:      splitResponses.defaultResponse,
 		SuccessResponse:      splitResponses.successResponse,
 		SuccessResponses:     splitResponses.successResponses,
-		ExtraSchemas:         gatherExtraSchemas(b.ExtraSchemas),
+		ExtraSchemas:         extras,
 		Schemes:              schemeOrDefault(schemes, b.DefaultScheme),
 		SchemeOverrides:      originalSchemes,      // raw operation schemes, for doc
 		ProducesMediaTypes:   produces,             // resolved produces, for codegen
@@ -424,6 +427,16 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 	}
 	sort.Sort(res.Headers)
 
+	// Aggregate the header validation constants under the response name, so
+	// that same-named headers of different responses do not collide in the
+	// shared responses file.
+	headerConstants := newValidationConstantCollector()
+	for i := range res.Headers {
+		hdrPrefix := mangle(name) + res.Headers[i].GoName
+		headerConstants.collectValidations(hdrPrefix, res.Headers[i].SchemaValidations, res.Headers[i].SwaggerType, res.Headers[i].GoType)
+		headerConstants.collectItems(hdrPrefix, res.Headers[i].Child)
+	}
+
 	if resp.Schema != nil {
 		// resolve schema model
 		schema, ers := b.buildOperationSchema(fmt.Sprintf("%q", name), name+"Body", mangle(name+"Body"), receiver, "i", resp.Schema, resolver)
@@ -431,7 +444,16 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 			return GenResponse{}, ers
 		}
 		res.Schema = &schema
+
+		// Collect the response body validations too, under the same
+		// "<response>Body" prefix used for the schema name. When the body
+		// schema was lifted to an extra schema (complex anonymous object),
+		// buildOperationSchema returns a stub referencing it and this
+		// collects nothing: the extra schema carries its own constants.
+		// Referenced models likewise validate in the models package.
+		headerConstants.collect(mangle(name+"Body"), *res.Schema)
 	}
+	res.ValidationConstants = headerConstants.constants
 
 	if headersNeedStrfmt(res.Headers) {
 		// Register the strfmt import on a response-scoped copy of the imports
@@ -489,6 +511,7 @@ func (b *codeGenOpBuilder) MakeHeader(receiver, name string, hdr spec.Header) (G
 	// GenParameter, even though there is currently no actual validation
 	// for response headers.
 	res.HasValidations = res.HasValidations || hasChildValidations
+	res.ValidationConstants = buildHeaderValidationConstants(res.GoName, &res)
 
 	return res, nil
 }
@@ -678,6 +701,7 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 	res.Converter = stringConverters[res.GoType]
 	res.Formatter = stringFormatters[res.GoType]
 	b.setBodyParamValidation(&res)
+	res.ValidationConstants = buildParameterValidationConstants(b.GenOpts.LanguageOpts.Mangler.GoName(b.Name), &res)
 
 	return res, nil
 }

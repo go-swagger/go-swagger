@@ -93,6 +93,15 @@ type {{ pascalize .Name }} struct {
   Payload {{ if and (not .Schema.IsBaseType) .Schema.IsComplexObject }}*{{ end }}{{ .Schema.GoType }} `json:"body,omitempty"`
   {{ end }}
 }
+{{- /* unexported validation constants for the headers above (len guard skips nil and empty alike) */}}
+{{- if len .ValidationConstants }}
+
+const (
+{{- range .ValidationConstants }}
+	{{ .Name }} = {{ .Value }}
+{{- end }}
+)
+{{- end }}
 
 // New{{ pascalize .Name }} creates {{ pascalize .Name }} with default headers values
 func New{{ pascalize .Name }}({{ if eq .Code -1 }}code int{{ end }}) *{{ pascalize .Name }} { {{ if eq .Code -1 }}

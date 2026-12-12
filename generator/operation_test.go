@@ -246,6 +246,159 @@ func TestMakeOperationParamItem(t *testing.T) {
 	assert.TrueT(t, gO.IsPrimitive)
 }
 
+func TestMakeOperation_ParameterValidationConstants(t *testing.T) {
+	b, err := opBuilder(t, "updateTask", "../testdata/codegen/todolist.allparams.yml")
+	require.NoError(t, err)
+
+	gO, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	buf := bytes.NewBuffer(nil)
+	opt := opts(t)
+	require.NoError(t, opt.templates.MustGet("serverParameter").Execute(buf, gO))
+
+	ff, err := opt.LanguageOpts.FormatContent("parameters.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	res := string(ff)
+	assertInCode(t, "updateTaskIDMinimum = 1", res)
+	assertNotInCode(t, "UpdateTaskIDMinimum", res)
+}
+
+func TestMakeOperation_ParameterItemValidationConstants(t *testing.T) {
+	b, err := opBuilder(t, "withArray", "../testdata/codegen/todolist.allparams.yml")
+	require.NoError(t, err)
+
+	gO, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	buf := bytes.NewBuffer(nil)
+	opt := opts(t)
+	require.NoError(t, opt.templates.MustGet("serverParameter").Execute(buf, gO))
+
+	ff, err := opt.LanguageOpts.FormatContent("parameters.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	assertInCode(t, "withArraySha256ItemsMinLength = 64", string(ff))
+	assertInCode(t, "withArraySha256ItemsMaxLength = 64", string(ff))
+}
+
+func TestMakeResponse_HeaderValidationConstants(t *testing.T) {
+	b, err := opBuilder(t, "getTasks", "")
+	require.NoError(t, err)
+
+	resolver := newTypeResolver(b.ModelsPackage, b.Doc, b.GenOpts)
+	minimum := 1.0
+	maximum := 100.0
+	gr, err := b.MakeResponse("o", "getTasksOK", true, resolver, 200, spec.Response{
+		ResponseProps: spec.ResponseProps{
+			Description: "ok",
+			Headers: map[string]spec.Header{
+				"X-Rate-Limit": {
+					CommonValidations: spec.CommonValidations{Minimum: &minimum, Maximum: &maximum},
+					SimpleSchema:      spec.SimpleSchema{Type: "integer", Format: "int64"},
+				},
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	require.Len(t, gr.Headers, 1)
+	require.Contains(t, gr.Headers[0].ValidationConstants, ValidationConstant{Name: "xRateLimitMinimum", Value: "1"})
+	require.Contains(t, gr.ValidationConstants, ValidationConstant{Name: "getTasksOKXRateLimitMinimum", Value: "1"})
+	require.Contains(t, gr.ValidationConstants, ValidationConstant{Name: "getTasksOKXRateLimitMaximum", Value: "100"})
+
+	buf := bytes.NewBuffer(nil)
+	opt := opts(t)
+	gO := GenOperation{Package: "operations", Name: "getTasks", ReceiverName: "o", Responses: GenStatusCodeResponses{gr}}
+	require.NoError(t, opt.templates.MustGet("serverResponses").Execute(buf, gO))
+
+	ff, err := opt.LanguageOpts.FormatContent("responses.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	assertInCode(t, "getTasksOKXRateLimitMinimum = 1", string(ff))
+	assertNotInCode(t, "GetTasksOKXRateLimitMinimum", string(ff))
+
+	// the client response template renders the same header constants
+	buf.Reset()
+	clientOpt := testClientGenOpts(t)
+	require.NoError(t, clientOpt.templates.MustGet("clientResponse").Execute(buf, gO))
+
+	ff, err = opt.LanguageOpts.FormatContent("responses.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	assertInCode(t, "getTasksOKXRateLimitMaximum = 100", string(ff))
+	assertNotInCode(t, "GetTasksOKXRateLimitMaximum", string(ff))
+}
+
+func TestMakeOperation_InlineSchemaValidationConstants(t *testing.T) {
+	b, err := opBuilder(t, "createThing", "../testdata/codegen/validationconstants.yml")
+	require.NoError(t, err)
+
+	gO, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	// anonymous body and response schemas are lifted to extra schemas
+	// rendered in the operation file: they carry their own constants
+	buf := bytes.NewBuffer(nil)
+	opt := opts(t)
+	require.NoError(t, opt.templates.MustGet("serverOperation").Execute(buf, gO))
+
+	ff, err := opt.LanguageOpts.FormatContent("operation.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	res := string(ff)
+	assertInCode(t, "createThingBodyMinProperties = 1", res)
+	assertInCode(t, "createThingBodyNameMinLength = 3", res)
+	assertInCode(t, "createThingParamsBodyNestedCodeMaxLength = 4", res)
+	assertInCode(t, "createThingCreatedBodyLabelMinLength = 2", res)
+	assertInCode(t, "createThingCreatedBodyLabelMaxLength = 8", res)
+	assertNotInCode(t, "CreateThingBodyNameMinLength", res)
+
+	// a primitive (non-lifted) response body is not an extra schema:
+	// its validations are aggregated on the response itself
+	buf.Reset()
+	require.NoError(t, opt.templates.MustGet("serverResponses").Execute(buf, gO))
+
+	ff, err = opt.LanguageOpts.FormatContent("responses.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	assertInCode(t, "createThingOKBodyMinLength = 5", string(ff))
+	assertInCode(t, "createThingCreatedXCountMinimum = 0", string(ff))
+	assertNotInCode(t, "CreateThingOKBodyMinLength", string(ff))
+
+	// the client responses template renders the same extra schemas
+	buf.Reset()
+	clientOpt := testClientGenOpts(t)
+	require.NoError(t, clientOpt.templates.MustGet("clientResponse").Execute(buf, gO))
+
+	ff, err = opt.LanguageOpts.FormatContent("responses.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	assertInCode(t, "createThingBodyNameMinLength = 3", string(ff))
+	assertInCode(t, "createThingCreatedBodyLabelMinLength = 2", string(ff))
+	assertInCode(t, "createThingOKBodyMinLength = 5", string(ff))
+}
+
+func TestMakeOperation_ClientParameterValidationConstants(t *testing.T) {
+	b, err := opBuilder(t, "updateTask", "../testdata/codegen/todolist.allparams.yml")
+	require.NoError(t, err)
+
+	gO, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	buf := bytes.NewBuffer(nil)
+	opt := testClientGenOpts(t)
+	require.NoError(t, opt.templates.MustGet("clientParameter").Execute(buf, gO))
+
+	ff, err := opt.LanguageOpts.FormatContent("parameters.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	res := string(ff)
+	assertInCode(t, "updateTaskIDMinimum = 1", res)
+	assertNotInCode(t, "UpdateTaskIDMinimum", res)
+}
+
 func TestMakeOperation(t *testing.T) {
 	b, err := opBuilder(t, "getTasks", "")
 	require.NoError(t, err)

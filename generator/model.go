@@ -6,8 +6,11 @@ package generator
 import (
 	"errors"
 	"fmt"
+	"go/token"
 	"log"
 	"maps"
+	"math"
+	"math/big"
 	"os"
 	"path"
 	"path/filepath"
@@ -15,6 +18,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"golang.org/x/sync/errgroup"
 
@@ -172,8 +176,308 @@ func makeGenDefinitionWithAnalysis(name, pkg string, schema spec.Schema, specDoc
 		// We do this at the top level because of the possibility of aliased types which always bubble up validation to types which
 		// are referring to them. This results in correct but inelegant code with empty validations.
 		gd.HasValidations = shallowValidationLookup(gd.GenSchema)
+		gd.ValidationConstants = buildValidationConstants(gd)
 	}
 	return gd, err
+}
+
+// buildValidationConstants collects the validation parameters declared by a definition
+// and its nested schemas, so that generated models expose them as unexported
+// package constants (the validations themselves stay documented in docstrings).
+//
+// The returned slice stays nil when nothing is collected: templates must guard
+// emission with {{ if len .ValidationConstants }} so that neither a nil nor an
+// empty (non-nil) slice renders an empty const block.
+func buildValidationConstants(gd *GenDefinition) []ValidationConstant {
+	collector := newValidationConstantCollector()
+	collector.collect(gd.GoName, gd.GenSchema)
+	for _, extra := range gd.ExtraSchemas {
+		collector.collect(extra.GoName, extra)
+	}
+
+	return collector.constants
+}
+
+// buildExtraSchemaValidationConstants populates the ValidationConstants of
+// each extra schema rendered in an operation file (anonymous body and
+// response schemas lifted into the operations/client package), so that the
+// "schema" template emits the same unexported constants there as it does for
+// model definitions. A single collector is shared across the extras of an
+// operation: extras are rendered in the same package (and, on the client,
+// the same file), so constant names must not be repeated across them.
+//
+// Model extra schemas are deliberately not populated this way: for models,
+// buildValidationConstants already aggregates every extra of a definition
+// into the root definition's constants.
+func buildExtraSchemaValidationConstants(extras GenSchemaList) {
+	collector := newValidationConstantCollector()
+	for i := range extras {
+		start := len(collector.constants)
+		collector.collect(extras[i].GoName, extras[i])
+		if len(collector.constants) > start {
+			extras[i].ValidationConstants = append([]ValidationConstant(nil), collector.constants[start:]...)
+		}
+	}
+}
+
+func newValidationConstantCollector() *validationConstantCollector {
+	return &validationConstantCollector{seen: make(map[string]struct{})}
+}
+
+// buildParameterValidationConstants collects validation constants for a
+// parameter (including nested items, and the schema of a body parameter),
+// prefixed by the operation and parameter names.
+func buildParameterValidationConstants(opPrefix string, param *GenParameter) []ValidationConstant {
+	collector := newValidationConstantCollector()
+	prefix := opPrefix + param.GoName
+	if param.IsBodyParam() && param.Schema != nil {
+		collector.collect(prefix, *param.Schema)
+	} else {
+		collector.collectValidations(prefix, param.SchemaValidations, param.SwaggerType, param.UnderlyingType())
+		collector.collectItems(prefix, param.Child)
+	}
+
+	return collector.constants
+}
+
+// buildHeaderValidationConstants collects validation constants for a response
+// header (including nested items), under the given prefix.
+func buildHeaderValidationConstants(prefix string, header *GenHeader) []ValidationConstant {
+	collector := newValidationConstantCollector()
+	collector.collectValidations(prefix, header.SchemaValidations, header.SwaggerType, header.GoType)
+	collector.collectItems(prefix, header.Child)
+
+	return collector.constants
+}
+
+type validationConstantCollector struct {
+	seen      map[string]struct{}
+	constants []ValidationConstant
+}
+
+func (c *validationConstantCollector) collect(prefix string, sch GenSchema) {
+	if prefix == "" {
+		prefix = sch.GoName
+	}
+	if prefix == "" && sch.Name != "" {
+		prefix = exportedSchemaFragment(sch.Name)
+	}
+
+	c.collectValidations(prefix, sch.SchemaValidations, sch.SwaggerType, sch.UnderlyingType())
+
+	for _, property := range sch.Properties {
+		propertyPrefix := prefix
+		if property.GoName != "" {
+			propertyPrefix += property.GoName
+		} else if property.Name != "" {
+			propertyPrefix += exportedSchemaFragment(property.Name)
+		}
+		c.collect(propertyPrefix, property)
+	}
+	for _, property := range sch.AllOf {
+		c.collect(prefix, property)
+	}
+	if sch.Items != nil {
+		c.collect(prefix+"Items", *sch.Items)
+	}
+	if sch.AdditionalProperties != nil {
+		c.collect(prefix+"AdditionalProperties", *sch.AdditionalProperties)
+	}
+	if sch.AdditionalItems != nil {
+		c.collect(prefix+"AdditionalItems", *sch.AdditionalItems)
+	}
+}
+
+// collectItems walks a GenItems chain (array items of a parameter or header).
+func (c *validationConstantCollector) collectItems(prefix string, items *GenItems) {
+	for items != nil {
+		prefix += "Items"
+		c.collectValidations(prefix, items.SchemaValidations, items.SwaggerType, items.UnderlyingType())
+		items = items.Child
+	}
+}
+
+// collectValidations adds the constants for a single schema, parameter or
+// header. Only validations matching the swagger type are emitted, mirroring
+// guardValidations: a minLength on a number (or a minimum on a string) is a
+// type mismatch and must not produce an (out of place) constant.
+//
+// An empty swagger type leaves the decision to the presence of the
+// validation alone: guardValidations has already cleared the validations
+// that do not fit the declared type by the time a GenSchema (or a lifted
+// extra schema, whose SwaggerType may be unset) reaches this collector, so
+// whatever survived is rendered by the validation templates as well.
+//
+// UniqueItems and the exclusive bounds are deliberately not turned into
+// constants: they are plain booleans with no readability benefit.
+func (c *validationConstantCollector) collectValidations(prefix string, v spec.SchemaValidations, swaggerType, goType string) {
+	if prefix == "" {
+		return
+	}
+
+	if swaggerType == "" || swaggerType == str || swaggerType == file {
+		c.add(prefix+"MinLength", formatCount(v.MinLength))
+		c.add(prefix+"MaxLength", formatCount(v.MaxLength))
+	}
+	if swaggerType == "" || swaggerType == str {
+		if v.Pattern != "" {
+			c.add(prefix+"Pattern", strconv.Quote(v.Pattern))
+		}
+	}
+	if swaggerType == "" || swaggerType == array {
+		c.add(prefix+"MinItems", formatCount(v.MinItems))
+		c.add(prefix+"MaxItems", formatCount(v.MaxItems))
+	}
+	if swaggerType == "" || swaggerType == number || swaggerType == integer {
+		c.add(prefix+"Minimum", formatNumericBound(v.Minimum, goType, true))
+		c.add(prefix+"Maximum", formatNumericBound(v.Maximum, goType, false))
+		c.add(prefix+"MultipleOf", formatNumeric(v.MultipleOf, goType))
+	}
+	if swaggerType == "" || swaggerType == object {
+		c.add(prefix+"MinProperties", formatCount(v.MinProperties))
+		c.add(prefix+"MaxProperties", formatCount(v.MaxProperties))
+	}
+}
+
+func (c *validationConstantCollector) add(name, value string) {
+	// Constants stay unexported: validations are already documented in the
+	// public docstrings, and hand-maintainers only need file-local names.
+	name = unexportedName(name)
+	if name == "" || value == "" || !token.IsIdentifier(name) {
+		return
+	}
+	if _, exists := c.seen[name]; exists {
+		return
+	}
+	c.seen[name] = struct{}{}
+	c.constants = append(c.constants, ValidationConstant{Name: name, Value: value})
+}
+
+// unexportedName lower-cases the first rune of an (exported) identifier.
+func unexportedName(name string) string {
+	if name == "" {
+		return name
+	}
+	runes := []rune(name)
+	runes[0] = unicode.ToLower(runes[0])
+
+	return string(runes)
+}
+
+// exportedSchemaFragment sanitizes a raw schema/property name into an
+// exported identifier fragment: non-identifier runes are dropped and the
+// first letter is upper-cased. (GenSchema carries no mangler, so the
+// collector cannot re-mangle here; in generated code GoName is set anyway.)
+func exportedSchemaFragment(name string) string {
+	var b strings.Builder
+	for _, r := range name {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' {
+			if b.Len() == 0 {
+				r = unicode.ToUpper(r)
+			}
+			b.WriteRune(r)
+		}
+	}
+	if b.Len() == 0 {
+		return "Empty"
+	}
+
+	return b.String()
+}
+
+// formatCount formats a length/items/properties count. Negative counts are
+// invalid in a spec and are skipped rather than emitted.
+func formatCount(value *int64) string {
+	if value == nil || *value < 0 {
+		return ""
+	}
+
+	return strconv.FormatInt(*value, 10)
+}
+
+// formatFloat64 mirrors funcmaps.formatNumber: exact decimal form for
+// integers (strconv.FormatFloat with 'f' rounds e.g. -2^63 to
+// -9223372036854776000), exponent form only at 1e21 and above.
+func formatFloat64(value *float64) string {
+	if value == nil || math.IsNaN(*value) || math.IsInf(*value, 0) {
+		return ""
+	}
+
+	v := *value
+	switch {
+	case v == 0:
+		return "0" // not -0
+	case math.Abs(v) >= 1e21:
+		return strconv.FormatFloat(v, 'g', -1, 64)
+	case math.Trunc(v) == v:
+		return new(big.Float).SetFloat64(v).Text('f', 0)
+	default:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	}
+}
+
+// integerValidatorRange mirrors funcmaps.integerRange: the [lo, hi) range of
+// the int64/uint64 validators used for integer go types.
+func integerValidatorRange(goType string) (lo, hi float64, ok bool) {
+	switch {
+	case strings.HasPrefix(goType, "int"):
+		return -0x1p63, 0x1p63, true
+	case strings.HasPrefix(goType, "uint"):
+		return 0, 0x1p64, true
+	default:
+		return 0, 0, false
+	}
+}
+
+// integerBoundValue mirrors funcmaps.integerBound: the bound as an exact
+// integer literal, or "" when it is not an integer in the validator range.
+func integerBoundValue(value *float64, lo, hi float64) string {
+	v := *value
+	if math.Trunc(v) != v || v < lo || v >= hi {
+		return ""
+	}
+	if lo < 0 {
+		return strconv.FormatInt(int64(v), 10)
+	}
+
+	return strconv.FormatUint(uint64(v), 10)
+}
+
+// formatNumericBound mirrors the minimum/maximum validation templates: a
+// bound no value of an integer type can violate (below the minimum range,
+// at/above the maximum range) produces no check, hence no constant either.
+func formatNumericBound(value *float64, goType string, minimum bool) string {
+	if value == nil || math.IsNaN(*value) || math.IsInf(*value, 0) {
+		return ""
+	}
+	if lo, hi, ok := integerValidatorRange(goType); ok {
+		if minimum && *value < lo {
+			return ""
+		}
+		if !minimum && *value >= hi {
+			return ""
+		}
+		if bound := integerBoundValue(value, lo, hi); bound != "" {
+			return bound
+		}
+	}
+
+	return formatFloat64(value)
+}
+
+// formatNumeric formats a multipleOf bound. A non-positive multipleOf is
+// invalid in a spec and is skipped rather than emitted.
+func formatNumeric(value *float64, goType string) string {
+	if value == nil || *value <= 0 || math.IsNaN(*value) || math.IsInf(*value, 0) {
+		return ""
+	}
+	if lo, hi, ok := integerValidatorRange(goType); ok {
+		if bound := integerBoundValue(value, lo, hi); bound != "" {
+			return bound
+		}
+	}
+
+	return formatFloat64(value)
 }
 
 //nolint:gocognit,gocyclo,cyclop // TODO(fredbi): refactor

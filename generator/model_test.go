@@ -7,12 +7,14 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/go-openapi/loads"
+	"github.com/go-openapi/spec"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 	"github.com/go-swagger/go-swagger/generator/internal/goident"
@@ -142,6 +144,209 @@ func TestGenerateModel_PropertyValidation(t *testing.T) {
 // Min Items: 30
 // Unique: true
 `)
+}
+
+func TestGenerateModel_ValidationConstants(t *testing.T) {
+	specDoc, err := loads.Spec("../testdata/codegen/todolist.models.yml")
+	require.NoError(t, err)
+
+	minLength := int64(1)
+	maxLength := int64(45)
+	schema := spec.Schema{SchemaProps: spec.SchemaProps{
+		Type:      []string{"string"},
+		MinLength: &minLength,
+		MaxLength: &maxLength,
+	}}
+
+	opts := opts(t)
+	genModel, err := makeGenDefinition("Foo", "models", schema, specDoc, opts)
+	require.NoError(t, err)
+	require.NotEmpty(t, genModel.ValidationConstants)
+
+	buf := bytes.NewBuffer(nil)
+	require.NoError(t, opts.templates.MustGet("model").Execute(buf, genModel))
+
+	ff, err := opts.LanguageOpts.FormatContent("foo.go", buf.Bytes())
+	require.NoError(t, err)
+
+	res := string(ff)
+	// constants are unexported: validations are documented in docstrings
+	assertInCode(t, "fooMinLength = 1", res)
+	assertInCode(t, "fooMaxLength = 45", res)
+	assertNotInCode(t, "FooMinLength", res)
+	assertInCode(t, `validate.MinLength("", "body", string(m), 1)`, res)
+	assertInCode(t, `validate.MaxLength("", "body", string(m), 45)`, res)
+}
+
+func TestGenerateModel_PropertyValidationConstants(t *testing.T) {
+	specDoc, err := loads.Spec("../testdata/codegen/todolist.models.yml")
+	require.NoError(t, err)
+
+	minLength := int64(2)
+	propSchema := spec.Schema{SchemaProps: spec.SchemaProps{
+		Type:      []string{"string"},
+		MinLength: &minLength,
+	}}
+	schema := spec.Schema{SchemaProps: spec.SchemaProps{
+		Type:       []string{"object"},
+		Properties: map[string]spec.Schema{"bar": propSchema},
+	}}
+
+	opts := opts(t)
+	genModel, err := makeGenDefinition("Foo", "models", schema, specDoc, opts)
+	require.NoError(t, err)
+	require.NotEmpty(t, genModel.ValidationConstants)
+
+	buf := bytes.NewBuffer(nil)
+	require.NoError(t, opts.templates.MustGet("model").Execute(buf, genModel))
+
+	ff, err := opts.LanguageOpts.FormatContent("foo.go", buf.Bytes())
+	require.NoError(t, err)
+
+	assertInCode(t, "fooBarMinLength = 2", string(ff))
+	assertNotInCode(t, "FooBarMinLength", string(ff))
+}
+
+func TestGenerateModel_ValidationConstantsEmpty(t *testing.T) {
+	specDoc, err := loads.Spec("../testdata/codegen/todolist.models.yml")
+	require.NoError(t, err)
+
+	schema := spec.Schema{SchemaProps: spec.SchemaProps{Type: []string{"string"}}}
+
+	opts := opts(t)
+	genModel, err := makeGenDefinition("Foo", "models", schema, specDoc, opts)
+	require.NoError(t, err)
+	require.Empty(t, genModel.ValidationConstants)
+
+	render := func() string {
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, opts.templates.MustGet("model").Execute(buf, genModel))
+		ff, err := opts.LanguageOpts.FormatContent("foo.go", buf.Bytes())
+		require.NoError(t, err)
+
+		return string(ff)
+	}
+	assertNotInCode(t, "fooMinLength", render())
+
+	// an empty non-nil slice must not render an empty const block either
+	genModel.ValidationConstants = []ValidationConstant{}
+	assertNotInCode(t, "fooMinLength", render())
+}
+
+func TestGenerateModel_ObjectValidationConstants(t *testing.T) {
+	specDoc, err := loads.Spec("../testdata/codegen/todolist.models.yml")
+	require.NoError(t, err)
+
+	minProps := int64(1)
+	maxProps := int64(5)
+	schema := spec.Schema{SchemaProps: spec.SchemaProps{
+		Type:          []string{"object"},
+		MinProperties: &minProps,
+		MaxProperties: &maxProps,
+	}}
+
+	opts := opts(t)
+	genModel, err := makeGenDefinition("Foo", "models", schema, specDoc, opts)
+	require.NoError(t, err)
+
+	buf := bytes.NewBuffer(nil)
+	require.NoError(t, opts.templates.MustGet("model").Execute(buf, genModel))
+	ff, err := opts.LanguageOpts.FormatContent("foo.go", buf.Bytes())
+	require.NoError(t, err)
+
+	assertInCode(t, "fooMinProperties = 1", string(ff))
+	assertInCode(t, "fooMaxProperties = 5", string(ff))
+}
+
+func TestValidationConstantCollector_TypeGating(t *testing.T) {
+	minLen := int64(2)
+	maximum := 5.0
+	c := newValidationConstantCollector()
+	c.collectValidations("Foo", spec.SchemaValidations{
+		CommonValidations: spec.CommonValidations{
+			MinLength:   &minLen,
+			Maximum:     &maximum,
+			UniqueItems: true,
+		},
+	}, "string", "string")
+
+	// a numeric bound on a string is a type mismatch, and the boolean
+	// uniqueItems gets no constant
+	require.Equal(t, []ValidationConstant{{Name: "fooMinLength", Value: "2"}}, c.constants)
+}
+
+func TestValidationConstantCollector_Bounds(t *testing.T) {
+	t.Run("int64 min is exact and max at the range top is skipped", func(t *testing.T) {
+		minimum := float64(math.MinInt64)
+		maximum := float64(math.MaxInt64) // rounds to 2^63: no int64 exceeds it
+		c := newValidationConstantCollector()
+		c.collectValidations("Foo", spec.SchemaValidations{
+			CommonValidations: spec.CommonValidations{Minimum: &minimum, Maximum: &maximum},
+		}, "integer", "int64")
+
+		assert.Equal(t, []ValidationConstant{{Name: "fooMinimum", Value: "-9223372036854775808"}}, c.constants)
+	})
+
+	t.Run("minimum below the uint range is skipped", func(t *testing.T) {
+		minimum := -1.0
+		c := newValidationConstantCollector()
+		c.collectValidations("Foo", spec.SchemaValidations{
+			CommonValidations: spec.CommonValidations{Minimum: &minimum},
+		}, "integer", "uint32")
+
+		assert.Empty(t, c.constants)
+	})
+
+	t.Run("fractional bound on an integer stays fractional", func(t *testing.T) {
+		minimum := 10.5
+		c := newValidationConstantCollector()
+		c.collectValidations("Foo", spec.SchemaValidations{
+			CommonValidations: spec.CommonValidations{Minimum: &minimum},
+		}, "integer", "int32")
+
+		assert.Equal(t, []ValidationConstant{{Name: "fooMinimum", Value: "10.5"}}, c.constants)
+	})
+
+	t.Run("NaN and Inf bounds are skipped", func(t *testing.T) {
+		minimum := math.NaN()
+		maximum := math.Inf(1)
+		c := newValidationConstantCollector()
+		c.collectValidations("Foo", spec.SchemaValidations{
+			CommonValidations: spec.CommonValidations{Minimum: &minimum, Maximum: &maximum},
+		}, "number", "float64")
+
+		assert.Empty(t, c.constants)
+	})
+
+	t.Run("negative counts and empty prefix are skipped", func(t *testing.T) {
+		negative := int64(-1)
+		c := newValidationConstantCollector()
+		c.collectValidations("Foo", spec.SchemaValidations{
+			CommonValidations: spec.CommonValidations{MinLength: &negative, MinItems: &negative},
+			MinProperties:     &negative,
+		}, "", "string")
+
+		assert.Empty(t, c.constants)
+
+		positive := int64(2)
+		c.collectValidations("", spec.SchemaValidations{
+			CommonValidations: spec.CommonValidations{MinLength: &positive},
+		}, "string", "string")
+
+		assert.Empty(t, c.constants)
+	})
+
+	t.Run("non-positive multipleOf is skipped", func(t *testing.T) {
+		multipleOf := 0.0
+		maximum := -2.0
+		c := newValidationConstantCollector()
+		c.collectValidations("Foo", spec.SchemaValidations{
+			CommonValidations: spec.CommonValidations{MultipleOf: &multipleOf, Maximum: &maximum},
+		}, "integer", "int64")
+
+		// multipleOf 0 is invalid and skipped; the negative maximum is kept
+		assert.Equal(t, []ValidationConstant{{Name: "fooMaximum", Value: "-2"}}, c.constants)
+	})
 }
 
 func TestGenerateModel_SchemaField(t *testing.T) {

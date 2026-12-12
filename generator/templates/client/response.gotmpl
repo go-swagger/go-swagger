@@ -61,6 +61,15 @@ type {{ pascalize .Name }} struct {
   Payload {{ if and (not .Schema.IsBaseType) (not .Schema.IsInterface) .Schema.IsComplexObject (not .Schema.IsStream) }}*{{ end }}{{ if (not .Schema.IsStream) }}{{ .Schema.GoType }}{{ else }}io.Writer{{end}}
   {{- end }}
 }
+{{- /* unexported validation constants for the headers above, mirroring the server responses template (len guard skips nil and empty alike) */}}
+{{- if len .ValidationConstants }}
+
+const (
+{{- range .ValidationConstants }}
+	{{ .Name }} = {{ .Value }}
+{{- end }}
+)
+{{- end }}
 
 // IsSuccess returns true when this {{ humanize .Name }} response has a 2xx status code
 func ({{ .ReceiverName }} *{{ pascalize .Name }}) IsSuccess() bool {
