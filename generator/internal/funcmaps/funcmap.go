@@ -84,6 +84,7 @@ func goswaggerFuncMap() template.FuncMap {
 		"aboveIntegerRange": aboveIntegerRange,
 		"belowIntegerRange": belowIntegerRange,
 		"formatNumber":      formatNumber,
+		"toSlash":           filepath.ToSlash,
 	}
 }
 

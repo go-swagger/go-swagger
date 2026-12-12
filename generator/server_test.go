@@ -428,7 +428,7 @@ func TestServer_Issue1746(t *testing.T) {
 	opts.Spec = filepath.Join(specPath, "bugs", "1746", "fixture-1746.yaml")
 	relative, err := filepath.Rel(filepath.Join(targetdir, target), opts.Spec) // attention: on windows, this means that TempDir is located on the same drive as your code
 	require.NoError(t, err)
-	tgtSpec := regexp.QuoteMeta(filepath.Join("..", relative)) // add backwards dir because the "go generate" clause is generated in a folder inside target
+	tgtSpec := regexp.QuoteMeta(filepath.ToSlash(filepath.Join("..", relative))) // the directive runs from the server package inside the target
 
 	t.Run("should generate a server in spite of reserved words in API name", func(t *testing.T) {
 		require.NoError(t, os.Mkdir(opts.Target, readableDir))
@@ -440,7 +440,7 @@ func TestServer_Issue1746(t *testing.T) {
 
 		res := string(gulp)
 
-		tgtPath := regexp.QuoteMeta(filepath.Join("..", "..", target))
+		tgtPath := regexp.QuoteMeta("../../" + target)
 		assertRegexpInCode(t, `go:generate swagger generate server.+\-\-target `+tgtPath, res)
 		assertRegexpInCode(t, `go:generate swagger generate server.+\-\-name\s+ExampleSwaggerServer`, res)
 		assertRegexpInCode(t, `go:generate swagger generate server.+\-\-spec\s+`+tgtSpec, res)
