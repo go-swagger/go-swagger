@@ -80,18 +80,33 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}
 {{- end }}
 {{- if and .IncludeValidator (not .IsSuperAlias) (not .IsEmbedded) }}{{/* aliased types type A = B do not redefine methods */}}
   {{- if and (not (or .IsInterface .IsStream)) (or .Required .HasValidations .HasBaseType) }}
-    {{- if (eq .SwaggerType "string") }}{{/* Enum factory for enums for which we generate const (atm, only strings)*/}}
-      {{- if .Enum }}
+    {{- if and .Enum .IsPrimitive }}{{/* Enum factory: build a value of an enum type, or a pointer to it */}}
 
 func New{{ .GoName }}(value {{ .GoType }}) *{{ .GoType }} {
   return &value
+}
+
+// Default returns the default value for this enum type.
+func (t {{ .GoName }}) Default() {{ .GoType }} {
+{{- if eq .SwaggerType "string" }}
+{{- if .Default }}
+  return {{ .GoName }}({{ printf "%q" .Default }})
+{{- else }}
+  var zero {{ .GoType }}
+  return zero
+{{- end }}
+{{- else if .Default }}
+  return {{ .GoName }}({{ .Default }})
+{{- else }}
+  var zero {{ .GoType }}
+  return zero
+{{- end }}
 }
 
 // Pointer returns a pointer to a freshly-allocated {{ .GoType }}.
 func ({{ .ReceiverName }} {{ .GoType }}) Pointer() *{{ .GoType }} {
   return &{{ .ReceiverName }}
 }
-      {{- end }}
     {{- end }}
     {{ template "schemavalidator" . }}
   {{- else if not (or .IsInterface .IsStream) }}

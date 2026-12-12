@@ -164,6 +164,10 @@ func TestEnum_IntThing(t *testing.T) {
 	assertInCode(t, "var intThingEnum []any", res)
 	assertInCode(t, k+") validateIntThingEnum(path, location string, value IntThing)", res)
 	assertInCode(t, "m.validateIntThingEnum(\"\", \"body\", m)", res)
+
+	// an enum factory is generated for non-string enums too, so clients can build values
+	assertInCode(t, "func NewIntThing(value IntThing) *IntThing {", res)
+	assertInCode(t, "func (m IntThing) Pointer() *IntThing {", res)
 }
 
 func TestEnum_FloatThing(t *testing.T) {
@@ -439,6 +443,7 @@ func TestEnum_Cluster(t *testing.T) {
 	assertInCode(t, `ClusterDataStatusDeleting string = "deleting"`, res)
 	assertInCode(t, `ClusterDataStatusExited string = "exited"`, res)
 	assertInCode(t, `ClusterDataStatusError string = "error"`, res)
+	assertInCode(t, `// Default: "scheduled"`, res)
 }
 
 func TestEnum_NewPrototype(t *testing.T) {
