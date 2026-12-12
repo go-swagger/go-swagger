@@ -200,7 +200,9 @@ func (c *validationConstantCollector) collect(prefix string, sch GenSchema) {
 		prefix = sch.GoName
 	}
 	if prefix == "" {
-		prefix = sch.Name
+		if sch.Name != "" {
+			prefix = goident.ExportName(sch.Name, false, sch.mangler)
+		}
 	}
 
 	c.add(prefix+"MinLength", formatInt64(sch.MinLength))
