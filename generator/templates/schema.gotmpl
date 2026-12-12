@@ -95,7 +95,13 @@ func (t {{ .GoName }}) Default() {{ .GoType }} {
   var zero {{ .GoType }}
   return zero
 {{- end }}
-}
+{{- else if .Default }}
+func (t {{ .GoName }}) Default() {{ .GoType }} {
+  return {{ .GoName }}(.Default)
+{{- else }}
+  var zero {{ .GoType }}
+  return zero
+{{- end }}
 {{- end }}
 
 // Pointer returns a pointer to a freshly-allocated {{ .GoType }}.
