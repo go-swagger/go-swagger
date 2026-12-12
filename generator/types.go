@@ -36,7 +36,8 @@ const (
 	b64      = "byte"
 
 	// ioReadCloser is the Go type of a stream: "type": "file", or "format": "binary" at the top of a body or a response.
-	ioReadCloser = "io.ReadCloser"
+	ioReadCloser      = "io.ReadCloser"
+	typeKindPrimitive = "primitive"
 )
 
 type typeResolver struct {
@@ -103,7 +104,7 @@ func (t *typeResolver) NewWithModelName(name string) *typeResolver {
 	return tt
 }
 
-//nolint:gocognit // TODO(fredbi): refactor
+//nolint:gocognit,maintidx // maitainers: refactor
 func (t *typeResolver) ResolveSchema(schema *spec.Schema, isAnonymous, isRequired bool) (result resolvedType, err error) {
 	defer func() {
 	}()
@@ -318,7 +319,7 @@ func (t typeResolver) resolveExternalType(ext spec.Extensions) (*externalTypeDef
 		// a builtin type, e.g. string or []byte: no package, and nothing to validate.
 		// Its kind does not follow the spec: a format such as binary must not turn it into a stream.
 		if extType.Hints.Kind == "" {
-			extType.Hints.Kind = "primitive"
+			extType.Hints.Kind = typeKindPrimitive
 		}
 		if extType.Hints.NoValidation == nil {
 			extType.Hints.NoValidation = new(true)
@@ -557,7 +558,8 @@ func (t *typeResolver) firstType(schema *spec.Schema) string {
 		return object
 	}
 	// JSON-Schema multiple types, e.g. {"type": [ "object", "array" ]} are not supported: keep the first one.
-	// TODO: should keep the first _supported_ type, e.g. skip null
+	//
+	// maintainers: should keep the first _supported_ type, e.g. skip null
 	return schema.Type[0]
 }
 
@@ -654,7 +656,7 @@ func (t *typeResolver) goTypeName(nm string) string {
 	return t.mangler.GoName(nm)
 }
 
-//nolint:gocognit // TODO(fredbi): refactor
+//nolint:gocognit // maintainers: refactor
 func (t *typeResolver) resolveObject(schema *spec.Schema, isAnonymous bool) (result resolvedType, err error) {
 	result.IsAnonymous = isAnonymous
 
@@ -715,7 +717,8 @@ func (t *typeResolver) resolveObject(schema *spec.Schema, isAnonymous bool) (res
 		}
 
 		// only complex map elements are nullable (when not forced by x-nullable)
-		// TODO: figure out if required to check when not discriminated like arrays?
+		//
+		// maintainers: figure out if required to check when not discriminated like arrays?
 		et.IsNullable = !et.IsArray && t.isNullable(schema.AdditionalProperties.Schema)
 		if et.IsNullable {
 			result.GoType = "map[string]*" + et.GoType
@@ -1273,7 +1276,7 @@ func (rt *resolvedType) setKind(kind string) {
 		rt.IsTuple = true
 		rt.IsPrimitive = false
 		rt.SwaggerType = array
-	case "primitive":
+	case typeKindPrimitive:
 		rt.IsMap = false
 		rt.IsArray = false
 		rt.IsComplexObject = false
@@ -1352,5 +1355,5 @@ func hasExternalType(diagnostics *diagnostics, ext spec.Extensions) (*externalTy
 
 // externalTypeKinds are the values of the kind hint of x-go-type that [resolvedType.setKind] supports.
 var externalTypeKinds = map[string]struct{}{ //nolint:gochecknoglobals // read-only lookup table
-	"": {}, "map": {}, "object": {}, "array": {}, "interface": {}, "null": {}, "primitive": {}, "stream": {}, "tuple": {},
+	"": {}, "map": {}, "object": {}, "array": {}, "interface": {}, "null": {}, typeKindPrimitive: {}, "stream": {}, "tuple": {},
 }

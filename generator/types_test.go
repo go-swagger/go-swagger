@@ -275,7 +275,7 @@ func makeResolveExternalTypes() []externalTypeFixture {
 					Nullable     *bool
 					NoValidation *bool
 				}{
-					Kind: "primitive",
+					Kind: typeKindPrimitive,
 				},
 			},
 			knownDefs: struct{ tpe, pkg, alias string }{tpe: "mymodels.Mytype", pkg: "github.com/fredbi/mymodels", alias: "mymodels"},
@@ -313,7 +313,7 @@ func makeResolveExternalTypes() []externalTypeFixture {
 					Nullable     *bool
 					NoValidation *bool
 				}{
-					Kind: "primitive",
+					Kind: typeKindPrimitive,
 				},
 			},
 			knownDefs: struct{ tpe, pkg, alias string }{tpe: "Mytype", pkg: "", alias: ""},
@@ -390,7 +390,7 @@ func TestResolveExternalType_Builtin(t *testing.T) {
 			require.TrueT(t, ok)
 			assert.EqualT(t, "", extType.Import.Package)
 			assert.EqualT(t, "", extType.Import.Alias)
-			assert.EqualT(t, "primitive", extType.Hints.Kind)
+			assert.EqualT(t, typeKindPrimitive, extType.Hints.Kind)
 			require.NotNil(t, extType.Hints.NoValidation)
 			assert.TrueT(t, *extType.Hints.NoValidation)
 

@@ -747,7 +747,7 @@ func (b *codeGenOpBuilder) MakeBodyParameter(res *GenParameter, resolver *typeRe
 //
 // Constructed children assume simple structures: any complex object is assumed to be resolved by a model or extra schema definition.
 //
-//nolint:gocognit // TODO(fredbi): refactor
+//nolint:gocognit // maitainers: refactor
 func (b *codeGenOpBuilder) MakeBodyParameterItemsAndMaps(res *GenParameter, it *GenSchema) *GenItems {
 	mangler := b.GenOpts.LanguageOpts.Mangler
 	items := new(GenItems)
@@ -1223,7 +1223,7 @@ func (b *codeGenOpBuilder) buildOperationSchema(schemaPath, containerName, schem
 	}
 
 	// a generated name for anonymous schema
-	// TODO: support x-go-name
+	// maintainers: should also support x-go-name
 	hasProperties := len(schema.Properties) > 0
 	isAllOf := len(schema.AllOf) > 0
 	isInterface := schema.IsInterface
@@ -1285,7 +1285,7 @@ func (b *codeGenOpBuilder) analyzeTags() (string, []string, bool) {
 		// override generation with: x-go-operation-tag
 		tag, hasTagOverride = b.Operation.Extensions.GetString(extensions.GoOperationTag)
 		if !hasTagOverride {
-			// TODO(fred): this part should be delegated to some new TagsFor(operation) in go-openapi/analysis
+			// maintainers: this part should be delegated to some new TagsFor(operation) in go-openapi/analysis
 			tag = intersected[0]
 			gtags := b.Doc.Spec().Tags
 			for _, gtag := range gtags {

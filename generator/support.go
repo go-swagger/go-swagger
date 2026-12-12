@@ -271,7 +271,7 @@ func (a *appGenerator) makeSecuritySchemes() GenSecuritySchemes {
 	return gatherSecuritySchemes(requiredSecuritySchemes, a.Name, a.Principal, a.Receiver, pkgnames.PrincipalIsNullable(a.GenOpts.Principal, a.GenOpts.PrincipalCustomIface))
 }
 
-//nolint:gocognit,gocyclo,cyclop,maintidx // TODO(fredbi): refactor
+//nolint:gocognit,gocyclo,cyclop,maintidx // maintainers: refactor
 func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 	sw := a.SpecDoc.Spec()
 	receiver := a.Receiver
@@ -340,7 +340,7 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 			}
 
 			// Copy model imports to operation imports
-			// TODO(fredbi): mangle model pkg aliases
+			// maintainers: should also mangle model pkg aliases
 			for alias, pkg := range model.Imports {
 				target := a.GenOpts.LanguageOpts.ManglePackageName(alias, "")
 				imports[target] = pkg

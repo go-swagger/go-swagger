@@ -185,7 +185,7 @@ func warnEmptyAdditionalProperties(diagnostics *diagnostics, sch GenSchema) {
 	}
 }
 
-//nolint:gocognit,gocyclo,cyclop // TODO(fredbi): refactor
+//nolint:gocyclo,cyclop // maintainers: refactor
 func shallowValidationLookup(sch GenSchema) bool {
 	// scan top level need for validations
 	//
@@ -244,7 +244,7 @@ func isExternal(schema spec.Schema) bool {
 	return ok && !extType.Embedded
 }
 
-//nolint:gocognit,maintidx // TODO(fredbi): refactor
+//nolint:gocognit,maintidx // maintainers: refactor
 func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) (*GenDefinition, error) {
 	// Check if model is imported from external package using x-go-type
 	receiver := "m"
@@ -742,14 +742,14 @@ func (sg *schemaGenContext) schemaValidations() sharedValidations {
 		v.Enum = nil
 	}
 	return sharedValidations{
-		Required:            sg.Required, /* TODO(fred): guard for cases with discriminator field, default and readOnly*/
+		Required:            sg.Required, /* maintainers: guard for cases with discriminator field, default and readOnly*/
 		SchemaValidations:   v,
 		HasSliceValidations: v.HasArrayValidations() || v.HasEnum(),
 		HasValidations:      hasValidations(&model, isRequired),
 	}
 }
 
-//nolint:gocognit,gocyclo,cyclop,maintidx // TODO(fredbi): refactor
+//nolint:gocognit,gocyclo,cyclop,maintidx // maintainers: refactor
 func (sg *schemaGenContext) buildProperties() error {
 	for k, v := range sg.Schema.Properties {
 		vv := v
@@ -893,7 +893,8 @@ func (sg *schemaGenContext) buildProperties() error {
 			// this is the discriminator property:
 			// it is required, but forced as non-nullable,
 			// since we never fill it with a zero-value
-			// TODO: when no other property than discriminator, there is no validation
+			//
+			// maintainers: when no other property than discriminator, there is no validation
 			emprop.GenSchema.IsNullable = false
 		}
 		if emprop.GenSchema.IsBaseType {
@@ -925,7 +926,7 @@ func (sg *schemaGenContext) buildProperties() error {
 	return nil
 }
 
-//nolint:gocognit // TODO(fredbi): refactor
+//nolint:gocognit // maintainers: refactor
 func (sg *schemaGenContext) buildAllOf() error {
 	if len(sg.Schema.AllOf) == 0 {
 		return nil
@@ -1031,7 +1032,7 @@ func (sg *schemaGenContext) buildAllOf() error {
 	return nil
 }
 
-//nolint:gocognit,gocyclo,cyclop,maintidx // TODO(fredbi): refactor
+//nolint:gocognit,gocyclo,cyclop,maintidx // maintainers: refactor
 func (sg *schemaGenContext) buildAdditionalProperties() error {
 	if sg.Schema.AdditionalProperties == nil {
 		if sg.Schema.MinProperties == nil && sg.Schema.MaxProperties == nil {
@@ -1349,7 +1350,6 @@ func (sg *schemaGenContext) buildArray() error {
 	return nil
 }
 
-//nolint:gocognit // TODO(fredbi): refactor
 func (sg *schemaGenContext) buildItems() error {
 	if sg.Schema.Items == nil {
 		// in swagger, arrays MUST have an items schema
@@ -1551,7 +1551,7 @@ func (sg *schemaGenContext) shortCircuitNamedRef() (bool, error) {
 		tpe.GoType = sg.TypeResolver.goTypeName(path.Base(sg.Schema.Ref.String()))
 		tpe.Pkg = sg.TypeResolver.definitionPkg
 
-		tpe.IsNullable = tpx.IsNullable // TODO
+		tpe.IsNullable = tpx.IsNullable
 		tpe.IsNullableSet = tpx.IsNullableSet
 		tpe.IsInterface = tpx.IsInterface
 		tpe.IsStream = tpx.IsStream
@@ -1736,8 +1736,6 @@ func (sg *schemaGenContext) checkNeedsPointer(outer *GenSchema, sch *GenSchema, 
 // NOTE: at the moment, we decide to align the type of the outer element (map) to the type of the inner element
 // The opposite could be done and result in non nullable primitive elements. If we do so, the validation
 // code needs to be adapted by removing IsZero() and Required() calls in codegen.
-//
-//nolint:gocognit // TODO(fredbi): refactor
 func (sg *schemaGenContext) buildMapOfNullable(sch *GenSchema) {
 	outer := &sg.GenSchema
 	if sch == nil {
@@ -1777,7 +1775,7 @@ func (sg *schemaGenContext) buildMapOfNullable(sch *GenSchema) {
 	}
 }
 
-//nolint:gocognit,gocyclo,cyclop,maintidx // TODO(fredbi): refactor
+//nolint:gocognit,gocyclo,cyclop,maintidx // maintainers: refactor
 func (sg *schemaGenContext) makeGenSchema() error {
 	sg.GenSchema.Example = ""
 	if sg.Schema.Example != nil {
@@ -1894,7 +1892,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 			// short circuit schema building for external types
 			return nil
 		}
-		// TODO: case for embedded types as anonymous definitions
+		// maintainers: handle case for embedded types as anonymous definitions
 		return errors.New("ERROR: inline definitions embedded types are not supported")
 	}
 
@@ -2000,7 +1998,7 @@ func goName(sch *spec.Schema, orig string) string {
 
 func hasContextValidations(model *spec.Schema) bool {
 	// always assume ref needs context validate
-	// TODO: find away to determine ref needs context validate or not
+	// maintainers: find a way to determine ref needs context validate or not
 	if model.ReadOnly || model.Ref.String() != "" {
 		return true
 	}
