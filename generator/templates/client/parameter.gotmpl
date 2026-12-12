@@ -109,6 +109,17 @@ type {{ pascalize .Name }}Params struct {
 
   inner innerParams
 }
+{{- /* unexported validation constants for the parameters above, mirroring the server parameter template (len guard skips nil and empty alike) */}}
+{{- range .Params }}
+{{- if len .ValidationConstants }}
+
+const (
+{{- range .ValidationConstants }}
+	{{ .Name }} = {{ .Value }}
+{{- end }}
+)
+{{- end }}
+{{- end }}
 
 // WithDefaults hydrates default values in the {{ humanize .Name }} params (not the query body).
 //

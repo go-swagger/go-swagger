@@ -310,7 +310,7 @@ func TestMakeResponse_HeaderValidationConstants(t *testing.T) {
 
 	buf := bytes.NewBuffer(nil)
 	opt := opts(t)
-	gO := GenOperation{Package: "operations", Name: "getTasks", Responses: GenStatusCodeResponses{gr}}
+	gO := GenOperation{Package: "operations", Name: "getTasks", ReceiverName: "o", Responses: GenStatusCodeResponses{gr}}
 	require.NoError(t, opt.templates.MustGet("serverResponses").Execute(buf, gO))
 
 	ff, err := opt.LanguageOpts.FormatContent("responses.go", buf.Bytes())
@@ -318,6 +318,36 @@ func TestMakeResponse_HeaderValidationConstants(t *testing.T) {
 
 	assertInCode(t, "getTasksOKXRateLimitMinimum = 1", string(ff))
 	assertNotInCode(t, "GetTasksOKXRateLimitMinimum", string(ff))
+
+	// the client response template renders the same header constants
+	buf.Reset()
+	clientOpt := testClientGenOpts(t)
+	require.NoError(t, clientOpt.templates.MustGet("clientResponse").Execute(buf, gO))
+
+	ff, err = opt.LanguageOpts.FormatContent("responses.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	assertInCode(t, "getTasksOKXRateLimitMaximum = 100", string(ff))
+	assertNotInCode(t, "GetTasksOKXRateLimitMaximum", string(ff))
+}
+
+func TestMakeOperation_ClientParameterValidationConstants(t *testing.T) {
+	b, err := opBuilder(t, "updateTask", "../testdata/codegen/todolist.allparams.yml")
+	require.NoError(t, err)
+
+	gO, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	buf := bytes.NewBuffer(nil)
+	opt := testClientGenOpts(t)
+	require.NoError(t, opt.templates.MustGet("clientParameter").Execute(buf, gO))
+
+	ff, err := opt.LanguageOpts.FormatContent("parameters.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	res := string(ff)
+	assertInCode(t, "updateTaskIDMinimum = 1", res)
+	assertNotInCode(t, "UpdateTaskIDMinimum", res)
 }
 
 func TestMakeOperation(t *testing.T) {

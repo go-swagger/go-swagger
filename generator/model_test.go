@@ -317,6 +317,24 @@ func TestValidationConstantCollector_Bounds(t *testing.T) {
 
 		assert.Empty(t, c.constants)
 	})
+
+	t.Run("negative counts and empty prefix are skipped", func(t *testing.T) {
+		negative := int64(-1)
+		c := newValidationConstantCollector()
+		c.collectValidations("Foo", spec.SchemaValidations{
+			CommonValidations: spec.CommonValidations{MinLength: &negative, MinItems: &negative},
+			MinProperties:     &negative,
+		}, "", "string")
+
+		assert.Empty(t, c.constants)
+
+		positive := int64(2)
+		c.collectValidations("", spec.SchemaValidations{
+			CommonValidations: spec.CommonValidations{MinLength: &positive},
+		}, "string", "string")
+
+		assert.Empty(t, c.constants)
+	})
 }
 
 func TestGenerateModel_SchemaField(t *testing.T) {
