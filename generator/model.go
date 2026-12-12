@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
@@ -172,8 +173,98 @@ func makeGenDefinitionWithAnalysis(name, pkg string, schema spec.Schema, specDoc
 		// We do this at the top level because of the possibility of aliased types which always bubble up validation to types which
 		// are referring to them. This results in correct but inelegant code with empty validations.
 		gd.HasValidations = shallowValidationLookup(gd.GenSchema)
+		gd.ValidationConstants = buildValidationConstants(gd)
 	}
 	return gd, err
+}
+
+// buildValidationConstants collects the validation parameters declared by a definition
+// and its nested schemas, so that generated models expose them as package constants.
+func buildValidationConstants(gd *GenDefinition) []ValidationConstant {
+	collector := validationConstantCollector{seen: make(map[string]struct{})}
+	collector.collect(gd.GoName, gd.GenSchema)
+	for _, extra := range gd.ExtraSchemas {
+		collector.collect(extra.GoName, extra)
+	}
+
+	return collector.constants
+}
+
+type validationConstantCollector struct {
+	seen      map[string]struct{}
+	constants []ValidationConstant
+}
+
+func (c *validationConstantCollector) collect(prefix string, sch GenSchema) {
+	if prefix == "" {
+		prefix = sch.GoName
+	}
+	if prefix == "" {
+		prefix = sch.Name
+	}
+
+	c.add(prefix+"MinLength", formatInt64(sch.MinLength))
+	c.add(prefix+"MaxLength", formatInt64(sch.MaxLength))
+	c.add(prefix+"MinItems", formatInt64(sch.MinItems))
+	c.add(prefix+"MaxItems", formatInt64(sch.MaxItems))
+	c.add(prefix+"Minimum", formatFloat64(sch.Minimum))
+	c.add(prefix+"Maximum", formatFloat64(sch.Maximum))
+	c.add(prefix+"MultipleOf", formatFloat64(sch.MultipleOf))
+	if sch.Pattern != "" {
+		c.add(prefix+"Pattern", strconv.Quote(sch.Pattern))
+	}
+	if sch.UniqueItems {
+		c.add(prefix+"UniqueItems", strconv.FormatBool(sch.UniqueItems))
+	}
+
+	for _, property := range sch.Properties {
+		propertyPrefix := prefix
+		if property.GoName != "" {
+			propertyPrefix += property.GoName
+		} else {
+			propertyPrefix += property.Name
+		}
+		c.collect(propertyPrefix, property)
+	}
+	for _, property := range sch.AllOf {
+		c.collect(prefix, property)
+	}
+	if sch.Items != nil {
+		c.collect(prefix+"Items", *sch.Items)
+	}
+	if sch.AdditionalProperties != nil {
+		c.collect(prefix+"AdditionalProperties", *sch.AdditionalProperties)
+	}
+	if sch.AdditionalItems != nil {
+		c.collect(prefix+"AdditionalItems", *sch.AdditionalItems)
+	}
+}
+
+func (c *validationConstantCollector) add(name, value string) {
+	if name == "" || value == "" {
+		return
+	}
+	if _, exists := c.seen[name]; exists {
+		return
+	}
+	c.seen[name] = struct{}{}
+	c.constants = append(c.constants, ValidationConstant{Name: name, Value: value})
+}
+
+func formatInt64(value *int64) string {
+	if value == nil {
+		return ""
+	}
+
+	return strconv.FormatInt(*value, 10)
+}
+
+func formatFloat64(value *float64) string {
+	if value == nil || math.IsNaN(*value) || math.IsInf(*value, 0) {
+		return ""
+	}
+
+	return strconv.FormatFloat(*value, 'f', -1, 64)
 }
 
 //nolint:gocognit,gocyclo,cyclop // TODO(fredbi): refactor

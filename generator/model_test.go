@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/go-openapi/loads"
+	"github.com/go-openapi/spec"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 	"github.com/go-swagger/go-swagger/generator/internal/goident"
@@ -142,6 +143,64 @@ func TestGenerateModel_PropertyValidation(t *testing.T) {
 // Min Items: 30
 // Unique: true
 `)
+}
+
+func TestGenerateModel_ValidationConstants(t *testing.T) {
+	specDoc, err := loads.Spec("../testdata/codegen/todolist.models.yml")
+	require.NoError(t, err)
+
+	minLength := int64(1)
+	maxLength := int64(45)
+	schema := spec.Schema{SchemaProps: spec.SchemaProps{
+		Type:      []string{"string"},
+		MinLength: &minLength,
+		MaxLength: &maxLength,
+	}}
+
+	opts := opts(t)
+	genModel, err := makeGenDefinition("Foo", "models", schema, specDoc, opts)
+	require.NoError(t, err)
+	require.NotEmpty(t, genModel.ValidationConstants)
+
+	buf := bytes.NewBuffer(nil)
+	require.NoError(t, opts.templates.MustGet("model").Execute(buf, genModel))
+
+	ff, err := opts.LanguageOpts.FormatContent("foo.go", buf.Bytes())
+	require.NoError(t, err)
+
+	res := string(ff)
+	assertInCode(t, "FooMinLength = 1", res)
+	assertInCode(t, "FooMaxLength = 45", res)
+	assertInCode(t, `validate.MinLength("", "body", string(m), 1)`, res)
+	assertInCode(t, `validate.MaxLength("", "body", string(m), 45)`, res)
+}
+
+func TestGenerateModel_PropertyValidationConstants(t *testing.T) {
+	specDoc, err := loads.Spec("../testdata/codegen/todolist.models.yml")
+	require.NoError(t, err)
+
+	minLength := int64(2)
+	propSchema := spec.Schema{SchemaProps: spec.SchemaProps{
+		Type:      []string{"string"},
+		MinLength: &minLength,
+	}}
+	schema := spec.Schema{SchemaProps: spec.SchemaProps{
+		Type:       []string{"object"},
+		Properties: map[string]spec.Schema{"bar": propSchema},
+	}}
+
+	opts := opts(t)
+	genModel, err := makeGenDefinition("Foo", "models", schema, specDoc, opts)
+	require.NoError(t, err)
+	require.NotEmpty(t, genModel.ValidationConstants)
+
+	buf := bytes.NewBuffer(nil)
+	require.NoError(t, opts.templates.MustGet("model").Execute(buf, genModel))
+
+	ff, err := opts.LanguageOpts.FormatContent("foo.go", buf.Bytes())
+	require.NoError(t, err)
+
+	assertInCode(t, "FooBarMinLength = 2", string(ff))
 }
 
 func TestGenerateModel_SchemaField(t *testing.T) {

@@ -111,6 +111,7 @@ type GenSchema struct {
 	ExtraImports               map[string]string // non-standard imports detected when using external types
 	ExternalDocs               *spec.ExternalDocumentation
 	WantsRootedErrorPath       bool
+	ValidationConstants        []ValidationConstant
 }
 
 // PrintTags takes care of rendering tags for a struct field.
@@ -282,6 +283,12 @@ type sharedValidations struct {
 	ItemsEnum             []any
 
 	// NOTE: "patternProperties" and "dependencies" not supported by Swagger 2.0
+}
+
+// ValidationConstant is a generated constant exposing a validation parameter.
+type ValidationConstant struct {
+	Name  string
+	Value string
 }
 
 // GenResponse represents a response object for code generation.

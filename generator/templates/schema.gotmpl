@@ -130,6 +130,14 @@ func ({{ $.ReceiverName }} *{{ $.GoName }}) Get{{ .GoName }}() {{ template "sche
   {{- end }}
 {{- end }}
 
+{{- if .ValidationConstants }}
+const (
+{{- range .ValidationConstants }}
+	{{ .Name }} = {{ .Value }}
+{{- end }}
+)
+
+{{ end }}
 {{- define "mapOrSliceGetter" }}{{/* signature for AdditionalProperties and AdditionalItems getter funcs */}}
   {{- if not .IsBaseType }}
     {{- if .HasAdditionalProperties }}
