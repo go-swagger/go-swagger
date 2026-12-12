@@ -89,8 +89,12 @@ func New{{ .GoName }}(value {{ .GoType }}) *{{ .GoType }} {
 // Default returns the default value for this enum type.
 {{- if eq .SwaggerType "string" }}
 func (t {{ .GoName }}) Default() {{ .GoType }} {
+{{- if .Default }}
+  return {{ .GoName }}({{ printf "%q" .Default }})
+{{- else }}
   var zero {{ .GoType }}
   return zero
+{{- end }}
 }
 {{- end }}
 
