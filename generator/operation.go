@@ -424,6 +424,17 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 	}
 	sort.Sort(res.Headers)
 
+	// Aggregate the header validation constants under the response name, so
+	// that same-named headers of different responses do not collide in the
+	// shared responses file.
+	headerConstants := newValidationConstantCollector()
+	for i := range res.Headers {
+		hdrPrefix := mangle(name) + res.Headers[i].GoName
+		headerConstants.collectValidations(hdrPrefix, res.Headers[i].SchemaValidations, res.Headers[i].SwaggerType, res.Headers[i].GoType)
+		headerConstants.collectItems(hdrPrefix, res.Headers[i].Child)
+	}
+	res.ValidationConstants = headerConstants.constants
+
 	if resp.Schema != nil {
 		// resolve schema model
 		schema, ers := b.buildOperationSchema(fmt.Sprintf("%q", name), name+"Body", mangle(name+"Body"), receiver, "i", resp.Schema, resolver)
@@ -489,6 +500,7 @@ func (b *codeGenOpBuilder) MakeHeader(receiver, name string, hdr spec.Header) (G
 	// GenParameter, even though there is currently no actual validation
 	// for response headers.
 	res.HasValidations = res.HasValidations || hasChildValidations
+	res.ValidationConstants = buildHeaderValidationConstants(res.GoName, &res)
 
 	return res, nil
 }
@@ -678,6 +690,7 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 	res.Converter = stringConverters[res.GoType]
 	res.Formatter = stringFormatters[res.GoType]
 	b.setBodyParamValidation(&res)
+	res.ValidationConstants = buildParameterValidationConstants(b.GenOpts.LanguageOpts.Mangler.GoName(b.Name), &res)
 
 	return res, nil
 }

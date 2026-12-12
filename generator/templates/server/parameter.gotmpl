@@ -421,6 +421,17 @@ type {{ pascalize .Name }}Params struct {
   {{ if not .Schema }}{{ .ID }} {{ if and (not .IsArray) (not .HasDiscriminator) (not .IsInterface) (not .IsStream) .IsNullable }}*{{ end }}{{.GoType}}{{ else }}{{ .ID }} {{ if and (not .Schema.IsBaseType) .IsNullable (not .Schema.IsStream) }}*{{ end }}{{.GoType}}{{ end }}
   {{- end}}
 }
+{{- /* unexported validation constants for the parameters above (len guard skips nil and empty alike) */}}
+{{- range .ServerParams }}
+{{- if len .ValidationConstants }}
+
+const (
+{{- range .ValidationConstants }}
+	{{ .Name }} = {{ .Value }}
+{{- end }}
+)
+{{- end }}
+{{- end }}
 {{- if .WantsGetters }}
   {{- range .ServerParams }}
     {{- if not .IsFileParam }}

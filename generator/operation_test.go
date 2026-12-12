@@ -246,6 +246,80 @@ func TestMakeOperationParamItem(t *testing.T) {
 	assert.TrueT(t, gO.IsPrimitive)
 }
 
+func TestMakeOperation_ParameterValidationConstants(t *testing.T) {
+	b, err := opBuilder(t, "updateTask", "../testdata/codegen/todolist.allparams.yml")
+	require.NoError(t, err)
+
+	gO, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	buf := bytes.NewBuffer(nil)
+	opt := opts(t)
+	require.NoError(t, opt.templates.MustGet("serverParameter").Execute(buf, gO))
+
+	ff, err := opt.LanguageOpts.FormatContent("parameters.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	res := string(ff)
+	assertInCode(t, "updateTaskIDMinimum = 1", res)
+	assertNotInCode(t, "UpdateTaskIDMinimum", res)
+}
+
+func TestMakeOperation_ParameterItemValidationConstants(t *testing.T) {
+	b, err := opBuilder(t, "withArray", "../testdata/codegen/todolist.allparams.yml")
+	require.NoError(t, err)
+
+	gO, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	buf := bytes.NewBuffer(nil)
+	opt := opts(t)
+	require.NoError(t, opt.templates.MustGet("serverParameter").Execute(buf, gO))
+
+	ff, err := opt.LanguageOpts.FormatContent("parameters.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	assertInCode(t, "withArraySha256ItemsMinLength = 64", string(ff))
+	assertInCode(t, "withArraySha256ItemsMaxLength = 64", string(ff))
+}
+
+func TestMakeResponse_HeaderValidationConstants(t *testing.T) {
+	b, err := opBuilder(t, "getTasks", "")
+	require.NoError(t, err)
+
+	resolver := newTypeResolver(b.ModelsPackage, b.Doc, b.GenOpts)
+	minimum := 1.0
+	maximum := 100.0
+	gr, err := b.MakeResponse("o", "getTasksOK", true, resolver, 200, spec.Response{
+		ResponseProps: spec.ResponseProps{
+			Description: "ok",
+			Headers: map[string]spec.Header{
+				"X-Rate-Limit": {
+					CommonValidations: spec.CommonValidations{Minimum: &minimum, Maximum: &maximum},
+					SimpleSchema:      spec.SimpleSchema{Type: "integer", Format: "int64"},
+				},
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	require.Len(t, gr.Headers, 1)
+	require.Contains(t, gr.Headers[0].ValidationConstants, ValidationConstant{Name: "xRateLimitMinimum", Value: "1"})
+	require.Contains(t, gr.ValidationConstants, ValidationConstant{Name: "getTasksOKXRateLimitMinimum", Value: "1"})
+	require.Contains(t, gr.ValidationConstants, ValidationConstant{Name: "getTasksOKXRateLimitMaximum", Value: "100"})
+
+	buf := bytes.NewBuffer(nil)
+	opt := opts(t)
+	gO := GenOperation{Package: "operations", Name: "getTasks", Responses: GenStatusCodeResponses{gr}}
+	require.NoError(t, opt.templates.MustGet("serverResponses").Execute(buf, gO))
+
+	ff, err := opt.LanguageOpts.FormatContent("responses.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	assertInCode(t, "getTasksOKXRateLimitMinimum = 1", string(ff))
+	assertNotInCode(t, "GetTasksOKXRateLimitMinimum", string(ff))
+}
+
 func TestMakeOperation(t *testing.T) {
 	b, err := opBuilder(t, "getTasks", "")
 	require.NoError(t, err)

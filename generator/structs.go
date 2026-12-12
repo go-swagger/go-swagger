@@ -285,7 +285,7 @@ type sharedValidations struct {
 	// NOTE: "patternProperties" and "dependencies" not supported by Swagger 2.0
 }
 
-// ValidationConstant is a generated constant exposing a validation parameter.
+// ValidationConstant is a generated unexported constant exposing a validation parameter.
 type ValidationConstant struct {
 	Name  string
 	Value string
@@ -301,12 +301,15 @@ type GenResponse struct {
 
 	IsSuccess bool
 
-	Code               int
-	Method             string
-	Path               string
-	Headers            GenHeaders
-	Schema             *GenSchema
-	AllowsForStreaming bool
+	Code    int
+	Method  string
+	Path    string
+	Headers GenHeaders
+	// ValidationConstants aggregates the unexported validation constants of
+	// all headers of this response, prefixed by the response name.
+	ValidationConstants []ValidationConstant
+	Schema              *GenSchema
+	AllowsForStreaming  bool
 
 	Imports        map[string]string
 	DefaultImports map[string]string
@@ -370,6 +373,11 @@ type GenHeader struct {
 	Formatter string
 
 	ZeroValue string
+
+	// ValidationConstants are the unexported validation constants declared
+	// for this header (prefixed by the header name only; the response-level
+	// aggregation in GenResponse is what templates render).
+	ValidationConstants []ValidationConstant
 }
 
 // ItemsDepth returns a string "items.items..." with as many items as the level of nesting of the array.
@@ -465,6 +473,11 @@ type GenParameter struct {
 	HasModelBodyMap     bool
 
 	Extensions map[string]any
+
+	// ValidationConstants are the unexported validation constants declared
+	// for this parameter (including its items, or its body schema),
+	// prefixed by the operation and parameter names.
+	ValidationConstants []ValidationConstant
 }
 
 // IsQueryParam returns true when this parameter is a query param.
