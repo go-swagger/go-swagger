@@ -104,6 +104,10 @@ type GenOpts struct {
 	ModulePath     string
 	MarkdownOutput string
 
+	// VerifyFile receives each generated file in place of writing it to disk.
+	// When Parallel is greater than 1, calls may run concurrently.
+	VerifyFile func(path string, content []byte) `json:"-" yaml:"-"`
+
 	// Formatting configures how the generated go code is formatted.
 	// A `formatting:` section of the configuration file replaces it during Prepare.
 	Formatting FormattingOpts
