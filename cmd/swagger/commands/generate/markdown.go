@@ -16,12 +16,12 @@ import (
 // the options that bear on the markdown it produces. The options that shape go source, such as
 // --struct-tags or --strict-responders, are left out.
 type Markdown struct {
-	Shared      markdownSharedOptions  `group:"Options for reading the spec and writing the documentation"`
-	Diagnostics diag.Options           `group:"Diagnostics"`
+	Shared      markdownSharedOptions `group:"Options for reading the spec and writing the documentation"`
+	Diagnostics diag.Options          `group:"Diagnostics"`
 
 	onDiagnostic func(generator.Diagnostic)
-	Models      modelOptionsCommon     `group:"Options for selecting the documented models"`
-	Operations  operationOptionsCommon `group:"Options for selecting the documented operations"`
+	Models       modelOptionsCommon     `group:"Options for selecting the documented models"`
+	Operations   operationOptionsCommon `group:"Options for selecting the documented operations"`
 
 	Output flags.Filename `default:"markdown.md" description:"the file to write the generated markdown." long:"output" short:""`
 
@@ -39,17 +39,17 @@ func (m *Markdown) Execute(args []string) error {
 	return createSwagger(m, args)
 }
 
+// SetOnDiagnostic sends the diagnostics of the command to fn instead of logging them.
+func (m *Markdown) SetOnDiagnostic(fn func(generator.Diagnostic)) {
+	m.onDiagnostic = fn
+}
+
 func (m Markdown) getConfigFile() string {
 	return string(m.Shared.ConfigFile)
 }
 
 func (m Markdown) diagnosticOptions() diag.Options {
 	return m.Diagnostics
-}
-
-// SetOnDiagnostic sends the diagnostics of the command to fn instead of logging them.
-func (m *Markdown) SetOnDiagnostic(fn func(generator.Diagnostic)) {
-	m.onDiagnostic = fn
 }
 
 func (m Markdown) diagnosticHandler() func(generator.Diagnostic) {
