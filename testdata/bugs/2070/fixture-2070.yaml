@@ -1,0 +1,54 @@
+# authentication functions that use the request context
+swagger: "2.0"
+info:
+  title: test case
+  version: "1.0"
+produces: [application/json]
+securityDefinitions:
+  basic:
+    type: basic
+  key:
+    type: apiKey
+    in: header
+    name: X-API-Key
+  query_key:
+    type: apiKey
+    in: query
+    name: key
+  bearer:
+    type: oauth2
+    flow: accessCode
+    authorizationUrl: https://example.com/authorize
+    tokenUrl: https://example.com/token
+    scopes:
+      admin: administer
+paths:
+  /basic:
+    get:
+      operationId: withBasic
+      security: [{basic: []}]
+      responses:
+        200: {description: ok, schema: {type: string}}
+  /key:
+    get:
+      operationId: withKey
+      security: [{key: []}]
+      responses:
+        200: {description: ok, schema: {type: string}}
+  /query-key:
+    get:
+      operationId: withQueryKey
+      security: [{query_key: []}]
+      responses:
+        200: {description: ok, schema: {type: string}}
+  /bearer:
+    get:
+      operationId: withBearer
+      security: [{bearer: [admin]}]
+      responses:
+        200: {description: ok, schema: {type: string}}
+definitions:
+  principal:
+    type: object
+    properties:
+      name: {type: string}

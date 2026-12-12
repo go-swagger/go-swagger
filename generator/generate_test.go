@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -60,6 +61,8 @@ func generateServerFixtures() map[string]generateFixture {
 		"nested_array_enum_params":         fixtureServerNestedArrayEnumParams(),
 		"trailing_slash_1858":              fixtureServerTrailingSlash1858(),
 		"handler_for":                      fixtureServerHandlerFor(),
+		"auth_context_2070":                fixtureServerAuthContext2070("models.Principal"),
+		"auth_context_any_2070":            fixtureServerAuthContext2070(""),
 		"x_go_file_1863":                   fixtureServerGoFile1863(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
@@ -286,6 +289,64 @@ func fixtureServerHandlerFor() generateFixture {
 			}
 		},
 	}
+}
+
+// fixtureServerAuthContext2070 runs a server with authentication functions that use the request context, for each type of
+// scheme. It uncomments the examples in configure_test_case.go, so they are built too.
+func fixtureServerAuthContext2070(principal string) generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/2070/fixture-2070.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+			g.Principal = principal
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				configure := filepath.Join(serverTarget, "configure_test_case.go")
+				code, err := os.ReadFile(configure)
+				require.NoError(t, err)
+
+				example := regexp.MustCompile(`(?m)^\t// (api\.\w+AuthCtx = .*)\n\t// (.*)\n\t// }$`)
+				require.Len(t, example.FindAll(code, -1), 4, "configure_test_case.go should hold an example for each scheme")
+				code = example.ReplaceAll(code, []byte("\t$1\n$2\n}"))
+				if !bytes.Contains(code, []byte("\t\"context\"\n")) {
+					code = bytes.Replace(code, []byte("import (\n"), []byte("import (\n\t\"context\"\n"), 1)
+				}
+				require.NoError(t, os.WriteFile(configure, code, 0o600)) //nolint:gosec // G703 false positive: target is a test temp directory
+
+				copyAuthContext2070(t, target, "auth_context_test.go", serverTarget, func(input []byte) []byte {
+					if principal != "" {
+						return input
+					}
+
+					return bytes.Replace(input, []byte("type principal = *models.Principal"), []byte("type principal = any"), 1)
+				})
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should authenticate with the request context", gentest.GoExecInDir(serverTarget, "test", "-race", "."))
+			}
+		},
+	}
+}
+
+// copyAuthContext2070 copies a test program to the folder to, and rewrites its imports.
+func copyAuthContext2070(t *testing.T, target, name, to string, rewrite func([]byte) []byte) {
+	t.Helper()
+
+	input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", "2070", name))
+	require.NoError(t, err)
+	rebased := bytes.ReplaceAll(
+		rewrite(input),
+		[]byte("github.com/go-swagger/go-swagger/testdata/bugs/2070"),
+		[]byte(gentest.SanitizeGoModPath(target)),
+	)
+	require.NoError(t, os.WriteFile(filepath.Join(to, name), removeBuildTags(rebased), 0o600))
 }
 
 // fixtureServerTrailingSlash1858 runs a server for GET /fruit/banana and POST /fruit/banana/: it starts, and routes each

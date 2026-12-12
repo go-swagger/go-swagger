@@ -181,10 +181,41 @@ Public operations (`security: []`) skip the authorizer.
 
 See also the runtime example [Custom authorizer](https://go-openapi.github.io/runtime/usage/examples/auth/custom-authorizer/#a-role-based-authorizer).
 
+## Use the request context
+
+Each scheme has a second field, with the suffix `AuthCtx`. Its function gets the request context, and returns the
+context passed on to the handler:
+
+| Field | Signature |
+|---|---|
+| `api.BasicAuthCtx` | `func(ctx context.Context, user, password string) (context.Context, *models.Principal, error)` |
+| `api.KeyAuthCtx` | `func(ctx context.Context, token string) (context.Context, *models.Principal, error)` |
+| `api.BearerAuthCtx` | `func(ctx context.Context, token string, scopes []string) (context.Context, *models.Principal, error)` |
+
+Use it to pass the trace or the deadline of the request to a database call, or to add a value for the handler:
+
+```go
+api.KeyAuthCtx = func(ctx context.Context, token string) (context.Context, *models.Principal, error) {
+	p, err := lookupKey(ctx, token)
+	if err != nil {
+		return ctx, nil, errors.New(http.StatusUnauthorized, "invalid API key")
+	}
+	return context.WithValue(ctx, tenantKey{}, p.Tenant), p, nil
+}
+```
+
+The handler reads the value from `params.HTTPRequest.Context()`.
+
+- These fields are `nil` by default. When you set `api.KeyAuthCtx`, it takes precedence over `api.KeyAuth`, so you can
+  leave the stub of `api.KeyAuth` in place. `api.APIKeyAuthenticator` is not used for that scheme.
+- Always return a context, also with an error: return `ctx` if you have nothing to add.
+- A new `configure_tenants.go` has a commented example for each scheme. go-swagger does not overwrite an existing one:
+  add the function yourself.
+
 ## Read the request in an authenticator
 
-`api.KeyAuth` gets the token only. If the check needs the request (the client IP, another header), replace
-`api.APIKeyAuthenticator`. It builds the authenticator for every `apiKey` scheme from the scheme's `name` and `in`:
+`api.KeyAuth` gets the token only, and `api.KeyAuthCtx` the token and the context. If the check needs the request itself
+(the client IP, another header), replace `api.APIKeyAuthenticator` and leave `api.KeyAuthCtx` unset. It builds the authenticator for every `apiKey` scheme from the scheme's `name` and `in`:
 
 ```go
 api.APIKeyAuthenticator = func(name, in string, _ security.TokenAuthentication) runtime.Authenticator {
