@@ -86,6 +86,12 @@ func New{{ .GoName }}(value {{ .GoType }}) *{{ .GoType }} {
   return &value
 }
 
+// Default returns the default value for this enum type.
+func (t {{ .GoName }}) Default() {{ .GoType }} {
+  var zero {{ .GoType }}
+  return zero
+}
+
 // Pointer returns a pointer to a freshly-allocated {{ .GoType }}.
 func ({{ .ReceiverName }} {{ .GoType }}) Pointer() *{{ .GoType }} {
   return &{{ .ReceiverName }}
