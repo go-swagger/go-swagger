@@ -198,6 +198,28 @@ func buildValidationConstants(gd *GenDefinition) []ValidationConstant {
 	return collector.constants
 }
 
+// buildExtraSchemaValidationConstants populates the ValidationConstants of
+// each extra schema rendered in an operation file (anonymous body and
+// response schemas lifted into the operations/client package), so that the
+// "schema" template emits the same unexported constants there as it does for
+// model definitions. A single collector is shared across the extras of an
+// operation: extras are rendered in the same package (and, on the client,
+// the same file), so constant names must not be repeated across them.
+//
+// Model extra schemas are deliberately not populated this way: for models,
+// buildValidationConstants already aggregates every extra of a definition
+// into the root definition's constants.
+func buildExtraSchemaValidationConstants(extras GenSchemaList) {
+	collector := newValidationConstantCollector()
+	for i := range extras {
+		start := len(collector.constants)
+		collector.collect(extras[i].GoName, extras[i])
+		if len(collector.constants) > start {
+			extras[i].ValidationConstants = append([]ValidationConstant(nil), collector.constants[start:]...)
+		}
+	}
+}
+
 func newValidationConstantCollector() *validationConstantCollector {
 	return &validationConstantCollector{seen: make(map[string]struct{})}
 }
@@ -278,9 +300,13 @@ func (c *validationConstantCollector) collectItems(prefix string, items *GenItem
 // collectValidations adds the constants for a single schema, parameter or
 // header. Only validations matching the swagger type are emitted, mirroring
 // guardValidations: a minLength on a number (or a minimum on a string) is a
-// type mismatch and must not produce an (out of place) constant. An empty
-// swagger type means the type was not resolved, in which case presence of the
-// validation alone decides.
+// type mismatch and must not produce an (out of place) constant.
+//
+// An empty swagger type leaves the decision to the presence of the
+// validation alone: guardValidations has already cleared the validations
+// that do not fit the declared type by the time a GenSchema (or a lifted
+// extra schema, whose SwaggerType may be unset) reaches this collector, so
+// whatever survived is rendered by the validation templates as well.
 //
 // UniqueItems and the exclusive bounds are deliberately not turned into
 // constants: they are plain booleans with no readability benefit.
@@ -439,9 +465,10 @@ func formatNumericBound(value *float64, goType string, minimum bool) string {
 	return formatFloat64(value)
 }
 
-// formatNumeric formats a multipleOf bound.
+// formatNumeric formats a multipleOf bound. A non-positive multipleOf is
+// invalid in a spec and is skipped rather than emitted.
 func formatNumeric(value *float64, goType string) string {
-	if value == nil || math.IsNaN(*value) || math.IsInf(*value, 0) {
+	if value == nil || *value <= 0 || math.IsNaN(*value) || math.IsInf(*value, 0) {
 		return ""
 	}
 	if lo, hi, ok := integerValidatorRange(goType); ok {

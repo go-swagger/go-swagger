@@ -1,0 +1,61 @@
+swagger: "2.0"
+info:
+  title: Validation constants probe
+  version: 1.0.0
+host: example.com
+basePath: /v1
+schemes:
+  - https
+consumes:
+  - application/json
+produces:
+  - application/json
+paths:
+  /things:
+    post:
+      operationId: createThing
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            type: object
+            minProperties: 1
+            properties:
+              name:
+                type: string
+                minLength: 3
+              nested:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    maxLength: 4
+      responses:
+        "201":
+          description: created
+          headers:
+            X-Count:
+              type: integer
+              format: int64
+              minimum: 0
+              maximum: 999
+          schema:
+            type: object
+            properties:
+              label:
+                type: string
+                minLength: 2
+                maxLength: 8
+        "200":
+          description: primitive body
+          schema:
+            type: string
+            minLength: 5
+definitions:
+  Widget:
+    type: object
+    properties:
+      name:
+        type: string
+        minLength: 1

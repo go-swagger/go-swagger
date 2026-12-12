@@ -335,6 +335,18 @@ func TestValidationConstantCollector_Bounds(t *testing.T) {
 
 		assert.Empty(t, c.constants)
 	})
+
+	t.Run("non-positive multipleOf is skipped", func(t *testing.T) {
+		multipleOf := 0.0
+		maximum := -2.0
+		c := newValidationConstantCollector()
+		c.collectValidations("Foo", spec.SchemaValidations{
+			CommonValidations: spec.CommonValidations{MultipleOf: &multipleOf, Maximum: &maximum},
+		}, "integer", "int64")
+
+		// multipleOf 0 is invalid and skipped; the negative maximum is kept
+		assert.Equal(t, []ValidationConstant{{Name: "fooMaximum", Value: "-2"}}, c.constants)
+	})
 }
 
 func TestGenerateModel_SchemaField(t *testing.T) {

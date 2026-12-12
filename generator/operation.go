@@ -320,6 +320,9 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		}
 	}
 
+	extras := gatherExtraSchemas(b.ExtraSchemas)
+	buildExtraSchemaValidationConstants(extras)
+
 	return GenOperation{
 		GenCommon: GenCommon{
 			Copyright:        b.GenOpts.Copyright,
@@ -364,7 +367,7 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		DefaultResponse:      splitResponses.defaultResponse,
 		SuccessResponse:      splitResponses.successResponse,
 		SuccessResponses:     splitResponses.successResponses,
-		ExtraSchemas:         gatherExtraSchemas(b.ExtraSchemas),
+		ExtraSchemas:         extras,
 		Schemes:              schemeOrDefault(schemes, b.DefaultScheme),
 		SchemeOverrides:      originalSchemes,      // raw operation schemes, for doc
 		ProducesMediaTypes:   produces,             // resolved produces, for codegen
@@ -433,7 +436,6 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 		headerConstants.collectValidations(hdrPrefix, res.Headers[i].SchemaValidations, res.Headers[i].SwaggerType, res.Headers[i].GoType)
 		headerConstants.collectItems(hdrPrefix, res.Headers[i].Child)
 	}
-	res.ValidationConstants = headerConstants.constants
 
 	if resp.Schema != nil {
 		// resolve schema model
@@ -442,7 +444,16 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 			return GenResponse{}, ers
 		}
 		res.Schema = &schema
+
+		// Collect the response body validations too, under the same
+		// "<response>Body" prefix used for the schema name. When the body
+		// schema was lifted to an extra schema (complex anonymous object),
+		// buildOperationSchema returns a stub referencing it and this
+		// collects nothing: the extra schema carries its own constants.
+		// Referenced models likewise validate in the models package.
+		headerConstants.collect(mangle(name+"Body"), *res.Schema)
 	}
+	res.ValidationConstants = headerConstants.constants
 
 	if headersNeedStrfmt(res.Headers) {
 		// Register the strfmt import on a response-scoped copy of the imports

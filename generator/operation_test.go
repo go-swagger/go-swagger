@@ -331,6 +331,55 @@ func TestMakeResponse_HeaderValidationConstants(t *testing.T) {
 	assertNotInCode(t, "GetTasksOKXRateLimitMaximum", string(ff))
 }
 
+func TestMakeOperation_InlineSchemaValidationConstants(t *testing.T) {
+	b, err := opBuilder(t, "createThing", "../testdata/codegen/validationconstants.yml")
+	require.NoError(t, err)
+
+	gO, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	// anonymous body and response schemas are lifted to extra schemas
+	// rendered in the operation file: they carry their own constants
+	buf := bytes.NewBuffer(nil)
+	opt := opts(t)
+	require.NoError(t, opt.templates.MustGet("serverOperation").Execute(buf, gO))
+
+	ff, err := opt.LanguageOpts.FormatContent("operation.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	res := string(ff)
+	assertInCode(t, "createThingBodyMinProperties = 1", res)
+	assertInCode(t, "createThingBodyNameMinLength = 3", res)
+	assertInCode(t, "createThingParamsBodyNestedCodeMaxLength = 4", res)
+	assertInCode(t, "createThingCreatedBodyLabelMinLength = 2", res)
+	assertInCode(t, "createThingCreatedBodyLabelMaxLength = 8", res)
+	assertNotInCode(t, "CreateThingBodyNameMinLength", res)
+
+	// a primitive (non-lifted) response body is not an extra schema:
+	// its validations are aggregated on the response itself
+	buf.Reset()
+	require.NoError(t, opt.templates.MustGet("serverResponses").Execute(buf, gO))
+
+	ff, err = opt.LanguageOpts.FormatContent("responses.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	assertInCode(t, "createThingOKBodyMinLength = 5", string(ff))
+	assertInCode(t, "createThingCreatedXCountMinimum = 0", string(ff))
+	assertNotInCode(t, "CreateThingOKBodyMinLength", string(ff))
+
+	// the client responses template renders the same extra schemas
+	buf.Reset()
+	clientOpt := testClientGenOpts(t)
+	require.NoError(t, clientOpt.templates.MustGet("clientResponse").Execute(buf, gO))
+
+	ff, err = opt.LanguageOpts.FormatContent("responses.go", buf.Bytes())
+	require.NoErrorf(t, err, buf.String())
+
+	assertInCode(t, "createThingBodyNameMinLength = 3", string(ff))
+	assertInCode(t, "createThingCreatedBodyLabelMinLength = 2", string(ff))
+	assertInCode(t, "createThingOKBodyMinLength = 5", string(ff))
+}
+
 func TestMakeOperation_ClientParameterValidationConstants(t *testing.T) {
 	b, err := opBuilder(t, "updateTask", "../testdata/codegen/todolist.allparams.yml")
 	require.NoError(t, err)
