@@ -894,19 +894,24 @@ func TestBuilder_Issue1214(t *testing.T) {
 			`DAuth: func\(token string\) \(any, error\) {`+matchAny+
 			`EAuth: func\(token string, scopes \[\]string\) \(any, error\) {`+matchAny+
 			`AAuth func\(string, string\) \(any, error\)`+matchAny+
+			`AAuthCtx func\(context\.Context, string, string\) \(context\.Context, any, error\)`+matchAny+
 			`BAuth func\(string\) \(any, error\)`+matchAny+
+			`BAuthCtx func\(context\.Context, string\) \(context\.Context, any, error\)`+matchAny+
 			`CAuth func\(string\) \(any, error\)`+matchAny+
+			`CAuthCtx func\(context\.Context, string\) \(context\.Context, any, error\)`+matchAny+
 			`DAuth func\(string\) \(any, error\)`+matchAny+
+			`DAuthCtx func\(context\.Context, string\) \(context\.Context, any, error\)`+matchAny+
 			`EAuth func\(string, \[\]string\) \(any, error\)`+matchAny+
-			`if o\.AAuth == nil {`+matchAny+
+			`EAuthCtx func\(context\.Context, string, \[\]string\) \(context\.Context, any, error\)`+matchAny+
+			`if o\.AAuth == nil && o\.AAuthCtx == nil {`+matchAny+
 			`unregistered = append\(unregistered, "AAuth"\)`+matchAny+
-			`if o\.BAuth == nil {`+matchAny+
+			`if o\.BAuth == nil && o\.BAuthCtx == nil {`+matchAny+
 			`unregistered = append\(unregistered, "BAuth"\)`+matchAny+
-			`if o\.CAuth == nil {`+matchAny+
+			`if o\.CAuth == nil && o\.CAuthCtx == nil {`+matchAny+
 			`unregistered = append\(unregistered, "CAuth"\)`+matchAny+
-			`if o\.DAuth == nil {`+matchAny+
+			`if o\.DAuth == nil && o\.DAuthCtx == nil {`+matchAny+
 			`unregistered = append\(unregistered, "DAuth"\)`+matchAny+
-			`if o\.EAuth == nil {`+matchAny+
+			`if o\.EAuth == nil && o\.EAuthCtx == nil {`+matchAny+
 			`unregistered = append\(unregistered, "EAuth"\)`+matchAny+
 			`case "A":`+matchAny+
 			`case "B":`+matchAny+
@@ -1265,7 +1270,7 @@ func TestGenServer_2161_panic(t *testing.T) {
 	})
 }
 
-//nolint:maintidx // TODO(fredbi): refactor
+//nolint:maintidx // maintainers: refactor
 func TestGenServer_1659_Principal(t *testing.T) {
 	dr := testCwd(t)
 
