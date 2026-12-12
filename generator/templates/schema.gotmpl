@@ -87,8 +87,8 @@ func New{{ .GoName }}(value {{ .GoType }}) *{{ .GoType }} {
 }
 
 // Default returns the default value for this enum type.
-{{- if eq .SwaggerType "string" }}
 func (t {{ .GoName }}) Default() {{ .GoType }} {
+{{- if eq .SwaggerType "string" }}
 {{- if .Default }}
   return {{ .GoName }}({{ printf "%q" .Default }})
 {{- else }}
@@ -96,13 +96,12 @@ func (t {{ .GoName }}) Default() {{ .GoType }} {
   return zero
 {{- end }}
 {{- else if .Default }}
-func (t {{ .GoName }}) Default() {{ .GoType }} {
-  return {{ .GoName }}(.Default)
+  return {{ .GoName }}({{ .Default }})
 {{- else }}
   var zero {{ .GoType }}
   return zero
 {{- end }}
-{{- end }}
+}
 
 // Pointer returns a pointer to a freshly-allocated {{ .GoType }}.
 func ({{ .ReceiverName }} {{ .GoType }}) Pointer() *{{ .GoType }} {
