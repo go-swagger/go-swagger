@@ -20,6 +20,8 @@ Help Options:
   -h, --help                             Show this help message
 
 [spec command options]
+          --allow-duplicate-keys         accept a YAML mapping that repeats a key, and keep the first value
+          --yaml11                       read YAML as version 1.1: yes is true, 010 is 8
       -w, --work-dir=                    the base path to use (default: .)
       -t, --tags=                        build tags
       -m, --scan-models                  includes models that were annotated with 'swagger:model'

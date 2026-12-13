@@ -23,12 +23,16 @@ import (
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/runtime/server-middleware/docui"
 	"github.com/go-openapi/swag/netutils"
+
+	"github.com/go-swagger/go-swagger/cmd/swagger/internal/yamlflags"
 )
 
 const defaultSpecDoc = "swagger.json"
 
 // ServeCmd to serve a swagger spec with docs ui.
 type ServeCmd struct {
+	yamlflags.Flags
+
 	BasePath  string `description:"the base path to serve the spec and UI at"                                        long:"base-path"`
 	Flavor    string `choice:"redoc"                                                                                 choice:"swagger"                                                    default:"redoc" description:"the flavor of docs, can be swagger or redoc" long:"flavor" short:"F"`
 	DocURL    string `description:"override the url which takes a url query param to render the doc ui (deprecated)" long:"doc-url"`
@@ -112,7 +116,7 @@ func (s *ServeCmd) Execute(args []string) error {
 // With --watch, the handler serves the spec reloaded after each change, until ctx is done.
 func (s *ServeCmd) serveHandler(ctx context.Context, specPath, host string) (http.Handler, string, error) {
 	if !s.Watch {
-		specJSON, err := s.loadSpec(specPath, nil)
+		specJSON, err := s.loadSpec(specPath, s.DocLoader())
 		if err != nil {
 			return nil, "", err
 		}
@@ -123,7 +127,7 @@ func (s *ServeCmd) serveHandler(ctx context.Context, specPath, host string) (htt
 	}
 
 	reload := func() (http.Handler, []string, error) {
-		rec := newRecordingLoader()
+		rec := newRecordingLoader(s.DocLoader())
 		specJSON, err := s.loadSpec(specPath, rec.Load)
 		if err != nil {
 			return nil, rec.Files(), err
@@ -134,7 +138,7 @@ func (s *ServeCmd) serveHandler(ctx context.Context, specPath, host string) (htt
 		return handler, rec.Files(), nil
 	}
 
-	rec := newRecordingLoader()
+	rec := newRecordingLoader(s.DocLoader())
 	specJSON, err := s.loadSpec(specPath, rec.Load)
 	if err != nil {
 		return nil, "", err
@@ -165,12 +169,7 @@ func (s *ServeCmd) serveHandler(ctx context.Context, specPath, host string) (htt
 //
 // A non-nil ldr loads the spec and the documents its $ref's point to.
 func (s *ServeCmd) loadSpec(specPath string, ldr loads.DocLoader) ([]byte, error) {
-	var opts []loads.LoaderOption
-	if ldr != nil {
-		opts = append(opts, loads.WithDocLoader(ldr))
-	}
-
-	specDoc, err := loads.Spec(specPath, opts...)
+	specDoc, err := loads.Spec(specPath, s.LoaderOptions(ldr)...)
 	if err != nil {
 		return nil, err
 	}

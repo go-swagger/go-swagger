@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/go-openapi/spec"
+	"github.com/go-openapi/swag/yamlutils"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 )
@@ -19,7 +20,7 @@ func TestOrderedDocKeys(t *testing.T) {
 
 	t.Run("should merge YAML anchors", func(t *testing.T) {
 		// issue #1193
-		doc, err := orderedDoc(filepath.Join(bugs, "1193", "fixture-1193.yaml"))
+		doc, err := orderedDoc()(filepath.Join(bugs, "1193", "fixture-1193.yaml"))
 		require.NoError(t, err)
 
 		var swagger spec.Swagger
@@ -34,7 +35,13 @@ func TestOrderedDocKeys(t *testing.T) {
 
 	t.Run("should reject a repeated key", func(t *testing.T) {
 		// issue #1464
-		_, err := orderedDoc(filepath.Join(bugs, "1464", "fixture-1464.yaml"))
+		_, err := orderedDoc()(filepath.Join(bugs, "1464", "fixture-1464.yaml"))
 		require.ErrorContains(t, err, `[22:7] mapping key "label" already defined at [20:7]`)
+	})
+
+	t.Run("should number the property kept from a repeated key", func(t *testing.T) {
+		doc, err := orderedDoc(yamlutils.WithAllowDuplicateKeys())(filepath.Join(bugs, "1464", "fixture-1464.yaml"))
+		require.NoError(t, err)
+		assert.StringContainsT(t, string(doc), `"label":{"x-order":1,"type":"string"}`)
 	})
 }

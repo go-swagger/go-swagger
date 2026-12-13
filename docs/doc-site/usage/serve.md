@@ -20,6 +20,8 @@ Help Options:
   -h, --help                          Show this help message
 
 [serve command options]
+          --allow-duplicate-keys      accept a YAML mapping that repeats a key, and keep the first value
+          --yaml11                    read YAML as version 1.1: yes is true, 010 is 8
           --base-path=                the base path to serve the spec and UI at
       -F, --flavor=[redoc|swagger]    the flavor of docs, can be swagger or redoc (default: redoc)
           --doc-url=                  override the url which takes a url query param to render the doc ui (deprecated)

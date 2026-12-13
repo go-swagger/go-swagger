@@ -16,8 +16,9 @@ import (
 
 	"github.com/go-openapi/go-yaml/ast"
 	"github.com/go-openapi/go-yaml/codec"
-	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
+
+	"github.com/go-swagger/go-swagger/cmd/swagger/internal/yamlflags"
 )
 
 const readableMode fs.FileMode = 0o644 & fs.ModePerm
@@ -26,6 +27,8 @@ const readableMode fs.FileMode = 0o644 & fs.ModePerm
 //
 // There are no specific options for this expansion.
 type ExpandSpec struct {
+	yamlflags.Flags
+
 	Compact bool           `description:"applies to JSON formatted specs. When present, doesn't prettify the json" long:"compact"`
 	Output  flags.Filename `description:"the file to write to"                                                     long:"output"  short:"o"`
 	Format  string         `choice:"yaml"                                                                          choice:"json"  default:"json" description:"the format for the spec document" long:"format"`
@@ -45,7 +48,7 @@ func (c *ExpandSpec) Execute(args []string) error {
 	}
 
 	swaggerDoc := args[0]
-	specDoc, err := loads.Spec(swaggerDoc)
+	specDoc, err := c.Spec(swaggerDoc)
 	if err != nil {
 		return err
 	}

@@ -99,6 +99,8 @@ type GenOpts struct {
 	WithExtraInitialisms   []string
 	Restricted             bool
 	Rooted                 string
+	AllowDuplicateKeys     bool // accept a YAML mapping that repeats a key, and keep the first value (--allow-duplicate-keys)
+	YAML11                 bool // read YAML specs as YAML 1.1 instead of YAML 1.2 (--yaml11)
 	EnsureTarget           bool // create the target directory when it does not exist
 
 	// InitModule writes a go.mod in the target directory when no module encloses it (--init-module).

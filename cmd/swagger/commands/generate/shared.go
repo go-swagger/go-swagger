@@ -16,6 +16,7 @@ import (
 	"github.com/go-openapi/analysis"
 
 	"github.com/go-swagger/go-swagger/cmd/swagger/internal/diag"
+	"github.com/go-swagger/go-swagger/cmd/swagger/internal/yamlflags"
 	"github.com/go-swagger/go-swagger/generator"
 )
 
@@ -157,6 +158,7 @@ func usageWithSpec(command string) string {
 // They apply to every command that generates something out of a spec, whether it is go code or not.
 type specOptions struct {
 	FlattenCmdOptions
+	yamlflags.Flags
 
 	Spec           flags.Filename `description:"the spec file to use (default swagger.{json,yml,yaml})" group:"shared" long:"spec"            short:"f"`
 	SkipValidation bool           `description:"skips validation of spec prior to generation"           group:"shared" long:"skip-validation"`
@@ -170,6 +172,8 @@ func (s specOptions) apply(opts *generator.GenOpts) {
 	opts.FlattenOpts = s.SetFlattenOptions(opts.FlattenOpts)
 	opts.Restricted = s.Restricted
 	opts.Rooted = s.Rooted
+	opts.AllowDuplicateKeys = s.AllowDuplicateKeys
+	opts.YAML11 = s.YAML11
 }
 
 // outputOptions determine where the generated artifacts are written and which templates render them.

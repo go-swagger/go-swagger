@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/go-openapi/analysis"
@@ -43,6 +44,12 @@ type Options struct {
 
 	// Restricted refuses remote $ref resolution to loopback, private and link-local addresses.
 	Restricted bool
+
+	// AllowDuplicateKeys accepts a YAML mapping that repeats a key, and keeps the first value.
+	AllowDuplicateKeys bool
+
+	// YAML11 reads YAML documents as YAML 1.1 instead of YAML 1.2.
+	YAML11 bool
 }
 
 // Analyzer loads, validates and flattens the source spec into a document ready for code generation.
@@ -68,7 +75,11 @@ func (g *Analyzer) ValidateAndFlatten() (*loads.Document, error) {
 	g.setLoaderOptions()
 
 	// Load spec document
-	specDoc, err := loads.Spec(g.Spec, loads.WithDocLoader(g.loader))
+	specDoc, err := loads.Spec(g.Spec,
+		loads.WithDocLoader(g.loader),
+		// [loads.Spec] itself parses a YAML document that has no YAML extension
+		loads.WithLoadingOptions(loading.WithYAMLOptions(g.yamlOptions()...)),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -184,18 +195,22 @@ func (g *Analyzer) Analyze() (*loads.Document, *analysis.Spec, error) {
 func (g *Analyzer) setLoaderOptions() {
 	loadOptions := g.securityOptions()
 
-	g.loader = DocLoader(g.PropertiesSpecOrder, loadOptions...)
+	g.loader = DocLoader(g.PropertiesSpecOrder, g.yamlOptions(), loadOptions...)
 }
 
 // DocLoader returns the YAML and JSON document loader of the analyzer.
 //
 // With ordered, it adds x-order extensions to every document it loads: see [addXOrder]. The options apply to every
 // load, after the options of the call, so they take precedence (loading options are last-wins).
-func DocLoader(ordered bool, opts ...loading.Option) loads.DocLoader {
-	yamlDoc, jsonDoc := loading.YAMLDoc, loading.JSONDoc
+//
+// The yamlOpts set how it reads YAML documents.
+func DocLoader(ordered bool, yamlOpts []yamlutils.Option, opts ...loading.Option) loads.DocLoader {
+	var yamlDoc, jsonDoc loads.DocLoader = loading.YAMLDoc, loading.JSONDoc
 	if ordered {
-		yamlDoc, jsonDoc = orderedDoc, orderedDoc
+		yamlDoc = orderedDoc(yamlOpts...)
+		jsonDoc = yamlDoc
 	}
+	opts = append(slices.Clone(opts), loading.WithYAMLOptions(yamlOpts...))
 	yamlLoader := loads.NewDocLoaderWithMatch(loads.LoaderWithOptions(yamlDoc, opts...), loading.YAMLMatcher)
 	jsonLoader := loads.NewDocLoaderWithMatch(loads.LoaderWithOptions(jsonDoc, opts...), nil) // JSON catch-all fallback
 
@@ -219,27 +234,44 @@ func (g *Analyzer) securityOptions() []loading.Option {
 	return loadingOptions
 }
 
-// orderedDoc loads a YAML or JSON document like [loading.YAMLDoc], and adds x-order extensions to its properties.
+// yamlOptions returns the parser options of YAML documents.
+func (g *Analyzer) yamlOptions() []yamlutils.Option {
+	const yamlOptions = 2
+	opts := make([]yamlutils.Option, 0, yamlOptions)
+	if g.AllowDuplicateKeys {
+		opts = append(opts, yamlutils.WithAllowDuplicateKeys())
+	}
+	if g.YAML11 {
+		opts = append(opts, yamlutils.WithYAML11())
+	}
+
+	return opts
+}
+
+// orderedDoc returns a loader of YAML and JSON documents like [loading.YAMLDoc], which adds x-order extensions to
+// their properties.
 //
-// It parses JSON as YAML, which keeps the order of keys.
-func orderedDoc(path string, opts ...loading.Option) (json.RawMessage, error) {
-	data, err := loading.LoadFromFileOrHTTP(path, opts...)
-	if err != nil {
-		return nil, err
-	}
+// It parses JSON as YAML, which keeps the order of keys. It applies yamlOpts, and ignores [loading.WithYAMLOptions].
+func orderedDoc(yamlOpts ...yamlutils.Option) loads.DocLoader {
+	return func(path string, opts ...loading.Option) (json.RawMessage, error) {
+		data, err := loading.LoadFromFileOrHTTP(path, opts...)
+		if err != nil {
+			return nil, err
+		}
 
-	// addXOrder accepts a repeated key, and adds lines: check the document as written, so that an error gives
-	// the position of the fault in the file.
-	if _, err = yamlutils.BytesToJSON(data); err != nil {
-		return nil, err
-	}
+		// addXOrder accepts a repeated key, and adds lines: check the document as written, so that an error gives
+		// the position of the fault in the file.
+		if _, err = yamlutils.BytesToJSON(data, yamlOpts...); err != nil {
+			return nil, err
+		}
 
-	ordered, err := addXOrder(data)
-	if err != nil {
-		return nil, fmt.Errorf("could not add x-order to %q: %w", path, err)
-	}
+		ordered, err := addXOrder(data)
+		if err != nil {
+			return nil, fmt.Errorf("could not add x-order to %q: %w", path, err)
+		}
 
-	return yamlutils.BytesToJSON(ordered)
+		return yamlutils.BytesToJSON(ordered, yamlOpts...)
+	}
 }
 
 func applyDefaultSwagger(doc *loads.Document) (*loads.Document, error) {
