@@ -93,7 +93,6 @@ paths:
           exclusiveMinimum: true
           maximum: 100
           exclusiveMaximum: true
-          required: true
         - name: siBool
           in: path
           type: boolean
