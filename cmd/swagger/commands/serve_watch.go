@@ -189,7 +189,7 @@ func (w *specWatcher) Run(ctx context.Context) {
 			if event.Op == fsnotify.Chmod {
 				continue
 			}
-			if _, watched := w.files[filepath.Clean(event.Name)]; !watched {
+			if _, watched := w.files[watchKey(event.Name)]; !watched {
 				continue
 			}
 
@@ -231,13 +231,27 @@ func (w *specWatcher) watchedFiles() []string {
 	return files
 }
 
+// watchKey returns the path under which specWatcher knows a file.
+//
+// On Windows it is in lower case: go-openapi/spec resolves a $ref to a path in lower case, while
+// the file events have the case of the file system.
+func watchKey(file string) string {
+	file = filepath.Clean(file)
+	if runtime.GOOS == "windows" {
+		return strings.ToLower(file)
+	}
+
+	return file
+}
+
 // setFiles sets the files to watch, and watches their directories.
 func (w *specWatcher) setFiles(files []string) {
 	w.files = make(map[string]struct{}, len(files))
 	dirs := make(map[string]struct{}, len(files))
 	for _, file := range files {
-		w.files[file] = struct{}{}
-		dirs[filepath.Dir(file)] = struct{}{}
+		key := watchKey(file)
+		w.files[key] = struct{}{}
+		dirs[filepath.Dir(key)] = struct{}{}
 	}
 
 	for dir := range w.dirs {
