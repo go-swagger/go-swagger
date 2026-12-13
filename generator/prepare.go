@@ -137,6 +137,10 @@ func (g *GenOpts) validate() error {
 		return errors.New("--with-auth and --with-auth-context exclude each other: use one of them")
 	}
 
+	if g.WithAuthRequest && g.WithAuthContext {
+		return errors.New("--with-auth-request and --with-auth-context exclude each other: the request has the context")
+	}
+
 	return nil
 }
 

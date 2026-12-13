@@ -30,6 +30,7 @@ import (
 {{- if .ImplementationPackage }} --implementation-package {{ .ImplementationPackage }}{{ end }}
 {{- if .WithAuthContext }} --with-auth-context{{ end }}
 {{- if .WithAuth }} --with-auth{{ end }}
+{{- if .WithAuthRequest }} --with-auth-request{{ end }}
 {{- if .TemplateDir }} --template-dir {{ toSlash .TemplateDir }}{{ end }}
 {{- range .Operations }} --operation {{ . }}{{ end }}
 {{- range .Tags }} --tags {{ . }}{{ end }}
@@ -69,7 +70,7 @@ type Configurable interface {
   ConfigureTLS(tlsConfig *tls.Config)
   ConfigureServer(s *http.Server, scheme, addr string)
   // CustomConfigure runs last, before the API builds its handler: it can replace any setting of the API.
-{{- if and .SecurityDefinitions (not .GenOpts.WithAuthContext) (not .GenOpts.WithAuth) }}
+{{- if and .SecurityDefinitions (not .GenOpts.WithAuthContext) (not .GenOpts.WithAuth) (not .GenOpts.WithAuthRequest) }}
   //
   // Set the authentication functions that use the request context here. They take precedence over the methods of Authable.
   // To have these functions in Authable instead, use --with-auth-context.
@@ -83,18 +84,25 @@ type Configurable interface {
   SetupGlobalMiddleware(handler http.Handler) http.Handler
 }
 
+{{- $in := "ctx" }}
+{{- $inType := "context.Context" }}
+{{- if .GenOpts.WithAuthRequest }}
+  {{- $in = "r" }}
+  {{- $inType = "*http.Request" }}
+{{- end }}
+
 {{- if .SecurityDefinitions }}
 // Authable handles server authentication
 type Authable interface{
   {{- range .SecurityDefinitions }}
     {{- if .IsBasicAuth }}
   // Applies when the Authorization header is set with the Basic scheme
-  {{ if $.GenOpts.WithAuth }}{{ pascalize .ID }}Check(ctx context.Context, user, password string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}{{ pascalize .ID }}Auth{{ if $.GenOpts.WithAuthContext }}Ctx(ctx context.Context, user string, password string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}(user string, password string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ end }}{{ end }}
+  {{ if $.GenOpts.WithAuth }}{{ pascalize .ID }}Check({{ $in }} {{ $inType }}, user, password string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}{{ pascalize .ID }}Auth{{ if $.GenOpts.WithAuthRequest }}Request(r *http.Request, user string, password string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else if $.GenOpts.WithAuthContext }}Ctx(ctx context.Context, user string, password string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}(user string, password string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ end }}{{ end }}
     {{- else if .IsAPIKeyAuth }}
   // Applies when the "{{ escapeDoubleQuoted .Name }}" {{ escapeDoubleQuoted .Source }} is set
-  {{ if $.GenOpts.WithAuth }}{{ pascalize .ID }}Check(ctx context.Context, key string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}{{ pascalize .ID }}Auth{{ if $.GenOpts.WithAuthContext }}Ctx(ctx context.Context, token string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}(token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ end }}{{ end }}
+  {{ if $.GenOpts.WithAuth }}{{ pascalize .ID }}Check({{ $in }} {{ $inType }}, key string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}{{ pascalize .ID }}Auth{{ if $.GenOpts.WithAuthRequest }}Request(r *http.Request, token string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else if $.GenOpts.WithAuthContext }}Ctx(ctx context.Context, token string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}(token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ end }}{{ end }}
     {{- else if .IsOAuth2 }}
-  {{ if $.GenOpts.WithAuth }}{{ pascalize .ID }}Check(ctx context.Context, token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, []string, error){{ else }}{{ pascalize .ID }}Auth{{ if $.GenOpts.WithAuthContext }}Ctx(ctx context.Context, token string, scopes []string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}(token string, scopes []string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ end }}{{ end }}
+  {{ if $.GenOpts.WithAuth }}{{ pascalize .ID }}Check({{ $in }} {{ $inType }}, token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, []string, error){{ else }}{{ pascalize .ID }}Auth{{ if $.GenOpts.WithAuthRequest }}Request(r *http.Request, token string, scopes []string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else if $.GenOpts.WithAuthContext }}Ctx(ctx context.Context, token string, scopes []string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}(token string, scopes []string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ end }}{{ end }}
     {{- end }}
   {{- end }}
 }
@@ -154,16 +162,16 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   configureAuth(api, Authentication{
   {{- range .SecurityDefinitions }}
     {{- if .IsBasicAuth }}
-    {{ pascalize .ID }}: func(ctx context.Context, user, password string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
-      return Impl.{{ pascalize .ID }}Check(ctx, user, password)
+    {{ pascalize .ID }}: func({{ $in }} {{ $inType }}, user, password string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+      return Impl.{{ pascalize .ID }}Check({{ $in }}, user, password)
     },
     {{- else if .IsAPIKeyAuth }}
-    {{ pascalize .ID }}: func(ctx context.Context, key string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
-      return Impl.{{ pascalize .ID }}Check(ctx, key)
+    {{ pascalize .ID }}: func({{ $in }} {{ $inType }}, key string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+      return Impl.{{ pascalize .ID }}Check({{ $in }}, key)
     },
     {{- else if .IsOAuth2 }}
-    {{ pascalize .ID }}: func(ctx context.Context, token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, []string, error) {
-      return Impl.{{ pascalize .ID }}Check(ctx, token)
+    {{ pascalize .ID }}: func({{ $in }} {{ $inType }}, token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, []string, error) {
+      return Impl.{{ pascalize .ID }}Check({{ $in }}, token)
     },
     {{- end }}
   {{- end }}
@@ -172,7 +180,11 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   {{ range .SecurityDefinitions }}
     {{- if .IsBasicAuth }}
   // Applies when the Authorization header is set with the Basic scheme
-  {{- if $.GenOpts.WithAuthContext }}
+  {{- if $.GenOpts.WithAuthRequest }}
+  api.{{ pascalize .ID }}AuthRequest = func(r *http.Request, user string, password string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+    return Impl.{{ pascalize .ID }}AuthRequest(r, user, password)
+  }
+  {{- else if $.GenOpts.WithAuthContext }}
   api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, user string, password string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
     return Impl.{{ pascalize .ID }}AuthCtx(ctx, user, password)
   }
@@ -184,7 +196,11 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
 
     {{- else if .IsAPIKeyAuth }}
   // Applies when the "{{ escapeDoubleQuoted .Name }}" {{ escapeDoubleQuoted .Source }} is set
-  {{- if $.GenOpts.WithAuthContext }}
+  {{- if $.GenOpts.WithAuthRequest }}
+  api.{{ pascalize .ID }}AuthRequest = func(r *http.Request, token string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+    return Impl.{{ pascalize .ID }}AuthRequest(r, token)
+  }
+  {{- else if $.GenOpts.WithAuthContext }}
   api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, token string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
     return Impl.{{ pascalize .ID }}AuthCtx(ctx, token)
   }
@@ -194,7 +210,11 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   }
   {{- end }}
     {{- else if .IsOAuth2 }}
-  {{- if $.GenOpts.WithAuthContext }}
+  {{- if $.GenOpts.WithAuthRequest }}
+  api.{{ pascalize .ID }}AuthRequest = func(r *http.Request, token string, scopes []string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+    return Impl.{{ pascalize .ID }}AuthRequest(r, token, scopes)
+  }
+  {{- else if $.GenOpts.WithAuthContext }}
   api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, token string, scopes []string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
     return Impl.{{ pascalize .ID }}AuthCtx(ctx, token, scopes)
   }

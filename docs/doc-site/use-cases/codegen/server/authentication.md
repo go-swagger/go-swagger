@@ -81,8 +81,8 @@ returns `501 Not Implemented`. Replace the stubs with your own functions.
 
 These fields exist only if the spec has `securityDefinitions`. The API always has three other fields,
 `BasicAuthenticator`, `APIKeyAuthenticator` and `BearerAuthenticator`: they build the authenticators from your
-functions. Leave them alone unless your check needs the request (see
-[Read the request in an authenticator](#read-the-request-in-an-authenticator)).
+functions. You seldom need to change them. If your check needs the request, see
+[Read the request in an authentication function](#read-the-request-in-an-authentication-function).
 
 The handler of a secured operation gets the principal as its second argument:
 
@@ -265,10 +265,54 @@ The handler reads the value from `params.HTTPRequest.Context()`.
   `BearerAuth`. To use the context for some schemes only, do without this flag and set the fields in your
   `CustomConfigure(api)` method.
 
+## Read the request in an authentication function
+
+If the check needs the request itself, such as the client IP or another header, generate the server with
+`--with-auth-request`. Each scheme gets a third field, with the suffix `AuthRequest`:
+
+| Field | Signature |
+|---|---|
+| `api.BasicAuthRequest` | `func(r *http.Request, user, password string) (context.Context, *models.Principal, error)` |
+| `api.KeyAuthRequest` | `func(r *http.Request, token string) (context.Context, *models.Principal, error)` |
+| `api.BearerAuthRequest` | `func(r *http.Request, token string, scopes []string) (context.Context, *models.Principal, error)` |
+
+```go
+api.KeyAuthRequest = func(r *http.Request, token string) (context.Context, *models.Principal, error) {
+	p, ok := checkKeyFrom(token, r.RemoteAddr)
+	if !ok {
+		return r.Context(), nil, errors.Unauthenticated("API key")
+	}
+	return r.Context(), p, nil
+}
+```
+
+- When set, `api.KeyAuthRequest` takes precedence over `api.KeyAuthCtx` and `api.KeyAuth`.
+- The parameters of the operation are not bound yet. If your function reads `r.Body`, replace it with a new reader, so
+  that the handler can read the body again.
+- Keep the flag each time you generate the server: without it, the API does not have these fields, and your
+  `configure_tenants.go` no longer compiles. The `//go:generate` line has the flag.
+- With `--with-auth`, the functions of `Authentication` take `r *http.Request` in place of `ctx`. `StaticKeys` takes a
+  context, so wrap it:
+
+  ```go
+  keys := security.StaticKeys(map[string]*models.Principal{os.Getenv("TENANTS_KEY"): {Name: "robot"}})
+
+  configureAuth(api, Authentication{
+  	Key: func(r *http.Request, key string) (*models.Principal, error) {
+  		return keys(r.Context(), key)
+  	},
+  	// ...
+  })
+  ```
+- With `--implementation-package`, your implementation has the methods `BasicAuthRequest`, `KeyAuthRequest` and
+  `BearerAuthRequest`. If you also use `--with-auth`, it has `BasicCheck`, `KeyCheck` and `BearerCheck`, with the request
+  in place of the context.
+- `--with-auth-request` and `--with-auth-context` exclude each other: the request has the context.
+
 ## Read the request in an authenticator
 
-`api.KeyAuth` gets the token only, and `api.KeyAuthCtx` the token and the context. If the check needs the request itself
-(the client IP, another header), replace `api.APIKeyAuthenticator` and leave `api.KeyAuthCtx` unset. It builds the authenticator for every `apiKey` scheme from the scheme's `name` and `in`:
+Without `--with-auth-request`, you can still read the request: replace `api.APIKeyAuthenticator` and leave
+`api.KeyAuthCtx` unset. It builds the authenticator for every `apiKey` scheme from the scheme's `name` and `in`:
 
 ```go
 api.APIKeyAuthenticator = func(name, in string, _ security.TokenAuthentication) runtime.Authenticator {

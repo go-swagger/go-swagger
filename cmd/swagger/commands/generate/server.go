@@ -24,12 +24,14 @@ type configureOptions struct {
 
 	WithAuthContext bool `description:"authentication functions get the request context and return a context"                     long:"with-auth-context"`
 	WithAuth        bool `description:"generate auth_{name}.go: simple authentication functions, with the scopes checked for you" long:"with-auth"`
+	WithAuthRequest bool `description:"authentication functions get the HTTP request"                                             long:"with-auth-request"`
 }
 
 func (c configureOptions) apply(opts *generator.GenOpts) {
 	opts.ImplementationPackage = c.ImplementationPackage
 	opts.WithAuthContext = c.WithAuthContext
 	opts.WithAuth = c.WithAuth
+	opts.WithAuthRequest = c.WithAuthRequest
 }
 
 // Server is the command to generate an entire server application.
