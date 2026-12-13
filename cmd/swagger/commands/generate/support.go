@@ -15,7 +15,7 @@ type Support struct {
 
 	clientOptions
 	serverOptions
-	implementationOptions
+	configureOptions
 	schemeOptions
 	mediaOptions
 
@@ -45,7 +45,7 @@ func (s *Support) apply(opts *generator.GenOpts) {
 	s.Operations.apply(opts)
 	s.clientOptions.apply(opts)
 	s.serverOptions.apply(opts)
-	s.implementationOptions.apply(opts)
+	s.configureOptions.apply(opts)
 	s.schemeOptions.apply(opts)
 	s.mediaOptions.apply(opts)
 }
