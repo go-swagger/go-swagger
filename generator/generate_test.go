@@ -83,6 +83,9 @@ func generateServerFixtures() map[string]generateFixture {
 		"x_go_cookie_3111":                 fixtureServerGoCookie3111(),
 		"flags_pflag":                      fixtureServerFlags("pflag"),
 		"flags_flag":                       fixtureServerFlags("flag"),
+		"tls_key_go_flags_1379":            fixtureServerTLSKey1379("go-flags"),
+		"tls_key_pflag_1379":               fixtureServerTLSKey1379("pflag"),
+		"tls_key_flag_1379":                fixtureServerTLSKey1379("flag"),
 		"client_cert_2877":                 fixtureServerClientCert2877("by_hand_test.go", nil),
 		"client_cert_context_2877":         fixtureServerClientCert2877("by_hand_context_test.go", func(g *GenOpts) { g.WithAuthContext = true }),
 		"client_cert_request_2877":         fixtureServerClientCert2877("by_hand_request_test.go", func(g *GenOpts) { g.WithAuthRequest = true }),
@@ -564,6 +567,37 @@ func fixtureServerFlags(flagStrategy string) generateFixture {
 				_, parsed, found := bytes.Cut(main, []byte("flag.Parse()"))
 				require.TrueT(t, found)
 				assert.StringContainsT(t, string(parsed), "server = restapi.NewServer(api)")
+			}
+		},
+	}
+}
+
+// fixtureServerTLSKey1379 starts the generated server with an encrypted private key.
+func fixtureServerTLSKey1379(flagStrategy string) generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/1379/fixture-1379.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.IncludeMain = true
+			g.ExcludeSpec = false
+			g.Name = "TLSKey"
+			g.FlagStrategy = flagStrategy
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				for _, name := range []string{"server_test.go", "cert.pem", "encrypted-key.pem"} {
+					input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", "1379", name))
+					require.NoError(t, err)
+					require.NoError(t, os.WriteFile(filepath.Join(target, name), removeBuildTags(input), 0o600)) //nolint:gosec // G703 false positive: target is a test temp directory
+				}
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should vet", gentest.GoExecInDir(target, "vet", "./..."))
+				t.Run("should serve with the encrypted key", gentest.GoExecInDir(target, "test", "."))
 			}
 		},
 	}

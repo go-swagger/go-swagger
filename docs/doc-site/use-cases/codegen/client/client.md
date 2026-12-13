@@ -305,6 +305,9 @@ resp, err := client.Todos.Find(todos.NewFindParams(), nil)
   client := apiclient.New(apiclient.NewAuthTransport(transport, apiclient.Authentication{Partner: true}), nil)
   ```
 
+  If the private key is encrypted, set `KeyPassphrase` in `TLSClientOptions`. See
+  [the supported encryptions](../server/server-configuration.md#use-an-encrypted-private-key).
+
 - For the other `oauth2` flows, get the token yourself, and pass `credentials.Static(credentials.Token{AccessToken: token})` or
   your own `credentials.Source`.
 - If `security` has several alternatives, the operation sends the first one for which all the credentials are set. If

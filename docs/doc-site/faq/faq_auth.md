@@ -128,6 +128,14 @@ See [Protect /docs and /swagger.json](../use-cases/codegen/server/authentication
 
 Originally from issue [#2889](https://github.com/go-swagger/go-swagger/issues/2889).
 
+### Can the private key of the server have a passphrase?
+_Use-Case_: I want to protect my TLS key with a password.
+
+**Answer**: yes. Write the passphrase to a file, and start the server with `--tls-key-passphrase-file`. See
+[Use an encrypted private key](../use-cases/codegen/server/server-configuration.md#use-an-encrypted-private-key).
+
+Originally from issue [#1379](https://github.com/go-swagger/go-swagger/issues/1379).
+
 ### Can I require mutual TLS for some operations only?
 _Use-Case_: mutual TLS works for the whole API with `--tls-ca`. I only need it for a few operations, and not for the health
 check.

@@ -91,6 +91,10 @@ The generated server takes these flags. Some also read an environment variable, 
                            [$TLS_CERTIFICATE]
       --tls-key=           the private key to use for secure connections
                            [$TLS_PRIVATE_KEY]
+      --tls-key-passphrase-file=
+                           the file with the passphrase of the private key,
+                           when the key is encrypted
+                           [$TLS_PRIVATE_KEY_PASSPHRASE_FILE]
       --tls-ca=            the certificate authority file to be used with
                            mutual tls auth [$TLS_CA_CERTIFICATE]
       --tls-listen-limit=  limit the number of outstanding requests
