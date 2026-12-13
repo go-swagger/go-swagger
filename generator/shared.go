@@ -380,6 +380,11 @@ func gatherSecuritySchemes(securitySchemes map[string]spec.SecurityScheme, appNa
 			return nil, err
 		}
 
+		isClientCert, err := hasGoClientCert(scheme, req)
+		if err != nil {
+			return nil, err
+		}
+
 		isOAuth2 := strings.EqualFold(req.Type, securitySchemeOAuth2)
 		scopes := make([]string, 0, len(req.Scopes))
 		genScopes := make([]GenSecurityScope, 0, len(req.Scopes))
@@ -398,8 +403,9 @@ func gatherSecuritySchemes(securitySchemes map[string]spec.SecurityScheme, appNa
 			ReceiverName: receiver,
 			Name:         req.Name,
 			IsBasicAuth:  strings.EqualFold(req.Type, securitySchemeBasic),
-			IsAPIKeyAuth: strings.EqualFold(req.Type, securitySchemeAPIKey),
+			IsAPIKeyAuth: strings.EqualFold(req.Type, securitySchemeAPIKey) && !isClientCert,
 			IsOAuth2:     isOAuth2,
+			IsClientCert: isClientCert,
 			Scopes:       scopes,
 			ScopesDesc:   genScopes,
 			Principal:    principal,
@@ -452,6 +458,31 @@ func applyGoCookie(id string, scheme spec.SecurityScheme) (spec.SecurityScheme, 
 	scheme.Name = name
 
 	return scheme, nil
+}
+
+// hasGoClientCert returns true for a scheme with "x-go-client-cert": true. The credential is the TLS certificate of the
+// client.
+//
+// Swagger 2.0 has no such scheme. The spec declares the header in which a proxy sends the certificate, "Client-Cert"
+// (RFC 9440). Any other scheme with x-go-client-cert is an error.
+func hasGoClientCert(id string, scheme spec.SecurityScheme) (bool, error) {
+	raw, found := scheme.Extensions[extensions.GoClientCert]
+	if !found {
+		return false, nil
+	}
+
+	isClientCert, ok := raw.(bool)
+	if !ok {
+		return false, fmt.Errorf("security scheme %q: %q must be a boolean, not a %T", id, extensions.GoClientCert, raw)
+	}
+
+	if !strings.EqualFold(scheme.Type, securitySchemeAPIKey) || scheme.In != "header" || !strings.EqualFold(scheme.Name, "Client-Cert") {
+		return false, fmt.Errorf(
+			`security scheme %q: %q requires "type": "apiKey", "in": "header" and "name": "Client-Cert"`, id, extensions.GoClientCert,
+		)
+	}
+
+	return isClientCert, nil
 }
 
 // gatherExtraSchemas produces a sorted list of extra schemas.

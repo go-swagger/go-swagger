@@ -284,6 +284,7 @@ resp, err := client.Todos.Find(todos.NewFindParams(), nil)
 |---|---|
 | `basic` | `*credentials.Cache[credentials.UserPassword]` |
 | `apiKey` | `*credentials.Cache[string]` |
+| `apiKey` with `x-go-client-cert` | `bool` |
 | `oauth2` | `*credentials.Cache[credentials.Token]` |
 
 - `credentials.Static` holds a credential that does not change. If it is empty, because an environment variable is not
@@ -294,6 +295,16 @@ resp, err := client.Todos.Find(todos.NewFindParams(), nil)
 - An API key with [`x-go-cookie`](../server/authentication.md#read-an-api-key-from-a-cookie) is sent in a cookie. To log in and
   get this cookie, use `credentials.New(credentials.SessionCookie("sid", login))`, where `login` is a
   `credentials.SessionConfig` that builds the login request.
+- A [client certificate](../server/authentication.md#use-a-client-certificate-as-a-credential) belongs to the connection, not to
+  the request. Set it on the transport, and set the field to `true`, so that the operations know they can use it:
+
+  ```go
+  tlsClient, err := httptransport.TLSClient(httptransport.TLSClientOptions{Certificate: "client.pem", Key: "client.key"})
+  // ...
+  transport := httptransport.NewWithClient("api.example.com", "/", []string{"https"}, tlsClient)
+  client := apiclient.New(apiclient.NewAuthTransport(transport, apiclient.Authentication{Partner: true}), nil)
+  ```
+
 - For the other `oauth2` flows, get the token yourself, and pass `credentials.Static(credentials.Token{AccessToken: token})` or
   your own `credentials.Source`.
 - If `security` has several alternatives, the operation sends the first one for which all the credentials are set. If

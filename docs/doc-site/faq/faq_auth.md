@@ -128,6 +128,25 @@ See [Protect /docs and /swagger.json](../use-cases/codegen/server/authentication
 
 Originally from issue [#2889](https://github.com/go-swagger/go-swagger/issues/2889).
 
+### Can I require mutual TLS for some operations only?
+_Use-Case_: mutual TLS works for the whole API with `--tls-ca`. I only need it for a few operations, and not for the health
+check.
+
+**Answer**: not strictly. The TLS handshake ends before the server knows which operation is called, so mutual TLS applies to
+the whole server. If other clients must not connect at all, split the spec and run two servers.
+
+Most of the time, the client certificate can be a credential instead: any client can connect, and the operations that need a
+certificate reject requests without one. Declare it with `x-go-client-cert`:
+
+```yaml
+securityDefinitions:
+  partner: {type: apiKey, in: header, name: Client-Cert, x-go-client-cert: true}
+```
+
+See [Use a client certificate as a credential](../use-cases/codegen/server/authentication.md#use-a-client-certificate-as-a-credential).
+
+Originally from issue [#2877](https://github.com/go-swagger/go-swagger/issues/2877).
+
 ### How do I accept a session cookie or a bearer token?
 _Use-Case_: our API takes a bearer token in the `Authorization` header. We need to accept a session cookie too. OpenAPI 3
 can declare a cookie, Swagger 2.0 cannot.

@@ -1,0 +1,61 @@
+swagger: "2.0"
+info:
+  title: partners
+  version: "1.0"
+schemes: [https]
+consumes: [application/json]
+produces: [application/json]
+securityDefinitions:
+  partner:
+    type: apiKey
+    in: header
+    name: Client-Cert
+    x-go-client-cert: true
+    description: the certificate of a partner
+  key:
+    type: apiKey
+    in: header
+    name: X-API-Key
+paths:
+  /health:
+    get:
+      operationId: health
+      responses:
+        200:
+          description: OK
+  /partner:
+    get:
+      operationId: getPartner
+      security:
+        - partner: []
+      responses:
+        200:
+          description: the name of the caller
+          schema:
+            type: string
+  /either:
+    get:
+      operationId: getEither
+      security:
+        - partner: []
+        - key: []
+      responses:
+        200:
+          description: the name of the caller
+          schema:
+            type: string
+  /both:
+    get:
+      operationId: getBoth
+      security:
+        - partner: []
+          key: []
+      responses:
+        200:
+          description: OK
+definitions:
+  Principal:
+    type: object
+    properties:
+      name:
+        type: string
