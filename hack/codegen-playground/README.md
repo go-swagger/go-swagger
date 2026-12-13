@@ -30,8 +30,8 @@ Without the `exportdata` tag the module still generates code, but reports it as 
 wasmtime run --dir ./work::/work swaggerplay.wasm -action server -spec /work/spec.yaml -out /work/out -- --keep-spec-order
 ```
 
-Flags after `--` go to `swagger generate <action>` unchanged. The command always passes `--restricted` and
-`--rooted` with the spec directory. It writes one JSON envelope on stdout (see `play.Envelope`).
+Flags after `--` go to `swagger generate <action>` unchanged. `-action validate` accepts the flags of
+`swagger validate`. A generate action always gets `--restricted` and `--rooted` with the spec directory. It writes one JSON envelope on stdout (see `play.Envelope`).
 
 ## Test
 

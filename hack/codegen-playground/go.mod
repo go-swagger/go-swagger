@@ -4,13 +4,15 @@ go 1.26.0
 
 require (
 	github.com/go-openapi/errors v0.22.9
-	github.com/go-openapi/loads v0.25.5
-	github.com/go-openapi/runtime v0.33.6
-	github.com/go-openapi/spec v1.0.2
-	github.com/go-openapi/strfmt v0.27.5
-	github.com/go-openapi/swag v0.29.3
+	github.com/go-openapi/loads v0.26.0
+	github.com/go-openapi/runtime v0.34.0
+	github.com/go-openapi/spec v1.0.3
+	github.com/go-openapi/strfmt v0.28.0
+	github.com/go-openapi/swag v0.30.0
+	github.com/go-openapi/swag/loading v0.30.0
+	github.com/go-openapi/swag/yamlutils v0.30.0
 	github.com/go-openapi/testify/v2 v2.8.2
-	github.com/go-openapi/validate v1.0.4
+	github.com/go-openapi/validate v1.0.5
 	github.com/go-swagger/go-swagger v0.36.8
 	github.com/jessevdk/go-flags v1.6.1
 	github.com/spf13/cobra v1.10.2
@@ -30,31 +32,31 @@ require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
 	github.com/fatih/color v1.19.0 // indirect
+	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
-	github.com/go-openapi/analysis v1.0.2 // indirect
+	github.com/go-openapi/analysis v1.0.3 // indirect
 	github.com/go-openapi/codegen/mangling v0.0.11 // indirect
-	github.com/go-openapi/codescan v0.36.9 // indirect
+	github.com/go-openapi/codescan v0.36.10 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
-	github.com/go-openapi/go-yaml v0.0.4 // indirect
+	github.com/go-openapi/go-yaml v0.0.5 // indirect
 	github.com/go-openapi/inflect v1.0.1 // indirect
 	github.com/go-openapi/jsonpointer v1.0.4 // indirect
-	github.com/go-openapi/jsonreference v1.0.3 // indirect
-	github.com/go-openapi/runtime/server-middleware v0.33.5 // indirect
-	github.com/go-openapi/swag/cmdutils v0.29.3 // indirect
-	github.com/go-openapi/swag/conv v0.29.3 // indirect
-	github.com/go-openapi/swag/fileutils v0.29.3 // indirect
-	github.com/go-openapi/swag/jsonutils v0.29.3 // indirect
-	github.com/go-openapi/swag/loading v0.29.3 // indirect
-	github.com/go-openapi/swag/mangling v0.29.3 // indirect
-	github.com/go-openapi/swag/netutils v0.29.3 // indirect
-	github.com/go-openapi/swag/pools v0.29.3 // indirect
-	github.com/go-openapi/swag/stringutils v0.29.3 // indirect
-	github.com/go-openapi/swag/typeutils v0.29.3 // indirect
-	github.com/go-openapi/swag/yamlutils v0.29.3 // indirect
+	github.com/go-openapi/jsonreference v1.0.4 // indirect
+	github.com/go-openapi/runtime/server-middleware v0.34.0 // indirect
+	github.com/go-openapi/swag/cmdutils v0.30.0 // indirect
+	github.com/go-openapi/swag/conv v0.30.0 // indirect
+	github.com/go-openapi/swag/fileutils v0.30.0 // indirect
+	github.com/go-openapi/swag/jsonutils v0.30.0 // indirect
+	github.com/go-openapi/swag/mangling v0.30.0 // indirect
+	github.com/go-openapi/swag/netutils v0.30.0 // indirect
+	github.com/go-openapi/swag/pools v0.30.0 // indirect
+	github.com/go-openapi/swag/stringutils v0.30.0 // indirect
+	github.com/go-openapi/swag/typeutils v0.30.0 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
+	github.com/gorilla/handlers v1.5.2 // indirect
 	github.com/huandu/xstrings v1.6.8 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/kr/pretty v0.3.1 // indirect
@@ -72,6 +74,7 @@ require (
 	github.com/spf13/cast v1.10.0 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect
+	github.com/toqueteos/webbrowser v1.2.1 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel v1.48.0 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect

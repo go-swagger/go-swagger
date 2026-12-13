@@ -23,6 +23,8 @@ import (
 
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/strfmt"
+	"github.com/go-openapi/swag/loading"
+	"github.com/go-openapi/swag/yamlutils"
 	"github.com/go-openapi/validate"
 
 	"github.com/go-swagger/go-swagger/cmd/swagger/commands/generate"
@@ -59,7 +61,7 @@ type Config struct {
 	// Module is the module path of the generated code, passed as --module-path. It defaults to [DefaultModule].
 	// A --module-path in Args wins.
 	Module string
-	// Args are extra flags of the swagger generate command, such as "--keep-spec-order".
+	// Args are extra flags of the swagger command, such as "--keep-spec-order" for generate or "--yaml11" for validate.
 	Args []string
 	// Exports holds the export data zip used to type-check the output. Without it, the output is not checked.
 	Exports []byte
@@ -143,8 +145,8 @@ func Run(cfg Config) (env Envelope) {
 	}()
 
 	if cfg.Action == ActionValidate {
-		env.Args = []string{ActionValidate, cfg.Spec}
-		env.Diagnostics = validateSpec(cfg.Spec)
+		env.Args = append(append([]string{ActionValidate}, cfg.Args...), cfg.Spec)
+		env.Diagnostics = validateSpec(cfg.Spec, cfg.Args)
 		env.OK = !hasErrors(env.Diagnostics)
 		env.Build.Reason = "no generated code"
 
@@ -263,19 +265,49 @@ func newParser(onDiagnostic func(generator.Diagnostic)) (*flags.Parser, error) {
 	return parser, nil
 }
 
-// validateSpec validates a spec and returns one diagnostic per error and warning.
-func validateSpec(spec string) []Diagnostic {
-	doc, err := loads.Spec(spec)
+// validateFlags are the flags of the swagger validate command.
+//
+// The command itself joins all its errors in one message and logs the warnings, so the validate action does not run it.
+type validateFlags struct {
+	AllowDuplicateKeys bool `long:"allow-duplicate-keys"`
+	YAML11             bool `long:"yaml11"`
+	SkipWarnings       bool `long:"skip-warnings"`
+	StopOnError        bool `long:"stop-on-error"`
+}
+
+// validateSpec validates a spec and returns one diagnostic per error and warning. The args are [validateFlags].
+func validateSpec(spec string, args []string) []Diagnostic {
+	var opts validateFlags
+	rest, err := flags.NewParser(&opts, flags.None).ParseArgs(args)
+	if err == nil && len(rest) > 0 {
+		err = fmt.Errorf("unexpected arguments: %s", strings.Join(rest, " "))
+	}
+	if err != nil {
+		return []Diagnostic{{Severity: SeverityError, Source: SourceArgs, Message: err.Error()}}
+	}
+
+	var yamlOpts []yamlutils.Option
+	if opts.AllowDuplicateKeys {
+		yamlOpts = append(yamlOpts, yamlutils.WithAllowDuplicateKeys())
+	}
+	if opts.YAML11 {
+		yamlOpts = append(yamlOpts, yamlutils.WithYAML11())
+	}
+
+	doc, err := loads.Spec(spec, loads.WithLoadingOptions(loading.WithYAMLOptions(yamlOpts...)))
 	if err != nil {
 		return []Diagnostic{{Severity: SeverityError, Source: SourceValidate, Message: err.Error()}}
 	}
 
-	validate.SetContinueOnErrors(true)
+	validate.SetContinueOnErrors(!opts.StopOnError)
 	result, _ := validate.NewSpecValidator(doc.Schema(), strfmt.Default).Validate(doc)
 
 	diags := make([]Diagnostic, 0, len(result.Errors)+len(result.Warnings))
 	for _, e := range result.Errors {
 		diags = append(diags, Diagnostic{Severity: SeverityError, Source: SourceValidate, Message: e.Error()})
+	}
+	if opts.SkipWarnings {
+		return diags
 	}
 	for _, w := range result.Warnings {
 		diags = append(diags, Diagnostic{Severity: SeverityWarning, Source: SourceValidate, Message: w.Error()})
