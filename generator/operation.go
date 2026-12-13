@@ -508,6 +508,7 @@ func (b *codeGenOpBuilder) MakeHeaderItem(receiver, paramName, indexVar, path, v
 		Required:          false,
 		SchemaValidations: items.Validations(),
 	}
+	b.bindValidationConstants(&res.sharedValidations, b.validationConstPrefix(b.Name, paramName, "item"), res.GoType)
 	res.Name = paramName
 	res.Path = path
 	res.Location = "header"
@@ -555,6 +556,7 @@ func (b *codeGenOpBuilder) MakeParameterItem(receiver, paramName, indexVar, path
 		Required:          false,
 		SchemaValidations: items.Validations(),
 	}
+	b.bindValidationConstants(&res.sharedValidations, b.validationConstPrefix(b.Name, paramName, "item"), res.GoType)
 	res.Name = paramName
 	res.Path = path
 	res.Location = location
@@ -654,6 +656,7 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 			Required:          param.Required,
 			SchemaValidations: param.Validations(),
 		}
+		b.bindValidationConstants(&res.sharedValidations, b.validationConstPrefix(b.Name, res.GoName), res.GoType)
 
 		res.ZeroValue = res.Zero()
 
@@ -711,8 +714,10 @@ func (b *codeGenOpBuilder) MakeBodyParameter(res *GenParameter, resolver *typeRe
 	schema.HasValidations = schema.HasValidations || items.HasValidations
 	res.resolvedType = schema.resolvedType
 
-	// simple and schema views share the same validations
+	// simple and schema views share the same validations.
+	// Body checks are rendered with the schema, which owns the constants.
 	res.sharedValidations = schema.sharedValidations
+	res.stripValidationConstants()
 	res.ZeroValue = schema.Zero()
 
 	return nil
@@ -1118,6 +1123,7 @@ func (b *codeGenOpBuilder) buildOperationSchema(schemaPath, containerName, schem
 		Named:                      false,
 		IncludeModel:               true,
 		IncludeValidator:           b.GenOpts.IncludeValidator,
+		ValidationConstants:        b.GenOpts.ValidationConstants,
 		StrictAdditionalProperties: b.GenOpts.StrictAdditionalProperties,
 		ExtraSchemas:               make(map[string]GenSchema),
 		StructTags:                 b.GenOpts.StructTags,
@@ -1525,4 +1531,19 @@ func (f *responseFlags) handleResponse(v respSort) error {
 	f.responses = append(f.responses, gr)
 
 	return nil
+}
+
+func (b *codeGenOpBuilder) validationConstPrefix(parts ...string) string {
+	if b.GenOpts == nil || b.GenOpts.LanguageOpts == nil || b.GenOpts.LanguageOpts.Mangler == nil {
+		return ""
+	}
+
+	return b.GenOpts.LanguageOpts.Mangler.ExportedName(strings.Join(parts, " "))
+}
+
+func (b *codeGenOpBuilder) bindValidationConstants(validations *sharedValidations, prefix, goType string) {
+	if b.GenOpts == nil || !b.GenOpts.ValidationConstants {
+		return
+	}
+	validations.applyValidationConstants(prefix, goType)
 }

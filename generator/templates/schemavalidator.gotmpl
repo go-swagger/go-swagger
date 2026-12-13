@@ -24,12 +24,12 @@
   }
   {{- end }}
   {{ if .MinLength }}
-    if err := validate.MinLength({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ToString }}, {{.MinLength }}); err != nil {
+    if err := validate.MinLength({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ToString }}, {{ if .MinLengthConst }}{{ .MinLengthConst }}{{ else }}{{ .MinLength }}{{ end }}); err != nil {
     return err
   }
   {{- end }}
   {{ if .MaxLength }}
-  if err := validate.MaxLength({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ToString }}, {{.MaxLength }}); err != nil {
+  if err := validate.MaxLength({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ToString }}, {{ if .MaxLengthConst }}{{ .MaxLengthConst }}{{ else }}{{ .MaxLength }}{{ end }}); err != nil {
     return err
   }
   {{ end }}
@@ -106,12 +106,12 @@
     {{ .IndexVar }}{{ .GoName }}Size := int64(len({{.ValueExpression }}))
   {{ end }}
   {{ if .MinItems }}
-    if err := validate.MinItems({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .IndexVar }}{{ .GoName }}Size, {{.MinItems }}); err != nil {
+    if err := validate.MinItems({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .IndexVar }}{{ .GoName }}Size, {{ if .MinItemsConst }}{{ .MinItemsConst }}{{ else }}{{ .MinItems }}{{ end }}); err != nil {
       return err
     }
   {{ end }}
   {{ if .MaxItems }}
-    if err := validate.MaxItems({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .IndexVar }}{{ .GoName }}Size, {{.MaxItems }}); err != nil {
+    if err := validate.MaxItems({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .IndexVar }}{{ .GoName }}Size, {{ if .MaxItemsConst }}{{ .MaxItemsConst }}{{ else }}{{ .MaxItems }}{{ end }}); err != nil {
       return err
     }
   {{ end }}
@@ -543,7 +543,7 @@
 
     // short circuits minProperties > 0
     if {{ .ReceiverName }} == nil {
-      return errors.TooFewProperties({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .MinProperties }})
+      return errors.TooFewProperties({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ if .MinPropertiesConst }}{{ .MinPropertiesConst }}{{ else }}{{ .MinProperties }}{{ end }})
     }
         {{- end }}
       {{- end }}
@@ -562,14 +562,14 @@
     {{- end }}
     {{ if .MinProperties }}
     // minProperties: {{ .MinProperties }}
-    if nprops < {{ .MinProperties }} {
-      return errors.TooFewProperties({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .MinProperties }})
+    if nprops < {{ if .MinPropertiesConst }}{{ .MinPropertiesConst }}{{ else }}{{ .MinProperties }}{{ end }} {
+      return errors.TooFewProperties({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ if .MinPropertiesConst }}{{ .MinPropertiesConst }}{{ else }}{{ .MinProperties }}{{ end }})
     }
     {{- end }}
     {{ if .MaxProperties }}
     // maxProperties: {{ .MaxProperties }}
-    if nprops > {{ .MaxProperties }} {
-      return errors.TooManyProperties({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .MaxProperties }})
+    if nprops > {{ if .MaxPropertiesConst }}{{ .MaxPropertiesConst }}{{ else }}{{ .MaxProperties }}{{ end }} {
+      return errors.TooManyProperties({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ if .MaxPropertiesConst }}{{ .MaxPropertiesConst }}{{ else }}{{ .MaxProperties }}{{ end }})
     }
     {{- end }}
   {{- end }}

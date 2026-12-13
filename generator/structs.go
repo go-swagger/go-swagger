@@ -282,6 +282,19 @@ type sharedValidations struct {
 	ItemsEnum             []any
 
 	// NOTE: "patternProperties" and "dependencies" not supported by Swagger 2.0
+
+	// Names of generated constants that replace the literals above when
+	// --validation-constants is set. Empty means the template prints the literal.
+	MinLengthConst      string
+	MaxLengthConst      string
+	MinimumConst        string
+	MaximumConst        string
+	MultipleOfConst     string
+	MinItemsConst       string
+	MaxItemsConst       string
+	MinPropertiesConst  string
+	MaxPropertiesConst  string
+	ValidationConstants []ValidationConstant
 }
 
 // GenResponse represents a response object for code generation.

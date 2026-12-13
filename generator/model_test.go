@@ -3076,3 +3076,64 @@ func TestGenerateGetters(t *testing.T) {
 		assertInCode(t, "func (m *GetterModel) Pet() Pet {", res)
 	})
 }
+
+// TestValidationConstants covers exported constants for schema validation parameters.
+//
+// The --validation-constants flag replaces inlined minLength, maxLength, minimum,
+// maximum and minProperties literals with named constants. The default output
+// keeps the literals.
+func TestValidationConstants(t *testing.T) {
+	specDoc, err := loads.Spec("../testdata/enhancements/validation-constants/fixture.yaml")
+	require.NoError(t, err)
+
+	definitions := specDoc.Spec().Definitions
+
+	render := func(t *testing.T, model string, enabled bool) string {
+		t.Helper()
+
+		opts := opts(t)
+		opts.ValidationConstants = enabled
+
+		genModel, err := makeGenDefinition(model, "models", definitions[model], specDoc, opts)
+		require.NoError(t, err)
+
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, opts.templates.MustGet("model").Execute(buf, genModel))
+
+		ct, err := opts.LanguageOpts.FormatContent("model.go", buf.Bytes())
+		require.NoErrorf(t, err, "format error: %v\n%s", err, buf.String())
+
+		return string(ct)
+	}
+
+	t.Run("named string", func(t *testing.T) {
+		res := render(t, "NamedString", true)
+
+		assertInCode(t, "NamedStringMinLength = 1", res)
+		assertInCode(t, "NamedStringMaxLength = 45", res)
+		assertInCode(t, `validate.MinLength("", "body", string(m), NamedStringMinLength)`, res)
+		assertInCode(t, `validate.MaxLength("", "body", string(m), NamedStringMaxLength)`, res)
+	})
+
+	t.Run("object properties", func(t *testing.T) {
+		res := render(t, "Widget", true)
+
+		assertInCode(t, "WidgetMinProperties = 1", res)
+		assertInCode(t, "WidgetNameMinLength = 3", res)
+		assertInCode(t, "WidgetNameMaxLength = 10", res)
+		assertInCode(t, "WidgetCountMinimum = 0", res)
+		assertInCode(t, "WidgetCountMaximum = 100", res)
+		assertInCode(t, "validate.MinLength(", res)
+		assertInCode(t, "WidgetNameMinLength)", res)
+		assertInCode(t, "WidgetCountMinimum", res)
+		assertInCode(t, "WidgetCountMaximum", res)
+	})
+
+	t.Run("default keeps literals", func(t *testing.T) {
+		res := render(t, "NamedString", false)
+
+		assertNotInCode(t, "NamedStringMinLength", res)
+		assertInCode(t, `validate.MinLength("", "body", string(m), 1)`, res)
+		assertInCode(t, `validate.MaxLength("", "body", string(m), 45)`, res)
+	})
+}

@@ -4455,3 +4455,45 @@ func TestGenerateParameterGetters(t *testing.T) {
 		assertNotInCode(t, "func (o *ListModelsParams) GetWhen(", res)
 	})
 }
+
+// TestValidationConstantParameters covers exported constants on simple operation parameters.
+func TestValidationConstantParameters(t *testing.T) {
+	defer discardOutput()()
+
+	render := func(t *testing.T, enabled bool) string {
+		t.Helper()
+
+		b, err := opBuilder(t, "listThings", "../testdata/enhancements/validation-constants/fixture.yaml")
+		require.NoError(t, err)
+		b.GenOpts.ValidationConstants = enabled
+
+		op, err := b.MakeOperation()
+		require.NoError(t, err)
+
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, b.GenOpts.templates.MustGet("serverParameter").Execute(buf, op))
+
+		formatted, err := b.GenOpts.LanguageOpts.FormatContent("list_things_parameters.go", buf.Bytes())
+		require.NoErrorf(t, err, "format error: %v\n%s", err, buf.String())
+
+		return string(formatted)
+	}
+
+	t.Run("with validation constants", func(t *testing.T) {
+		res := render(t, true)
+
+		assertInCode(t, "ListThingsQMinLength = 2", res)
+		assertInCode(t, "ListThingsQMaxLength = 8", res)
+		assertInCode(t, "ListThingsLimitMinimum = 1", res)
+		assertInCode(t, "ListThingsLimitMaximum = 50", res)
+		assertInCode(t, "ListThingsQMinLength", res)
+		assertInCode(t, "ListThingsLimitMinimum", res)
+	})
+
+	t.Run("default keeps literals", func(t *testing.T) {
+		res := render(t, false)
+
+		assertNotInCode(t, "ListThingsQMinLength", res)
+		assertNotInCode(t, "ListThingsLimitMinimum", res)
+	})
+}

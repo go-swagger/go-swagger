@@ -284,6 +284,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		WantsRootedErrorPath:       opts.WantsRootedErrorPath,
 		WantsStringer:              opts.WantsStringer,
 		WantsGetters:               opts.WantsGetters,
+		ValidationConstants:        opts.ValidationConstants,
 		WantsEnumCI:                opts.AllowEnumCI,
 		mangler:                    opts.LanguageOpts.Mangler,
 		pascalize:                  pascalize,
@@ -493,6 +494,7 @@ type schemaGenContext struct {
 	WantsRootedErrorPath       bool
 	WantsStringer              bool
 	WantsGetters               bool
+	ValidationConstants        bool
 	WithXML                    bool
 	WantsEnumCI                bool
 	Index                      int
@@ -1208,6 +1210,7 @@ func (sg *schemaGenContext) makeNewStruct(name string, schema spec.Schema) *sche
 		IncludeValidator:           sg.IncludeValidator,
 		IncludeModel:               sg.IncludeModel,
 		StrictAdditionalProperties: sg.StrictAdditionalProperties,
+		ValidationConstants:        sg.ValidationConstants,
 		StructTags:                 sg.StructTags,
 		mangler:                    sg.mangler,
 		pascalize:                  sg.pascalize,
@@ -1848,6 +1851,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 			log.Printf("INFO: type %s is external, with inferred spec type %s, referred to as %s", sg.GenSchema.Name, sg.GenSchema.GoType, extType)
 			sg.GenSchema.GoType = extType
 			sg.GenSchema.AliasedType = extType
+			sg.assignOwnValidationConstants()
 
 			// short circuit schema building for external types
 			return nil
@@ -1884,6 +1888,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	sg.GenSchema.IsBaseType = sg.GenSchema.HasDiscriminator
 	sg.GenSchema.IsElem = prev.IsElem
 	sg.GenSchema.IsProperty = prev.IsProperty
+	sg.assignOwnValidationConstants()
 
 	if err := sg.buildProperties(); err != nil {
 		return err

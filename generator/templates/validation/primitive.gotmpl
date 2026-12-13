@@ -1,10 +1,10 @@
 {{if .MinLength}}
-if err := validate.MinLength({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ToString }}, {{.MinLength}}); err != nil {
+if err := validate.MinLength({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ToString }}, {{ if .MinLengthConst }}{{ .MinLengthConst }}{{ else }}{{ .MinLength }}{{ end }}); err != nil {
   return err
 }
 {{end}}
 {{if .MaxLength}}
-if err := validate.MaxLength({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ToString }}, {{.MaxLength}}); err != nil {
+if err := validate.MaxLength({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ToString }}, {{ if .MaxLengthConst }}{{ .MaxLengthConst }}{{ else }}{{ .MaxLength }}{{ end }}); err != nil {
   return err
 }
 {{end}}

@@ -1,3 +1,12 @@
+{{- if .ExportedValidationConstants }}
+const (
+{{- range .ExportedValidationConstants }}
+	// {{ .Name }} is a validation bound generated from the specification.
+	{{ .Name }} = {{ .Value }}
+{{- end }}
+)
+
+{{- end }}
 {{- if and .IsBaseType .IsExported (not .IsSuperAlias) }}
   {{- template "schemaPolymorphic" . }}
 {{- else if .IsSuperAlias }}
