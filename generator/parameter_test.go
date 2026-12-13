@@ -4499,3 +4499,16 @@ func TestValidationConstantParameters(t *testing.T) {
 		assertNotInCode(t, "listThingsLimitMinimum", res)
 	})
 }
+
+// TestMergedPathParameter checks an operation gets the parameters that a YAML "<<" merges in its path item.
+func TestMergedPathParameter(t *testing.T) {
+	// issue #1193
+	b, err := opBuilder(t, "listObjects", "../testdata/bugs/1193/fixture-1193.yaml")
+	require.NoError(t, err)
+	op, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	require.Len(t, op.Params, 1)
+	assert.EqualT(t, "X-Request-ID", op.Params[0].Name)
+	assert.EqualT(t, "header", op.Params[0].Location)
+}

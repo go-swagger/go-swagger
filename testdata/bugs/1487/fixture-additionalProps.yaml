@@ -200,7 +200,6 @@ definitions:
     properties:
       nullableDate:
         $ref: '#/definitions/aliasedNullableDate'
-    properties:
       blob:
         type: integer
         minimum: 1

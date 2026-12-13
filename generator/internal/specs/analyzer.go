@@ -245,17 +245,18 @@ func orderedDoc(path string, opts ...loading.Option) (json.RawMessage, error) {
 		return nil, err
 	}
 
+	// addXOrder accepts a repeated key, and adds lines: check the document as written, so that an error gives
+	// the position of the fault in the file.
+	if _, err = yamlutils.BytesToJSON(data); err != nil {
+		return nil, err
+	}
+
 	ordered, err := addXOrder(data)
 	if err != nil {
 		return nil, fmt.Errorf("could not add x-order to %q: %w", path, err)
 	}
 
-	yamlDoc, err := yamlutils.BytesToYAMLDoc(ordered)
-	if err != nil {
-		return nil, err
-	}
-
-	return yamlutils.YAMLToJSON(yamlDoc)
+	return yamlutils.BytesToJSON(ordered)
 }
 
 func applyDefaultSwagger(doc *loads.Document) (*loads.Document, error) {
