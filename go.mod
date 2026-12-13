@@ -13,7 +13,7 @@ require (
 	github.com/go-openapi/codegen v0.0.11
 	github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.11
 	github.com/go-openapi/codegen/mangling v0.0.11
-	github.com/go-openapi/codescan v0.36.9
+	github.com/go-openapi/codescan v0.36.10
 	github.com/go-openapi/errors v0.22.9
 	github.com/go-openapi/go-yaml v0.0.5
 	github.com/go-openapi/loads v0.26.0
