@@ -38,6 +38,11 @@ Server options:
   code checks the scopes. It is regenerated each time. `generate support` takes this flag too, and it excludes
   `--with-auth-context`.
   See [Use simple authentication functions](../use-cases/codegen/server/authentication.md#use-simple-authentication-functions).
+* `--with-auth-request`: authentication functions get the HTTP request. The API has one more field for each security
+  scheme, such as `api.KeyAuthRequest`, and the stubs in a new `configure_{name}.go` set it. With `--with-auth`, the
+  functions take the request in place of the context. `generate support` takes this flag too, and it excludes
+  `--with-auth-context`.
+  See [Read the request in an authentication function](../use-cases/codegen/server/authentication.md#read-the-request-in-an-authentication-function).
 * `--with-go-run`: the `//go:generate` line in the configure file runs
   `go run github.com/go-swagger/go-swagger/cmd/swagger` instead of the `swagger` binary on your `$PATH`.
   Your module must then require go-swagger, for instance with a `tool` directive in `go.mod`.

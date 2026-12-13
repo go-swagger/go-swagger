@@ -66,9 +66,18 @@ func generateServerFixtures() map[string]generateFixture {
 		"auth_context_any_2070":            fixtureServerAuthContext2070("", false),
 		"auth_context_autoconfigure_2070":  fixtureServerAuthAutoConfigure2070("impl_auth.go", nil),
 		"auth_context_implementation_2070": fixtureServerAuthAutoConfigure2070("impl_auth_context.go", func(g *GenOpts) { g.WithAuthContext = true }),
-		"with_auth_2070":                   fixtureServerWithAuth2070("models.Principal"),
-		"with_auth_any_2070":               fixtureServerWithAuth2070(""),
+		"auth_request_2070":                fixtureServerAuthRequest2070("models.Principal"),
+		"auth_request_any_2070":            fixtureServerAuthRequest2070(""),
+		"auth_request_implementation_2070": fixtureServerAuthAutoConfigure2070("impl_auth_request.go", func(g *GenOpts) { g.WithAuthRequest = true }),
+		"with_auth_2070":                   fixtureServerWithAuth2070("models.Principal", false),
+		"with_auth_any_2070":               fixtureServerWithAuth2070("", false),
+		"with_auth_request_2070":           fixtureServerWithAuth2070("models.Principal", true),
+		"with_auth_request_any_2070":       fixtureServerWithAuth2070("", true),
 		"with_auth_implementation_2070":    fixtureServerAuthAutoConfigure2070("impl_with_auth.go", func(g *GenOpts) { g.WithAuth = true }),
+		"with_auth_request_impl_2070": fixtureServerAuthAutoConfigure2070("impl_with_auth_request.go", func(g *GenOpts) {
+			g.WithAuth = true
+			g.WithAuthRequest = true
+		}),
 		"with_auth_no_scheme":              fixtureServerWithAuthNoScheme(),
 		"x_go_file_1863":                   fixtureServerGoFile1863(),
 		"packages_mangling":                fixtureServerPackageMangling(),
@@ -344,8 +353,35 @@ func fixtureServerAuthContext2070(principal string, authContext bool) generateFi
 	}
 }
 
+// fixtureServerAuthRequest2070 runs a server generated with --with-auth-request: its authentication functions read the request.
+func fixtureServerAuthRequest2070(principal string) generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/2070/fixture-2070.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+			g.Principal = principal
+			g.WithAuthRequest = true
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				copyAuthContext2070(t, target, "auth_request_test.go", serverTarget, principalAlias(principal))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should authenticate with the request", gentest.GoExecInDir(serverTarget, "test", "-race", "."))
+			}
+		},
+	}
+}
+
 // fixtureServerWithAuth2070 runs a server generated with --with-auth: configureAuth sets simple authentication functions.
-func fixtureServerWithAuth2070(principal string) generateFixture {
+// With --with-auth-request, they get the request instead of the context: the test program is rewritten.
+func fixtureServerWithAuth2070(principal string, authRequest bool) generateFixture {
 	return generateFixture{
 		spec: "../testdata/bugs/2070/fixture-2070.yaml",
 		prepare: func(t *testing.T, spec, target string) *GenOpts {
@@ -355,13 +391,21 @@ func fixtureServerWithAuth2070(principal string) generateFixture {
 			g.ExcludeSpec = false
 			g.Principal = principal
 			g.WithAuth = true
+			g.WithAuthRequest = authRequest
 
 			return g
 		},
 		verify: func(target string) func(*testing.T) {
 			return func(t *testing.T) {
 				serverTarget := filepath.Join(target, defaultServerTarget)
-				copyAuthContext2070(t, target, "with_auth_test.go", serverTarget, principalAlias(principal))
+				copyAuthContext2070(t, target, "with_auth_test.go", serverTarget, func(input []byte) []byte {
+					if authRequest {
+						input = bytes.ReplaceAll(input, []byte("func(ctx context.Context, "), []byte("func(r *http.Request, "))
+						input = bytes.ReplaceAll(input, []byte("check(ctx, "), []byte("check(r.Context(), "))
+					}
+
+					return principalAlias(principal)(input)
+				})
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should authenticate with simple functions", gentest.GoExecInDir(serverTarget, "test", "-race", "."))

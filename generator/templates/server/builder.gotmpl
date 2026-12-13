@@ -178,6 +178,15 @@ type {{ pascalize .Name }}API struct {
   // passed on to the operation handler. It is nil by default. When set, it takes precedence over {{ pascalize .ID }}Auth
   // and BasicAuthenticator is not used for this scheme.
   {{ pascalize .ID }}AuthCtx func(context.Context, string, string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{ .Principal }}, error)
+    {{- if $.GenOpts.WithAuthRequest }}
+
+  // {{ pascalize .ID }}AuthRequest is the variant of {{ pascalize .ID }}Auth that gets the request and returns the context passed on to the
+  // operation handler, or nil to keep the context of the request. The parameters of the operation are not bound yet. If
+  // the function reads the body, it must replace r.Body, so that the body can be read again.
+  //
+  // It is nil by default. When set, it takes precedence over {{ pascalize .ID }}AuthCtx and {{ pascalize .ID }}Auth, and BasicAuthenticator is not used for this scheme.
+  {{ pascalize .ID }}AuthRequest func(*http.Request, string, string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error)
+    {{- end }}
     {{- end }}
     {{- if .IsAPIKeyAuth}}
 
@@ -189,6 +198,15 @@ type {{ pascalize .Name }}API struct {
   // passed on to the operation handler. It is nil by default. When set, it takes precedence over {{ pascalize .ID }}Auth
   // and APIKeyAuthenticator is not used for this scheme.
   {{ pascalize .ID }}AuthCtx func(context.Context, string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{ .Principal }}, error)
+    {{- if $.GenOpts.WithAuthRequest }}
+
+  // {{ pascalize .ID }}AuthRequest is the variant of {{ pascalize .ID }}Auth that gets the request and returns the context passed on to the
+  // operation handler, or nil to keep the context of the request. The parameters of the operation are not bound yet. If
+  // the function reads the body, it must replace r.Body, so that the body can be read again.
+  //
+  // It is nil by default. When set, it takes precedence over {{ pascalize .ID }}AuthCtx and {{ pascalize .ID }}Auth, and APIKeyAuthenticator is not used for this scheme.
+  {{ pascalize .ID }}AuthRequest func(*http.Request, string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error)
+    {{- end }}
     {{- end }}
     {{- if .IsOAuth2 }}
 
@@ -200,6 +218,15 @@ type {{ pascalize .Name }}API struct {
   // passed on to the operation handler. It is nil by default. When set, it takes precedence over {{ pascalize .ID }}Auth
   // and BearerAuthenticator is not used for this scheme.
   {{ pascalize .ID }}AuthCtx func(context.Context, string, []string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{ .Principal }}, error)
+    {{- if $.GenOpts.WithAuthRequest }}
+
+  // {{ pascalize .ID }}AuthRequest is the variant of {{ pascalize .ID }}Auth that gets the request and returns the context passed on to the
+  // operation handler, or nil to keep the context of the request. The parameters of the operation are not bound yet. If
+  // the function reads the body, it must replace r.Body, so that the body can be read again.
+  //
+  // It is nil by default. When set, it takes precedence over {{ pascalize .ID }}AuthCtx and {{ pascalize .ID }}Auth, and BearerAuthenticator is not used for this scheme.
+  {{ pascalize .ID }}AuthRequest func(*http.Request, string, []string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error)
+    {{- end }}
     {{- end }}
   {{- end }}
   {{- if .SecurityDefinitions }}
@@ -291,7 +318,7 @@ func ({{.ReceiverName}} *{{ pascalize .Name }}API) Validate() error {
   }
   {{- end }}
   {{ range .SecurityDefinitions }}
-  if {{.ReceiverName}}.{{ pascalize .ID }}Auth == nil && {{.ReceiverName}}.{{ pascalize .ID }}AuthCtx == nil {
+  if {{.ReceiverName}}.{{ pascalize .ID }}Auth == nil && {{.ReceiverName}}.{{ pascalize .ID }}AuthCtx == nil {{- if $.GenOpts.WithAuthRequest }} && {{.ReceiverName}}.{{ pascalize .ID }}AuthRequest == nil{{ end }} {
     unregistered = append(unregistered, "{{ pascalize .ID }}Auth")
   }
   {{- end }}
@@ -312,6 +339,35 @@ func ({{.ReceiverName}} *{{ pascalize .Name }}API) Validate() error {
 func ({{.ReceiverName}} *{{ pascalize .Name }}API) ServeErrorFor(operationID string) func(http.ResponseWriter, *http.Request, error) {
   return {{.ReceiverName}}.ServeError
 }
+{{- define "requestForScheme" }}
+        if {{.ReceiverName}}.{{ pascalize .ID }}AuthRequest != nil {
+  {{- if .IsBasicAuth }}
+          result[name] = security.HTTPAuthenticator(func(r *http.Request) (bool, any, error) {
+            return security.BasicAuthCtx(func(_ context.Context, username, password string) (context.Context, any, error) {
+              return {{.ReceiverName}}.{{ pascalize .ID }}AuthRequest(r, username, password)
+            }).Authenticate(r)
+          })
+  {{- else if .IsAPIKeyAuth }}
+          scheme := schemes[name]
+          result[name] = security.HTTPAuthenticator(func(r *http.Request) (bool, any, error) {
+            return security.APIKeyAuthCtx(scheme.Name, scheme.In, func(_ context.Context, token string) (context.Context, any, error) {
+              return {{.ReceiverName}}.{{ pascalize .ID }}AuthRequest(r, token)
+            }).Authenticate(r)
+          })
+  {{- else if .IsOAuth2 }}
+          result[name] = security.ScopedAuthenticator(func(sr *security.ScopedAuthRequest) (bool, any, error) {
+            return security.BearerAuthCtx(name, func(ctx context.Context, token string, scopes []string) (context.Context, any, error) {
+              *sr.Request = *sr.Request.WithContext(ctx) // this context has the name of the scheme
+
+              return {{.ReceiverName}}.{{ pascalize .ID }}AuthRequest(sr.Request, token, scopes)
+            }).Authenticate(sr)
+          })
+  {{- end }}
+
+          continue
+        }
+{{ end }}
+
 {{- define "defForScheme" }}
   {{- if .IsBasicAuth }}
         if {{.ReceiverName}}.{{ pascalize .ID }}AuthCtx != nil {
@@ -362,6 +418,7 @@ func ({{.ReceiverName}} *{{ pascalize .Name }}API) AuthenticatorsFor(schemes map
     switch name {
       {{- range .SecurityDefinitions }}
       case {{ printf "%q" .ID }}:
+        {{- if $.GenOpts.WithAuthRequest }}{{ template "requestForScheme" . }}{{ end }}
         {{- template "defForScheme" . }}
       {{ end }}
     }
@@ -370,6 +427,7 @@ func ({{.ReceiverName}} *{{ pascalize .Name }}API) AuthenticatorsFor(schemes map
     {{- $definition := (index .SecurityDefinitions 0) }}
     {{- with $definition }}
     if name == {{ printf "%q" .ID }} {
+      {{- if $.GenOpts.WithAuthRequest }}{{ template "requestForScheme" . }}{{ end }}
       {{- template "defForScheme" . }}
     }
     {{- end }}

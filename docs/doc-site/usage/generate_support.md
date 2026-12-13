@@ -27,6 +27,7 @@ Help Options:
           --with-auth-context                                                                authentication functions get the request context and return a context
           --with-auth                                                                        generate auth_{name}.go: simple authentication functions, with the scopes
                                                                                              checked for you
+          --with-auth-request                                                                authentication functions get the HTTP request
       -P, --principal=                                                                       the model to use for the security principal
           --default-scheme=                                                                  the default scheme for this API (default: http)
           --principal-is-interface                                                           the security principal provided is an interface, not a struct
