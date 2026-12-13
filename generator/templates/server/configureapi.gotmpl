@@ -8,6 +8,7 @@ package {{ .APIPackage }}
 import (
   "context"
   "crypto/tls"
+  "crypto/x509"
   "io"
   "log"
   "net/http"
@@ -123,6 +124,16 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
 
       return nil, errors.NotImplemented("api key auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
     },
+    {{- else if .IsClientCert }}
+    // Applies when the client has a TLS certificate. The server asks for one with --tls-ca, which requires it from every client,
+    // or when you set tlsConfig.ClientAuth in configureTLS.
+    // See api.ClientCertOptions to verify the certificate here, or to get it from a proxy that terminates TLS.
+    {{ pascalize .ID }}: func({{ $in }} {{ $inType }}, cert *x509.Certificate) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+      _ = {{ $in }}
+      _ = cert
+
+      return nil, errors.NotImplemented("client certificate auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
+    },
     {{- else if .IsOAuth2 }}
     {{ pascalize .ID }}: func({{ $in }} {{ $inType }}, token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, []string, error) {
       _ = {{ $in }}
@@ -222,6 +233,37 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   //
   // api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, token string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
   //   return ctx, nil, errors.NotImplemented("api key auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
+  // }
+    {{- end }}
+    {{- else if .IsClientCert }}
+
+  // Applies when the client has a TLS certificate. The server asks for one with --tls-ca, which requires it from every client,
+  // or when you set tlsConfig.ClientAuth in configureTLS.
+  // See api.ClientCertOptions to verify the certificate here, or to get it from a proxy that terminates TLS.
+    {{- if $.GenOpts.WithAuthRequest }}
+  api.{{ pascalize .ID }}AuthRequest = func(r *http.Request, cert *x509.Certificate) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+      _ = cert
+
+      return r.Context(), nil, errors.NotImplemented("client certificate auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
+    }
+    {{- else if $.GenOpts.WithAuthContext }}
+  api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, cert *x509.Certificate) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+      _ = cert
+
+      return ctx, nil, errors.NotImplemented("client certificate auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
+    }
+    {{- else }}
+  api.{{ pascalize .ID }}Auth = func(cert *x509.Certificate) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+      _ = cert
+
+      return nil, errors.NotImplemented("client certificate auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
+    }
+
+  // To use the request context, or to add values to it, set {{ pascalize .ID }}AuthCtx instead:
+  // it takes precedence over {{ pascalize .ID }}Auth. Always return a context, also with an error.
+  //
+  // api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, cert *x509.Certificate) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+  //   return ctx, nil, errors.NotImplemented("client certificate auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
   // }
     {{- end }}
     {{- else if .IsOAuth2 }}

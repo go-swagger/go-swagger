@@ -13,6 +13,7 @@ package {{ .APIPackage }}
 
 import (
   "context"
+  "crypto/x509"
   "net/http"
   "strings"
 
@@ -42,6 +43,11 @@ type Authentication struct {
 
   // {{ pascalize .ID }} checks the API key of the "{{ escapeDoubleQuoted .ID }}" scheme: {{ escapeDoubleQuoted .Source }} "{{ escapeDoubleQuoted .Name }}".
   {{ pascalize .ID }} func({{ $in }} {{ $inType }}, key string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error)
+    {{- else if .IsClientCert }}
+
+  // {{ pascalize .ID }} checks the TLS certificate of the client, for the "{{ escapeDoubleQuoted .ID }}" scheme. The certificate is verified: see
+  // ClientCertOptions in the API.
+  {{ pascalize .ID }} func({{ $in }} {{ $inType }}, cert *x509.Certificate) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error)
     {{- else if .IsOAuth2 }}
 
   // {{ pascalize .ID }} checks the bearer token of the "{{ escapeDoubleQuoted .ID }}" scheme.
@@ -94,6 +100,16 @@ func configureAuth(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API, auth Auth
   }
       {{- else }}
   api.{{ pascalize .ID }}AuthCtx = security.CheckToken(auth.{{ pascalize .ID }})
+      {{- end }}
+    {{- else if .IsClientCert }}
+      {{- if $.GenOpts.WithAuthRequest }}
+  api.{{ pascalize .ID }}AuthRequest = func(r *http.Request, cert *x509.Certificate) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+    principal, err := auth.{{ pascalize .ID }}(r, cert)
+
+    return r.Context(), principal, err
+  }
+      {{- else }}
+  api.{{ pascalize .ID }}AuthCtx = security.CheckClientCert(auth.{{ pascalize .ID }})
       {{- end }}
     {{- else if .IsOAuth2 }}
       {{- if $.GenOpts.WithAuthRequest }}

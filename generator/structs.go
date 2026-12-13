@@ -911,6 +911,7 @@ type GenSecurityScheme struct {
 	IsBasicAuth         bool
 	IsAPIKeyAuth        bool
 	IsOAuth2            bool
+	IsClientCert        bool // TLS certificate of the client: IsAPIKeyAuth is false
 	Scopes              []string
 	Source              string
 	Principal           string

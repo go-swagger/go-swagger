@@ -94,6 +94,76 @@ accepted.
 - Browsers send cookies with requests that come from other sites. Set the `SameSite` attribute on the cookie, or check
   the `Origin` header [in the authentication function](#read-the-request-in-an-authentication-function).
 
+### Use a client certificate as a credential
+
+Swagger 2.0 cannot declare a TLS client certificate. Declare the `Client-Cert` header, and add `x-go-client-cert`:
+
+```yaml
+securityDefinitions:
+  partner:
+    type: apiKey
+    in: header
+    name: Client-Cert
+    x-go-client-cert: true
+paths:
+  /transfers:
+    get:
+      security:
+        - partner: []
+```
+
+The spec says nothing about the accepted certificates: you decide at run time. `api.PartnerAuth` gets the certificate once it
+is verified, and returns the principal:
+
+```go
+api.PartnerAuth = func(cert *x509.Certificate) (*models.Principal, error) {
+	return &models.Principal{Name: security.CertSubject(cert)}, nil
+}
+```
+
+`api.PartnerAuthCtx` also gets the context, and `api.PartnerAuthRequest` the request, as for the other schemes. With
+`--implementation-package`, your implementation has the method `PartnerAuth`. With `--with-auth`, `Authentication` has the field
+`Partner`, and `security.StaticSubjects` is a ready-made function for it:
+
+```go
+configureAuth(api, Authentication{
+	Partner: security.StaticSubjects(map[string]*models.Principal{
+		"CN=billing,O=Acme": {Name: "billing"},
+	}),
+})
+```
+
+A subject is unique within one authority only. Some certificates have no subject, and name their holder in
+`cert.DNSNames` or `cert.URIs`.
+
+The server must get the certificate, and something must verify it. Choose one of these:
+
+| You want | Set |
+|---|---|
+| a certificate from every client | `--tls-ca` |
+| a certificate for some operations only | `--tls-ca`, and `tlsConfig.ClientAuth = tls.VerifyClientCertIfGiven` in `configureTLS` |
+| to verify the certificate in the API, not in the TLS handshake | `tlsConfig.ClientAuth = tls.RequestClientCert` in `configureTLS`, and `security.WithClientCAs(pool)` in `api.ClientCertOptions` |
+| a proxy that terminates TLS | `security.WithClientCertHeader(trusted)` in `api.ClientCertOptions` |
+
+```go
+api.ClientCertOptions = []security.ClientCertOption{security.WithClientCAs(partnerCAs)}
+```
+
+Set `api.ClientCertOptions` in `configureAPI`, or in `CustomConfigure` with `--implementation-package`. The options apply to
+every client certificate scheme of the API.
+
+- Behind a proxy, the certificate comes from the `Client-Cert` header ([RFC 9440](https://www.rfc-editor.org/rfc/rfc9440)).
+  Any client can send this header: `trusted` must return true only for a request from your proxy, and the proxy must remove
+  the header from the requests it receives. See
+  [Behind a proxy](https://go-openapi.github.io/runtime/usage/server/security/#behind-a-proxy).
+- Generated servers do not check revocation.
+
+This is not the same as requiring mutual TLS. `--tls-ca` alone refuses the connection of a client without a certificate, for
+the whole server, with or without a security scheme in the spec. With `x-go-client-cert` and an optional certificate, any
+client can connect, and the server checks the credential for each request. The server also asks every client for a
+certificate: a browser that has one may prompt its user. To refuse the connection for some operations only, run two servers,
+each with its own spec.
+
 ### Annotations
 
 To write these declarations as annotations in Go source, see

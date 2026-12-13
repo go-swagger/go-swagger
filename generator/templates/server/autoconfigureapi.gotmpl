@@ -9,6 +9,7 @@ package {{ .APIPackage }}
 import (
   "context"
   "crypto/tls"
+  "crypto/x509"
   "io"
   "log"
   "net/http"
@@ -53,6 +54,8 @@ import (
 // or interface that implements Handler interface defined below.
 var Impl Handler = {{.ImplementationPackageAlias}}.New()
 
+{{- $hasClientCert := false }}
+{{- range .SecurityDefinitions }}{{ if .IsClientCert }}{{ $hasClientCert = true }}{{ end }}{{ end }}
 {{- $hasCodecs := false }}
 {{- range .Consumes }}{{ if not .Implementation }}{{ $hasCodecs = true }}{{ end }}{{ end }}
 {{- range .Produces }}{{ if not .Implementation }}{{ $hasCodecs = true }}{{ end }}{{ end }}
@@ -82,6 +85,10 @@ type Configurable interface {
 {{- range .SecurityDefinitions }}
   //   api.{{ pascalize .ID }}AuthCtx
 {{- end }}
+{{- end }}
+{{- if $hasClientCert }}
+  //
+  // Set api.ClientCertOptions here to verify the certificate of the client, or to get it from a proxy that terminates TLS.
 {{- end }}
 {{- if $hasCodecs }}
   //
@@ -125,6 +132,9 @@ type Authable interface{
     {{- else if .IsAPIKeyAuth }}
   // Applies when the "{{ escapeDoubleQuoted .Name }}" {{ escapeDoubleQuoted .Source }} is set
   {{ if $.GenOpts.WithAuth }}{{ pascalize .ID }}Check({{ $in }} {{ $inType }}, key string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}{{ pascalize .ID }}Auth{{ if $.GenOpts.WithAuthRequest }}Request(r *http.Request, token string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else if $.GenOpts.WithAuthContext }}Ctx(ctx context.Context, token string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}(token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ end }}{{ end }}
+    {{- else if .IsClientCert }}
+  // Applies when the client has a TLS certificate. ConfigureTLS must ask for it, unless you use --tls-ca.
+  {{ if $.GenOpts.WithAuth }}{{ pascalize .ID }}Check({{ $in }} {{ $inType }}, cert *x509.Certificate) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}{{ pascalize .ID }}Auth{{ if $.GenOpts.WithAuthRequest }}Request(r *http.Request, cert *x509.Certificate) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else if $.GenOpts.WithAuthContext }}Ctx(ctx context.Context, cert *x509.Certificate) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}(cert *x509.Certificate) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ end }}{{ end }}
     {{- else if .IsOAuth2 }}
   {{ if $.GenOpts.WithAuth }}{{ pascalize .ID }}Check({{ $in }} {{ $inType }}, token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, []string, error){{ else }}{{ pascalize .ID }}Auth{{ if $.GenOpts.WithAuthRequest }}Request(r *http.Request, token string, scopes []string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else if $.GenOpts.WithAuthContext }}Ctx(ctx context.Context, token string, scopes []string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ else }}(token string, scopes []string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error){{ end }}{{ end }}
     {{- end }}
@@ -199,6 +209,10 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
     {{ pascalize .ID }}: func({{ $in }} {{ $inType }}, key string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
       return Impl.{{ pascalize .ID }}Check({{ $in }}, key)
     },
+    {{- else if .IsClientCert }}
+    {{ pascalize .ID }}: func({{ $in }} {{ $inType }}, cert *x509.Certificate) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+      return Impl.{{ pascalize .ID }}Check({{ $in }}, cert)
+    },
     {{- else if .IsOAuth2 }}
     {{ pascalize .ID }}: func({{ $in }} {{ $inType }}, token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, []string, error) {
       return Impl.{{ pascalize .ID }}Check({{ $in }}, token)
@@ -237,6 +251,21 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   {{- else }}
   api.{{ pascalize .ID }}Auth = func(token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
       return Impl.{{ pascalize .ID }}Auth(token)
+  }
+  {{- end }}
+    {{- else if .IsClientCert }}
+  // Applies when the client has a TLS certificate
+  {{- if $.GenOpts.WithAuthRequest }}
+  api.{{ pascalize .ID }}AuthRequest = func(r *http.Request, cert *x509.Certificate) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+    return Impl.{{ pascalize .ID }}AuthRequest(r, cert)
+  }
+  {{- else if $.GenOpts.WithAuthContext }}
+  api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, cert *x509.Certificate) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+    return Impl.{{ pascalize .ID }}AuthCtx(ctx, cert)
+  }
+  {{- else }}
+  api.{{ pascalize .ID }}Auth = func(cert *x509.Certificate) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+    return Impl.{{ pascalize .ID }}Auth(cert)
   }
   {{- end }}
     {{- else if .IsOAuth2 }}

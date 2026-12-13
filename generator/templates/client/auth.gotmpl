@@ -38,6 +38,11 @@ type {{ $type }} struct {
 
   // {{ pascalize .ID }} is the API key of the "{{ escapeDoubleQuoted .ID }}" scheme: {{ escapeDoubleQuoted .In }} "{{ escapeDoubleQuoted .Name }}".
   {{ pascalize .ID }} *credentials.Cache[string]
+    {{- else if .IsClientCert }}
+
+  // {{ pascalize .ID }} tells that the transport has a TLS client certificate, for the "{{ escapeDoubleQuoted .ID }}" scheme. The certificate belongs to the
+  // connection: set it when you build the transport, with [httptransport.TLSClientOptions].
+  {{ pascalize .ID }} bool
     {{- else if .IsOAuth2 }}
 
   // {{ pascalize .ID }} is the OAuth2 access token of the "{{ escapeDoubleQuoted .ID }}" scheme.
@@ -106,11 +111,13 @@ func NewHTTPClientWithAuth(formats strfmt.Registry, cfg *TransportConfig, auth {
 func NewAuthTransport(transport runtime.ContextualTransport, auth {{ $type }}) runtime.ContextualTransport {
   writers := make(map[string]runtime.ClientAuthInfoWriter)
   {{- range .SecurityDefinitions }}
-  if auth.{{ pascalize .ID }} != nil {
+  if auth.{{ pascalize .ID }}{{ if not .IsClientCert }} != nil{{ end }} {
     {{- if .IsBasicAuth }}
     writers[{{ printf "%q" .ID }}] = credentials.Basic(auth.{{ pascalize .ID }})
     {{- else if .IsAPIKeyAuth }}
     writers[{{ printf "%q" .ID }}] = credentials.APIKey({{ printf "%q" .Name }}, {{ printf "%q" .In }}, auth.{{ pascalize .ID }})
+    {{- else if .IsClientCert }}
+    writers[{{ printf "%q" .ID }}] = httptransport.PassThroughAuth // nothing to add to the request
     {{- else if .IsOAuth2 }}
     writers[{{ printf "%q" .ID }}] = credentials.OAuth2(auth.{{ pascalize .ID }})
     {{- end }}

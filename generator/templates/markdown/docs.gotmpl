@@ -290,13 +290,14 @@ any
 ### Security Schemes
   {{- range .SecurityDefinitions }}
 
-#### {{ .ID }}{{ if .Source }} ({{ .Source }}{{ with .Name }}: {{ . }}{{ end }}){{ end }}
+#### {{ .ID }}{{ if .IsClientCert }} (TLS client certificate){{ else if .Source }} ({{ .Source }}{{ with .Name }}: {{ . }}{{ end }}){{ end }}
 
 {{ .Description }}
 
-    {{- with .Type }}
+    {{- if not .IsClientCert }}{{ with .Type }}
 
 > **Type**: {{ . }}
+    {{- end }}
     {{- end }}
     {{- if .IsOAuth2}}
       {{- with .Flow }}

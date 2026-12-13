@@ -81,6 +81,14 @@ func generateServerFixtures() map[string]generateFixture {
 		"autoconfigure_codec":              fixtureServerAutoConfigureCodec(),
 		"with_auth_no_scheme":              fixtureServerWithAuthNoScheme(),
 		"x_go_cookie_3111":                 fixtureServerGoCookie3111(),
+		"client_cert_2877":                 fixtureServerClientCert2877("by_hand_test.go", nil),
+		"client_cert_context_2877":         fixtureServerClientCert2877("by_hand_context_test.go", func(g *GenOpts) { g.WithAuthContext = true }),
+		"client_cert_request_2877":         fixtureServerClientCert2877("by_hand_request_test.go", func(g *GenOpts) { g.WithAuthRequest = true }),
+		"client_cert_with_auth_2877":       fixtureServerClientCert2877("with_auth_test.go", func(g *GenOpts) { g.WithAuth = true }),
+		"client_cert_impl_2877":            fixtureServerClientCertImpl2877("impl_auth.go", nil),
+		"client_cert_impl_context_2877":    fixtureServerClientCertImpl2877("impl_context.go", func(g *GenOpts) { g.WithAuthContext = true }),
+		"client_cert_impl_request_2877":    fixtureServerClientCertImpl2877("impl_request.go", func(g *GenOpts) { g.WithAuthRequest = true }),
+		"client_cert_impl_with_auth_2877":  fixtureServerClientCertImpl2877("impl_check.go", func(g *GenOpts) { g.WithAuth = true }),
 		"x_go_file_1863":                   fixtureServerGoFile1863(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
@@ -527,6 +535,87 @@ func fixtureServerGoCookie3111() generateFixture {
 			}
 		},
 	}
+}
+
+// fixtureServerClientCert2877 runs a server and its client with a TLS client certificate as a credential
+// ("x-go-client-cert"). The file setup configures the authentication of the API by hand.
+func fixtureServerClientCert2877(setup string, withOption func(*GenOpts)) generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/2877/fixture-2877.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+			g.Name = "Partners"
+			g.Principal = "models.Principal"
+			if withOption != nil {
+				withOption(g)
+			}
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				runClientCert2877(t, target, map[string]string{setup: serverTarget, "by_hand.go": serverTarget})
+			}
+		},
+	}
+}
+
+// fixtureServerClientCertImpl2877 is the same as fixtureServerClientCert2877 with --implementation-package: the file auth
+// has the authentication method of the implementation.
+func fixtureServerClientCertImpl2877(auth string, withOption func(*GenOpts)) generateFixture {
+	fixture := fixtureServerClientCert2877("", withOption)
+	prepare := fixture.prepare
+	fixture.prepare = func(t *testing.T, spec, target string) *GenOpts {
+		t.Helper()
+
+		g := prepare(t, spec, target)
+		g.ImplementationPackage = gentest.SanitizeGoModPath(target) + "/impl"
+
+		return g
+	}
+	fixture.verify = func(target string) func(*testing.T) {
+		return func(t *testing.T) {
+			implTarget := filepath.Join(target, "impl")
+			require.NoError(t, os.MkdirAll(implTarget, 0o750))
+			runClientCert2877(t, target, map[string]string{
+				"impl.go":      implTarget,
+				auth:           implTarget,
+				"impl_test.go": filepath.Join(target, defaultServerTarget),
+			})
+		}
+	}
+
+	return fixture
+}
+
+// runClientCert2877 generates the client, copies the test programs to their folders, and runs them.
+func runClientCert2877(t *testing.T, target string, files map[string]string) {
+	t.Helper()
+
+	g := defaultClientOpts(t, "../testdata/bugs/2877/fixture-2877.yaml", target)
+	g.Principal = "models.Principal"
+	g.WithAuth = true
+	require.NoError(t, GenerateClient("Partners", nil, nil, g))
+
+	serverTarget := filepath.Join(target, defaultServerTarget)
+	files["client_cert_test.go"] = serverTarget
+	for name, to := range files {
+		input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", "2877", name))
+		require.NoError(t, err)
+		rebased := bytes.ReplaceAll(input,
+			[]byte("github.com/go-swagger/go-swagger/testdata/bugs/2877"),
+			[]byte(gentest.SanitizeGoModPath(target)),
+		)
+		require.NoError(t, os.WriteFile(filepath.Join(to, name), removeBuildTags(rebased), 0o600)) //nolint:gosec // G703 false positive: target is a test temp directory
+	}
+
+	t.Run("should tidy go mod", gentest.GoModTidy(target))
+	t.Run("should vet", gentest.GoExecInDir(target, "vet", "./..."))
+	t.Run("should authenticate with the certificate", gentest.GoExecInDir(serverTarget, "test", "-race", "."))
 }
 
 // principalAlias rewrites the principal type of a test program when the server is generated without one.
