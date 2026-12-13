@@ -107,9 +107,9 @@ func TestServerPackageFlags(t *testing.T) {
 		accepted []string
 		rejected []string
 	}{
-		{"server", &generate.Server{}, []string{"server-package", "implementation-package", "with-auth-context", "main-package"}, nil},
-		{"support", &generate.Support{}, []string{"server-package", "implementation-package", "with-auth-context"}, []string{"main-package"}},
-		{"operation", &generate.Operation{}, []string{"server-package"}, []string{"implementation-package", "with-auth-context", "main-package"}},
+		{"server", &generate.Server{}, []string{"server-package", "implementation-package", "with-auth-context", "with-auth", "main-package"}, nil},
+		{"support", &generate.Support{}, []string{"server-package", "implementation-package", "with-auth-context", "with-auth"}, []string{"main-package"}},
+		{"operation", &generate.Operation{}, []string{"server-package"}, []string{"implementation-package", "with-auth-context", "with-auth", "main-package"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

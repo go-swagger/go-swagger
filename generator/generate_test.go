@@ -64,8 +64,12 @@ func generateServerFixtures() map[string]generateFixture {
 		"auth_context_2070":                fixtureServerAuthContext2070("models.Principal", false),
 		"auth_context_option_2070":         fixtureServerAuthContext2070("models.Principal", true),
 		"auth_context_any_2070":            fixtureServerAuthContext2070("", false),
-		"auth_context_autoconfigure_2070":  fixtureServerAuthContextAutoConfigure2070(false),
-		"auth_context_implementation_2070": fixtureServerAuthContextAutoConfigure2070(true),
+		"auth_context_autoconfigure_2070":  fixtureServerAuthAutoConfigure2070("impl_auth.go", nil),
+		"auth_context_implementation_2070": fixtureServerAuthAutoConfigure2070("impl_auth_context.go", func(g *GenOpts) { g.WithAuthContext = true }),
+		"with_auth_2070":                   fixtureServerWithAuth2070("models.Principal"),
+		"with_auth_any_2070":               fixtureServerWithAuth2070(""),
+		"with_auth_implementation_2070":    fixtureServerAuthAutoConfigure2070("impl_with_auth.go", func(g *GenOpts) { g.WithAuth = true }),
+		"with_auth_no_scheme":              fixtureServerWithAuthNoScheme(),
 		"x_go_file_1863":                   fixtureServerGoFile1863(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
@@ -331,13 +335,7 @@ func fixtureServerAuthContext2070(principal string, authContext bool) generateFi
 				}
 				require.NoError(t, os.WriteFile(configure, code, 0o600)) //nolint:gosec // G703 false positive: target is a test temp directory
 
-				copyAuthContext2070(t, target, "auth_context_test.go", serverTarget, func(input []byte) []byte {
-					if principal != "" {
-						return input
-					}
-
-					return bytes.Replace(input, []byte("type principal = *models.Principal"), []byte("type principal = any"), 1)
-				})
+				copyAuthContext2070(t, target, "auth_context_test.go", serverTarget, principalAlias(principal))
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should authenticate with the request context", gentest.GoExecInDir(serverTarget, "test", "-race", "."))
@@ -346,9 +344,67 @@ func fixtureServerAuthContext2070(principal string, authContext bool) generateFi
 	}
 }
 
-// fixtureServerAuthContextAutoConfigure2070 runs an auto-configured server: its implementation sets a function that uses the
-// request context in CustomConfigure or, with --with-auth-context, all its authentication methods use it.
-func fixtureServerAuthContextAutoConfigure2070(authContext bool) generateFixture {
+// fixtureServerWithAuth2070 runs a server generated with --with-auth: configureAuth sets simple authentication functions.
+func fixtureServerWithAuth2070(principal string) generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/2070/fixture-2070.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+			g.Principal = principal
+			g.WithAuth = true
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				copyAuthContext2070(t, target, "with_auth_test.go", serverTarget, principalAlias(principal))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should authenticate with simple functions", gentest.GoExecInDir(serverTarget, "test", "-race", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerWithAuthNoScheme builds a server generated with --with-auth from a spec without a security scheme.
+func fixtureServerWithAuthNoScheme() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/1858/fixture-1858.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.WithAuth = true
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should build", gentest.GoBuild(filepath.Join(target, defaultServerTarget)))
+			}
+		},
+	}
+}
+
+// principalAlias rewrites the principal type of a test program when the server is generated without one.
+func principalAlias(principal string) func([]byte) []byte {
+	return func(input []byte) []byte {
+		if principal != "" {
+			return input
+		}
+
+		return bytes.Replace(input, []byte("type principal = *models.Principal"), []byte("type principal = any"), 1)
+	}
+}
+
+// fixtureServerAuthAutoConfigure2070 runs an auto-configured server. The file auth has the authentication methods of its
+// implementation: without an option, it sets a function that uses the request context in CustomConfigure.
+func fixtureServerAuthAutoConfigure2070(auth string, withOption func(*GenOpts)) generateFixture {
 	return generateFixture{
 		spec: "../testdata/bugs/2070/fixture-2070.yaml",
 		prepare: func(t *testing.T, spec, target string) *GenOpts {
@@ -358,7 +414,9 @@ func fixtureServerAuthContextAutoConfigure2070(authContext bool) generateFixture
 			g.ExcludeSpec = false
 			g.Principal = "models.Principal"
 			g.ImplementationPackage = gentest.SanitizeGoModPath(target) + "/impl"
-			g.WithAuthContext = authContext
+			if withOption != nil {
+				withOption(g)
+			}
 
 			return g
 		},
@@ -368,10 +426,6 @@ func fixtureServerAuthContextAutoConfigure2070(authContext bool) generateFixture
 				implTarget := filepath.Join(target, "impl")
 				require.NoError(t, os.MkdirAll(implTarget, 0o750))
 				asIs := func(input []byte) []byte { return input }
-				auth := "impl_auth.go"
-				if authContext {
-					auth = "impl_auth_context.go"
-				}
 				copyAuthContext2070(t, target, "impl.go", implTarget, asIs)
 				copyAuthContext2070(t, target, auth, implTarget, asIs)
 				copyAuthContext2070(t, target, "autoconfigure_test.go", serverTarget, asIs)

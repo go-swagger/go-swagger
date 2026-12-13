@@ -32,6 +32,7 @@ import (
 {{- range .Tags }} --tags {{ . }}{{ end }}
 {{- if .Principal }} --principal {{ .Principal }}{{ end }}
 {{- if .WithAuthContext }} --with-auth-context{{ end }}
+{{- if .WithAuth }} --with-auth{{ end }}
 {{- if .DefaultScheme }}{{ if ne .DefaultScheme "http" }} --default-scheme {{ .DefaultScheme }}{{ end }}{{ end }}
 {{- range .Models }} --model {{ . }}{{ end }}
 {{- if or (not .IncludeModel) (not .IncludeValidator) }} --skip-models{{ end }}
@@ -95,7 +96,38 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   })
     {{- end }}
   {{- end}}
-  {{ range .SecurityDefinitions }}
+  {{ if and .GenOpts.WithAuth .SecurityDefinitions }}
+
+  // Authentication has a function for each security scheme of the spec.
+  configureAuth(api, Authentication{
+  {{- range .SecurityDefinitions }}
+    {{- if .IsBasicAuth }}
+    {{ pascalize .ID }}: func(ctx context.Context, user, password string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+      _ = ctx
+      _ = user
+      _ = password
+
+      return nil, errors.NotImplemented("basic auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
+    },
+    {{- else if .IsAPIKeyAuth }}
+    {{ pascalize .ID }}: func(ctx context.Context, key string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+      _ = ctx
+      _ = key
+
+      return nil, errors.NotImplemented("api key auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
+    },
+    {{- else if .IsOAuth2 }}
+    {{ pascalize .ID }}: func(ctx context.Context, token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, []string, error) {
+      _ = ctx
+      _ = token
+
+      return nil, nil, errors.NotImplemented("oauth2 bearer auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
+    },
+    {{- end }}
+  {{- end }}
+  })
+  {{- else }}
+  {{- range .SecurityDefinitions }}
     {{- if .IsBasicAuth }}
 
   // Applies when the Authorization header is set with the Basic scheme
@@ -191,6 +223,7 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   // }
     {{- end }}
     {{- end }}
+  {{- end }}
   {{- end }}
   {{- if .SecurityDefinitions }}
 
