@@ -4,6 +4,8 @@
 package commands
 
 import (
+	"bytes"
+	"log"
 	"path/filepath"
 	"testing"
 
@@ -81,6 +83,21 @@ func TestCmd_Validate(t *testing.T) {
 		var v ValidateSpec
 		specDoc := filepath.Join(fixtureBase(), "bugs", "1193", "fixture-1193.yaml")
 		require.NoError(t, v.Execute([]string{specDoc}))
+	})
+
+	t.Run("should not warn about subtypes of a discriminated type", func(t *testing.T) {
+		// issue #2304
+		var logs bytes.Buffer
+		previous := log.Writer()
+		log.SetOutput(&logs)
+		t.Cleanup(func() { log.SetOutput(previous) })
+
+		var v ValidateSpec
+		specDoc := filepath.Join(fixtureBase(), "bugs", "2304", "fixture-2304.yaml")
+		require.NoError(t, v.Execute([]string{specDoc}))
+		assert.StringNotContainsT(t, logs.String(), "#/definitions/Dog")
+		assert.StringNotContainsT(t, logs.String(), "#/definitions/Cat")
+		assert.StringContainsT(t, logs.String(), `definition "#/definitions/Orphan" is not used anywhere`)
 	})
 
 	t.Run("should detect valid spec", func(t *testing.T) {
