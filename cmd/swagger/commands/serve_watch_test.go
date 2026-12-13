@@ -93,7 +93,12 @@ func TestRecordingLoader(t *testing.T) {
 		rec := newRecordingLoader((&ServeCmd{}).DocLoader())
 		_, err := (&ServeCmd{Flatten: true}).loadSpec(main, rec.Load)
 		require.NoError(t, err)
-		assert.Equal(t, []string{main, other}, rec.Files())
+
+		got := rec.Files()
+		require.Len(t, got, 2)
+		// compare as the watcher does: on Windows, the path of a $ref is in lower case
+		assert.Equal(t, watchKey(main), watchKey(got[0]))
+		assert.Equal(t, watchKey(other), watchKey(got[1]))
 	})
 }
 
