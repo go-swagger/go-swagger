@@ -78,7 +78,7 @@ naming:
 
 File and package names do not change: they are lower-cased either way. `--title-case-caps-runs` has no effect with
 `--legacy-naming`. `swagger generate spec` takes the same flag for the names it builds: see
-[generate spec](../usage/generate_spec.md).
+[generate spec](../../usage/generate_spec.md).
 
 ## Keep one name
 

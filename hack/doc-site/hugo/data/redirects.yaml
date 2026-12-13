@@ -29,9 +29,15 @@
 - {from: generate/cli/, to: /use-cases/codegen/client/cli}
 - {from: generate/client/, to: /use-cases/codegen/client/client}
 - {from: generate/model/, to: /use-cases/codegen/models}
-- {from: generate/naming/, to: /migrate/naming}
+- {from: generate/naming/, to: /migrate/v0.37/naming}
 - {from: generate/requirements/, to: /use-cases/codegen/requirements}
 - {from: generate/server/, to: /use-cases/codegen/server/server}
+
+# migrate/ has one section for each release
+- {from: migrate/generated-code/, to: /migrate/v0.37/generated-code}
+- {from: migrate/naming/, to: /migrate/v0.37/naming}
+- {from: migrate/options/, to: /migrate/v0.37/options}
+- {from: migrate/templates/, to: /migrate/v0.37/templates}
 
 # generate-spec/: the use case stays here, the annotations moved to codescan
 - {from: generate-spec/, to: /use-cases/specgen}

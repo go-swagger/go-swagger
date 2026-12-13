@@ -62,7 +62,7 @@ warning: template "custom/mytype.gotmpl" in --template-dir doesn't override anyt
 
   - put the body of your `define`, without the `define` line, in `schematype/schemaType.gotmpl`: the directory is the
     shipped file without its extension, and the file name is the `define` name, with the same case. This replaces
-    `schemaType` alone. See [Override a single template](../use-cases/codegen/customization/templates/templates.md#override-a-single-template);
+    `schemaType` alone. See [Override a single template](../../use-cases/codegen/customization/templates/templates.md#override-a-single-template);
   - or move the file to the path of the shipped file, `schematype.gotmpl`, and copy into it every `define` of the
     shipped file, changed or not.
 
@@ -96,7 +96,7 @@ No other file moved.
 The target directory and the file name of each generated file are templates too. They live in
 [`generator/templates/filepaths`](https://github.com/go-swagger/go-swagger/tree/master/generator/templates/filepaths),
 one file per template, which you may override like any other: see
-[Custom generation layout](../use-cases/codegen/customization/templates/template_layout.md#where-a-section-writes).
+[Custom generation layout](../../use-cases/codegen/customization/templates/template_layout.md#where-a-section-writes).
 
 ## Calling a shipped template
 
@@ -166,7 +166,7 @@ These functions are gone, with or without `--with-sprig`. Most were used by the 
 ### New functions
 
 `asFile`, `asModule`, `asPackageName`, `asPackagePath`, `enumName`, `import`, `sentence`, `varName`.
-See [Available filters in templates](../use-cases/codegen/customization/templates/template_layout.md#available-filters-in-templates).
+See [Available filters in templates](../../use-cases/codegen/customization/templates/template_layout.md#available-filters-in-templates).
 
 ### Template plugins
 
