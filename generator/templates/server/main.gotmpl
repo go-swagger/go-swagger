@@ -147,6 +147,8 @@ func main() {
   }
   api := {{.APIPackageAlias}}.New{{ pascalize .Name }}API(swaggerSpec)
   server.SetAPI(api)
+{{- else if not .UseGoStructFlags }}
+  server = {{ .ServerPackageAlias }}.NewServer(api) // NewServer reads the flags, so it must be called again after parsing
 {{- end }}
 
 	server.ConfigureAPI() // configure handlers, routes and middleware
