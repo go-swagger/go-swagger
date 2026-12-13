@@ -89,7 +89,7 @@ func writeToFile(swspec *spec.Swagger, pretty bool, format string, output string
 		_, e := fmt.Fprintf(defaultWriter, "%s\n", b)
 		return e
 	default:
-		return os.WriteFile(output, b, readableMode)
+		return os.WriteFile(output, b, readableMode) // #nosec G306 -- a spec is meant to be readable by all
 	}
 }
 
