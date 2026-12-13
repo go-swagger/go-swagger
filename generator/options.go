@@ -59,6 +59,7 @@ type GenOpts struct {
 	CliAppName             string // name of cli app. For example "dockerctl"
 	ImplementationPackage  string
 	WithAuthContext        bool // the configure file uses the auth functions that get the request context: KeyAuthCtx, not KeyAuth
+	WithAuth               bool // generate auth_{name}.go, with one simple authentication function for each scheme. Excludes WithAuthContext
 	Principal              string
 	PrincipalCustomIface   bool   // user-provided interface for Principal (non-nullable)
 	Target                 string // dir location where generated code is written to

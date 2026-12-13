@@ -22,12 +22,14 @@ func (cs serverOptions) apply(opts *generator.GenOpts) {
 type configureOptions struct {
 	ImplementationPackage string `default:"" description:"the location of the backend implementation of the server, which will be autowired with api" long:"implementation-package" short:""`
 
-	WithAuthContext bool `description:"authentication functions get the request context and return a context" long:"with-auth-context"`
+	WithAuthContext bool `description:"authentication functions get the request context and return a context"                     long:"with-auth-context"`
+	WithAuth        bool `description:"generate auth_{name}.go: simple authentication functions, with the scopes checked for you" long:"with-auth"`
 }
 
 func (c configureOptions) apply(opts *generator.GenOpts) {
 	opts.ImplementationPackage = c.ImplementationPackage
 	opts.WithAuthContext = c.WithAuthContext
+	opts.WithAuth = c.WithAuth
 }
 
 // Server is the command to generate an entire server application.

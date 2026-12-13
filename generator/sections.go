@@ -175,6 +175,13 @@ func serverApplicationSection(gen *GenOpts) []TemplateOpts {
 		)
 	}
 
+	if gen.WithAuth {
+		opts = append(opts, TemplateOpts{
+			Name:   "auth",
+			Source: "serverAuthapi",
+		})
+	}
+
 	if gen.ImplementationPackage != "" {
 		// Use auto configure template
 		opts = append(opts, TemplateOpts{

@@ -133,6 +133,10 @@ func (g *GenOpts) validate() error {
 		return fmt.Errorf("you shouldn't specify an absolute path in --server-package: %s", g.ServerPackage)
 	}
 
+	if g.WithAuth && g.WithAuthContext {
+		return errors.New("--with-auth and --with-auth-context exclude each other: use one of them")
+	}
+
 	return nil
 }
 
