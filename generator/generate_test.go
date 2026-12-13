@@ -81,6 +81,8 @@ func generateServerFixtures() map[string]generateFixture {
 		"autoconfigure_codec":              fixtureServerAutoConfigureCodec(),
 		"with_auth_no_scheme":              fixtureServerWithAuthNoScheme(),
 		"x_go_cookie_3111":                 fixtureServerGoCookie3111(),
+		"flags_pflag":                      fixtureServerFlags("pflag"),
+		"flags_flag":                       fixtureServerFlags("flag"),
 		"client_cert_2877":                 fixtureServerClientCert2877("by_hand_test.go", nil),
 		"client_cert_context_2877":         fixtureServerClientCert2877("by_hand_context_test.go", func(g *GenOpts) { g.WithAuthContext = true }),
 		"client_cert_request_2877":         fixtureServerClientCert2877("by_hand_request_test.go", func(g *GenOpts) { g.WithAuthRequest = true }),
@@ -532,6 +534,36 @@ func fixtureServerGoCookie3111() generateFixture {
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should read the cookie", gentest.GoExecInDir(serverTarget, "test", "-race", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerFlags checks that the generated main creates the server after it parses the flags: NewServer reads them.
+func fixtureServerFlags(flagStrategy string) generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/1379/fixture-1379.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.IncludeMain = true
+			g.ExcludeSpec = false
+			g.FlagStrategy = flagStrategy
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				mains, err := filepath.Glob(filepath.Join(target, "cmd", "*", "main.go"))
+				require.NoError(t, err)
+				require.Len(t, mains, 1)
+				main, err := os.ReadFile(mains[0])
+				require.NoError(t, err)
+
+				_, parsed, found := bytes.Cut(main, []byte("flag.Parse()"))
+				require.TrueT(t, found)
+				assert.StringContainsT(t, string(parsed), "server = restapi.NewServer(api)")
 			}
 		},
 	}

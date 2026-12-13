@@ -1,0 +1,12 @@
+swagger: "2.0"
+info:
+  title: tls key
+  version: "1.0"
+schemes: [https]
+paths:
+  /ping:
+    get:
+      operationId: ping
+      responses:
+        204:
+          description: pong
