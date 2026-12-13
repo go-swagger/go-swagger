@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -22,6 +24,7 @@ import (
 
 	templatesrepo "github.com/go-openapi/codegen/templates-repo"
 
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/language"
 )
 
@@ -369,8 +372,14 @@ const (
 )
 
 // gatherSecuritySchemes produces a sorted representation from a map of spec security schemes.
-func gatherSecuritySchemes(securitySchemes map[string]spec.SecurityScheme, appName, principal, receiver string, nullable bool) (security GenSecuritySchemes) {
-	for scheme, req := range securitySchemes {
+func gatherSecuritySchemes(securitySchemes map[string]spec.SecurityScheme, appName, principal, receiver string, nullable bool) (GenSecuritySchemes, error) {
+	security := make(GenSecuritySchemes, 0, len(securitySchemes))
+	for _, scheme := range slices.Sorted(maps.Keys(securitySchemes)) {
+		req, err := applyGoCookie(scheme, securitySchemes[scheme])
+		if err != nil {
+			return nil, err
+		}
+
 		isOAuth2 := strings.EqualFold(req.Type, securitySchemeOAuth2)
 		scopes := make([]string, 0, len(req.Scopes))
 		genScopes := make([]GenSecurityScope, 0, len(req.Scopes))
@@ -408,7 +417,41 @@ func gatherSecuritySchemes(securitySchemes map[string]spec.SecurityScheme, appNa
 		})
 	}
 	sort.Sort(security)
-	return security
+
+	return security, nil
+}
+
+// applyGoCookie returns an API key scheme with "x-go-cookie" as a scheme with "in": "cookie" and the name of the cookie.
+//
+// Swagger 2.0 has no API key in a cookie. The spec declares the header which carries it, "Cookie", and x-go-cookie names
+// the cookie. Any other scheme with x-go-cookie is an error.
+//
+// The scheme is a copy: the spec, and the spec the server embeds, keep "in": "header" and "name": "Cookie".
+func applyGoCookie(id string, scheme spec.SecurityScheme) (spec.SecurityScheme, error) {
+	raw, found := scheme.Extensions[extensions.GoCookie]
+	if !found {
+		return scheme, nil
+	}
+
+	name, ok := raw.(string)
+	if !ok {
+		return scheme, fmt.Errorf("security scheme %q: %q must be a string, not a %T", id, extensions.GoCookie, raw)
+	}
+
+	if !strings.EqualFold(scheme.Type, securitySchemeAPIKey) || scheme.In != "header" || !strings.EqualFold(scheme.Name, "Cookie") {
+		return scheme, fmt.Errorf(
+			`security scheme %q: %q requires "type": "apiKey", "in": "header" and "name": "Cookie"`, id, extensions.GoCookie,
+		)
+	}
+
+	if err := (&http.Cookie{Name: name}).Valid(); err != nil { //nolint:gosec // G124: this cookie is never sent
+		return scheme, fmt.Errorf("security scheme %q: %q: %q is not a valid cookie name: %w", id, extensions.GoCookie, name, err)
+	}
+
+	scheme.In = "cookie"
+	scheme.Name = name
+
+	return scheme, nil
 }
 
 // gatherExtraSchemas produces a sorted list of extra schemas.

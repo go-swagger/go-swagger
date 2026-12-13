@@ -291,6 +291,9 @@ resp, err := client.Todos.Find(todos.NewFindParams(), nil)
 - For an `oauth2` scheme with `flow: application`, the file has a function such as `ServiceClientCredentials`. It returns a
   configuration with the `tokenUrl` of the spec: change `TokenURL` if your server uses another one. Without
   `WithOAuth2Scopes`, the server grants the default scopes of your client.
+- An API key with [`x-go-cookie`](../server/authentication.md#read-an-api-key-from-a-cookie) is sent in a cookie. To log in and
+  get this cookie, use `credentials.New(credentials.SessionCookie("sid", login))`, where `login` is a
+  `credentials.SessionConfig` that builds the login request.
 - For the other `oauth2` flows, get the token yourself, and pass `credentials.Static(credentials.Token{AccessToken: token})` or
   your own `credentials.Source`.
 - If `security` has several alternatives, the operation sends the first one for which all the credentials are set. If
