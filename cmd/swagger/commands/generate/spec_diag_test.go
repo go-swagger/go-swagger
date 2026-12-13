@@ -44,7 +44,8 @@ func TestSpecFileDiagnosticHandler(t *testing.T) {
 		out := run(diag.SeverityInfo)
 		assert.StringNotContainsT(t, out, "a hint")
 		assert.StringContainsT(t, out,
-			`level=WARN msg="a warning" severity=warning diagnostic=validate.shape-mismatch file=api/pet.go line=12 column=3`)
+			`level=WARN msg="a warning" severity=warning diagnostic=validate.shape-mismatch file=`+
+				filepath.Join("api", "pet.go")+` line=12 column=3`)
 		assert.StringContainsT(t, out, `level=ERROR msg="an error" severity=error diagnostic=parse.invalid-annotation`)
 	})
 
