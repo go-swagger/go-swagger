@@ -30,7 +30,7 @@ require (
 	github.com/go-openapi/swag/typeutils v0.30.0
 	github.com/go-openapi/swag/yamlutils v0.30.0
 	github.com/go-openapi/testify/v2 v2.8.2
-	github.com/go-openapi/validate v1.0.4
+	github.com/go-openapi/validate v1.0.5
 	github.com/go-viper/mapstructure/v2 v2.5.0
 	github.com/gorilla/handlers v1.5.2
 	github.com/jessevdk/go-flags v1.6.1
@@ -53,7 +53,7 @@ require (
 	github.com/go-openapi/inflect v1.0.1 // indirect
 	github.com/go-openapi/jsonpointer v1.0.4 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
-	github.com/go-openapi/swag/fileutils v0.29.3 // indirect
+	github.com/go-openapi/swag/fileutils v0.30.0 // indirect
 	github.com/go-openapi/swag/pools v0.30.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/huandu/xstrings v1.6.8 // indirect
