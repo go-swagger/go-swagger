@@ -43,7 +43,7 @@ Either the flag or the configuration key turns an option on. `formatting` has no
 ## Layout
 
 A configuration file may replace the generation layout: the templates go-swagger renders, and where it writes them.
-See [Custom generation layout](../use-cases/codegen/customization/templates/template_layout.md).
+See [Custom generation layout](../../use-cases/codegen/customization/templates/template_layout.md).
 
 Two kinds of `source` written for v0.36 now fail before anything is generated.
 

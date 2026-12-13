@@ -124,10 +124,10 @@ operation goes in `{api-package}`.
 > `JSON`, `YAML`, `ID` etc remain all-caps. All other parts in a name get "Pascalized" (i.e. camel-case with the first letter being upper-cased).
 > This option allow to add more such strings.
 
-* `--legacy-naming`: name things as go-swagger did up to v0.36 (see [Naming](../../migrate/naming.md))
+* `--legacy-naming`: name things as go-swagger did up to v0.36 (see [Naming](../../migrate/v0.37/naming.md))
 * `--title-case-caps-runs`: title-case a word written in upper case that is not a known initialism: a definition
   `ACMEChallengeType` gives the type `AcmeChallengeType` instead of `ACMEChallengeType`. No effect with `--legacy-naming`
-  (see [Naming](../../migrate/naming.md#words-in-upper-case))
+  (see [Naming](../../migrate/v0.37/naming.md#words-in-upper-case))
 * `--with-custom-formatter`: deprecated and ignored. go-swagger always formats with `codegen/formatting`
   (see [Formatting generated code](../../use-cases/codegen/customization/templates/template_layout.md#formatting-generated-code))
 
@@ -183,7 +183,7 @@ Options to injecct a custom principal type to the authorizer.
 * `--template=[stratoscale]`: load contributed templates
 * `--with-sprig`: add the [sprig](https://masterminds.github.io/sprig/) functions to the templates
 
-See [Migrate to v0.37.0](../../migrate/templates.md) if your templates were written for v0.36.
+See [Migrate to v0.37.0](../../migrate/v0.37/templates.md) if your templates were written for v0.36.
 
 Compare the built-in server with the contributed one:
 
