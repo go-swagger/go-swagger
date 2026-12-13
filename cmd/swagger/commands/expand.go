@@ -14,9 +14,10 @@ import (
 
 	flags "github.com/jessevdk/go-flags"
 
+	"github.com/go-openapi/go-yaml/ast"
+	"github.com/go-openapi/go-yaml/codec"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
-	"github.com/go-openapi/swag/yamlutils"
 )
 
 const readableMode fs.FileMode = 0o644 & fs.ModePerm
@@ -89,29 +90,14 @@ func writeToFile(swspec *spec.Swagger, pretty bool, format string, output string
 	}
 }
 
+// marshalAsYAML converts the spec to YAML, with the keys in the order of its JSON and numbers as JSON writes them.
 func marshalAsYAML(swspec *spec.Swagger) ([]byte, error) {
+	const indent = 4
+
 	b, err := json.Marshal(swspec)
 	if err != nil {
 		return nil, err
 	}
 
-	var data yamlutils.YAMLMapSlice
-	err = json.Unmarshal(b, &data)
-	if err != nil {
-		return nil, err
-	}
-
-	var bb any
-	bb, err = data.MarshalYAML()
-	if err != nil {
-		return nil, err
-	}
-
-	var ok bool
-	b, ok = bb.([]byte)
-	if !ok {
-		return nil, fmt.Errorf("expected MarshalYAML to return bytes, but got: %T", bb)
-	}
-
-	return b, err
+	return codec.FromJSON(b, ast.WithIndent(indent), ast.WithIndentSequence(true))
 }
