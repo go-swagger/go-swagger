@@ -62,6 +62,40 @@ Swagger 2.0 has no `bearer` type. Declare `type: oauth2`: the runtime reads the 
 `Authorization: Bearer <token>` header, or from the `access_token` query parameter. The `flow` and the URLs are
 documentation only. The generated server does not run the OAuth2 flow: it checks the token on each request.
 
+### Read an API key from a cookie
+
+Swagger 2.0 cannot declare a key in a cookie. Declare the `Cookie` header, and name the cookie with `x-go-cookie`:
+
+```yaml
+securityDefinitions:
+  session:
+    type: apiKey
+    in: header
+    name: Cookie
+    x-go-cookie: sid
+```
+
+`api.SessionAuth` gets the value of the `sid` cookie. Generated clients send it in this cookie. Tools that do not know
+`x-go-cookie` see a key in the `Cookie` header.
+
+To accept a session cookie or a bearer token, list both as alternatives:
+
+```yaml
+security:
+  - bearer: []
+  - session: []
+```
+
+The server tries them in this order, and goes on when one fails: a request with a valid token and an expired cookie is
+accepted.
+
+- The scheme must have `type: apiKey`, `in: header` and `name: Cookie`. Otherwise the generation fails.
+- The server does not set the cookie. Your login operation does, with a `Set-Cookie` response header.
+- Browsers send cookies with requests that come from other sites. Set the `SameSite` attribute on the cookie, or check
+  the `Origin` header [in the authentication function](#read-the-request-in-an-authentication-function).
+
+### Annotations
+
 To write these declarations as annotations in Go source, see
 [Security](https://go-openapi.github.io/codescan/tutorials/security/) in the codescan docs.
 

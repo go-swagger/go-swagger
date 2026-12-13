@@ -18,7 +18,8 @@ func TestGatherSecuritySchemes_SortedScopes(t *testing.T) {
 	}
 
 	for range 20 { // scopes come from a map
-		schemes := gatherSecuritySchemes(map[string]spec.SecurityScheme{"oauth": *scheme}, "app", "any", "o", false)
+		schemes, err := gatherSecuritySchemes(map[string]spec.SecurityScheme{"oauth": *scheme}, "app", "any", "o", false)
+		require.NoError(t, err)
 		require.Len(t, schemes, 1)
 		assert.Equal(t, []GenSecurityScope{
 			{Name: "a", Description: "scope a"},

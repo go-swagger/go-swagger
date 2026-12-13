@@ -261,7 +261,7 @@ func (a *appGenerator) checkServerRoutes(operationIDs []string) error {
 	return checkServerRoutes(a.GenOpts, a.Analyzed, operationIDs)
 }
 
-func (a *appGenerator) makeSecuritySchemes() GenSecuritySchemes {
+func (a *appGenerator) makeSecuritySchemes() (GenSecuritySchemes, error) {
 	requiredSecuritySchemes := make(map[string]spec.SecurityScheme, len(a.Analyzed.RequiredSecuritySchemes()))
 	for _, scheme := range a.Analyzed.RequiredSecuritySchemes() {
 		if req, ok := a.SpecDoc.Spec().SecurityDefinitions[scheme]; ok && req != nil {
@@ -278,7 +278,10 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 
 	consumes, _ := a.makeConsumes()
 	produces, _ := a.makeProduces()
-	security := a.makeSecuritySchemes()
+	security, err := a.makeSecuritySchemes()
+	if err != nil {
+		return GenApp{}, err
+	}
 
 	var (
 		baseImport     string

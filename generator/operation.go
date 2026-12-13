@@ -337,6 +337,11 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		}
 	}
 
+	securityDefinitions, err := b.makeSecuritySchemes(receiver)
+	if err != nil {
+		return GenOperation{}, err
+	}
+
 	return GenOperation{
 		GenCommon: GenCommon{
 			Copyright:        b.GenOpts.Copyright,
@@ -374,7 +379,7 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		MultipartFormName:    splitParams.multipartFormName,
 		Authorized:           b.Authed,
 		Security:             b.makeSecurityRequirements(receiver), // resolved security requirements, for codegen
-		SecurityDefinitions:  b.makeSecuritySchemes(receiver),
+		SecurityDefinitions:  securityDefinitions,
 		SecurityRequirements: specs.SecurityRequirements(operation.Security), // raw security requirements, for doc
 		Principal:            b.Principal,
 		Responses:            splitResponses.responses,
@@ -1022,7 +1027,7 @@ func (b *codeGenOpBuilder) setBodyParamValidation(p *GenParameter) {
 }
 
 // makeSecuritySchemes produces a sorted list of security schemes for this operation.
-func (b *codeGenOpBuilder) makeSecuritySchemes(receiver string) GenSecuritySchemes {
+func (b *codeGenOpBuilder) makeSecuritySchemes(receiver string) (GenSecuritySchemes, error) {
 	return gatherSecuritySchemes(b.SecurityDefinitions, b.Name, b.Principal, receiver, pkgnames.PrincipalIsNullable(b.GenOpts.Principal, b.GenOpts.PrincipalCustomIface))
 }
 

@@ -80,6 +80,7 @@ func generateServerFixtures() map[string]generateFixture {
 		}),
 		"autoconfigure_codec":              fixtureServerAutoConfigureCodec(),
 		"with_auth_no_scheme":              fixtureServerWithAuthNoScheme(),
+		"x_go_cookie_3111":                 fixtureServerGoCookie3111(),
 		"x_go_file_1863":                   fixtureServerGoFile1863(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
@@ -490,6 +491,39 @@ func fixtureServerWithAuthNoScheme() generateFixture {
 			return func(t *testing.T) {
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should build", gentest.GoBuild(filepath.Join(target, defaultServerTarget)))
+			}
+		},
+	}
+}
+
+// fixtureServerGoCookie3111 runs a server and its client with an API key in a cookie ("x-go-cookie"), next to an API key
+// in a header.
+func fixtureServerGoCookie3111() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/3111/fixture-3111.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+			g.WithAuthRequest = true
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				g := defaultClientOpts(t, "../testdata/bugs/3111/fixture-3111.yaml", target)
+				g.WithAuth = true
+				require.NoError(t, GenerateClient("Sessions", nil, nil, g))
+
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				input, err := os.ReadFile("../testdata/bugs/3111/cookie_test.go")
+				require.NoError(t, err)
+				input = bytes.ReplaceAll(input, []byte("github.com/go-swagger/go-swagger/testdata/bugs/3111"), []byte(gentest.SanitizeGoModPath(target)))
+				require.NoError(t, os.WriteFile(filepath.Join(serverTarget, "cookie_test.go"), removeBuildTags(input), 0o600)) //nolint:gosec // G703 false positive: target is a test temp directory
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should read the cookie", gentest.GoExecInDir(serverTarget, "test", "-race", "."))
 			}
 		},
 	}

@@ -348,9 +348,8 @@ func ({{.ReceiverName}} *{{ pascalize .Name }}API) ServeErrorFor(operationID str
             }).Authenticate(r)
           })
   {{- else if .IsAPIKeyAuth }}
-          scheme := schemes[name]
           result[name] = security.HTTPAuthenticator(func(r *http.Request) (bool, any, error) {
-            return security.APIKeyAuthCtx(scheme.Name, scheme.In, func(_ context.Context, token string) (context.Context, any, error) {
+            return security.APIKeyAuthCtx({{ printf "%q" .Name }}, {{ printf "%q" .In }}, func(_ context.Context, token string) (context.Context, any, error) {
               return {{.ReceiverName}}.{{ pascalize .ID }}AuthRequest(r, token)
             }).Authenticate(r)
           })
@@ -382,16 +381,15 @@ func ({{.ReceiverName}} *{{ pascalize .Name }}API) ServeErrorFor(operationID str
           return {{ end }}{{.ReceiverName}}.{{ pascalize .ID }}Auth{{ if not ( eq .Principal "any" ) }}(username, password)
         }{{ end }})
   {{- else if .IsAPIKeyAuth }}
-        scheme := schemes[name]
         if {{.ReceiverName}}.{{ pascalize .ID }}AuthCtx != nil {
-          result[name] = security.APIKeyAuthCtx(scheme.Name, scheme.In, {{ if not ( eq .Principal "any" ) }}func(ctx context.Context, token string) (context.Context, any, error) {
+          result[name] = security.APIKeyAuthCtx({{ printf "%q" .Name }}, {{ printf "%q" .In }}, {{ if not ( eq .Principal "any" ) }}func(ctx context.Context, token string) (context.Context, any, error) {
             return {{ end }}{{.ReceiverName}}.{{ pascalize .ID }}AuthCtx{{ if not ( eq .Principal "any" ) }}(ctx, token)
           }{{ end }})
 
           continue
         }
 
-          result[name] = {{.ReceiverName}}.APIKeyAuthenticator(scheme.Name, scheme.In, {{ if not ( eq .Principal "any" ) }}func(token string) (any, error) {
+          result[name] = {{.ReceiverName}}.APIKeyAuthenticator({{ printf "%q" .Name }}, {{ printf "%q" .In }}, {{ if not ( eq .Principal "any" ) }}func(token string) (any, error) {
           return {{ end }}{{.ReceiverName}}.{{ pascalize .ID }}Auth{{ if not ( eq .Principal "any" ) }}(token)
         }{{ end }})
   {{- else if .IsOAuth2 }}
