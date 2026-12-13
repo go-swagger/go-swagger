@@ -46,7 +46,7 @@ func (c *ValidateSpec) Execute(args []string) error {
 		return errors.New(missingArgMsg)
 	}
 
-	swaggerDoc := args[0]
+	swaggerDoc := args[0] // #nosec G602 -- false positive: the length of args is checked above
 
 	specDoc, err := c.Spec(swaggerDoc)
 	if err != nil {

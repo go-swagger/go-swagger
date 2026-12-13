@@ -259,7 +259,7 @@ func TestEnsureTarget(t *testing.T) {
 
 	t.Run("should fail when the target is not a directory", func(t *testing.T) {
 		target := filepath.Join(t.TempDir(), "afile")
-		require.NoError(t, os.WriteFile(target, []byte("x"), readAllFile))
+		require.NoError(t, os.WriteFile(target, []byte("x"), readAllFile)) // #nosec G306 -- a test file in a temporary folder
 
 		// EnsureTarget doesn't help here: the path exists, it is just not a directory.
 		g := &GenOpts{Target: target, EnsureTarget: true}
