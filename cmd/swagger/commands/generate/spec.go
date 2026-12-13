@@ -13,13 +13,13 @@ import (
 	"strings"
 
 	"github.com/go-openapi/codescan"
-	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
 
 	"github.com/jessevdk/go-flags"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/go-swagger/go-swagger/cmd/swagger/internal/diag"
+	"github.com/go-swagger/go-swagger/cmd/swagger/internal/yamlflags"
 )
 
 const (
@@ -29,6 +29,7 @@ const (
 // SpecFile command to generate a swagger spec from a go application.
 type SpecFile struct {
 	diag.Options `group:"Diagnostics"`
+	yamlflags.Flags
 
 	WorkDir                        string         `default:"."                                                                                                                                                       description:"the base path to use" long:"work-dir" short:"w"`
 	BuildTags                      string         `default:""                                                                                                                                                        description:"build tags"           long:"tags"     short:"t"`
@@ -89,7 +90,7 @@ func (s *SpecFile) scan(args []string, logger *diag.Logger) error {
 	var input *spec.Swagger
 	if len(s.Input) > 0 {
 		// load an external spec to merge into
-		swspec, err := loadSpec(string(s.Input))
+		swspec, err := loadSpec(string(s.Input), s.Flags)
 		if err != nil {
 			return err
 		}
@@ -181,7 +182,7 @@ func codescanSeverity(severity codescan.Severity) diag.Severity {
 	}
 }
 
-func loadSpec(input string) (*spec.Swagger, error) {
+func loadSpec(input string, yamlFlags yamlflags.Flags) (*spec.Swagger, error) {
 	fi, err := os.Stat(input)
 	if err != nil {
 		return nil, err
@@ -191,7 +192,7 @@ func loadSpec(input string) (*spec.Swagger, error) {
 		return nil, fmt.Errorf("expected %q to be a file not a directory", input)
 	}
 
-	sp, err := loads.Spec(input)
+	sp, err := yamlFlags.Spec(input)
 	if err != nil {
 		return nil, err
 	}

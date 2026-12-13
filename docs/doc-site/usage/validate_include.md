@@ -80,6 +80,8 @@ checked, and known defects.
 * `--stop-on-error` stops after the first stage that finds errors: structure, then references, then rules.
   By default all stages run, so you see every problem at once.
 * `--skip-warnings` hides the warnings. It does not change the result.
+* `--allow-duplicate-keys` and `--yaml11` change how YAML is read: see
+  [How does go-swagger read YAML specs?](../faq/faq_swagger.md#how-does-go-swagger-read-yaml-specs)
 
 ### Reading the messages
 

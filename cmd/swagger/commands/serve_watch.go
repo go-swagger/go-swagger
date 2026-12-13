@@ -29,8 +29,7 @@ import (
 // merges them into one reload.
 const defaultWatchDebounce = 200 * time.Millisecond
 
-// recordingLoader loads documents with the default chain of [loads] (YAML, then JSON) and
-// records the local files it reads.
+// recordingLoader loads documents with another loader and records the local files it reads.
 //
 // The spec loader and the $ref resolver of [analysis.Flatten] both call it, so the recorded
 // files are the root spec and, with --flatten, every file a $ref points to.
@@ -40,13 +39,10 @@ type recordingLoader struct {
 	next  loads.DocLoader
 }
 
-func newRecordingLoader() *recordingLoader {
+func newRecordingLoader(next loads.DocLoader) *recordingLoader {
 	return &recordingLoader{
 		files: make(map[string]struct{}),
-		next: loads.LoaderChain(
-			loads.NewDocLoaderWithMatch(loading.YAMLDoc, loading.YAMLMatcher),
-			loads.NewDocLoaderWithMatch(loads.JSONDoc, func(string) bool { return true }),
-		),
+		next:  next,
 	}
 }
 

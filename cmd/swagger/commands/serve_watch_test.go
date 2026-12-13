@@ -83,14 +83,14 @@ func TestRecordingLoader(t *testing.T) {
 	other := writeSpecFile(t, dir, "other.yaml", watchOther)
 
 	t.Run("without --flatten, records the root spec only", func(t *testing.T) {
-		rec := newRecordingLoader()
+		rec := newRecordingLoader((&ServeCmd{}).DocLoader())
 		_, err := (&ServeCmd{}).loadSpec(main, rec.Load)
 		require.NoError(t, err)
 		assert.Equal(t, []string{main}, rec.Files())
 	})
 
 	t.Run("with --flatten, records the files $ref's point to", func(t *testing.T) {
-		rec := newRecordingLoader()
+		rec := newRecordingLoader((&ServeCmd{}).DocLoader())
 		_, err := (&ServeCmd{Flatten: true}).loadSpec(main, rec.Load)
 		require.NoError(t, err)
 		assert.Equal(t, []string{main, other}, rec.Files())

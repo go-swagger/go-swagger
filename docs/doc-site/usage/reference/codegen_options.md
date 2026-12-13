@@ -10,6 +10,11 @@ description: Options common to code generation targets
 * `--restricted`: use a restricted http client for remote $ref (prevent localhost, check DNS, etc. See [how this works](https://pkg.go.dev/github.com/go-openapi/loads#readme-security)
 * `--rooted`: local $ref resolution is contained relative to root FS that you provide. This prevents the load to explore your local drive if some $ref is not trusted.
 
+* `--allow-duplicate-keys`: accept a YAML mapping that repeats a key, and keep the first value
+* `--yaml11`: read YAML documents as YAML 1.1 instead of YAML 1.2
+
+See [How does go-swagger read YAML specs?](../../faq/faq_swagger.md#how-does-go-swagger-read-yaml-specs)
+
 ### Spec preprocessing options
 
 * `--with-expand` (shorthand to `--with-flatten=expand`): expand the spec prior to generation (most users won't want that)
