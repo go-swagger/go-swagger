@@ -58,6 +58,8 @@ type SpecFile struct {
 	SkipJSONifyInterfaceMethods    bool           `description:"emit interface method names verbatim, skipping the auto-jsonify (ToJSONName) mangler"                                                                long:"skip-jsonify-methods"        short:""`
 	NameConcatBudget               float64        `description:"readability cutoff in [0,1] for concatenating package segments when deconflicting colliding definition names; 0 selects the built-in default (0.65)" long:"name-concat-budget"          short:""`
 	TitleCaseCapsRuns              bool           `description:"title-case a word in upper case that is not a known initialism in a built name: APIAcmeType, not APIACMEType"                                        long:"title-case-caps-runs"        short:""`
+	InferRequired                  bool           `description:"make a field required unless it is a pointer, has 'omitempty' or 'omitzero', or is annotated as nullable, read-only or with a default"               long:"infer-required"              short:""`
+	ValidationTags                 []string       `description:"struct tags to read as go-playground/validator rules, e.g. 'binding' for gin or 'validate': a comma-separated list (can be specified many times)"    long:"validation-tags"             short:""`
 	AfterDeclComments              bool           `description:"allow swagger annotations inside a declaration body (leading comment of a struct body) or as a trailing inline comment"                              long:"after-decl-comments"         short:""`
 	CleanGoDoc                     bool           `description:"rewrite godoc-specific syntax (doc-link brackets, reference-style link definitions) when carried from a Go doc comment into the spec"                long:"clean-godoc"                 short:""`
 	PruneUnusedModels              bool           `description:"with --scan-models, drop discovered definitions not transitively referenced from a path, response, parameter or input spec"                          long:"prune"                       short:""`
@@ -140,11 +142,27 @@ func (s *SpecFile) toOptions(packages []string, input *spec.Swagger, skipExt boo
 		NameFromTags:                   s.NameFromTags,
 		SkipJSONifyInterfaceMethods:    s.SkipJSONifyInterfaceMethods,
 		TitleCaseCapsRuns:              s.TitleCaseCapsRuns,
+		InferRequired:                  s.InferRequired,
+		ValidationTags:                 splitLists(s.ValidationTags),
 		NameConcatBudget:               s.NameConcatBudget,
 		AfterDeclComments:              s.AfterDeclComments,
 		CleanGoDoc:                     s.CleanGoDoc,
 		PruneUnusedModels:              s.PruneUnusedModels,
 	}
+}
+
+// splitLists splits each value on commas, and drops blanks: "--validation-tags binding,validate" is the same as two flags.
+func splitLists(values []string) []string {
+	var items []string
+	for _, value := range values {
+		for item := range strings.SplitSeq(value, ",") {
+			if item = strings.TrimSpace(item); item != "" {
+				items = append(items, item)
+			}
+		}
+	}
+
+	return items
 }
 
 // diagnosticHandler builds the OnDiagnostic callback that routes codescan diagnostics to logger.

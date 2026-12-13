@@ -71,6 +71,20 @@ func TestSpecFileToOptions(t *testing.T) {
 			},
 		},
 		{
+			name: "InferRequired",
+			set:  func(s *SpecFile) { s.InferRequired = true },
+			assert: func(t *testing.T, o codescan.Options) {
+				assert.True(t, o.InferRequired)
+			},
+		},
+		{
+			name: "ValidationTags accepts repeated flags and comma-separated lists",
+			set:  func(s *SpecFile) { s.ValidationTags = []string{"binding, validate", "", "check"} },
+			assert: func(t *testing.T, o codescan.Options) {
+				assert.Equal(t, []string{"binding", "validate", "check"}, o.ValidationTags)
+			},
+		},
+		{
 			name: "AfterDeclComments",
 			set:  func(s *SpecFile) { s.AfterDeclComments = true },
 			assert: func(t *testing.T, o codescan.Options) {
@@ -182,4 +196,63 @@ func TestSpecFileExecuteRespectsTitleCaseCapsRuns(t *testing.T) {
 	on := generateDefinitions(t, &SpecFile{WorkDir: workDir, ScanModels: true, TitleCaseCapsRuns: true})
 	assert.Contains(t, on, "APIAcmeChallengeType")
 	assert.Contains(t, on, "SystemAcmeChallengeType")
+}
+
+// TestSpecFileExecuteRespectsRequiredOptions parses --infer-required and --validation-tags from a command line, and
+// checks the required properties and the validations they add to the spec.
+func TestSpecFileExecuteRespectsRequiredOptions(t *testing.T) {
+	const workDir = "../../../../testdata/enhancements/required-from-go"
+
+	pet := func(t *testing.T, args ...string) map[string]any {
+		t.Helper()
+
+		cmd := &SpecFile{}
+		_, err := flags.NewParser(cmd, flags.None).ParseArgs(append([]string{"--work-dir", workDir, "--scan-models"}, args...))
+		require.NoError(t, err)
+
+		definition, ok := generateDefinitions(t, cmd)["Pet"].(map[string]any)
+		require.TrueT(t, ok)
+
+		return definition
+	}
+
+	name := func(t *testing.T, definition map[string]any) map[string]any {
+		t.Helper()
+
+		properties, ok := definition["properties"].(map[string]any)
+		require.TrueT(t, ok)
+		property, ok := properties["name"].(map[string]any)
+		require.TrueT(t, ok)
+
+		return property
+	}
+
+	t.Run("by default, only annotations make a field required", func(t *testing.T) {
+		definition := pet(t)
+		assert.Equal(t, []any{"id"}, definition["required"])
+		assert.NotContains(t, name(t, definition), "minLength")
+	})
+
+	t.Run("with --infer-required", func(t *testing.T) {
+		definition := pet(t, "--infer-required")
+		assert.Equal(t, []any{"id", "kind", "name"}, definition["required"])
+		assert.NotContains(t, name(t, definition), "minLength")
+	})
+
+	t.Run("with one tag in --validation-tags", func(t *testing.T) {
+		definition := pet(t, "--validation-tags", "validate")
+		assert.Equal(t, []any{"id", "name"}, definition["required"])
+		assert.Equal(t, 3.0, name(t, definition)["minLength"])
+	})
+
+	t.Run("with two tags in --validation-tags", func(t *testing.T) {
+		for _, args := range [][]string{
+			{"--validation-tags", "binding,validate"},
+			{"--validation-tags", "binding", "--validation-tags", "validate"},
+		} {
+			definition := pet(t, args...)
+			assert.Equal(t, []any{"id", "name", "owner"}, definition["required"])
+			assert.Equal(t, 3.0, name(t, definition)["minLength"])
+		}
+	})
 }
