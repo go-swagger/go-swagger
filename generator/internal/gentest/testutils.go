@@ -18,7 +18,8 @@ import (
 	"github.com/go-openapi/testify/v2/require"
 )
 
-const minute = 60 * time.Second
+// execTimeout limits each go command. A "go test -race" may take more than a minute on a CI runner.
+const execTimeout = 5 * time.Minute
 
 // GoExecInDir executes a go commands from a target current directory.
 //
@@ -35,7 +36,7 @@ func ExecInDir(target string, command string, args ...string) func(*testing.T) {
 	return func(t *testing.T) {
 		t.Helper()
 
-		ctx, cancel := context.WithTimeout(t.Context(), minute)
+		ctx, cancel := context.WithTimeout(t.Context(), execTimeout)
 		defer cancel()
 
 		cmd := exec.CommandContext(ctx, command, args...)
@@ -100,7 +101,7 @@ func GoModTidy(pth string) func(*testing.T) {
 		t.Helper()
 
 		t.Run("should tidy go.mod", func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), minute)
+			ctx, cancel := context.WithTimeout(t.Context(), execTimeout)
 			defer cancel()
 
 			if requires := pinnedRequires(); len(requires) > 0 {
@@ -123,7 +124,7 @@ func GoModReplace(pth, src, dst string) func(*testing.T) {
 		t.Helper()
 
 		t.Run("should replace in go.mod", func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), minute)
+			ctx, cancel := context.WithTimeout(t.Context(), execTimeout)
 			defer cancel()
 
 			vet := exec.CommandContext(ctx, "go", "mod", "edit", fmt.Sprintf("-replace=%s=%s", src, dst)) //nolint:gosec // G204: is okay for tests
@@ -139,7 +140,7 @@ func GoBuild(pth string) func(*testing.T) {
 		t.Helper()
 
 		t.Run("should build go", func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), minute)
+			ctx, cancel := context.WithTimeout(t.Context(), execTimeout)
 			defer cancel()
 
 			mod := exec.CommandContext(ctx, "go", "build")
