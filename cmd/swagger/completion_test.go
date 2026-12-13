@@ -54,6 +54,34 @@ func TestBashCompletionArgs(t *testing.T) {
 	}
 }
 
+func TestDashOptions(t *testing.T) {
+	// the items that go-flags returns on Windows
+	windowsItems := func() []flags.Completion {
+		return []flags.Completion{{Item: "/watch"}, {Item: "/p"}, {Item: "--spec=a.yaml"}}
+	}
+
+	for _, tc := range []struct {
+		word string
+		want []string
+	}{
+		{word: "--wa", want: []string{"--watch", "-p", "--spec=a.yaml"}},
+		{word: "-", want: []string{"--watch", "-p", "--spec=a.yaml"}},
+		{word: "/wa", want: []string{"/watch", "/p", "--spec=a.yaml"}},
+		{word: "", want: []string{"/watch", "/p", "--spec=a.yaml"}},
+	} {
+		t.Run("word "+tc.word, func(t *testing.T) {
+			items := windowsItems()
+			dashOptions(items, tc.word)
+
+			got := make([]string, 0, len(items))
+			for _, item := range items {
+				got = append(got, item.Item)
+			}
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
 func TestCompleteBashCommand(t *testing.T) {
 	t.Setenv(goFlagsCompletion, "") // restored after completions sets it
 

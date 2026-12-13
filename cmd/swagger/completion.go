@@ -75,7 +75,32 @@ func completions(parser *flags.Parser, args []string) ([]flags.Completion, error
 		return nil, err
 	}
 
+	if len(args) > 0 {
+		dashOptions(items, args[len(args)-1])
+	}
+
 	return items, nil
+}
+
+// dashOptions writes the options in items with dashes when word, the word to complete, starts with a dash.
+//
+// On Windows, go-flags completes "--wa" to "/watch".
+func dashOptions(items []flags.Completion, word string) {
+	if !strings.HasPrefix(word, "-") {
+		return
+	}
+
+	for i, item := range items {
+		name, isSlash := strings.CutPrefix(item.Item, "/")
+		switch {
+		case !isSlash:
+			continue
+		case len(name) == 1:
+			items[i].Item = "-" + name
+		default:
+			items[i].Item = "--" + name
+		}
+	}
 }
 
 // completeScriptRequest answers a request of a completion script: one completion per line, with
