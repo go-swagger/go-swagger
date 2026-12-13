@@ -55,9 +55,9 @@ func DefaultModulePath(target string) (string, error) {
 // It returns an error instead if [GenOpts.ModulePath] was set, since the caller asked for a module
 // of that name and would not get one.
 //
-// It writes nothing when the options are only seeded or when dumping template data.
+// It writes nothing when the options are only seeded, when dumping template data, or when verifying generated files.
 func (g *GenOpts) initModule() error {
-	if !g.InitModule || g.novalidate || g.DumpData {
+	if !g.InitModule || g.novalidate || g.DumpData || g.VerifyFile != nil {
 		return nil
 	}
 
