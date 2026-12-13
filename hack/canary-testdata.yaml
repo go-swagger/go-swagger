@@ -31,6 +31,8 @@
   spec: bitbucket.json
   skipped:
     knownExpandFailure: true
+    # same paths as testdata/canary/bitbucket.org
+    knownServerFailure: true
 - dir: testdata/bugs/2306
   skipped:
     skipModel: true
