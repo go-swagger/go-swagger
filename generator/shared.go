@@ -380,6 +380,7 @@ func gatherSecuritySchemes(securitySchemes map[string]spec.SecurityScheme, appNa
 				genScopes = append(genScopes, GenSecurityScope{Name: k, Description: v})
 			}
 			sort.Strings(scopes)
+			slices.SortFunc(genScopes, func(a, b GenSecurityScope) int { return strings.Compare(a.Name, b.Name) })
 		}
 
 		security = append(security, GenSecurityScheme{
