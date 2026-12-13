@@ -78,6 +78,7 @@ func generateServerFixtures() map[string]generateFixture {
 			g.WithAuth = true
 			g.WithAuthRequest = true
 		}),
+		"autoconfigure_codec":              fixtureServerAutoConfigureCodec(),
 		"with_auth_no_scheme":              fixtureServerWithAuthNoScheme(),
 		"x_go_file_1863":                   fixtureServerGoFile1863(),
 		"packages_mangling":                fixtureServerPackageMangling(),
@@ -476,6 +477,42 @@ func fixtureServerAuthAutoConfigure2070(auth string, withOption func(*GenOpts)) 
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should authenticate with the request context", gentest.GoExecInDir(serverTarget, "test", "-race", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerAutoConfigureCodec runs an auto-configured server for media types without a codec in runtime: its
+// implementation registers them in CustomConfigure.
+func fixtureServerAutoConfigureCodec() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/autoconfigure-codec/fixture.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+			g.ImplementationPackage = gentest.SanitizeGoModPath(target) + "/impl"
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				implTarget := filepath.Join(target, "impl")
+				require.NoError(t, os.MkdirAll(implTarget, 0o750))
+				for name, to := range map[string]string{"impl.go": implTarget, "codec_test.go": serverTarget} {
+					input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", "autoconfigure-codec", name))
+					require.NoError(t, err)
+					rebased := bytes.ReplaceAll(input,
+						[]byte("github.com/go-swagger/go-swagger/testdata/bugs/autoconfigure-codec"),
+						[]byte(gentest.SanitizeGoModPath(target)),
+					)
+					require.NoError(t, os.WriteFile(filepath.Join(to, name), removeBuildTags(rebased), 0o600)) //nolint:gosec // G703 false positive: target is a test temp directory
+				}
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should read and write the media types", gentest.GoExecInDir(serverTarget, "test", "-race", "."))
 			}
 		},
 	}

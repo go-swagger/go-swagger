@@ -27,7 +27,8 @@ Server options:
 * `--implementation-package`: the import path of a package that implements every handler. go-swagger then writes
   `auto_configure_{name}.go` instead of `configure_{name}.go`. That file is regenerated each time: it calls
   `New()` from your package and expects the returned value to implement the `Handler` interface it declares
-  (one method per operation, plus the security and configuration hooks).
+  (one method per operation, plus the security and configuration hooks). To read or write a media type that
+  the runtime does not support, call `api.RegisterConsumer` or `api.RegisterProducer` in the `CustomConfigure` hook.
   See the [auto-configure example](https://goswagger.io/examples/guides/servers/auto-configure/).
   `generate support` takes this flag too.
 * `--with-auth-context`: authentication functions get the request context and return a context. The stubs in a new

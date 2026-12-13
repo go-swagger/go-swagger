@@ -53,6 +53,10 @@ import (
 // or interface that implements Handler interface defined below.
 var Impl Handler = {{.ImplementationPackageAlias}}.New()
 
+{{- $hasCodecs := false }}
+{{- range .Consumes }}{{ if not .Implementation }}{{ $hasCodecs = true }}{{ end }}{{ end }}
+{{- range .Produces }}{{ if not .Implementation }}{{ $hasCodecs = true }}{{ end }}{{ end }}
+
 // Handler handles all api server backend configurations and requests
 type Handler interface{
 {{- if .SecurityDefinitions }}
@@ -78,6 +82,26 @@ type Configurable interface {
 {{- range .SecurityDefinitions }}
   //   api.{{ pascalize .ID }}AuthCtx
 {{- end }}
+{{- end }}
+{{- if $hasCodecs }}
+  //
+  // Register here the media types that github.com/go-openapi/runtime does not support. A request that needs
+  // one fails until you register it.
+  //
+  {{- range .Consumes }}
+    {{- if not .Implementation }}
+      {{- range .AllSerializers }}
+  //   api.RegisterConsumer("{{ escapeDoubleQuoted .MediaType }}", ...)
+      {{- end }}
+    {{- end }}
+  {{- end }}
+  {{- range .Produces }}
+    {{- if not .Implementation }}
+      {{- range .AllSerializers }}
+  //   api.RegisterProducer("{{ escapeDoubleQuoted .MediaType }}", ...)
+      {{- end }}
+    {{- end }}
+  {{- end }}
 {{- end }}
   CustomConfigure(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API)
   SetupMiddlewares(handler http.Handler) http.Handler
@@ -145,7 +169,10 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   api.{{ pascalize .Name }}Consumer = {{ .Implementation }}
     {{- else }}
   api.{{ pascalize .Name }}Consumer = runtime.ConsumerFunc(func(r io.Reader, target any) error {
-    return Impl.{{ pascalize .Name }}Consume(r, target)
+    _ = r
+    _ = target
+
+    return errors.NotImplemented("{{.Name}} consumer has not yet been implemented")
   })
     {{- end }}
   {{- end }}
@@ -154,7 +181,10 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   api.{{ pascalize .Name }}Producer = {{ .Implementation }}
     {{- else }}
   api.{{ pascalize .Name }}Producer = runtime.ProducerFunc(func(w io.Writer, data any) error {
-    return Impl.{{ pascalize .Name }}Produce(w, target)
+    _ = w
+    _ = data
+
+    return errors.NotImplemented("{{.Name}} producer has not yet been implemented")
   })
     {{- end }}
   {{- end}}
