@@ -209,8 +209,13 @@ The handler reads the value from `params.HTTPRequest.Context()`.
 - These fields are `nil` by default. When you set `api.KeyAuthCtx`, it takes precedence over `api.KeyAuth`, so you can
   leave the stub of `api.KeyAuth` in place. `api.APIKeyAuthenticator` is not used for that scheme.
 - Always return a context, also with an error: return `ctx` if you have nothing to add.
-- A new `configure_tenants.go` has a commented example for each scheme. go-swagger does not overwrite an existing one:
-  add the function yourself.
+- A new `configure_tenants.go` has the stub of `api.KeyAuth`, and `api.KeyAuthCtx` as a commented example. Generate the
+  server with `--with-auth-context` to swap them, for every scheme.
+- go-swagger does not overwrite an existing `configure_tenants.go`, with or without this flag: add the function yourself.
+- With `--implementation-package`, `--with-auth-context` changes the methods that your implementation must have:
+  `BasicAuthCtx`, `KeyAuthCtx` and `BearerAuthCtx`, with the signatures above, instead of `BasicAuth`, `KeyAuth` and
+  `BearerAuth`. To use the context for some schemes only, do without this flag and set the fields in your
+  `CustomConfigure(api)` method.
 
 ## Read the request in an authenticator
 

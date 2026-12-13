@@ -18,13 +18,16 @@ func (cs serverOptions) apply(opts *generator.GenOpts) {
 	opts.ServerPackage = cs.ServerPackage
 }
 
-// implementationOptions selects the configure file of the server, for the commands that write the supporting files.
-type implementationOptions struct {
+// configureOptions shapes the configure file of the server, for the commands that write the supporting files.
+type configureOptions struct {
 	ImplementationPackage string `default:"" description:"the location of the backend implementation of the server, which will be autowired with api" long:"implementation-package" short:""`
+
+	WithAuthContext bool `description:"authentication functions get the request context and return a context" long:"with-auth-context"`
 }
 
-func (i implementationOptions) apply(opts *generator.GenOpts) {
-	opts.ImplementationPackage = i.ImplementationPackage
+func (c configureOptions) apply(opts *generator.GenOpts) {
+	opts.ImplementationPackage = c.ImplementationPackage
+	opts.WithAuthContext = c.WithAuthContext
 }
 
 // Server is the command to generate an entire server application.
@@ -34,7 +37,7 @@ type Server struct {
 	WithOperations
 
 	serverOptions
-	implementationOptions
+	configureOptions
 	schemeOptions
 	mediaOptions
 
@@ -84,7 +87,7 @@ func (s *Server) apply(opts *generator.GenOpts) {
 	s.Models.apply(opts)
 	s.Operations.apply(opts)
 	s.serverOptions.apply(opts)
-	s.implementationOptions.apply(opts)
+	s.configureOptions.apply(opts)
 	s.schemeOptions.apply(opts)
 	s.mediaOptions.apply(opts)
 

@@ -61,8 +61,11 @@ func generateServerFixtures() map[string]generateFixture {
 		"nested_array_enum_params":         fixtureServerNestedArrayEnumParams(),
 		"trailing_slash_1858":              fixtureServerTrailingSlash1858(),
 		"handler_for":                      fixtureServerHandlerFor(),
-		"auth_context_2070":                fixtureServerAuthContext2070("models.Principal"),
-		"auth_context_any_2070":            fixtureServerAuthContext2070(""),
+		"auth_context_2070":                fixtureServerAuthContext2070("models.Principal", false),
+		"auth_context_option_2070":         fixtureServerAuthContext2070("models.Principal", true),
+		"auth_context_any_2070":            fixtureServerAuthContext2070("", false),
+		"auth_context_autoconfigure_2070":  fixtureServerAuthContextAutoConfigure2070(false),
+		"auth_context_implementation_2070": fixtureServerAuthContextAutoConfigure2070(true),
 		"x_go_file_1863":                   fixtureServerGoFile1863(),
 		"packages_mangling":                fixtureServerPackageMangling(),
 		"packages_flattening":              fixtureServerPackageFlattening(),
@@ -292,8 +295,9 @@ func fixtureServerHandlerFor() generateFixture {
 }
 
 // fixtureServerAuthContext2070 runs a server with authentication functions that use the request context, for each type of
-// scheme. It uncomments the examples in configure_test_case.go, so they are built too.
-func fixtureServerAuthContext2070(principal string) generateFixture {
+// scheme. It uncomments the examples in configure_test_case.go, so they are built too: KeyAuthCtx by default, or KeyAuth with
+// --with-auth-context, which makes KeyAuthCtx the function to fill in.
+func fixtureServerAuthContext2070(principal string, authContext bool) generateFixture {
 	return generateFixture{
 		spec: "../testdata/bugs/2070/fixture-2070.yaml",
 		prepare: func(t *testing.T, spec, target string) *GenOpts {
@@ -302,6 +306,7 @@ func fixtureServerAuthContext2070(principal string) generateFixture {
 			g := defaultServerOpts(t, spec, target)
 			g.ExcludeSpec = false
 			g.Principal = principal
+			g.WithAuthContext = authContext
 
 			return g
 		},
@@ -312,7 +317,13 @@ func fixtureServerAuthContext2070(principal string) generateFixture {
 				code, err := os.ReadFile(configure)
 				require.NoError(t, err)
 
-				example := regexp.MustCompile(`(?m)^\t// (api\.\w+AuthCtx = .*)\n\t// (.*)\n\t// }$`)
+				live, commented := "Auth", "AuthCtx"
+				if authContext {
+					live, commented = commented, live
+				}
+				stub := regexp.MustCompile(`(?m)^\tapi\.\w+` + live + ` = func`)
+				require.Len(t, stub.FindAll(code, -1), 4, "configure_test_case.go should hold a stub for each scheme")
+				example := regexp.MustCompile(`(?m)^\t// (api\.\w+` + commented + ` = .*)\n\t// (.*)\n\t// }$`)
 				require.Len(t, example.FindAll(code, -1), 4, "configure_test_case.go should hold an example for each scheme")
 				code = example.ReplaceAll(code, []byte("\t$1\n$2\n}"))
 				if !bytes.Contains(code, []byte("\t\"context\"\n")) {
@@ -327,6 +338,43 @@ func fixtureServerAuthContext2070(principal string) generateFixture {
 
 					return bytes.Replace(input, []byte("type principal = *models.Principal"), []byte("type principal = any"), 1)
 				})
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should authenticate with the request context", gentest.GoExecInDir(serverTarget, "test", "-race", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerAuthContextAutoConfigure2070 runs an auto-configured server: its implementation sets a function that uses the
+// request context in CustomConfigure or, with --with-auth-context, all its authentication methods use it.
+func fixtureServerAuthContextAutoConfigure2070(authContext bool) generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/2070/fixture-2070.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+			g.Principal = "models.Principal"
+			g.ImplementationPackage = gentest.SanitizeGoModPath(target) + "/impl"
+			g.WithAuthContext = authContext
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				implTarget := filepath.Join(target, "impl")
+				require.NoError(t, os.MkdirAll(implTarget, 0o750))
+				asIs := func(input []byte) []byte { return input }
+				auth := "impl_auth.go"
+				if authContext {
+					auth = "impl_auth_context.go"
+				}
+				copyAuthContext2070(t, target, "impl.go", implTarget, asIs)
+				copyAuthContext2070(t, target, auth, implTarget, asIs)
+				copyAuthContext2070(t, target, "autoconfigure_test.go", serverTarget, asIs)
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should authenticate with the request context", gentest.GoExecInDir(serverTarget, "test", "-race", "."))

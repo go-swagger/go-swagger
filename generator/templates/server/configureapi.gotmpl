@@ -31,6 +31,7 @@ import (
 {{- range .Operations }} --operation {{ . }}{{ end }}
 {{- range .Tags }} --tags {{ . }}{{ end }}
 {{- if .Principal }} --principal {{ .Principal }}{{ end }}
+{{- if .WithAuthContext }} --with-auth-context{{ end }}
 {{- if .DefaultScheme }}{{ if ne .DefaultScheme "http" }} --default-scheme {{ .DefaultScheme }}{{ end }}{{ end }}
 {{- range .Models }} --model {{ . }}{{ end }}
 {{- if or (not .IncludeModel) (not .IncludeValidator) }} --skip-models{{ end }}
@@ -96,7 +97,23 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   {{- end}}
   {{ range .SecurityDefinitions }}
     {{- if .IsBasicAuth }}
+
   // Applies when the Authorization header is set with the Basic scheme
+    {{- if $.GenOpts.WithAuthContext }}
+  api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, user string, password string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+      _ = user
+      _ = password
+
+      return ctx, nil, errors.NotImplemented("basic auth  ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
+    }
+
+  // If you do not need the request context, replace {{ pascalize .ID }}AuthCtx by {{ pascalize .ID }}Auth:
+  // {{ pascalize .ID }}AuthCtx takes precedence when both are set.
+  //
+  // api.{{ pascalize .ID }}Auth = func(user string, password string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+  //   return nil, errors.NotImplemented("basic auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
+  // }
+    {{- else }}
   api.{{ pascalize .ID }}Auth = func(user string, password string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
       _ = user
       _ = password
@@ -107,12 +124,27 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   // To use the request context, or to add values to it, set {{ pascalize .ID }}AuthCtx instead:
   // it takes precedence over {{ pascalize .ID }}Auth. Always return a context, also with an error.
   //
-  // api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, user string, password string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{ .Principal }}, error) {
+  // api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, user string, password string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
   //   return ctx, nil, errors.NotImplemented("basic auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
   // }
-
+    {{- end }}
     {{- else if .IsAPIKeyAuth }}
+
   // Applies when the "{{ escapeDoubleQuoted .Name }}" {{ escapeDoubleQuoted .Source }} is set
+    {{- if $.GenOpts.WithAuthContext }}
+  api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, token string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+      _ = token
+
+      return ctx, nil, errors.NotImplemented("api key auth ({{ escapeDoubleQuoted .ID }}) {{ escapeDoubleQuoted .Name }} from {{ escapeDoubleQuoted .Source }} param [{{ escapeDoubleQuoted .Name }}] has not yet been implemented")
+    }
+
+  // If you do not need the request context, replace {{ pascalize .ID }}AuthCtx by {{ pascalize .ID }}Auth:
+  // {{ pascalize .ID }}AuthCtx takes precedence when both are set.
+  //
+  // api.{{ pascalize .ID }}Auth = func(token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+  //   return nil, errors.NotImplemented("api key auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
+  // }
+    {{- else }}
   api.{{ pascalize .ID }}Auth = func(token string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
       _ = token
 
@@ -122,12 +154,29 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   // To use the request context, or to add values to it, set {{ pascalize .ID }}AuthCtx instead:
   // it takes precedence over {{ pascalize .ID }}Auth. Always return a context, also with an error.
   //
-  // api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, token string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{ .Principal }}, error) {
+  // api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, token string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
   //   return ctx, nil, errors.NotImplemented("api key auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
   // }
-
+    {{- end }}
     {{- else if .IsOAuth2 }}
-    api.{{ pascalize .ID }}Auth = func(token string, scopes []string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+
+  // Applies when the request has an OAuth2 bearer token
+    {{- if $.GenOpts.WithAuthContext }}
+  api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, token string, scopes []string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+      _ = token
+      _ = scopes
+
+      return ctx, nil, errors.NotImplemented("oauth2 bearer auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
+    }
+
+  // If you do not need the request context, replace {{ pascalize .ID }}AuthCtx by {{ pascalize .ID }}Auth:
+  // {{ pascalize .ID }}AuthCtx takes precedence when both are set.
+  //
+  // api.{{ pascalize .ID }}Auth = func(token string, scopes []string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
+  //   return nil, errors.NotImplemented("oauth2 bearer auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
+  // }
+    {{- else }}
+  api.{{ pascalize .ID }}Auth = func(token string, scopes []string) ({{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
       _ = token
       _ = scopes
 
@@ -137,10 +186,10 @@ func configureAPI(api *{{.APIPackageAlias}}.{{ pascalize .Name }}API) http.Handl
   // To use the request context, or to add values to it, set {{ pascalize .ID }}AuthCtx instead:
   // it takes precedence over {{ pascalize .ID }}Auth. Always return a context, also with an error.
   //
-  // api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, token string, scopes []string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{ .Principal }}, error) {
+  // api.{{ pascalize .ID }}AuthCtx = func(ctx context.Context, token string, scopes []string) (context.Context, {{ if .PrincipalIsNullable }}*{{ end }}{{.Principal}}, error) {
   //   return ctx, nil, errors.NotImplemented("oauth2 bearer auth ({{ escapeDoubleQuoted .ID }}) has not yet been implemented")
   // }
-
+    {{- end }}
     {{- end }}
   {{- end }}
   {{- if .SecurityDefinitions }}

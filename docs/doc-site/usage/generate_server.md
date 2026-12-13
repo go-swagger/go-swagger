@@ -23,6 +23,7 @@ Help Options:
       -s, --server-package=                                                                  the package to save the server specific code (default: restapi)
           --implementation-package=                                                          the location of the backend implementation of the server, which will be
                                                                                              autowired with api
+          --with-auth-context                                                                authentication functions get the request context and return a context
       -P, --principal=                                                                       the model to use for the security principal
           --default-scheme=                                                                  the default scheme for this API (default: http)
           --principal-is-interface                                                           the security principal provided is an interface, not a struct
@@ -58,7 +59,8 @@ Help Options:
                                                                                              files
           --ensure-target                                                                    Create the target directory if it does not already exist
           --legacy-naming                                                                    name things as go-swagger did up to v0.36
-          --title-case-caps-runs                                                             title-case upper-case words that are not known initialisms: AcmeType, not ACMEType
+          --title-case-caps-runs                                                             title-case upper-case words that are not known initialisms: AcmeType, not
+                                                                                             ACMEType
           --with-sprig                                                                       add the sprig functions to the templates
           --parallel=                                                                        number of parallel generation routines (1 is sequential) (default: 1)
           --template=[stratoscale]                                                           load contributed templates
@@ -73,8 +75,7 @@ Help Options:
     Diagnostics:
       -q, --quiet                                                                            mute diagnostics on stderr
           --colorized                                                                        enable colorized diagnostics on stderr
-          --min-severity=[hint|info|warning|error]
-                                                                                             the lowest severity of the diagnostics shown (default: info)
+          --min-severity=[hint|info|warning|error]                                           the lowest severity of the diagnostics shown (default: info)
 
     Options for model generation:
       -M, --model=                                                                           specify a model to include in generation, repeat for multiple (defaults to all)
@@ -100,7 +101,6 @@ Help Options:
                                                                                              generation
       -a, --api-package=                                                                     the package to save the operations (default: operations)
           --with-enum-ci                                                                     allow case-insensitive enumerations
-
 ```
 
 {{% include file="generate_server_include.md" %}}
