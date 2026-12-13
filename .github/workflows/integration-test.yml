@@ -98,6 +98,8 @@ jobs:
       matrix:
         go: ["oldstable", "stable"]
         os: [ubuntu-latest]
+        # "include" adds its args to the jobs with the same fixture. Without this axis, the last entry overwrites the others.
+        fixture: [codegen-testdata, canary-testdata]
         include:
           - fixture: codegen-testdata # <- complex API specs to torture the code generator
             args: "-skip-models -skip-full-flatten"
@@ -154,7 +156,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           path: '**/codegen.coverage.*.out'
-          name: 'codegen.coverage.${{ matrix.os }}-${{ matrix.go }}'
+          name: 'codegen.coverage.${{ matrix.os }}-${{ matrix.go }}-${{ matrix.fixture }}'
           retention-days: 1
 
   server-runtime-test:
