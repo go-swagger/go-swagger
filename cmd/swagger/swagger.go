@@ -148,7 +148,9 @@ It aims to represent the contract of your API with a language agnostic descripti
 		return nil, err
 	}
 
-	genpar, err := parser.AddCommand("generate", "generate go code", "generate go code for the swagger spec file", &commands.Generate{})
+	markdown := &generate.Markdown{} // shares its options with its subcommand "site"
+	generateCmd := &commands.Generate{Markdown: markdown}
+	genpar, err := parser.AddCommand("generate", "generate go code", "generate go code for the swagger spec file", generateCmd)
 	if err != nil {
 		return nil, err
 	}
@@ -175,6 +177,12 @@ It aims to represent the contract of your API with a language agnostic descripti
 		case "markdown":
 			cmd.ShortDescription = "generate a markdown representation from the swagger spec"
 			cmd.LongDescription = cmd.ShortDescription
+
+			cmd.SubcommandsOptional = true
+			const siteDescription = "generate a folder of markdown pages for Hugo from the swagger spec"
+			if _, err = cmd.AddCommand("site", siteDescription, siteDescription, generate.NewMarkdownSite(markdown)); err != nil {
+				return nil, err
+			}
 		case "cli":
 			cmd.ShortDescription = "generate a command line client tool from the swagger spec"
 			cmd.LongDescription = cmd.ShortDescription

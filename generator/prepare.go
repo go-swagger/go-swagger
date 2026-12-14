@@ -211,6 +211,10 @@ func (g *GenOpts) buildMachinery() {
 		codegenfuncs.Coalesce(g.funcMap, cliFuncMap(g.LanguageOpts.Mangler))
 	}
 
+	if g.IsMarkdownSite {
+		g.funcMap["pageRef"] = g.pageRef
+	}
+
 	if g.IsMarkdown {
 		codegenfuncs.Coalesce(g.funcMap, markdownFuncMap())
 	}
@@ -265,12 +269,16 @@ func (g *GenOpts) readConfig() error {
 	return nil
 }
 
-// resolveMarkdownAnchors defaults [GenOpts.MarkdownAnchors] to [MarkdownAnchorsGitHub], and rejects an unknown value,
+// resolveMarkdownAnchors defaults [GenOpts.MarkdownAnchors] to [MarkdownAnchorsGitHub], or to [MarkdownAnchorsAttributes] for a
+// markdown site, and rejects an unknown value,
 // such as one read from a configuration file.
 func (g *GenOpts) resolveMarkdownAnchors() error {
 	switch g.MarkdownAnchors {
 	case "":
 		g.MarkdownAnchors = MarkdownAnchorsGitHub
+		if g.IsMarkdownSite {
+			g.MarkdownAnchors = MarkdownAnchorsAttributes
+		}
 	case MarkdownAnchorsGitHub, MarkdownAnchorsAttributes:
 	default:
 		return fmt.Errorf("invalid markdown anchors %q: use %q or %q",
