@@ -27,7 +27,7 @@
 * Response media types: {{ range $i, $media := . }}{{ if $i }}, {{ end }}`{{ hugoCell $media }}`{{ end }}
   {{- end }}
 {{- end }}
-{{- with $op.SecurityRequirements }}
+{{- with $op.Security }}
 
 ## Authentication
 {{ template "markdownSiteSecurity" . }}
