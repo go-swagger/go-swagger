@@ -64,6 +64,7 @@ same path in a directory of your own, edit it, and pass the directory with `--te
 | `index`, `operations`, `models` | the index pages |
 | `group`, `operation`, `model` | the page of a tag, of an operation, of a model |
 | `frontmatter` | the front matter of every page |
+| `contents` | the links of the first page to the operations, the tags and the models |
 | `link` | every link between pages |
 | `heading` | the headings that links point at |
 | `parameters`, `response`, `schema`, `type` | parts of the pages |
@@ -74,6 +75,8 @@ Page templates receive a [`GenPage`](https://pkg.go.dev/github.com/go-swagger/go
 |---|---|
 | `pageRef "model" "Pet"` | the target of a link from the current page, or nothing when the model has no page. Takes a Go type name |
 | `pageRef "operation" "addPet"` | the same for an operation |
+| `pageRef "tag" "pet"` | the same for the page of a tag. Takes the name of an operation group |
+| `pageRef "page" "models"` | the same for an index page: `index`, `operations`, `models`, or the name of an `application` entry of your layout |
 | `hugoText` | a text of the spec, with Hugo shortcodes escaped |
 | `hugoCell` | the same for the cell of a table: on one line, with pipes escaped |
 

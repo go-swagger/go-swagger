@@ -78,7 +78,7 @@ type GenPage struct {
 	Model     *GenDefinition
 }
 
-// PageTarget locates an operation or a model in the pages of generate markdown site. See pageRef.
+// PageTarget locates an operation, a model, a tag or an application page in the pages of generate markdown site. See pageRef.
 type PageTarget struct {
 	Name   string // Name is the name in the spec
 	Path   string // Path goes from the folder of the current page to the target page, or is empty on the same page
@@ -128,6 +128,8 @@ type site struct {
 const (
 	operationTarget = "operation"
 	modelTarget     = "model"
+	tagTarget       = "tag"
+	pageTarget      = "page" // an application page
 )
 
 // renderSite plans the pages, then writes them one after the other: pageRef depends on the current page.
@@ -157,9 +159,12 @@ func (g *renderer) planSite(app *GenApp) (*site, error) {
 	// index pages come first: an operation or a model never takes their place
 	for i := range g.Sections.Application {
 		entry := &g.Sections.Application[i]
-		if _, err := s.add(g, entry, &GenPage{Name: entry.Name, App: app}, false); err != nil {
+		page, err := s.add(g, entry, &GenPage{Name: entry.Name, App: app}, false)
+		if err != nil {
 			return nil, err
 		}
+
+		s.index(page, pageTarget, entry.Name, entry.Name, "")
 	}
 
 	weight := 0
@@ -171,7 +176,7 @@ func (g *renderer) planSite(app *GenApp) (*site, error) {
 
 		weight++
 		g.diagnostics.rendered(&g.diagnostics.packages)
-		page := &GenPage{
+		data := &GenPage{
 			Name:    group.Name,
 			Weight:  weight,
 			Package: group.Operations[0].Package,
@@ -180,9 +185,12 @@ func (g *renderer) planSite(app *GenApp) (*site, error) {
 			App:     app,
 			Group:   group,
 		}
-		if _, err := s.addAll(g, g.Sections.OperationGroups, page, false); err != nil {
+		page, err := s.addAll(g, g.Sections.OperationGroups, data, false)
+		if err != nil {
 			return nil, err
 		}
+
+		s.index(page, tagTarget, group.Name, data.Tag.Name, "")
 	}
 
 	for i := range app.OperationGroups {
@@ -354,13 +362,17 @@ func (g *renderer) tagOf(app *GenApp, group *GenOperationGroup) *spec.Tag {
 	return &spec.Tag{TagProps: spec.TagProps{Name: pkg}}
 }
 
-// pageRef locates an operation or a model from the current page. It returns nil when it has no page: --model or
-// --operation left it out, or its type is external.
+// pageRef locates an operation, a model, a tag or an application page from the current page. It returns nil when there is
+// no such page: --model or --operation left it out, its type is external, or the layout has no page for it.
 //
-// A model is found by its Go type name, an operation by its name.
+// A model is found by its Go type name, an operation by its name, a tag by the name of its operation group, and an
+// application page by the name of its entry in the layout.
 func (g *GenOpts) pageRef(kind, name string) (*PageTarget, error) {
-	if kind != operationTarget && kind != modelTarget {
-		return nil, fmt.Errorf("unknown page target %q: use %q or %q", kind, operationTarget, modelTarget)
+	switch kind {
+	case operationTarget, modelTarget, tagTarget, pageTarget:
+	default:
+		return nil, fmt.Errorf("unknown page target %q: use %q, %q, %q or %q",
+			kind, operationTarget, modelTarget, tagTarget, pageTarget)
 	}
 	if g.site == nil {
 		return nil, errors.New("pageRef works only with generate markdown site")

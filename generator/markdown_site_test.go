@@ -112,6 +112,30 @@ func TestMarkdownSite(t *testing.T) {
 		assert.Contains(t, pages["models/index-2.md"], "| `pages` | [][]`Time` |")
 	})
 
+	t.Run("should link the first page to the operations, the tags and the models", func(t *testing.T) {
+		pages := generateSite(t, siteFixture)
+		assert.Contains(t, pages["_index.md"], `## Contents
+
+* [Operations](operations/_index.md)
+  * [renamed](operations/other_name/_index.md)
+  * [Pet Store](operations/pet_store/_index.md)
+* [Models](models/_index.md)
+`)
+
+		pages = generateSite(t, siteFixture, func(g *GenOpts) { g.SkipTagPackages = true })
+		assert.Contains(t, pages["_index.md"], "## Contents\n\n* [Operations](operations/_index.md)\n* [Models](models/_index.md)\n")
+	})
+
+	t.Run("should skip the pages that the layout does not have", func(t *testing.T) {
+		layout := viper.New()
+		layout.Set("layout.application", []map[string]any{
+			{"name": "index", "source": "markdownSiteIndex", "target": "{{ .Target }}", "file_name": "_index.md", "skip_format": true},
+		})
+		pages := generateSite(t, siteFixture, func(g *GenOpts) { g.Viper = layout })
+		assert.Contains(t, pages["_index.md"],
+			"## Contents\n\n* [renamed](operations/other_name/_index.md)\n* [Pet Store](operations/pet_store/_index.md)\n\n")
+	})
+
 	t.Run("should render the security requirements that apply to an operation", func(t *testing.T) {
 		doc := filepath.Join(t.TempDir(), "swagger.yaml")
 		require.NoError(t, os.WriteFile(doc, []byte(siteSecuritySpec), readableFile))
