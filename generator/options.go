@@ -38,6 +38,7 @@ type GenOpts struct {
 	FlattenOpts                *analysis.FlattenOpts
 	IsClient                   bool
 	IsMarkdown                 bool
+	IsMarkdownSite             bool               // several markdown pages, for Hugo: IsMarkdown is set too
 	machineryBuilt             bool               // guards buildMachinery (language opts, func map)
 	sectionsResolved           bool               // guards resolveSections (default render plan)
 	config                     LanguageDefinition // the configuration file, read once by readConfig
@@ -113,7 +114,8 @@ type GenOpts struct {
 	MarkdownOutput string
 
 	// MarkdownAnchors sets how generate markdown declares link targets (--markdown-anchors, or
-	// `markdown: {anchors: ...}`): [MarkdownAnchorsGitHub], the default, or [MarkdownAnchorsAttributes].
+	// `markdown: {anchors: ...}`): [MarkdownAnchorsGitHub], the default, or [MarkdownAnchorsAttributes], the default of
+	// [ForMarkdownSite].
 	MarkdownAnchors string
 
 	// VerifyFile receives each generated file in place of writing it to disk.
@@ -147,6 +149,7 @@ type GenOpts struct {
 	OnDiagnostic func(Diagnostic) `json:"-"`
 
 	templates   *templatesrepo.Repository
+	site        *site // the pages of generate markdown site, see pageRef
 	funcMap     template.FuncMap
 	novalidate  bool
 	skipImports bool
@@ -294,5 +297,13 @@ func ForMarkdown() Option {
 		g.IsMarkdown = true
 		g.IncludeModel = true
 		g.skipImports = true
+	}
+}
+
+// ForMarkdownSite configures the options to generate a folder of markdown pages, for [GenerateMarkdownSite].
+func ForMarkdownSite() Option {
+	return func(g *GenOpts) {
+		ForMarkdown()(g)
+		g.IsMarkdownSite = true
 	}
 }

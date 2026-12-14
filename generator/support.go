@@ -619,6 +619,7 @@ func trimTags(in []spec.Tag) []spec.Tag {
 
 	for _, tag := range in {
 		tags = append(tags, spec.Tag{
+			VendorExtensible: tag.VendorExtensible,
 			TagProps: spec.TagProps{
 				Name:         tag.Name,
 				Description:  trimBOM(tag.Description),

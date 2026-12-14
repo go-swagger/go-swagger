@@ -159,5 +159,17 @@ into a directory of your own, as `markdown/docs.gotmpl`, edit it, and pass that 
 swagger generate markdown -f ./swagger.yaml -T ./my-templates --output docs/api.md
 ```
 
+### Several pages, for Hugo
+
+`swagger generate markdown site` writes one page per operation and per model, for a site built with [Hugo](https://gohugo.io):
+
+```cmd
+swagger generate markdown site -f ./swagger.yaml --target ./content/api --ensure-target
+```
+
+The pages work with any theme, and you may add them to an existing site. See [generate markdown site](../../usage/generate_markdown_site.md).
+
+### More
+
 See [`swagger generate markdown`](../../usage/generate_markdown.md) for every flag, and
 [Templates](../codegen/customization/templates/_index.md) for how overrides work.

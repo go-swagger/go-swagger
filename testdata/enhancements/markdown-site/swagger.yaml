@@ -1,0 +1,101 @@
+swagger: '2.0'
+info:
+  title: 'Markdown site: "hard" cases'
+  version: '1.0'
+  description: |
+    Hugo must print {{< shortcode >}}, {{% other "x" %}} and an opening {{< alone.
+
+    ```
+    {{< code >}}
+    ```
+tags:
+  - name: Pet Store
+    description: the folder is the go package, the title is the tag
+  - name: renamed
+    x-go-name: other name
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      summary: 'List | the pets: {{< all >}}'
+      tags: [Pet Store]
+      parameters:
+        - name: sort
+          in: query
+          type: string
+          enum: [asc, 'a|b']
+          default: asc
+          description: |
+            two lines
+            a | pipe
+      responses:
+        200:
+          description: the pets
+          schema:
+            type: array
+            items:
+              $ref: '#/definitions/pet'
+          examples:
+            application/json:
+              text: '{{< example >}}'
+        default:
+          description: an error
+          schema:
+            type: object
+            properties:
+              code:
+                type: integer
+  /pet store:
+    get:
+      operationId: pet_store
+      description: no tag, and its file name is the folder of the tag "Pet Store"
+      responses:
+        204:
+          description: done
+  /user_test:
+    get:
+      operationId: user_test
+      tags: [renamed, Pet Store]
+      responses:
+        200:
+          description: go would not build a file named user_test.go
+          schema:
+            $ref: '#/definitions/Index'
+definitions:
+  pet:
+    type: object
+    required: [name]
+    properties:
+      name:
+        type: string
+        description: the name, {{< once >}}
+      parent:
+        $ref: '#/definitions/pet'
+      owner:
+        type: object
+        properties:
+          name:
+            type: string
+  PET:
+    description: has the file name of the model pet
+    type: object
+    additionalProperties:
+      $ref: '#/definitions/pet'
+  Index:
+    title: hides the other pages when its file is index.md
+    allOf:
+      - $ref: '#/definitions/pet'
+      - type: object
+        properties:
+          pages:
+            type: array
+            items:
+              type: array
+              items:
+                $ref: '#/definitions/External'
+  External:
+    x-go-type:
+      type: Time
+      import:
+        package: time
+    type: object

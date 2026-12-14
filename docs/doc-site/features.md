@@ -21,6 +21,7 @@ All features currently supported by `go-swagger`.
   - [x] Support swagger polymorphism (discriminator with allOf composition)
   - [x] Plays nice with golint, go vet etc.
 - [x] Generate markdown documentation from a spec
+- [x] Generate a folder of markdown pages from a spec, for Hugo
 {{% /tab %}}
 
 {{% tab title="Code-first tools" %}}

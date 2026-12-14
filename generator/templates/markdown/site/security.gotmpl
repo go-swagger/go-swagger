@@ -1,0 +1,4 @@
+{{- /* A list of security requirements. */ -}}
+{{- range . }}
+* {{ hugoCell .Name }}{{ if .Scopes }}: {{ range $i, $scope := .Scopes }}{{ if $i }}, {{ end }}`{{ hugoCell $scope }}`{{ end }}{{ end }}
+{{- end -}}

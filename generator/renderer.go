@@ -58,6 +58,11 @@ func (g *renderer) write(t *TemplateOpts, data any) error {
 		return fmt.Errorf("failed to resolve template location for template %s: %w", t.Name, err)
 	}
 
+	return g.writeTo(t, data, dir, fname)
+}
+
+// writeTo carries out the steps of write that follow the location of the target.
+func (g *renderer) writeTo(t *TemplateOpts, data any, dir, fname string) error {
 	// some targets are write-once: re-run never clobber the initial generation (SkipExists flag)
 	if t.SkipExists && fileExists(dir, fname) {
 		return nil
@@ -138,6 +143,10 @@ func (g *renderer) location(t *TemplateOpts, data any) (folder string, fileName 
 	var fNameBuf bytes.Buffer
 	if e := fNameTpl.Execute(&fNameBuf, ctx); e != nil {
 		return "", "", e
+	}
+
+	if g.IsMarkdownSite { // the rules for go file names do not apply, such as no name ending in _test
+		return strings.TrimSpace(pthBuf.String()), strings.TrimSpace(fNameBuf.String()), nil
 	}
 
 	// a path template is written for a reader: we need to sanitize any leading or trailing blanks leaked by the template.

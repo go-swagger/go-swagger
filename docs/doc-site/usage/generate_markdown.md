@@ -8,7 +8,7 @@ weight: 11
 
 ```cmd
 Usage:
-  swagger [OPTIONS] generate markdown [markdown-OPTIONS] [spec]
+  swagger [OPTIONS] generate markdown [markdown-OPTIONS] [spec] [site]
 
 generate a markdown representation from the swagger spec
 
@@ -22,13 +22,13 @@ Help Options:
 [markdown command options]
           --output=                                                                          the file to write the generated markdown. (default: markdown.md)
           --markdown-anchors=[github|attributes]                                             how headings declare link targets: github (ids from the heading text) or
-                                                                                             attributes ({#id}). Defaults to github
+                                                                                             attributes ({#id}). Defaults to github, and to attributes for site
 
     Options for reading the spec and writing the documentation:
           --with-expand                                                                      expands all $ref's in the spec (shorthand to --with-flatten=expand)
+          --with-flatten=[minimal|full|expand|verbose|noverbose|remove-unused|keep-names]    flattens all $ref's in the spec (default: minimal, verbose)
           --allow-duplicate-keys                                                             accept a YAML mapping that repeats a key, and keep the first value
           --yaml11                                                                           read YAML as version 1.1: yes is true, 010 is 8
-          --with-flatten=[minimal|full|expand|verbose|noverbose|remove-unused|keep-names]    flattens all $ref's in the spec (default: minimal, verbose)
       -f, --spec=                                                                            the spec file to use (default swagger.{json,yml,yaml})
           --skip-validation                                                                  skips validation of spec prior to generation
           --restricted                                                                       Use restricted http client for remote $ref
@@ -51,8 +51,7 @@ Help Options:
     Diagnostics:
       -q, --quiet                                                                            mute diagnostics on stderr
           --colorized                                                                        enable colorized diagnostics on stderr
-          --min-severity=[hint|info|warning|error]
-                                                                                             the lowest severity of the diagnostics shown (default: info)
+          --min-severity=[hint|info|warning|error]                                           the lowest severity of the diagnostics shown (default: info)
 
     Options for selecting the documented models:
       -M, --model=                                                                           specify a model to include in generation, repeat for multiple (defaults to all)
@@ -63,6 +62,9 @@ Help Options:
           --tags=                                                                            the tags to include, if not specified defaults to all
           --skip-tag-packages                                                                skips the generation of tag-based operation packages, resulting in a flat
                                                                                              generation
+
+Available commands:
+  site  generate a folder of markdown pages for Hugo from the swagger spec
 
 ```
 
