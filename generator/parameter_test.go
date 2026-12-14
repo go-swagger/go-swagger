@@ -4482,18 +4482,20 @@ func TestValidationConstantParameters(t *testing.T) {
 	t.Run("with validation constants", func(t *testing.T) {
 		res := render(t, true)
 
-		assertInCode(t, "ListThingsQMinLength = 2", res)
-		assertInCode(t, "ListThingsQMaxLength = 8", res)
-		assertInCode(t, "ListThingsLimitMinimum = 1", res)
-		assertInCode(t, "ListThingsLimitMaximum = 50", res)
-		assertInCode(t, "ListThingsQMinLength", res)
-		assertInCode(t, "ListThingsLimitMinimum", res)
+		assertInCode(t, "listThingsQMinLength = 2", res)
+		assertInCode(t, "listThingsQMaxLength = 8", res)
+		assertInCode(t, "listThingsQPattern", res)
+		assertInCode(t, "listThingsLimitMinimum = 1", res)
+		assertInCode(t, "listThingsLimitMaximum = 50", res)
+		assertInCode(t, "listThingsTagsMinItems = 1", res)
+		assertInCode(t, "listThingsTagsMaxItems = 4", res)
+		assertInCode(t, "listThingsTagsItemMinLength = 2", res)
 	})
 
 	t.Run("default keeps literals", func(t *testing.T) {
 		res := render(t, false)
 
-		assertNotInCode(t, "ListThingsQMinLength", res)
-		assertNotInCode(t, "ListThingsLimitMinimum", res)
+		assertNotInCode(t, "listThingsQMinLength", res)
+		assertNotInCode(t, "listThingsLimitMinimum", res)
 	})
 }

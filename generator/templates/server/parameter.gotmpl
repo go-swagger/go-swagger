@@ -422,9 +422,9 @@ type {{ pascalize .Name }}Params struct {
   {{- end}}
 }
 {{- range .ServerParams }}
-{{- if .ExportedValidationConstants }}
+{{- if .DeclaredValidationConstants }}
 const (
-{{- range .ExportedValidationConstants }}
+{{- range .DeclaredValidationConstants }}
 	// {{ .Name }} is a validation bound generated from the specification.
 	{{ .Name }} = {{ .Value }}
 {{- end }}

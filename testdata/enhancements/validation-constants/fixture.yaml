@@ -13,6 +13,7 @@ paths:
           required: true
           minLength: 2
           maxLength: 8
+          pattern: "^[a-z]+$"
         - name: limit
           in: query
           type: integer
@@ -20,6 +21,14 @@ paths:
           required: true
           minimum: 1
           maximum: 50
+        - name: tags
+          in: query
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            type: string
+            minLength: 2
       responses:
         "200":
           description: ok
@@ -28,16 +37,41 @@ definitions:
     type: string
     minLength: 1
     maxLength: 45
-  Widget:
+    pattern: "^[A-Za-z]+$"
+  Pet:
     type: object
-    minProperties: 1
     properties:
       name:
         type: string
-        minLength: 3
-        maxLength: 10
-      count:
+        minLength: 1
+  Owner:
+    type: object
+    minProperties: 1
+    maxProperties: 8
+    properties:
+      name:
+        type: string
+        minLength: 2
+        maxLength: 40
+      pet:
+        $ref: "#/definitions/Pet"
+      tags:
+        type: array
+        minItems: 1
+        maxItems: 5
+        items:
+          type: string
+          minLength: 2
+          pattern: "^[a-z]+$"
+      labels:
+        type: object
+        additionalProperties:
+          type: string
+          minLength: 1
+          maxLength: 12
+      score:
         type: integer
         format: int64
         minimum: 0
         maximum: 100
+        multipleOf: 1

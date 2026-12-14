@@ -83,7 +83,7 @@ func TestMarkdownFlags(t *testing.T) {
 			"--return-errors", "--with-custom-formatter",
 			"--model-package=models", "--existing-models=github.com/foo/bar",
 			"--strict-additional-properties", "--struct-tags=yaml", "--rooted-error-path",
-			"--with-stringer", "--generate-getters", "--validation-constants", "--no-default-omit-empty",
+			"--with-stringer", "--generate-getters", "--no-default-omit-empty",
 			"--api-package=operations", "--with-enum-ci",
 		} {
 			_, err := flags.ParseArgs(&generate.Markdown{}, []string{arg})

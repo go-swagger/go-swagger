@@ -274,6 +274,7 @@ func (g GenSchemaList) Less(i, j int) bool {
 
 type sharedValidations struct {
 	spec.SchemaValidations
+	validationConstantRefs
 
 	HasValidations        bool
 	HasContextValidations bool
@@ -282,9 +283,12 @@ type sharedValidations struct {
 	ItemsEnum             []any
 
 	// NOTE: "patternProperties" and "dependencies" not supported by Swagger 2.0
+}
 
-	// Names of generated constants that replace the literals above when
-	// --validation-constants is set. Empty means the template prints the literal.
+// validationConstantRefs names the constants that replace inlined validation
+// literals when --validation-constants is set. An empty name means the template
+// prints the literal.
+type validationConstantRefs struct {
 	MinLengthConst      string
 	MaxLengthConst      string
 	MinimumConst        string
@@ -294,6 +298,7 @@ type sharedValidations struct {
 	MaxItemsConst       string
 	MinPropertiesConst  string
 	MaxPropertiesConst  string
+	PatternConst        string
 	ValidationConstants []ValidationConstant
 }
 

@@ -5,145 +5,178 @@ package generator
 
 import (
 	"strconv"
-	"unicode"
-	"unicode/utf8"
+	"strings"
 
 	"github.com/go-swagger/go-swagger/generator/internal/funcmaps"
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
-// ValidationConstant is one exported constant generated for a validation parameter.
+// ValidationConstant is one unexported constant generated for a validation parameter.
 type ValidationConstant struct {
-	Name  string // Name is the exported Go identifier.
+	Name  string // Name is the unexported Go identifier.
 	Value string // Value is the Go literal templates would otherwise inline.
 }
 
-func (s *sharedValidations) applyValidationConstants(prefix, goType string) {
-	if !exportedGoIdent(prefix) {
+// constantNamer builds the unexported identifier for one validation kind
+// ("min length", "pattern", ...). An empty result skips that constant.
+type constantNamer func(kind string) string
+
+func (s *sharedValidations) applyValidationConstants(name constantNamer, goType string) {
+	if name == nil {
 		return
 	}
 
-	s.MinLengthConst = s.addIntConstant(prefix+"MinLength", s.MinLength)
-	s.MaxLengthConst = s.addIntConstant(prefix+"MaxLength", s.MaxLength)
-	s.MinItemsConst = s.addIntConstant(prefix+"MinItems", s.MinItems)
-	s.MaxItemsConst = s.addIntConstant(prefix+"MaxItems", s.MaxItems)
-	s.MinPropertiesConst = s.addIntConstant(prefix+"MinProperties", s.MinProperties)
-	s.MaxPropertiesConst = s.addIntConstant(prefix+"MaxProperties", s.MaxProperties)
-	s.MinimumConst = s.addFloatConstant(prefix+"Minimum", s.Minimum, goType, true)
-	s.MaximumConst = s.addFloatConstant(prefix+"Maximum", s.Maximum, goType, true)
-	s.MultipleOfConst = s.addFloatConstant(prefix+"MultipleOf", s.MultipleOf, goType, false)
+	s.MinLengthConst = s.addIntConstant(name("min length"), s.MinLength)
+	s.MaxLengthConst = s.addIntConstant(name("max length"), s.MaxLength)
+	s.MinItemsConst = s.addIntConstant(name("min items"), s.MinItems)
+	s.MaxItemsConst = s.addIntConstant(name("max items"), s.MaxItems)
+	s.MinPropertiesConst = s.addIntConstant(name("min properties"), s.MinProperties)
+	s.MaxPropertiesConst = s.addIntConstant(name("max properties"), s.MaxProperties)
+	s.MinimumConst = s.addFloatConstant(name("minimum"), s.Minimum, goType, true)
+	s.MaximumConst = s.addFloatConstant(name("maximum"), s.Maximum, goType, true)
+	s.MultipleOfConst = s.addFloatConstant(name("multiple of"), s.MultipleOf, goType, false)
+	s.PatternConst = s.addPatternConstant(name("pattern"), s.Pattern)
 }
 
-func (s *sharedValidations) addIntConstant(name string, value *int64) string {
-	if value == nil || !exportedGoIdent(name) {
+func (s *validationConstantRefs) addIntConstant(name string, value *int64) string {
+	if value == nil || name == "" {
 		return ""
 	}
 
 	return s.addConstant(name, strconv.FormatInt(*value, 10))
 }
 
-func (s *sharedValidations) addFloatConstant(name string, value *float64, goType string, integerBoundPath bool) string {
+func (s *validationConstantRefs) addFloatConstant(name string, value *float64, goType string, integerBoundPath bool) string {
 	literal := funcmaps.NumericLiteral(value, goType, integerBoundPath)
-	if literal == "" || !exportedGoIdent(name) {
+	if literal == "" || name == "" {
 		return ""
 	}
 
 	return s.addConstant(name, literal)
 }
 
-func (s *sharedValidations) addConstant(name, value string) string {
+func (s *validationConstantRefs) addPatternConstant(name, pattern string) string {
+	if pattern == "" || name == "" {
+		return ""
+	}
+
+	return s.addConstant(name, patternLiteral(pattern))
+}
+
+func (s *validationConstantRefs) addConstant(name, value string) string {
 	s.ValidationConstants = append(s.ValidationConstants, ValidationConstant{Name: name, Value: value})
 
 	return name
+}
+
+func patternLiteral(pattern string) string {
+	if strings.Contains(pattern, "`") {
+		return strconv.Quote(pattern)
+	}
+
+	return "`" + pattern + "`"
 }
 
 // stripValidationConstants drops generated constant names so a copy of these
 // validations prints the original literals. The schema that owns the constants
 // is left unchanged.
 func (s *sharedValidations) stripValidationConstants() {
-	s.MinLengthConst = ""
-	s.MaxLengthConst = ""
-	s.MinimumConst = ""
-	s.MaximumConst = ""
-	s.MultipleOfConst = ""
-	s.MinItemsConst = ""
-	s.MaxItemsConst = ""
-	s.MinPropertiesConst = ""
-	s.MaxPropertiesConst = ""
-	s.ValidationConstants = nil
+	s.validationConstantRefs = validationConstantRefs{}
 }
 
-func (g *GenSchema) applyValidationConstants(prefix string) {
-	g.sharedValidations.applyValidationConstants(prefix, g.UnderlyingType())
+func (g *GenSchema) applyValidationConstants(name constantNamer) {
+	g.sharedValidations.applyValidationConstants(name, g.UnderlyingType())
 }
 
-func (sg *schemaGenContext) validationConstantPrefix() string {
-	name := sg.GenSchema.GoName
-	if name == "" {
-		name = sg.GenSchema.Name
+func (sg *schemaGenContext) validationConstantName(kind string) string {
+	if sg.mangler == nil {
+		return ""
 	}
-	if (sg.IsProperty || sg.IsElem) && sg.Container != "" {
-		parent := sg.Container
-		if sg.pascalize != nil {
-			parent = sg.pascalize(parent)
+
+	var words []string
+	pushIdent := func(ident string) {
+		if ident == "" {
+			return
 		}
-		name = parent + name
-	}
-	if sg.IsElem {
-		name += "Item"
+		words = append(words, sg.mangler.HumanName(ident))
 	}
 
-	return name
+	includeParent := sg.IsProperty || sg.IsElem || sg.constPlace != ""
+	parent := sg.constParent
+	if parent == "" {
+		parent = sg.Container
+	}
+	if includeParent {
+		pushIdent(parent)
+	}
+
+	ident := sg.GenSchema.GoName
+	if ident == "" {
+		ident = sg.GenSchema.Name
+	}
+	if ident != "" && (!includeParent || parent != ident) {
+		pushIdent(ident)
+	}
+
+	switch sg.constPlace {
+	case "value":
+		words = append(words, "value")
+	case "additional items":
+		words = append(words, "additional items")
+	default:
+		if sg.IsElem {
+			words = append(words, "item")
+		}
+	}
+	words = append(words, kind)
+
+	return sg.mangler.VarName(strings.Join(words, " "))
 }
 
 func (sg *schemaGenContext) assignOwnValidationConstants() {
 	if !sg.ValidationConstants || len(sg.GenSchema.ValidationConstants) > 0 {
 		return
 	}
-	sg.GenSchema.applyValidationConstants(sg.validationConstantPrefix())
+	sg.GenSchema.applyValidationConstants(sg.validationConstantName)
 }
 
-// ExportedValidationConstants returns the constants this schema's generated
+// DeclaredValidationConstants returns the constants this schema's generated
 // file must declare: its own bounds, plus bounds inlined from primitive
-// properties and array items. Nested named types declare their own constants.
-func (g GenSchema) ExportedValidationConstants() []ValidationConstant {
+// properties, array items, additionalProperties and additionalItems.
+// Nested named types declare their own constants.
+func (g GenSchema) DeclaredValidationConstants() []ValidationConstant {
 	seen := make(map[string]struct{})
 	var out []ValidationConstant
-	add := func(list []ValidationConstant) {
-		for _, constant := range list {
-			if constant.Name == "" {
-				continue
-			}
-			if _, ok := seen[constant.Name]; ok {
-				continue
-			}
-			seen[constant.Name] = struct{}{}
-			out = append(out, constant)
+	addSchema := func(schema *GenSchema) {
+		if schema == nil || schema.IsComplexObject || schema.IsTuple || schema.IsAliased {
+			return
+		}
+		addValidationConstants(&out, seen, schema.ValidationConstants)
+		if schema.Items != nil && !schema.Items.IsComplexObject && !schema.Items.IsAliased {
+			addValidationConstants(&out, seen, schema.Items.ValidationConstants)
+		}
+		if schema.AdditionalProperties != nil && !schema.AdditionalProperties.IsComplexObject && !schema.AdditionalProperties.IsAliased {
+			addValidationConstants(&out, seen, schema.AdditionalProperties.ValidationConstants)
+		}
+		if schema.AdditionalItems != nil && !schema.AdditionalItems.IsComplexObject && !schema.AdditionalItems.IsAliased {
+			addValidationConstants(&out, seen, schema.AdditionalItems.ValidationConstants)
 		}
 	}
 
-	add(g.ValidationConstants)
-	for _, property := range g.Properties {
-		if property.IsComplexObject || property.IsTuple || property.IsAliased {
-			continue
-		}
-		add(property.ValidationConstants)
-		if property.Items != nil && !property.Items.IsComplexObject && !property.Items.IsAliased {
-			add(property.Items.ValidationConstants)
-		}
+	addValidationConstants(&out, seen, g.ValidationConstants)
+	for i := range g.Properties {
+		addSchema(&g.Properties[i])
 	}
-	if g.Items != nil && !g.Items.IsComplexObject && !g.Items.IsAliased {
-		add(g.Items.ValidationConstants)
-	}
-	if g.AdditionalProperties != nil && !g.AdditionalProperties.IsComplexObject && !g.AdditionalProperties.IsAliased {
-		add(g.AdditionalProperties.ValidationConstants)
-	}
+	addSchema(g.Items)
+	addSchema(g.AdditionalProperties)
+	addSchema(g.AdditionalItems)
 
 	return out
 }
 
-// ExportedValidationConstants returns this parameter's constants and those of
+// DeclaredValidationConstants returns this parameter's constants and those of
 // its nested array items. They are declared beside the parameters struct.
-func (g GenParameter) ExportedValidationConstants() []ValidationConstant {
+func (g GenParameter) DeclaredValidationConstants() []ValidationConstant {
 	out := append([]ValidationConstant{}, g.ValidationConstants...)
 	for child := g.Child; child != nil; child = child.Child {
 		out = append(out, child.ValidationConstants...)
@@ -152,11 +185,29 @@ func (g GenParameter) ExportedValidationConstants() []ValidationConstant {
 	return out
 }
 
-func exportedGoIdent(name string) bool {
-	r, size := utf8.DecodeRuneInString(name)
-	if size == 0 || r == utf8.RuneError {
-		return false
+func addValidationConstants(out *[]ValidationConstant, seen map[string]struct{}, list []ValidationConstant) {
+	for _, constant := range list {
+		if constant.Name == "" {
+			continue
+		}
+		if _, ok := seen[constant.Name]; ok {
+			continue
+		}
+		seen[constant.Name] = struct{}{}
+		*out = append(*out, constant)
+	}
+}
+
+// unexportedConstant joins already-humanized words with kind and asks the
+// mangler for the unexported identifier. Used by operation parameters.
+func unexportedConstant(mangler naming.Mangler, prefix, kind string) string {
+	if mangler == nil {
+		return ""
+	}
+	phrase := strings.TrimSpace(prefix + " " + kind)
+	if phrase == "" {
+		return ""
 	}
 
-	return unicode.IsLetter(r) && unicode.IsUpper(r)
+	return mangler.VarName(phrase)
 }

@@ -3109,31 +3109,42 @@ func TestValidationConstants(t *testing.T) {
 	t.Run("named string", func(t *testing.T) {
 		res := render(t, "NamedString", true)
 
-		assertInCode(t, "NamedStringMinLength = 1", res)
-		assertInCode(t, "NamedStringMaxLength = 45", res)
-		assertInCode(t, `validate.MinLength("", "body", string(m), NamedStringMinLength)`, res)
-		assertInCode(t, `validate.MaxLength("", "body", string(m), NamedStringMaxLength)`, res)
+		assertInCode(t, "namedStringMinLength = 1", res)
+		assertInCode(t, "namedStringMaxLength = 45", res)
+		assertInCode(t, "namedStringPattern = `^[A-Za-z]+$`", res)
+		assertInCode(t, `validate.MinLength("", "body", string(m), namedStringMinLength)`, res)
+		assertInCode(t, `validate.MaxLength("", "body", string(m), namedStringMaxLength)`, res)
+		assertInCode(t, "validate.Pattern(", res)
+		assertInCode(t, "namedStringPattern)", res)
 	})
 
-	t.Run("object properties", func(t *testing.T) {
-		res := render(t, "Widget", true)
+	t.Run("nested names do not collide", func(t *testing.T) {
+		pet := render(t, "Pet", true)
+		owner := render(t, "Owner", true)
 
-		assertInCode(t, "WidgetMinProperties = 1", res)
-		assertInCode(t, "WidgetNameMinLength = 3", res)
-		assertInCode(t, "WidgetNameMaxLength = 10", res)
-		assertInCode(t, "WidgetCountMinimum = 0", res)
-		assertInCode(t, "WidgetCountMaximum = 100", res)
-		assertInCode(t, "validate.MinLength(", res)
-		assertInCode(t, "WidgetNameMinLength)", res)
-		assertInCode(t, "WidgetCountMinimum", res)
-		assertInCode(t, "WidgetCountMaximum", res)
+		assertInCode(t, "petNameMinLength = 1", pet)
+		assertInCode(t, "ownerNameMinLength = 2", owner)
+		assertInCode(t, "ownerNameMaxLength = 40", owner)
+		assertNotInCode(t, "petNameMinLength", owner)
+		assertInCode(t, "ownerMinProperties = 1", owner)
+		assertInCode(t, "ownerMaxProperties = 8", owner)
+		assertInCode(t, "ownerTagsMinItems = 1", owner)
+		assertInCode(t, "ownerTagsMaxItems = 5", owner)
+		assertInCode(t, "ownerTagsItemMinLength = 2", owner)
+		assertInCode(t, "ownerTagsItemPattern", owner)
+		assertInCode(t, "ownerLabelsValueMinLength = 1", owner)
+		assertInCode(t, "ownerLabelsValueMaxLength = 12", owner)
+		assertInCode(t, "ownerScoreMinimum = 0", owner)
+		assertInCode(t, "ownerScoreMaximum = 100", owner)
+		assertInCode(t, "ownerScoreMultipleOf = 1", owner)
 	})
 
 	t.Run("default keeps literals", func(t *testing.T) {
 		res := render(t, "NamedString", false)
 
-		assertNotInCode(t, "NamedStringMinLength", res)
+		assertNotInCode(t, "namedStringMinLength", res)
 		assertInCode(t, `validate.MinLength("", "body", string(m), 1)`, res)
 		assertInCode(t, `validate.MaxLength("", "body", string(m), 45)`, res)
+		assertInCode(t, "validate.Pattern(", res)
 	})
 }

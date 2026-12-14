@@ -9,7 +9,7 @@ if err := validate.MaxLength({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .To
 }
 {{end}}
 {{if .Pattern}}
-if err := validate.Pattern({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ToString }}, `{{escapeBackticks .Pattern}}`); err != nil {
+if err := validate.Pattern({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ToString }}, {{ if .PatternConst }}{{ .PatternConst }}{{ else }}`{{escapeBackticks .Pattern}}`{{ end }}); err != nil {
   return err
 }
 {{end}}

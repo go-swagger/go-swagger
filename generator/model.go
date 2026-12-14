@@ -495,6 +495,8 @@ type schemaGenContext struct {
 	WantsStringer              bool
 	WantsGetters               bool
 	ValidationConstants        bool
+	constParent                string // owning type used to prefix validation constant names
+	constPlace                 string // "", "value", or "additional items"
 	WithXML                    bool
 	WantsEnumCI                bool
 	Index                      int
@@ -556,6 +558,7 @@ func (sg *schemaGenContext) NewSliceBranch(schema *spec.Schema) *schemaGenContex
 	pg.Schema = *schema
 	pg.Required = false
 	pg.IsElem = true
+	pg.constPlace = ""
 	if sg.IsVirtual {
 		pg.TypeResolver = sg.TypeResolver.NewWithModelName(sg.TypeResolver.ModelName)
 	}
@@ -588,6 +591,7 @@ func (sg *schemaGenContext) NewAdditionalItems(schema *spec.Schema) *schemaGenCo
 		pg.Schema = *schema
 	}
 	pg.Required = false
+	pg.constPlace = "additional items"
 	return pg
 }
 
@@ -618,6 +622,7 @@ func (sg *schemaGenContext) NewStructBranch(name string, schema spec.Schema) *sc
 	pg.ValueExpr = pg.ValueExpr + "." + goident.SchemaName(&schema, name, sg.mangler)
 	pg.Schema = schema
 	pg.IsProperty = true
+	pg.constPlace = ""
 	if slices.Contains(sg.Schema.Required, name) {
 		pg.Required = true
 	}
@@ -649,6 +654,7 @@ func (sg *schemaGenContext) NewAdditionalProperty(schema spec.Schema) *schemaGen
 		pg.Path = sg.Path + "+\".\"+" + pg.KeyVar
 	}
 	pg.IsElem = true
+	pg.constPlace = "value"
 	// propagates the special IsNullable override for maps of slices and
 	// maps of aliased types.
 	pg.GenSchema.IsMapNullOverride = sg.GenSchema.IsMapNullOverride
@@ -1889,6 +1895,11 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	sg.GenSchema.IsElem = prev.IsElem
 	sg.GenSchema.IsProperty = prev.IsProperty
 	sg.assignOwnValidationConstants()
+	// Children are prefixed with this type so a nested "name" does not collide
+	// with a "name" on the parent schema.
+	if sg.Named && sg.GenSchema.GoName != "" {
+		sg.constParent = sg.GenSchema.GoName
+	}
 
 	if err := sg.buildProperties(); err != nil {
 		return err

@@ -508,7 +508,7 @@ func (b *codeGenOpBuilder) MakeHeaderItem(receiver, paramName, indexVar, path, v
 		Required:          false,
 		SchemaValidations: items.Validations(),
 	}
-	b.bindValidationConstants(&res.sharedValidations, b.validationConstPrefix(b.Name, paramName, "item"), res.GoType)
+	b.bindValidationConstants(&res.sharedValidations, b.parameterItemConstPrefix(paramName), res.GoType)
 	res.Name = paramName
 	res.Path = path
 	res.Location = "header"
@@ -556,7 +556,7 @@ func (b *codeGenOpBuilder) MakeParameterItem(receiver, paramName, indexVar, path
 		Required:          false,
 		SchemaValidations: items.Validations(),
 	}
-	b.bindValidationConstants(&res.sharedValidations, b.validationConstPrefix(b.Name, paramName, "item"), res.GoType)
+	b.bindValidationConstants(&res.sharedValidations, b.parameterItemConstPrefix(paramName), res.GoType)
 	res.Name = paramName
 	res.Path = path
 	res.Location = location
@@ -1538,12 +1538,41 @@ func (b *codeGenOpBuilder) validationConstPrefix(parts ...string) string {
 		return ""
 	}
 
-	return b.GenOpts.LanguageOpts.Mangler.ExportedName(strings.Join(parts, " "))
+	mangler := b.GenOpts.LanguageOpts.Mangler
+	words := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part == "" {
+			continue
+		}
+		words = append(words, mangler.HumanName(part))
+	}
+
+	return strings.Join(words, " ")
+}
+
+// parameterItemConstPrefix names constants for array items of a parameter.
+// paramName is "<param> i", and each nested level appends another "i".
+func (b *codeGenOpBuilder) parameterItemConstPrefix(paramName string) string {
+	fields := strings.Fields(paramName)
+	depth := 0
+	for len(fields) > 1 && strings.Trim(fields[len(fields)-1], "i") == "" {
+		depth++
+		fields = fields[:len(fields)-1]
+	}
+	parts := append([]string{b.Name}, fields...)
+	for range depth {
+		parts = append(parts, "item")
+	}
+
+	return b.validationConstPrefix(parts...)
 }
 
 func (b *codeGenOpBuilder) bindValidationConstants(validations *sharedValidations, prefix, goType string) {
 	if b.GenOpts == nil || !b.GenOpts.ValidationConstants {
 		return
 	}
-	validations.applyValidationConstants(prefix, goType)
+	mangler := b.GenOpts.LanguageOpts.Mangler
+	validations.applyValidationConstants(func(kind string) string {
+		return unexportedConstant(mangler, prefix, kind)
+	}, goType)
 }
