@@ -23,6 +23,26 @@ import (
 
 const siteFixture = "../testdata/enhancements/markdown-site/swagger.yaml"
 
+const siteSecuritySpec = `
+swagger: "2.0"
+info: {title: security, version: "1"}
+securityDefinitions:
+  basic: {type: basic}
+  key: {type: apiKey, in: header, name: X-Key}
+  oauth: {type: oauth2, flow: application, tokenUrl: "https://example.com/token", scopes: {read: r, write: w}}
+security: [{basic: []}]
+paths:
+  /inherited:
+    get: {operationId: inherited, responses: {200: {description: ok}}}
+  /public:
+    get: {operationId: public, security: [], responses: {200: {description: ok}}}
+  /combined:
+    get:
+      operationId: combined
+      security: [{oauth: [write, read], basic: []}, {key: []}, {}]
+      responses: {200: {description: ok}}
+`
+
 func TestMarkdownSite(t *testing.T) {
 	t.Run("should write one page per operation and per model", func(t *testing.T) {
 		pages := generateSite(t, siteFixture)
@@ -90,6 +110,17 @@ func TestMarkdownSite(t *testing.T) {
 	t.Run("should link a model without a page by name only", func(t *testing.T) {
 		pages := generateSite(t, siteFixture)
 		assert.Contains(t, pages["models/index-2.md"], "| `pages` | [][]`Time` |")
+	})
+
+	t.Run("should render the security requirements that apply to an operation", func(t *testing.T) {
+		doc := filepath.Join(t.TempDir(), "swagger.yaml")
+		require.NoError(t, os.WriteFile(doc, []byte(siteSecuritySpec), readableFile))
+		pages := generateSite(t, doc)
+
+		assert.Contains(t, pages["operations/inherited.md"], "## Authentication\n\n* basic\n\n## Responses")
+		assert.Contains(t, pages["operations/combined.md"],
+			"## Authentication\n\nOne of:\n\n* basic and oauth (`read`, `write`)\n* key\n* no authentication\n\n## Responses")
+		assert.NotContains(t, pages["operations/public.md"], "## Authentication")
 	})
 
 	t.Run("should require ForMarkdownSite", func(t *testing.T) {

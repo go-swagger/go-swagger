@@ -77,9 +77,4 @@
       {{- end }}
     {{- end }}
   {{- end }}
-  {{- with .App.SecurityRequirements }}
-
-### Required by default
-{{ template "markdownSiteSecurity" . }}
-  {{- end }}
 {{- end }}
