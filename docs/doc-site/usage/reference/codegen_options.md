@@ -139,6 +139,8 @@ packages your `go.mod` needs. An error that stops the generation is an `error` d
 Each diagnostic has a severity, a code such as `codegen.undecodable-media` and, when it is about an operation, the JSON
 pointer of that operation in the spec.
 
+The flattening of the spec reports its name conflicts there too: see [flatten](../flatten.md#diagnostics).
+
 * `--min-severity`: the lowest severity shown, from lowest to highest `hint`, `info`, `warning`, `error`. The default,
   `info`, shows everything but the hints. A hint records a choice the generator made: the spec type it infers for an
   external type, the name it gives an operation whose `operationId` is taken, or the names it gives parameters that

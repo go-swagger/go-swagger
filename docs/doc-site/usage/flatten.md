@@ -28,6 +28,11 @@ Help Options:
       -o, --output=                                                                          the file to write to
           --format=[yaml|json]                                                               the format for the spec document (default: json)
 
+    Diagnostics:
+      -q, --quiet                                                                            mute diagnostics on stderr
+          --colorized                                                                        enable colorized diagnostics on stderr
+          --min-severity=[hint|info|warning|error]                                           the lowest severity of the diagnostics shown (default: info)
+
 ```
 
 {{% include file="flatten_include.md" %}}

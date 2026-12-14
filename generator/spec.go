@@ -14,7 +14,15 @@ import (
 // newSpecAnalyzer builds a spec analyzer from the options of opts.
 //
 // The analyzer shares opts.FlattenOpts and sets its BasePath, Spec and PathLoaderWithOptions.
+//
+// With Verbose, the diagnostics of the flattener go to [GenOpts.OnDiagnostic], if any, instead of the standard logger.
 func newSpecAnalyzer(opts *GenOpts) *specs.Analyzer {
+	if opts.OnDiagnostic != nil && opts.FlattenOpts != nil && opts.FlattenOpts.Verbose && opts.FlattenOpts.OnDiagnostic == nil {
+		opts.FlattenOpts.OnDiagnostic = func(d analysis.Diagnostic) {
+			opts.diagnostics.report(fromAnalysis(d))
+		}
+	}
+
 	return specs.NewAnalyzer(specs.Options{
 		Spec:                  opts.Spec,
 		FlattenOpts:           opts.FlattenOpts,
@@ -26,6 +34,23 @@ func newSpecAnalyzer(opts *GenOpts) *specs.Analyzer {
 		AllowDuplicateKeys:    opts.AllowDuplicateKeys,
 		YAML11:                opts.YAML11,
 	})
+}
+
+// fromAnalysis converts a diagnostic of the flattener. It keeps its code, e.g. "flatten.generated-name".
+func fromAnalysis(d analysis.Diagnostic) Diagnostic {
+	var severity Severity
+	switch d.Severity {
+	case analysis.SeverityError:
+		severity = SeverityError
+	case analysis.SeverityWarning:
+		severity = SeverityWarning
+	case analysis.SeverityInfo:
+		severity = SeverityInfo
+	default:
+		severity = SeverityHint
+	}
+
+	return Diagnostic{Severity: severity, Code: Code(d.Code), Message: d.Message, Location: d.Location}
 }
 
 // analyzeSpec loads, validates, flattens and analyzes the spec of opts.

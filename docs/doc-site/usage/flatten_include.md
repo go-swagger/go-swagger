@@ -21,9 +21,23 @@ The default behavior of flatten is to bundle remote refs into definitions and no
 Flattening merges all remote definitions into the root namespace and this operation may discover name conflicts
 when remote documents are hoisted in the root spec.
 
-Currently, name conflicts produce "fake" names that may not be desirable for your code generation.
-You may want to add "x-go-name" extensions to guide code generation and work around such auto-generated names.
+Most conflicts are solved with another name, or by inlining the schema. As a last resort, the definition gets a "fake" name
+that ends with `OAIGen`. Add an `x-go-name` extension to the remote schema to choose the name of the generated type.
 {{% /callout %}}
+
+### Diagnostics
+
+The command, like the code generation commands, writes diagnostics about the flattened spec on the standard error:
+
+| Code | Severity | Meaning |
+|------|----------|---------|
+| `flatten.generated-name` | warning | a definition has an `OAIGen` name. This is a hint when the schema has an `x-go-name` |
+| `flatten.ref-not-schema` | warning | a `$ref` to a response or a parameter is used as a schema |
+| `flatten.unused-removed` | warning | `remove-unused` deleted a definition |
+| `flatten.name-conflict` | hint | a schema was renamed or inlined because its name is taken |
+
+Each message names the conflicting definitions and the remote `$ref`, and gives the JSON pointer of the schema in the
+flattened spec. Hints show with `--min-severity=hint`. `--with-flatten=noverbose` mutes these diagnostics.
 
 ### Example
 

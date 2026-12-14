@@ -20,6 +20,7 @@ import (
 type FlattenSpec struct {
 	generate.FlattenCmdOptions
 	yamlflags.Flags
+	withDiagnostics
 
 	Compact bool           `description:"applies to JSON formatted specs. When present, doesn't prettify the json" long:"compact"`
 	Output  flags.Filename `description:"the file to write to"                                                     long:"output"  short:"o"`
@@ -55,6 +56,11 @@ func (c *FlattenSpec) Execute(args []string) error {
 	flattenOpts.BasePath = specDoc.SpecFilePath()
 	flattenOpts.Spec = analysis.New(specDoc.Spec())
 	flattenOpts.PathLoaderWithOptions = c.DocLoader()
+	if flattenOpts.Verbose {
+		if flattenOpts.OnDiagnostic, err = c.diagnosticCallback(); err != nil {
+			return err
+		}
+	}
 	if err := analysis.Flatten(*flattenOpts); err != nil {
 		return err
 	}

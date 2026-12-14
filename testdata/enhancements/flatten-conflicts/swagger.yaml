@@ -1,0 +1,30 @@
+swagger: "2.0"
+info: {title: remote schemas with conflicting names, version: "1.0"}
+# "pet" conflicts with "Pet", and "getAOKBody", the name built from its first use, is taken too: it gets an OAIGen name.
+# "named" goes through the same, but has an x-go-name.
+paths:
+  /a:
+    get:
+      operationId: getA
+      responses:
+        200: {description: first use, schema: {$ref: "remote.yaml#/definitions/pet"}}
+  /b:
+    get:
+      operationId: getB
+      responses:
+        200: {description: second use, schema: {$ref: "remote.yaml#/definitions/pet"}}
+  /c:
+    get:
+      operationId: getC
+      responses:
+        200: {description: first use, schema: {$ref: "remote.yaml#/definitions/named"}}
+  /d:
+    get:
+      operationId: getD
+      responses:
+        200: {description: second use, schema: {$ref: "remote.yaml#/definitions/named"}}
+definitions:
+  Pet: {type: object, properties: {local: {type: string}}}
+  Named: {type: object, properties: {local: {type: string}}}
+  getAOKBody: {type: object, properties: {local: {type: string}}}
+  getCOKBody: {type: object, properties: {local: {type: string}}}
