@@ -94,7 +94,7 @@ func TestMarkdownFlags(t *testing.T) {
 	t.Run("should keep the full flag set on the code generation commands", func(t *testing.T) {
 		for _, arg := range []string{
 			"--copyright-file=LICENSE", "--strict-responders", "--return-errors",
-			"--with-custom-formatter", "--struct-tags=yaml", "--with-stringer", "--generate-getters", "--with-enum-ci",
+			"--with-custom-formatter", "--struct-tags=yaml", "--with-stringer", "--generate-getters", "--validation-constants", "--with-enum-ci",
 			"--model-package=models", "-m=models", "--api-package=operations", "-a=operations",
 		} {
 			_, err := flags.ParseArgs(&generate.Server{}, []string{arg})

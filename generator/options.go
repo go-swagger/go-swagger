@@ -89,6 +89,7 @@ type GenOpts struct {
 	WantsRootedErrorPath   bool
 	WantsStringer          bool
 	WantsGetters           bool // generate a Get<Field> method for each field on models (--generate-getters)
+	ValidationConstants    bool // generate exported constants for validation parameters (--validation-constants)
 	ReturnErrors           bool
 	WithExtraInitialisms   []string
 	Restricted             bool
