@@ -33,6 +33,7 @@ Feel free to post issues if you think we should extend the list of supported pla
 At this moment, we plan to extend available installations to:
 
 * brew tap (used to work, broken now)
-* apk packages for alpine linux
+* apk packages in the official Alpine Linux repositories. Today, `apk` installs go-swagger from our repository on
+  Cloudsmith: see [Install from distribution package](install-distro.md)
 
 {{< children type="card" description="true" >}}
