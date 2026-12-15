@@ -62,6 +62,12 @@ on:
       QUAY_PASS:
         description: user to push to quay.io registry
         required: false
+      DOCKERHUB_USERNAME:
+        description: Docker ID that owns DOCKERHUB_TOKEN
+        required: false
+      DOCKERHUB_TOKEN:
+        description: personal access token to push to Docker Hub (goopenapi/go-swagger)
+        required: false
       # GITHUB_TOKEN is implied
 
 jobs:
@@ -111,29 +117,39 @@ jobs:
           #
           # Example for tagged releases: v0.33, v0.331. We don't tag a v0
           # Example for dev images: master, edge
-          echo "tags<<EOF" >> "$GITHUB_OUTPUT"
+          #
+          # Docker Hub gets the same tags except sha-*: these pile up, and we have no
+          # cleanup job for Docker Hub. "hub_tags" is "tags" without the type=sha rules.
+          TAGS=""
           BUILD_TAG="dev"
 
           if [[ "$INPUTS_TAGGED" == "true" ]] ; then
             # tagging rules for git tag
-            echo "type=ref,event=tag" >> "$GITHUB_OUTPUT"
-            echo "type=semver,pattern={{version}}" >> "$GITHUB_OUTPUT"
-            echo "type=semver,pattern={{major}}.{{minor}}" >> "$GITHUB_OUTPUT"
+            TAGS+="type=ref,event=tag"$'\n'
+            TAGS+="type=semver,pattern={{version}}"$'\n'
+            TAGS+="type=semver,pattern={{major}}.{{minor}}"$'\n'
             # disabled if major zero
-            echo "type=semver,pattern={{major}},enable=${ENABLE_MAJOR_TAG}" >> "$GITHUB_OUTPUT"
+            TAGS+="type=semver,pattern={{major}},enable=${ENABLE_MAJOR_TAG}"$'\n'
             BUILD_TAG="${GITHUB_REF_NAME}"
           else
             # tagging rules for git branch
-            echo "type=ref,event=branch" >> "$GITHUB_OUTPUT"
-            echo "type=edge" >> "$GITHUB_OUTPUT"
-            echo "type=sha" >> "$GITHUB_OUTPUT"
+            TAGS+="type=ref,event=branch"$'\n'
+            TAGS+="type=edge"$'\n'
+            TAGS+="type=sha"$'\n'
           fi
 
           if [[ "$INPUTS_TAG_SHA" == "true" ]] ; then
             # tagging rules for commit sha
-            echo "type=sha" >> "$GITHUB_OUTPUT"
+            TAGS+="type=sha"$'\n'
           fi
-          echo "EOF" >> "$GITHUB_OUTPUT"
+          {
+            echo "tags<<EOF"
+            printf '%s' "${TAGS}"
+            echo "EOF"
+            echo "hub_tags<<EOF"
+            printf '%s' "${TAGS}" | grep -v '^type=sha' || true
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
           echo "build_tag=${BUILD_TAG}" >> "$GITHUB_OUTPUT"
 
@@ -149,6 +165,16 @@ jobs:
           flavor: |
             latest=${{ inputs.latest }}
           tags: ${{ steps.meta-usage.outputs.tags }}
+
+      - name: Docker meta for Docker Hub
+        id: meta-dockerhub
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: |
+            goopenapi/go-swagger
+          flavor: |
+            latest=${{ inputs.latest }}
+          tags: ${{ steps.meta-usage.outputs.hub_tags }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4.4.0
@@ -235,6 +261,13 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.CR_PAT }}
 
+      - name: Login to Docker Hub
+        if: ${{ inputs.push && !inputs.pr && steps.trivy-critical.outcome == 'success' }}
+        uses: docker/login-action@v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Build and push
         if: ${{ inputs.push && !inputs.pr && steps.trivy-critical.outcome == 'success' }}
         env:
@@ -251,7 +284,9 @@ jobs:
             tag_name=${{ steps.meta-usage.outputs.build_tag }}
           platforms: ${{ env.SUPPORTED_PLATFORMS }}
           push: '${{ inputs.push }}'
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: |
+            ${{ steps.meta.outputs.tags }}
+            ${{ steps.meta-dockerhub.outputs.tags }}
           sbom: true
           provenance: mode=max
           annotations: ${{ steps.meta.outputs.annotations }}

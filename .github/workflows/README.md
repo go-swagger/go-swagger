@@ -78,7 +78,7 @@ Uses `pull_request_target` for secret access — no PR code is checked out.
 1. **update-doc** — builds and deploys the documentation site to GitHub Pages
    (reuses `update-doc.yml`)
 2. **docker-release** — builds and pushes Docker images tagged with the release version and `latest`
-   (reuses `build-docker.yml`, pushes to ghcr.io and Quay)
+   (reuses `build-docker.yml`, pushes to ghcr.io, Quay and Docker Hub)
 3. **publish-release** — builds binaries, packages, and creates the GitHub release:
    * sets up Go, UPX (binary compression), git-cliff (release notes), and GPG (artifact signing)
    * extracts the annotated tag message and passes it to git-cliff via `--with-tag-message`
@@ -103,6 +103,7 @@ Uses `pull_request_target` for secret access — no PR code is checked out.
 | `GPG_PASSPHRASE` | passphrase for the GPG key |
 | `CR_PAT` | push to ghcr.io |
 | `QUAY_USERNAME` / `QUAY_PASS` | push to Quay registry |
+| `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` | push to Docker Hub (`goopenapi/go-swagger`) |
 | `CLOUDSMITH_API_KEY` | (optional) push deb/rpm to CloudSmith |
 | `DISCORD_WEBHOOK_ID` / `DISCORD_WEBHOOK_TOKEN` | Discord release announcement |
 
@@ -114,7 +115,7 @@ Uses `pull_request_target` for secret access — no PR code is checked out.
 * signed deb and rpm packages
 * signed source archive
 * SHA-256 checksum file (signed)
-* Docker images (ghcr.io, Quay)
+* Docker images (ghcr.io, Quay, Docker Hub)
 * GitHub Pages documentation site
 
 ## Docker dev

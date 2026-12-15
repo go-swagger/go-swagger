@@ -57,7 +57,7 @@ See `.github/STYLE.md` for the linting posture rationale.
 |----------|---------|---------|
 | `test.yaml` | PR, push to master | Full test matrix, linting, coverage |
 | `release.yaml` | Tag `v*` | goreleaser + git-cliff + GPG signing + Discord announce |
-| `build-docker.yaml` | Called by release/master | Multi-arch Docker images → ghcr.io, quay.io |
+| `build-docker.yaml` | Called by release/master | Multi-arch Docker images → ghcr.io, quay.io, Docker Hub |
 | `update-doc.yaml` | Called by release | Publish docs to GitHub Pages |
 | `auto-merge.yaml` | Dependabot PRs | Auto-merge dependency updates |
 | `codeql.yaml` | Schedule, PR | Security analysis |
@@ -69,6 +69,6 @@ A tagged release produces:
 - Signed binaries (linux/darwin/windows × amd64/arm64/arm)
 - Signed deb/rpm packages
 - Signed source archive + checksums
-- Docker multi-arch images (ghcr.io, quay.io)
+- Docker multi-arch images (ghcr.io, quay.io, Docker Hub)
 - Release notes (git-cliff with tag message)
 - Discord announcement

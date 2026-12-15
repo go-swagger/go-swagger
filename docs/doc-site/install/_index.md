@@ -15,7 +15,7 @@ imageEffects:
 Each release is published as a [github release](https://github.com/go-swagger/go-swagger/releases),
 with source tarballs, binaries, RPM and DEB packages
 
-A multi-arch docker image is published on both Quay.io and ghcr.io.
+A multi-arch docker image is published on Quay.io, ghcr.io and Docker Hub.
 
 <!-- a `brew` recipe. TODO: must be reinstated, currently broken -->
 
@@ -34,6 +34,5 @@ At this moment, we plan to extend available installations to:
 
 * brew tap (used to work, broken now)
 * apk packages for alpine linux
-* docker hub for images (on top of `gcr.io` and `quay.io`)
 
 {{< children type="card" description="true" >}}
