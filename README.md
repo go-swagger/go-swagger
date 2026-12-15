@@ -23,7 +23,15 @@ It provide tools to work with swagger specifications.
 
 ## Announcements
 
-* **2026-12-9** : preparing v0.37.0 (ETA ~ end of this week)
+* **2026-12-15** : preparing v0.39.0 (ETA ~ end of Jan. 2027)
+ * contributions are now open on issues marked for milestone v0.39.0. Feel free to engage on discord to discuss your ideas
+ * issues marked for milestone v0.38.0 are no longer open for contributions: a release branch is being tested and
+   it is now almost complete.
+ * issues marked for v2 are **not open** for external contributions as we think they require a redesign and breaking changes
+   - feel free to discuss on discord if you think one of those is misclassified.
+ * issues tagged "future/maybe" remain open, but probably not a priority goal at this moment.
+
+* **2026-12-13** : v0.37.0 is out!
  * new mangler: no more "ABC" => "a_b_c". An option is available to maintain the behavior of v0.36.x.
  * new templates repository: now checks eagerly templates and funcmaps. Supports parallel code generation.
   * a migration guide is available on the doc site to check if your custom templates are affected
@@ -32,12 +40,12 @@ It provide tools to work with swagger specifications.
  * new documentation site, revamped and restructured, with a live playground to experiment with go-swagger in your browser
  * tentative: a new CLI command "swagger verify server". That's the beginning of a new story to improve control over what is generated.
 
-* **2026-12-15** : preparing v0.38.0 (ETA ~ end of this month)
+* **2026-12-14** : preparing v0.38.0 (ETA ~ end of this month)
  * objective: start the new year with a cleaner slate
    * fix the ~50 remaining issues that are reachable without breaking the entire data model
    * new auth helpers in runtime
    * improved markdown generator, with support for static site generation (e.g. hugo)
- * about ~100 issues are kept for a v2 next year (getting closer, but still a lot of work)
+ * about ~50 issues are kept for a v2 next year (getting closer, but still a lot of work)
    * these deal with advanced use cases which hit a hard limit on our data model: complex polymorphism and allOf, null vs empty, etc.
 
 * **2026-12-6** : revamped documentation site - more complete, more readable. Enjoy!
