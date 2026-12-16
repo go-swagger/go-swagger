@@ -12,11 +12,11 @@
 package main
 
 import (
-	"encoding/json"
 	"flag"
-	"fmt"
 	"os"
 	"strings"
+
+	"github.com/go-openapi/playground/envelope"
 
 	"github.com/go-swagger/go-swagger/hack/codegen-playground/internal/exportdata"
 	"github.com/go-swagger/go-swagger/hack/codegen-playground/internal/play"
@@ -34,10 +34,9 @@ func main() {
 	cfg.Args = flag.Args()
 	cfg.Exports = exportdata.Zip
 
-	enc := json.NewEncoder(os.Stdout)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(play.Run(cfg)); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	env := play.Run(cfg)
+	env.Runtime = envelope.Measure()
+	if err := envelope.Write(os.Stdout, env); err != nil {
+		os.Exit(envelope.Fail(os.Stderr, err))
 	}
 }

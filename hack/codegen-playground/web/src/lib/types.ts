@@ -65,7 +65,9 @@ export type Envelope = {
     col?: number;
   }[];
   build: Build;
-  timings: { runMs: number; typecheckMs?: number };
+  /** The steps swaggerplay timed: validate, or generate then typecheck. */
+  timings?: { name: string; ms: number }[];
+  runtime?: { sys: number; heapAlloc: number; totalAlloc: number; collections: number };
 };
 
 export type RunResult = {

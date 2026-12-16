@@ -22,6 +22,7 @@ import (
 	"golang.org/x/mod/modfile"
 
 	"github.com/go-openapi/loads"
+	"github.com/go-openapi/playground/envelope"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/swag/loading"
 	"github.com/go-openapi/swag/yamlutils"
@@ -111,21 +112,26 @@ type Build struct {
 	Reason string `json:"reason,omitempty"`
 }
 
-// Timings of a run, in milliseconds.
-type Timings struct {
-	Run       int64 `json:"runMs"`
-	Typecheck int64 `json:"typecheckMs,omitempty"`
-}
+// Steps of a run, as [Envelope] times them.
+const (
+	StepValidate  = "validate"
+	StepGenerate  = "generate"
+	StepTypecheck = "typecheck"
+)
 
 // Envelope is the result of a run, written as JSON by the swaggerplay command.
+//
+// The embedded [envelope.Base] carries the timed steps: [StepValidate], or [StepGenerate] then [StepTypecheck].
+// The command sets its memory figures.
 type Envelope struct {
+	envelope.Base
+
 	Action      string       `json:"action"`
 	Args        []string     `json:"args"`
 	OK          bool         `json:"ok"`
 	Files       []string     `json:"files"`
 	Diagnostics []Diagnostic `json:"diagnostics"`
 	Build       Build        `json:"build"`
-	Timings     Timings      `json:"timings"`
 }
 
 // Run runs the action described by cfg.
@@ -140,13 +146,10 @@ func Run(cfg Config) (env Envelope) {
 		cfg.Work = filepath.Dir(cfg.Spec)
 	}
 
-	defer func() {
-		env.Timings.Run = time.Since(start).Milliseconds()
-	}()
-
 	if cfg.Action == ActionValidate {
 		env.Args = append(append([]string{ActionValidate}, cfg.Args...), cfg.Spec)
 		env.Diagnostics = validateSpec(cfg.Spec, cfg.Args)
+		env.Since(StepValidate, start)
 		env.OK = !hasErrors(env.Diagnostics)
 		env.Build.Reason = "no generated code"
 
@@ -171,7 +174,9 @@ func Run(cfg Config) (env Envelope) {
 			env.Diagnostics = append(env.Diagnostics, fromGenerator(d))
 		}
 	}
-	if err = dispatch(args, collect); err != nil {
+	err = dispatch(args, collect)
+	env.Since(StepGenerate, start)
+	if err != nil {
 		env.Diagnostics = append(env.Diagnostics, generateDiagnostics(err)...)
 		env.Build.Reason = "generation failed"
 
@@ -200,7 +205,7 @@ func Run(cfg Config) (env Envelope) {
 
 	tcStart := time.Now()
 	build, diags := typecheck(cfg.Out, module, cfg.Exports)
-	env.Timings.Typecheck = time.Since(tcStart).Milliseconds()
+	env.Since(StepTypecheck, tcStart)
 	env.Build = build
 	env.Diagnostics = append(env.Diagnostics, diags...)
 

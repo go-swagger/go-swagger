@@ -78,6 +78,10 @@ func TestWASI(t *testing.T) {
 	t.Run("validate", func(t *testing.T) {
 		env := run("validate")
 		require.True(t, env.OK, "%v", env.Diagnostics)
+		require.NotNil(t, env.Runtime, "the memory figures")
+		require.Positive(t, env.Runtime.Sys)
+		require.Len(t, env.Timings, 1)
+		require.Equal(t, play.StepValidate, env.Timings[0].Name)
 	})
 
 	t.Run("server", func(t *testing.T) {
@@ -93,6 +97,8 @@ func TestWASI(t *testing.T) {
 		require.True(t, env.Build.Checked)
 		require.True(t, env.Build.OK, "%v", env.Diagnostics)
 		require.Equal(t, 5, env.Build.Packages)
+		require.Len(t, env.Timings, 2)
+		require.Equal(t, play.StepTypecheck, env.Timings[1].Name)
 	})
 
 	t.Run("model with --keep-spec-order, with no /tmp", func(t *testing.T) {

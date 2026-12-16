@@ -6,6 +6,7 @@ require (
 	github.com/go-openapi/analysis v1.0.5
 	github.com/go-openapi/errors v0.23.0
 	github.com/go-openapi/loads v0.27.0
+	github.com/go-openapi/playground v0.2.0
 	github.com/go-openapi/runtime v0.36.0
 	github.com/go-openapi/spec v1.0.4
 	github.com/go-openapi/strfmt v0.28.2
