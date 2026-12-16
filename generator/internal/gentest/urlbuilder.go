@@ -79,15 +79,8 @@ func (u *URLBuilder) Builds(t *testing.T, want string) bool {
 		wantQuery = url.Values{}
 	}
 
-	diffs := gentesting.Request{Path: wantURL.Path, Query: wantQuery}.
-		Match(gentesting.Recorded{Path: got.Path, RawQuery: got.RawQuery})
-	if len(diffs) > 0 {
-		t.Errorf("gentest: %s%s built %s:\n\t%s", u.entry.Symbol().Name, u.describe(), got, strings.Join(diffs, "\n\t"))
-
-		return false
-	}
-
-	return true
+	return gentesting.Request{Path: wantURL.Path, Query: wantQuery}.
+		Assert(prefixT{T: t, prefix: u.entry.Symbol().Name + u.describe() + ": "}, gentesting.Recorded{Path: got.Path, RawQuery: got.RawQuery})
 }
 
 // Fails checks that Build returns an error that contains substr, such as "siString is required".
@@ -163,4 +156,16 @@ func call(t *testing.T, e gentesting.Entry, name string, args ...any) []gentesti
 	}
 
 	return results
+}
+
+// prefixT puts prefix ahead of each failure message of t.
+type prefixT struct {
+	*testing.T
+
+	prefix string
+}
+
+func (p prefixT) Errorf(format string, args ...any) {
+	p.Helper()
+	p.T.Errorf(p.prefix+format, args...)
 }
