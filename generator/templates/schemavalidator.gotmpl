@@ -836,7 +836,7 @@ func ({{.ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else i
 
 {{define "schemavalidator" }}
   {{ if .Enum }}
-    {{ if (eq .SwaggerType "string") }}
+    {{ if and (eq .SwaggerType "string") (or (not .IsCustomFormatter) (stringContains .Zero "(\"")) }}
       {{ $gotype := .GoType }}
 const (
       {{ range .Enum }}

@@ -94,23 +94,21 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}
 func New{{ .GoName }}(value {{ .GoType }}) *{{ .GoType }} {
   return &value
 }
+{{- if ne .Default nil }}
+
+var {{ camelize .Name }}Default {{ .GoType }}
+
+func init() {
+  if err := json.Unmarshal([]byte(`{{ escapeBackticks (json .Default) }}`), &{{ camelize .Name }}Default); err != nil {
+    panic(err)
+  }
+}
 
 // Default returns the default value for this enum type.
-func (t {{ .GoName }}) Default() {{ .GoType }} {
-{{- if eq .SwaggerType "string" }}
-{{- if .Default }}
-  return {{ .GoName }}({{ printf "%q" .Default }})
-{{- else }}
-  var zero {{ .GoType }}
-  return zero
-{{- end }}
-{{- else if .Default }}
-  return {{ .GoName }}({{ .Default }})
-{{- else }}
-  var zero {{ .GoType }}
-  return zero
-{{- end }}
+func ({{ .ReceiverName }} {{ .GoType }}) Default() {{ .GoType }} {
+  return {{ camelize .Name }}Default
 }
+{{- end }}
 
 // Pointer returns a pointer to a freshly-allocated {{ .GoType }}.
 func ({{ .ReceiverName }} {{ .GoType }}) Pointer() *{{ .GoType }} {

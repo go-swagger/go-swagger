@@ -50,6 +50,6 @@
 // Enum: {{ json .Enum }}
 {{- end }}
 
-{{- if .Default }}
+{{- if ne .Default nil }}
 // Default: {{ json .Default }}
 {{- end }}
