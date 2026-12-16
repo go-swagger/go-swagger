@@ -1,7 +1,7 @@
 import { getContext, setContext } from 'svelte';
-import type {
-  Action, Build, Diagnostic, OutFile, Options, Progress, Severity, WorkerMessage, WorkerReply,
-} from './types';
+import { WasiSession } from '@go-openapi/playground/svelte';
+import type { Shown } from '@go-openapi/playground/components';
+import type { Action, Build, Diagnostic, OutFile, Options, RunRequest, RunResult } from './types';
 import { allFlags, argsFor, commandLine, defaults, optionsFromArgs, splitExtra } from './flags';
 import { findSpec, firstPreset, presetById } from './presets';
 import { decode, encode, fromLink, maxFragment, type Shared, type SharedRun } from './share';
@@ -34,56 +34,87 @@ export class Playground {
   /** Free-form flags appended to the command line. */
   extra = $state('');
 
-  /** The generated files of the last run. */
-  files = $state<OutFile[]>([]);
   /** The output file on show. */
   selected = $state('');
-
-  diagnostics = $state<Diagnostic[]>([]);
-  build = $state<Build>({ checked: false, ok: false, packages: 0 });
-  /** The generate arguments of the last run, as swaggerplay received them. */
-  ranArgs = $state<string[]>([]);
   /** Counts the finished runs, for components that react to a new result. */
   runs = $state(0);
-  /** The command line of the last run, as the reader would type it. */
-  lastCommand = $state('');
   /** The run being compared with, or null outside A/B mode. */
   baseline = $state<Baseline | null>(null);
 
-  /** Whether the last run succeeded: the spec is valid, and generation went through. */
-  ok = $state(false);
-  /** A failure of the run itself, not of the spec: the module did not load, or crashed. */
-  error = $state('');
   notice = $state('');
-
-  running = $state(false);
-  progress = $state<Progress | null>(null);
-  /** False until a run has finished: "nothing yet" and "nothing generated" look the same otherwise. */
-  scanned = $state(false);
-
-  runMs = $state(0);
-  typecheckMs = $state(0);
-  compileMs = $state(0);
-  wallMs = $state(0);
-  memoryBytes = $state(0);
 
   /** Where the module is served from. Set by whoever mounts the app; see src/main.ts. */
   wasmUrl = $state(new URL(`${import.meta.env.BASE_URL}swaggerplay.wasm`, location.href).href);
 
-  shown = $state<Record<Severity, boolean>>({ error: true, warning: true, info: true, hint: true });
-
-  /** Following a diagnostic opens its file. Always on here; the drawer reads it. */
-  tracking = true;
+  shown = $state<Shown>({});
 
   /** A request to scroll the output editor to a line. The nonce makes the same line scroll twice. */
   outReveal = $state<{ line: number; nonce: number } | null>(null);
   #nonce = 0;
 
-  #worker: Worker | null = null;
-  #timer: ReturnType<typeof setTimeout> | null = null;
-  #stale = false;
-  #waiters: Array<() => void> = [];
-  #pendingCommand = '';
+  /**
+   * The runs: one at a time, 700 ms after the last edit, and once more when the input changed during
+   * a run. A run that fails (the module did not load, or crashed) keeps the last output on screen.
+   */
+  readonly session = new WasiSession<RunRequest, RunResult>({
+    spawn: () => new Worker(new URL('../worker/play-worker.ts', import.meta.url), { type: 'module' }),
+    request: () => ({ wasm: this.wasmUrl, spec: this.spec, action: this.action, args: this.args }),
+    keepResultOnError: true,
+    onReply: (reply) => {
+      if (!reply.ok) {
+        return;
+      }
+      const files = reply.value.files;
+      this.runs++;
+      this.selected = this.baseline
+        ? pickChanged(compare(this.baseline.files, files), this.selected)
+        : pick(files, this.selected);
+    },
+  });
+
+  /** The generated files of the last run. */
+  get files(): OutFile[] {
+    return this.session.result?.files ?? [];
+  }
+
+  get diagnostics(): Diagnostic[] {
+    return this.session.result?.diagnostics ?? [];
+  }
+
+  get build(): Build {
+    return this.session.result?.build ?? { checked: false, ok: false, packages: 0 };
+  }
+
+  /** Whether the last run succeeded: the spec is valid, and generation went through. */
+  get ok(): boolean {
+    return !this.session.error && (this.session.result?.ok ?? false);
+  }
+
+  /** A failure of the run itself, not of the spec: the module did not load, or crashed. */
+  get error(): string {
+    return this.session.error;
+  }
+
+  get running(): boolean {
+    return this.session.running;
+  }
+
+  /** False until a run has finished: "nothing yet" and "nothing generated" look the same otherwise. */
+  get scanned(): boolean {
+    return this.session.settled;
+  }
+
+  /** The type check's share of the last run, in milliseconds. */
+  get typecheckMs(): number {
+    return this.session.result?.timings?.find((t) => t.name === 'typecheck')?.ms ?? 0;
+  }
+
+  /** The command line of the last run, as the reader would type it. */
+  get lastCommand(): string {
+    const sent = this.session.sent;
+
+    return sent ? commandLine(sent.action, sent.args) : '';
+  }
 
   /** Every file of A and B with its status, changed files first. Empty outside A/B mode. */
   get changes(): FileChange[] {
@@ -135,13 +166,11 @@ export class Playground {
   }
 
   get visibleDiagnostics(): Diagnostic[] {
-    return this.diagnostics.filter((d) => this.shown[d.severity]);
+    return this.diagnostics.filter((d) => this.shown[d.severity] !== false);
   }
 
-  get counts(): { errors: number; warnings: number; infos: number; hints: number } {
-    const by = (s: Severity) => this.diagnostics.filter((d) => d.severity === s).length;
-
-    return { errors: by('error'), warnings: by('warning'), infos: by('info'), hints: by('hint') };
+  get warnings(): number {
+    return this.diagnostics.filter((d) => d.severity === 'warning').length;
   }
 
   get buildState(): BuildState {
@@ -162,13 +191,8 @@ export class Playground {
     }
     this.spec = text;
     this.preset = '';
-    if (this.#timer !== null) {
-      clearTimeout(this.#timer);
-    }
-    this.#timer = setTimeout(() => {
-      this.#timer = null;
-      this.run();
-    }, 700);
+    this.notice = '';
+    this.session.schedule();
   }
 
   setAction(action: Action) {
@@ -316,89 +340,19 @@ export class Playground {
     this.openPreset(this.preset || firstPreset);
   }
 
-  runAndWait(): Promise<void> {
-    return new Promise((resolve) => {
-      this.#waiters.push(resolve);
-      this.run();
-    });
+  async runAndWait(): Promise<void> {
+    this.run();
+    await this.session.whenIdle();
   }
 
   run() {
-    if (this.#timer !== null) {
-      clearTimeout(this.#timer);
-      this.#timer = null;
-    }
-    if (this.running) {
-      this.#stale = true;
-
-      return;
-    }
-    this.running = true;
-    this.error = '';
     this.notice = '';
-    this.progress = { phase: 'running' };
-
-    this.#worker ??= new Worker(new URL('../worker/play-worker.ts', import.meta.url), { type: 'module' });
-    this.#worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
-      const message = event.data;
-      if (message.kind === 'progress') {
-        this.progress = message;
-
-        return;
-      }
-      this.progress = null;
-      this.#accept(message);
-    };
-
-    const command = this.command;
-    this.#pendingCommand = command;
-    this.#worker.postMessage({
-      wasmUrl: this.wasmUrl,
-      spec: this.spec,
-      action: this.action,
-      args: $state.snapshot(this.args),
-    });
+    this.session.run();
   }
 
-  #accept(reply: WorkerReply) {
-    this.running = false;
-    this.scanned = true;
-    queueMicrotask(() => {
-      const waiters = this.#waiters;
-      this.#waiters = [];
-      for (const resolve of waiters) {
-        resolve();
-      }
-    });
-
-    // The spec or an option changed during the run: this result is already out of date.
-    if (this.#stale) {
-      this.#stale = false;
-      queueMicrotask(() => this.run());
-    }
-
-    if (!reply.ok) {
-      this.error = reply.error;
-      this.ok = false;
-
-      return;
-    }
-
-    this.ok = reply.ok;
-    this.files = reply.files;
-    this.diagnostics = reply.diagnostics;
-    this.build = reply.build;
-    this.ranArgs = reply.args;
-    this.runMs = reply.runMs;
-    this.typecheckMs = reply.typecheckMs;
-    this.compileMs = reply.compileMs;
-    this.wallMs = reply.wallMs;
-    this.memoryBytes = reply.memoryBytes;
-    this.lastCommand = this.#pendingCommand;
-    this.runs++;
-    this.selected = this.baseline
-      ? pickChanged(compare(this.baseline.files, reply.files), this.selected)
-      : pick(reply.files, this.selected);
+  /** Stops the worker. App.svelte calls it when the playground is unmounted. */
+  dispose() {
+    this.session.dispose();
   }
 }
 

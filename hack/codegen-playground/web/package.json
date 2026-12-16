@@ -16,10 +16,10 @@
     "test:watch": "vitest",
     "exportdata": "cd .. && go run ./cmd/genexports",
     "wasm": "npm run exportdata && cd .. && GOOS=wasip1 GOARCH=wasm go build -tags exportdata -trimpath -ldflags='-s -w' -o web/public/swaggerplay.wasm ./cmd/swaggerplay",
-    "dist": "npm run wasm && npm run build && node scripts/dist-to-hugo.mjs"
+    "dist": "npm run wasm && npm run build && npm run dist:pack",
+    "dist:pack": "playground-pack --wasm public/swaggerplay.wasm --to ../../doc-site/hugo/themes/go-swagger-static/playground"
   },
   "dependencies": {
-    "@bjorn3/browser_wasi_shim": "^0.4.2",
     "@codemirror/commands": "^6.10.4",
     "@codemirror/lang-go": "^6.0.1",
     "@codemirror/lang-json": "^6.0.2",
@@ -28,6 +28,7 @@
     "@codemirror/merge": "^6.13.0",
     "@codemirror/state": "^6.7.1",
     "@codemirror/view": "^6.43.8",
+    "@go-openapi/playground": "^0.2.1",
     "@lezer/highlight": "^1.2.3"
   },
   "devDependencies": {

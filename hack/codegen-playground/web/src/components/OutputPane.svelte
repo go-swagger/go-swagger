@@ -1,11 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { go } from '@codemirror/lang-go';
+  import { Booting, Editor, FileTree, worstByFile, type GutterMark } from '@go-openapi/playground/components';
+  import { DiffEditor } from '@go-openapi/playground/components/diff';
   import { usePlayground } from '../lib/store.svelte';
-  import type { GutterMark } from '../lib/editor';
-  import Booting from './Booting.svelte';
-  import Editor from './Editor.svelte';
-  import FileTree from './FileTree.svelte';
   import ChangeList from './ChangeList.svelte';
   import { summary } from '../lib/compare';
 
@@ -64,17 +62,19 @@
     }
   });
 
+  const fileMarks = $derived(worstByFile(playground.visibleDiagnostics));
+
   // The first run of a session spends most of its time fetching the module. Say so.
   const booting = $derived(!playground.scanned && playground.running);
 </script>
 
-<section class="pane">
-  <header class="head">
-    <span class="cs-label">Output</span>
+<section class="pg-pane">
+  <header class="pg-pane-head">
+    <span class="pg-label">Output</span>
 
     {#if playground.files.length > 0}
       <button
-        class="cs-btn-quiet crumb"
+        class="pg-btn-quiet crumb"
         aria-pressed={showing === 'tree'}
         onclick={() => (showing = showing === 'tree' ? 'file' : 'tree')}
         title={pinned ? 'List the files that differ from A' : `Browse the ${playground.files.length} generated files`}
@@ -86,11 +86,11 @@
     {/if}
 
     {#if pinned}
-      <span class="cs-pill vs" title="Compared with the pinned run A">vs A: {summary(playground.changeCounts)}</span>
-      <button class="cs-btn-quiet" onclick={() => playground.unpin()} title="Stop comparing">Unpin</button>
+      <span class="pg-pill vs" title="Compared with the pinned run A">vs A: {summary(playground.changeCounts)}</span>
+      <button class="pg-btn-quiet" onclick={() => playground.unpin()} title="Stop comparing">Unpin</button>
     {:else}
       <button
-        class="cs-btn-quiet"
+        class="pg-btn-quiet"
         onclick={() => { playground.pin(); showing = 'tree'; }}
         disabled={!playground.canPin}
         title="Keep this output as A, then compare every later run with it: flip a flag, edit an extension, see what changes"
@@ -99,27 +99,30 @@
   </header>
 
   {#if booting}
-    <Booting />
+    <Booting progress={playground.session.progress} program="go-swagger">
+      go-swagger itself, compiled to WebAssembly. Your browser fetches it once and caches it: later
+      runs start straight away.
+    </Booting>
   {:else if playground.error}
     <div class="message failed">
       <p><strong>go-swagger did not run.</strong></p>
-      <pre class="cs-mono">{playground.error}</pre>
+      <pre class="pg-mono">{playground.error}</pre>
     </div>
   {:else if playground.action === 'validate' && playground.scanned}
     <div class="message">
       {#if playground.ok}
-        <p class="valid"><span class="cs-pill cs-pill-success">valid</span> The spec is valid Swagger 2.0.</p>
-        {#if playground.counts.warnings > 0}
-          <p class="cs-muted">With {playground.counts.warnings} warnings: see Diagnostics below.</p>
+        <p class="valid"><span class="pg-pill pg-pill-success">valid</span> The spec is valid Swagger 2.0.</p>
+        {#if playground.warnings > 0}
+          <p class="pg-muted">With {playground.warnings} warnings: see Diagnostics below.</p>
         {/if}
       {:else}
-        <p><span class="cs-pill cs-pill-error">invalid</span> See the errors under Diagnostics below.</p>
+        <p><span class="pg-pill pg-pill-error">invalid</span> See the errors under Diagnostics below.</p>
       {/if}
-      <p class="cs-faint">Pick Models, Server, Client or CLI above to generate code.</p>
+      <p class="pg-faint">Pick Models, Server, Client or CLI above to generate code.</p>
     </div>
   {:else if playground.scanned && !playground.ok}
     <div class="message">
-      <p><span class="cs-pill cs-pill-error">no output</span> Generation failed. See Diagnostics below.</p>
+      <p><span class="pg-pill pg-pill-error">no output</span> Generation failed. See Diagnostics below.</p>
     </div>
   {:else if pinned && showing === 'tree'}
     <ChangeList onPick={() => (showing = 'file')} />
@@ -127,15 +130,15 @@
     {#key `${change.path}|${change.status}|${change.before?.length}|${change.after?.length}`}
       {#if change.status === 'moved'}
         <p class="banner banner-moved">
-          Moved from <span class="cs-mono">{change.from}</span>{change.before === change.after ? ', content unchanged.' : ', with changes:'}
+          Moved from <span class="pg-mono">{change.from}</span>{change.before === change.after ? ', content unchanged.' : ', with changes:'}
         </p>
         {#if change.before === change.after}
           <Editor text={change.after ?? ''} {language} readonly label="{change.path} in B" {marks} />
         {:else}
-          <Editor text={change.after ?? ''} original={change.before} {language} readonly label="Diff of {change.path}, moved from {change.from}" {marks} />
+          <DiffEditor text={change.after ?? ''} original={change.before ?? ''} {language} readonly label="Diff of {change.path}, moved from {change.from}" {marks} />
         {/if}
       {:else if change.status === 'changed'}
-        <Editor text={change.after ?? ''} original={change.before} {language} readonly label="Diff of {change.path}, A to B" {marks} />
+        <DiffEditor text={change.after ?? ''} original={change.before ?? ''} {language} readonly label="Diff of {change.path}, A to B" {marks} />
       {:else if change.status === 'removed'}
         <p class="banner banner-removed">Removed: A generated this file, B does not. Showing A.</p>
         <Editor text={change.before ?? ''} {language} readonly label="{change.path} in A" />
@@ -149,7 +152,13 @@
       {/if}
     {/key}
   {:else if showing === 'tree'}
-    <FileTree onPick={() => (showing = 'file')} />
+    <FileTree
+      paths={playground.files.map((f) => f.path)}
+      selected={playground.selected}
+      marks={fileMarks}
+      label="Generated files"
+      onPick={(path) => { playground.selected = path; showing = 'file'; }}
+    />
   {:else if current}
     <Editor
       text={current.text}
@@ -161,13 +170,13 @@
       revealLine={playground.outReveal}
     />
   {:else if playground.scanned}
-    <p class="message cs-muted">No file generated.</p>
+    <p class="message pg-muted">No file generated.</p>
   {/if}
 
   {#if pinned}
-    <p class="abline cs-faint" title="The pinned run">
-      A: <span class="cs-mono">{playground.baseline!.command}</span>
-      {#if specEdited}<span class="cs-pill">spec edited since</span>{/if}
+    <p class="abline pg-faint" title="The pinned run">
+      A: <span class="pg-mono">{playground.baseline!.command}</span>
+      {#if specEdited}<span class="pg-pill">spec edited since</span>{/if}
     </p>
   {/if}
 
@@ -177,31 +186,12 @@
 </section>
 
 <style>
-  .pane {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    flex: 1;
-  }
-
-  .head {
-    display: flex;
-    align-items: center;
-    gap: var(--cs-s2);
-    flex: none;
-    height: var(--cs-tab-h);
-    padding: 0 var(--cs-s2) 0 var(--cs-s3);
-    background: var(--cs-bg-sunken);
-    border-bottom: 1px solid var(--cs-line);
-  }
-
   .crumb {
     min-width: 0;
     flex: 1;
     justify-content: flex-start;
-    font-family: var(--cs-font-mono);
-    font-size: var(--cs-fs-sm);
+    font-family: var(--pg-font-mono);
+    font-size: var(--pg-fs-sm);
   }
 
   .path {
@@ -211,12 +201,12 @@
   }
 
   .message {
-    padding: var(--cs-s4);
-    font-size: var(--cs-fs-sm);
+    padding: var(--pg-s4);
+    font-size: var(--pg-fs-sm);
   }
 
   .message p {
-    margin: 0 0 var(--cs-s2);
+    margin: 0 0 var(--pg-s2);
   }
 
   .vs {
@@ -224,47 +214,47 @@
   }
 
   .st {
-    font-size: var(--cs-fs-xs);
+    font-size: var(--pg-fs-xs);
     font-weight: 600;
     text-transform: uppercase;
   }
 
-  .st-changed { color: var(--cs-warning); }
-  .st-moved { color: var(--cs-accent); }
-  .st-added { color: var(--cs-success); }
-  .st-removed { color: var(--cs-error); }
-  .st-same { color: var(--cs-fg-faint); }
+  .st-changed { color: var(--pg-warning); }
+  .st-moved { color: var(--pg-accent); }
+  .st-added { color: var(--pg-success); }
+  .st-removed { color: var(--pg-error); }
+  .st-same { color: var(--pg-fg-faint); }
 
   .banner {
     flex: none;
     margin: 0;
-    padding: var(--cs-s1) var(--cs-s3);
-    font-size: var(--cs-fs-sm);
-    color: var(--cs-fg-muted);
-    background: var(--cs-bg-inset);
+    padding: var(--pg-s1) var(--pg-s3);
+    font-size: var(--pg-fs-sm);
+    color: var(--pg-fg-muted);
+    background: var(--pg-bg-inset);
   }
 
   .banner-moved {
-    color: var(--cs-fg);
-    background: var(--cs-accent-soft);
+    color: var(--pg-fg);
+    background: var(--pg-accent-soft);
   }
 
   .banner-added {
-    color: var(--cs-success);
-    background: var(--cs-success-soft);
+    color: var(--pg-success);
+    background: var(--pg-success-soft);
   }
 
   .banner-removed {
-    color: var(--cs-error);
-    background: var(--cs-error-soft);
+    color: var(--pg-error);
+    background: var(--pg-error-soft);
   }
 
   .abline {
     flex: none;
     margin: 0;
-    padding: var(--cs-s1) var(--cs-s3);
-    font-size: var(--cs-fs-xs);
-    border-top: 1px solid var(--cs-line);
+    padding: var(--pg-s1) var(--pg-s3);
+    font-size: var(--pg-fs-xs);
+    border-top: 1px solid var(--pg-line);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -273,33 +263,33 @@
   .check {
     flex: none;
     margin: 0;
-    padding: var(--cs-s1) var(--cs-s3);
-    font-size: var(--cs-fs-sm);
-    border-top: 1px solid var(--cs-line);
+    padding: var(--pg-s1) var(--pg-s3);
+    font-size: var(--pg-fs-sm);
+    border-top: 1px solid var(--pg-line);
   }
 
   .check-success {
-    color: var(--cs-success);
-    background: var(--cs-success-soft);
+    color: var(--pg-success);
+    background: var(--pg-success-soft);
   }
 
   .check-warning {
-    color: var(--cs-warning);
-    background: var(--cs-warning-soft);
+    color: var(--pg-warning);
+    background: var(--pg-warning-soft);
   }
 
   .check-error {
-    color: var(--cs-error);
-    background: var(--cs-error-soft);
+    color: var(--pg-error);
+    background: var(--pg-error-soft);
   }
 
   .check-muted {
-    color: var(--cs-fg-muted);
-    background: var(--cs-bg-sunken);
+    color: var(--pg-fg-muted);
+    background: var(--pg-bg-sunken);
   }
 
   .failed pre {
     white-space: pre-wrap;
-    color: var(--cs-error);
+    color: var(--pg-error);
   }
 </style>
