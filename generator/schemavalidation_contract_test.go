@@ -4,6 +4,8 @@
 package generator
 
 import (
+	"encoding"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -30,7 +32,7 @@ func TestSchemaValidationContract(t *testing.T) {
 	)
 	require.NoError(t, GenerateModels([]string{
 		"RequiredProps", "NamedString", "StringValidations", "NamedNumber", "NumberValidations",
-		"NamedArray", "ArrayValidations", "NamedMap", "MapValidations",
+		"NamedArray", "ArrayValidations", "NamedMap", "MapValidations", "Pet", "Category", "Tag",
 	}, opts))
 	tg.Prepare(t)
 
@@ -116,5 +118,27 @@ func TestSchemaValidationContract(t *testing.T) {
 		m := gentest.Model(t, models, "MapValidations")
 		m.Accepts(t, `{"meta":{"a":3}}`)
 		m.Rejects(t, `{"meta":{"a":2}}`, gentest.ValidationError(oaerrors.MinFailCode).At("meta.a"))
+	})
+
+	t.Run("Pet", func(t *testing.T) {
+		m := gentest.Model(t, models, "Pet") // name and photoUrls required, status enum
+		m.HasMethod(t, "Validate", "func(github.com/go-openapi/strfmt.Registry) error")
+		m.Implements(t, reflect.TypeFor[encoding.BinaryMarshaler]())
+		m.Implements(t, reflect.TypeFor[encoding.BinaryUnmarshaler]())
+
+		gentesting.NewExports(models).ConstEnum(t, `^PetStatus[A-Z][a-z]+$`, "string", map[string]any{
+			"PetStatusAvailable": "available",
+			"PetStatusPending":   "pending",
+			"PetStatusSold":      "sold",
+		})
+
+		const valid = `{"name":"doggie","photoUrls":[]}`
+		m.Accepts(t, valid) // no status, no tags
+		m.Accepts(t, `{"name":"doggie","photoUrls":[],"status":"pending","tags":[{"id":1}]}`)
+		m.Rejects(t, `{"name":"doggie","photoUrls":[],"status":"lost"}`, gentest.ValidationError(oaerrors.EnumFailCode).At("status"))
+		m.Rejects(t, `{}`, gentest.ValidationError(oaerrors.RequiredFailCode).At("name"))
+		m.Rejects(t, `{}`, gentest.ValidationError(oaerrors.RequiredFailCode).At("photoUrls"))
+		// Tags has no omitempty: an absent optional array encodes as null
+		m.Marshals(t, valid, `{"name":"doggie","photoUrls":[],"tags":null}`)
 	})
 }

@@ -755,32 +755,6 @@ func TestSchemaValidation_SimpleZeroAllowed(t *testing.T) {
 	assertInCode(t, "errors.CompositeValidationError(res...)", res)
 }
 
-func TestSchemaValidation_Pet(t *testing.T) {
-	specDoc, err := loads.Spec("../testdata/codegen/todolist.schemavalidation.yml")
-	require.NoError(t, err)
-
-	k := "Pet"
-	schema := specDoc.Spec().Definitions[k]
-
-	opts := opts(t)
-	gm, err := makeGenDefinition(k, "models", schema, specDoc, opts)
-	require.NoError(t, err)
-
-	buf := bytes.NewBuffer(nil)
-	require.NoError(t, opts.templates.MustGet("model").Execute(buf, gm))
-
-	formatted, err := opts.LanguageOpts.FormatContent("pet.go", buf.Bytes())
-	require.NoErrorf(t, err, buf.String())
-
-	res := string(formatted)
-	assertInCode(t, k+") Validate(formats", res)
-	assertInCode(t, "typeutils.IsZero(m.Status)", res)
-	assertInCode(t, "typeutils.IsZero(m.Tags)", res)
-	assertInCode(t, "validate.Required(\"name\", \"body\", m.Name)", res)
-	assertInCode(t, "validate.Required(\"photoUrls\", \"body\", m.PhotoURLs)", res)
-	assertInCode(t, "errors.CompositeValidationError(res...)", res)
-}
-
 func TestSchemaValidation_UpdateOrg(t *testing.T) {
 	specDoc, err := loads.Spec("../testdata/codegen/todolist.schemavalidation.yml")
 	require.NoError(t, err)
