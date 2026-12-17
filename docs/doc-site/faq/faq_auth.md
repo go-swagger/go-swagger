@@ -259,37 +259,24 @@ Originally from issue [#1972](https://github.com/go-swagger/go-swagger/issues/19
 _Use-Case_: I don't understand how to handle OAuth token expiry with go-swagger generated clients. Where does the
 call to the refresh endpoint go?
 
-**Answer**: in your own `runtime.ClientAuthInfoWriter`. The runtime calls it on every request, so it can refresh the
-token before it writes the header:
+**Answer**: in the package `github.com/go-openapi/runtime/client/credentials`. It gets the token when a request needs it,
+keeps it, and gets a new one before it expires. With a refresh token:
 
 ```go
-type TokenStore struct {
-	mu      sync.Mutex
-	token   string
-	expires time.Time
-	refresh func() (string, time.Time, error)
-}
-
-func (s *TokenStore) AuthInfo() runtime.ClientAuthInfoWriter {
-	return runtime.ClientAuthInfoWriterFunc(func(r runtime.ClientRequest, reg strfmt.Registry) error {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-
-		if time.Until(s.expires) < time.Minute {
-			token, expires, err := s.refresh()
-			if err != nil {
-				return err
-			}
-			s.token, s.expires = token, expires
-		}
-
-		return httptransport.BearerToken(s.token).AuthenticateRequest(r, reg)
-	})
-}
+tokens := credentials.New(credentials.RefreshToken(credentials.RefreshTokenConfig{
+	TokenURL:     "https://example.com/token",
+	ClientID:     clientID,
+	ClientSecret: clientSecret,
+	RefreshToken: refreshToken,
+}))
+rt.DefaultAuthentication = credentials.OAuth2(tokens)
 ```
 
-Pass `store.AuthInfo()` as `authInfo`, or set it as `rt.DefaultAuthentication`. With `golang.org/x/oauth2`, wrap
-a `TokenSource` the same way: see
-[Refreshing OAuth2 tokens](https://go-openapi.github.io/runtime/usage/examples/auth/client-side/#refreshing-oauth2-tokens).
+For the client credentials flow (`flow: application`), use `credentials.ClientCredentials`. If you generate the client with
+`--with-auth`, it has a function that fills in the token URL of the spec: see
+[Set the credentials once](../use-cases/codegen/client/client.md#set-the-credentials-once).
 
-Originally from issue [#2175](https://github.com/go-swagger/go-swagger/issues/2175).
+For another way to get a token, such as `golang.org/x/oauth2`, write your own `credentials.Source`. See
+[Credentials that expire](https://go-openapi.github.io/runtime/usage/client/auth/#credentials-that-expire).
+
+Originally from issues [#2175](https://github.com/go-swagger/go-swagger/issues/2175) and [#2891](https://github.com/go-swagger/go-swagger/issues/2891).

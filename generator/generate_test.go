@@ -71,6 +71,9 @@ func generateClientFixtures() map[string]generateFixture {
 		"conflict_name_client_issue_2730": fixtureClientNameConflict2730(),
 		"type conversions":                fixtureClientTypeConversions(),
 		"cli_enum_completion":             fixtureCliEnumCompletion(),
+		"with_auth":                       fixtureClientWithAuth("WithAuth", "Authentication"),
+		"authentication":                  fixtureClientWithAuth("Authentication", "ClientAuthentication"), // the name of the client
+		"with_auth_no_scheme":             fixtureClientWithAuthNoScheme(),
 	}
 }
 
@@ -99,6 +102,62 @@ func fixtureCliEnumCompletion() generateFixture {
 				t.Run("should complete enum flags",
 					gentest.GoExecInDir(cliTarget, "test", "."),
 				)
+			}
+		},
+	}
+}
+
+// fixtureClientWithAuth runs a client generated with --with-auth against a test server: each operation sends the
+// credentials it requires.
+//
+// clientType and authType are the generated types of the client and of its credentials. The client is named after the
+// fixture.
+func fixtureClientWithAuth(clientType, authType string) generateFixture {
+	return generateFixture{
+		spec: "../testdata/client-auth/fixture.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultClientOpts(t, spec, target)
+			g.WithAuth = true
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/client-auth/auth_test.go")
+				require.NoError(t, err)
+				for from, to := range map[string]string{
+					"github.com/go-swagger/go-swagger/testdata/client-auth": gentest.SanitizeGoModPath(target),
+					"client.Authentication{":                                "client." + authType + "{",
+					"*client.Tenants":                                       "*client." + clientType,
+				} {
+					input = bytes.ReplaceAll(input, []byte(from), []byte(to))
+				}
+				require.NoError(t, os.WriteFile(filepath.Join(target, "auth_test.go"), removeBuildTags(input), 0o600)) //nolint:gosec // G703 false positive: target is a test temp directory
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should send the credentials", gentest.GoExecInDir(target, "test", "-race", "."))
+			}
+		},
+	}
+}
+
+func fixtureClientWithAuthNoScheme() generateFixture {
+	return generateFixture{
+		spec: "../testdata/client-auth/no-scheme.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultClientOpts(t, spec, target)
+			g.WithAuth = true
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should build", gentest.GoBuild(filepath.Join(target, defaultClientTarget)))
 			}
 		},
 	}
