@@ -4,17 +4,39 @@
 
 package {{ toPackageName .GenOpts.CliPackage }}
 
+{{- $wantYAML := false }}
+{{- range .Consumes }}
+  {{- range .AllSerializers }}
+    {{- if stringContains .MediaType "yaml" }}
+      {{- $wantYAML = true }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- range .Produces }}
+  {{- range .AllSerializers }}
+    {{- if stringContains .MediaType "yaml" }}
+      {{- $wantYAML = true }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+
 import (
+  "encoding/json"
   "fmt"
   "log"
   "os"
   "path"
   "path/filepath"
+  "strings"
 
   httptransport "github.com/go-openapi/runtime/client"
   "github.com/go-openapi/strfmt"
   "github.com/spf13/cobra"
   "github.com/spf13/viper"
+  yaml "go.yaml.in/yaml/v3"
+  {{- if $wantYAML }}
+  "github.com/go-openapi/runtime/yamlpc"
+  {{- end }}
   {{ imports .DefaultImports }}
   {{ imports .Imports }}
 )
@@ -29,6 +51,9 @@ var (
   // dry run flag
   dryRun bool
 
+  // output format for command results: "json" (default) or "yaml"
+  outputFormat = "json"
+
   // name of the executable
   exeName = filepath.Base(os.Args[0])
 )
@@ -39,6 +64,28 @@ func logDebugf(format string, v ...any) {
     return
   }
   log.Printf(format, v...)
+}
+
+// marshalCLIOutput renders a command result in the format selected by --output.
+//
+// YAML is produced from the JSON form so the keys match the generated json tags.
+func marshalCLIOutput(v any) ([]byte, error) {
+  switch strings.ToLower(strings.TrimSpace(outputFormat)) {
+  case "", "json":
+    return json.Marshal(v)
+  case "yaml", "yml":
+    raw, err := json.Marshal(v)
+    if err != nil {
+      return nil, err
+    }
+    var decoded any
+    if err := json.Unmarshal(raw, &decoded); err != nil {
+      return nil, err
+    }
+    return yaml.Marshal(decoded)
+  default:
+    return nil, fmt.Errorf("unsupported output format %q: supported formats are \"json\" and \"yaml\"", outputFormat)
+  }
 }
 
 {{/*TODO: make this a swagger cli option*/}}
@@ -59,7 +106,9 @@ func makeClient(cmd *cobra.Command, _ []string) (*client.{{ pascalize .Name }}, 
   // set custom producer and consumer to use the default ones
   {{ range .Consumes }}
     {{ range .AllSerializers }}
-      {{- if stringContains .MediaType "json" }}
+      {{- if stringContains .MediaType "yaml" }}
+  r.Consumers[{{ printf "%q" .MediaType }}] = yamlpc.YAMLConsumer()
+      {{- else if stringContains .MediaType "json" }}
   r.Consumers[{{ printf "%q" .MediaType }}] = runtime.JSONConsumer()
       {{- else }}
   // warning: consumes {{ escapeDoubleQuoted .MediaType }} is not supported by go-swagger cli yet
@@ -68,7 +117,9 @@ func makeClient(cmd *cobra.Command, _ []string) (*client.{{ pascalize .Name }}, 
   {{ end }}
   {{ range .Produces }}
     {{- range .AllSerializers }}
-      {{- if stringContains .MediaType "json" }}
+      {{- if stringContains .MediaType "yaml" }}
+  r.Producers[{{ printf "%q" .MediaType }}] = yamlpc.YAMLProducer()
+      {{- else if stringContains .MediaType "json" }}
   r.Producers[{{ printf "%q" .MediaType }}] = runtime.JSONProducer()
       {{- else }}
   // warning: produces {{ escapeDoubleQuoted .MediaType }} is not supported by go-swagger cli yet
@@ -120,6 +171,8 @@ func MakeRootCmd() (*cobra.Command, error) {
   rootCmd.PersistentFlags().StringVar(&configFile, "config", "", "config file path")
   // configure dry run flag
   rootCmd.PersistentFlags().BoolVar(&dryRun, "dry-run", false, "do not send the request to server")
+  // configure command result format. The wire format stays the one declared by the spec.
+  rootCmd.PersistentFlags().StringVarP(&outputFormat, "output", "o", "json", "output format, supported are \"json\" or \"yaml\"")
 
   // register security flags
   {{- if .SecurityDefinitions }}
