@@ -61,7 +61,6 @@ paths:
           exclusiveMinimum: true
           maximum: 100
           exclusiveMaximum: true
-          required: true
         - name: siFloat
           in: path
           type: number
