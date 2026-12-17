@@ -1,0 +1,29 @@
+swagger: "2.0"
+info:
+  title: cli yaml output
+  version: "1.0.0"
+host: example.com
+basePath: /v1
+schemes:
+  - https
+consumes:
+  - application/json
+produces:
+  - application/json
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        "200":
+          description: ok
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Widget"
+definitions:
+  Widget:
+    type: object
+    properties:
+      name:
+        type: string
