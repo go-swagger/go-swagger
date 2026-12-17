@@ -1,0 +1,81 @@
+consumes:
+- application/json
+produces:
+- application/json
+schemes:
+- http
+swagger: "2.0"
+info:
+  description: Documentation of our awesome API.
+  title: awesome.
+  version: 1.0.0
+host: some-url.com
+basePath: /
+paths:
+  /foobar:
+    post:
+      tags:
+      - foobar-tag
+      summary: Foobar does some amazing stuff.
+      operationId: idOfFoobarEndpoint
+      parameters:
+      - description: This text will appear as description of your request body.
+        name: Body
+        in: body
+        schema:
+          $ref: "#/definitions/FooBarRequest"
+      responses:
+        "200":
+          $ref: "#/responses/foobarResponse"
+definitions:
+  FooBarRequest:
+    type: object
+    title: FooBarRequest represents body of FooBar request.
+    properties:
+      bar:
+        description: Bar params
+        type: array
+        items:
+          type: integer
+          format: int64
+        x-go-name: Bar
+      foo:
+        description: Foo param
+        type: string
+        x-go-name: Foo
+      user:
+        $ref: "#/definitions/User"
+    x-go-package: swagger/api
+  FooBarResponse:
+    type: object
+    title: FooBarResponse represents body of FooBar response.
+    properties:
+      baz:
+        type: object
+        properties:
+          prop:
+            type: string
+            x-go-name: Prop
+        x-go-name: Baz
+    x-go-package: swagger/api
+  User:
+    type: object
+    properties:
+      age:
+        type: integer
+        format: int64
+        x-go-name: Age
+      name:
+        type: string
+        x-go-name: Name
+    x-go-package: swagger/api
+responses:
+  foobarResponse:
+    description: This text will appear as description of your response body.
+    schema:
+      $ref: "#/definitions/FooBarResponse"
+securityDefinitions:
+  basic:
+    type: basic
+security:
+- basic: []

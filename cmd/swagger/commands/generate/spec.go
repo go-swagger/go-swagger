@@ -14,12 +14,12 @@ import (
 	"strings"
 
 	"github.com/go-openapi/codescan"
+	yaml "github.com/go-openapi/go-yaml"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
 
 	"github.com/SladkyCitron/slogcolor"
-	"github.com/jessevdk/go-flags"
-	"go.yaml.in/yaml/v3"
+	flags "github.com/jessevdk/go-flags"
 )
 
 const (
@@ -236,12 +236,7 @@ func marshalToYAMLFormat(swspec *spec.Swagger) ([]byte, error) {
 		return nil, err
 	}
 
-	var jsonObj any
-	if err := yaml.Unmarshal(b, &jsonObj); err != nil {
-		return nil, err
-	}
-
-	return yaml.Marshal(jsonObj)
+	return yaml.FromJSON(b)
 }
 
 func noopLogger() *slog.Logger {
