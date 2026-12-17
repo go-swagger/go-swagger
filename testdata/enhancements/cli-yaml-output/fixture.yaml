@@ -8,10 +8,8 @@ schemes:
   - https
 consumes:
   - application/json
-  - application/x-yaml
 produces:
   - application/json
-  - application/x-yaml
 paths:
   /widgets:
     get:

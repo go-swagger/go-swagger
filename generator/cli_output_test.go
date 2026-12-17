@@ -31,10 +31,9 @@ func TestCLIYAMLOutput(t *testing.T) {
 
 	assertInCode(t, `rootCmd.PersistentFlags().StringVarP(&outputFormat, "output", "o", "json"`, cliCode)
 	assertInCode(t, "func marshalCLIOutput(v any) ([]byte, error)", cliCode)
-	assertInCode(t, `r.Consumers["application/x-yaml"] = yamlpc.YAMLConsumer()`, cliCode)
-	assertInCode(t, `r.Producers["application/x-yaml"] = yamlpc.YAMLProducer()`, cliCode)
+	assertInCode(t, "return codec.FromJSON(raw)", cliCode)
 	assertInCode(t, `r.Consumers["application/json"] = runtime.JSONConsumer()`, cliCode)
-	assertNotInCode(t, "application/x-yaml is not supported by go-swagger cli yet", cliCode)
+	assertNotInCode(t, "yamlpc.", cliCode)
 
 	opSrc, err := os.ReadFile(filepath.Join(target, defaultCliTarget, "list_widgets_operation.go"))
 	require.NoError(t, err)
