@@ -13,13 +13,13 @@ import (
 	"strings"
 
 	"github.com/go-openapi/codescan"
+	yaml "github.com/go-openapi/go-yaml"
 	"github.com/go-openapi/spec"
-
-	"github.com/jessevdk/go-flags"
-	"go.yaml.in/yaml/v3"
 
 	"github.com/go-swagger/go-swagger/cmd/swagger/internal/diag"
 	"github.com/go-swagger/go-swagger/cmd/swagger/internal/yamlflags"
+
+	flags "github.com/jessevdk/go-flags"
 )
 
 const (
@@ -260,10 +260,5 @@ func marshalToYAMLFormat(swspec *spec.Swagger) ([]byte, error) {
 		return nil, err
 	}
 
-	var jsonObj any
-	if err := yaml.Unmarshal(b, &jsonObj); err != nil {
-		return nil, err
-	}
-
-	return yaml.Marshal(jsonObj)
+	return yaml.FromJSON(b)
 }
