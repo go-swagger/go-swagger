@@ -8,7 +8,6 @@ import (
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
-	"github.com/go-swagger/go-swagger/generator/internal/gentest"
 )
 
 func TestIsIdentifier(t *testing.T) {
@@ -57,6 +56,28 @@ func TestIsQualifiedType(t *testing.T) {
 	}
 }
 
+func TestIsBuiltinType(t *testing.T) {
+	valid := []string{"string", "bool", "int32", "uint64", "float64", "byte", "rune", "[]byte"}
+	for _, s := range valid {
+		assert.Truef(t, IsBuiltinType(s), "expected %q to be a builtin type", s)
+	}
+
+	invalid := []string{
+		"",
+		"String",                // not predeclared
+		"any",                   // an interface: use hints.kind instead
+		"error",                 // an interface
+		"[]string",              // only []byte is allowed among composites
+		"[] byte",               // not the exact spelling
+		"[]byte;func init(){}",  // injection payload
+		"string\nfunc init(){}", // newline breakout
+		"pkg.string",            // qualified
+	}
+	for _, s := range invalid {
+		assert.Falsef(t, IsBuiltinType(s), "expected %q to be rejected", s)
+	}
+}
+
 func TestValidateGoIdentifierExtension(t *testing.T) {
 	require.NoError(t, validateGoIdentifierExtension("MyName"))
 	require.Error(t, validateGoIdentifierExtension("My Name"))
@@ -64,10 +85,17 @@ func TestValidateGoIdentifierExtension(t *testing.T) {
 }
 
 func TestSanitizeNameOverride(t *testing.T) {
-	defer gentest.DiscardOutput()()
-
-	assert.Equal(t, "", SanitizeNameOverride(""))
-	assert.Equal(t, "MyName", SanitizeNameOverride("MyName"))
-	assert.Equal(t, "", SanitizeNameOverride("My Name"))
-	assert.Equal(t, "", SanitizeNameOverride("`; func init(){}"))
+	for _, tc := range []struct {
+		value, want string
+		ok          bool
+	}{
+		{value: "", want: "", ok: true},
+		{value: "MyName", want: "MyName", ok: true},
+		{value: "My Name", want: "", ok: false},
+		{value: "`; func init(){}", want: "", ok: false},
+	} {
+		name, ok := SanitizeNameOverride(tc.value)
+		assert.Equal(t, tc.want, name)
+		assert.Equal(t, tc.ok, ok)
+	}
 }

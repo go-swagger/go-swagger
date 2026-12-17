@@ -236,6 +236,39 @@ https://github.com/OAI/OpenAPI-Specification/blob/old-v3.2.0-dev/versions/2.0.md
 
 Originally from issue [#1143](https://github.com/go-swagger/go-swagger/issues/1143).
 
+### How does go-swagger read YAML specs?
+_Use-Case_: since v0.38, go-swagger rejects my YAML spec with `mapping key "label" already defined`.
+
+**Answer:** a YAML mapping must not repeat a key. Up to v0.37, go-swagger accepted such a mapping and kept the last
+value. It now returns an error with the line and column of both keys:
+
+```
+[22:7] mapping key "label" already defined at [20:7]
+```
+
+Remove one of the two keys. If you cannot change the spec, use `--allow-duplicate-keys`. **It keeps the first value**,
+where v0.37 kept the last one, and drops the others: when a spec has two `definitions` sections, the second one is lost.
+
+go-swagger reads YAML 1.2, and also accepts merge keys (`<<: *base`). Under YAML 1.2, `yes`, `no`, `on` and `off` are
+strings, and `010` is 10. v0.37 read them the same way.
+
+To read a spec as YAML 1.1, start it with `%YAML 1.1` and a `---` line, or use `--yaml11`:
+
+| In the spec | YAML 1.2 (default) | YAML 1.1 |
+|---|---|---|
+| `yes`, `on`, `y` | `"yes"`, `"on"`, `"y"` | `true` |
+| `no`, `off`, `n` | `"no"`, `"off"`, `"n"` | `false` |
+| `010` | 10 | 8 |
+| `1:30` | `"1:30"` | 90 |
+
+YAML 1.1 applies to keys too: a property named `y` becomes `true`, unless you quote it.
+
+Every command that loads a spec accepts both flags. They apply to the spec and to the YAML documents that it
+references with `$ref`.
+
+Originally from issues [#1193](https://github.com/go-swagger/go-swagger/issues/1193) and
+[#1464](https://github.com/go-swagger/go-swagger/issues/1464).
+
 ### Does swagger mixin preserve YAML anchors?
 _Use-Case_: I have YAML anchors in multiple files and I want the merged output to keep them, or I
 want anchors to be resolvable across files passed to `swagger mixin`.

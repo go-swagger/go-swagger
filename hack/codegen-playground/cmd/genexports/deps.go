@@ -15,6 +15,7 @@ import (
 	_ "github.com/go-openapi/errors"
 	_ "github.com/go-openapi/runtime"
 	_ "github.com/go-openapi/runtime/client"
+	_ "github.com/go-openapi/runtime/client/credentials"
 	_ "github.com/go-openapi/runtime/flagext"
 	_ "github.com/go-openapi/runtime/logger"
 	_ "github.com/go-openapi/runtime/middleware"

@@ -113,7 +113,6 @@ paths:
                 - 1992-01-01
                 - 2012-01-01
       responses:
-      responses:
         default:
           description: an error
 definitions:

@@ -99,6 +99,43 @@ func TestPresetsBuild(t *testing.T) {
 	}
 }
 
+// TestAuthFlagsBuild requires the output of the authentication options to type-check. No preset has a security scheme.
+func TestAuthFlagsBuild(t *testing.T) {
+	zip := exports(t)
+
+	spec := filepath.Join(t.TempDir(), "spec.yaml")
+	require.NoError(t, os.WriteFile(spec, []byte(`swagger: "2.0"
+info: {title: auth, version: "1"}
+securityDefinitions:
+  key: {type: apiKey, in: header, name: X-Key}
+  login: {type: basic}
+  oauth: {type: oauth2, flow: application, tokenUrl: "https://example.com/token", scopes: {read: read pets}}
+paths:
+  /pets:
+    get:
+      operationId: getPets
+      security: [{key: []}, {login: []}, {oauth: [read]}]
+      responses: {"204": {description: done}}
+`), 0o600))
+
+	for _, tc := range []struct{ action, flag string }{
+		{"server", "--with-auth"},
+		{"server", "--with-auth-context"},
+		{"server", "--with-auth-request"},
+		{"client", "--with-auth"},
+		{"cli", "--with-auth"},
+	} {
+		t.Run(tc.action+" "+tc.flag, func(t *testing.T) {
+			env := play.Run(play.Config{
+				Action: tc.action, Spec: spec, Out: filepath.Join(t.TempDir(), "out"), Args: []string{tc.flag}, Exports: zip,
+			})
+			require.True(t, env.OK, "%v", env.Diagnostics)
+			require.Empty(t, env.Build.NotChecked)
+			require.True(t, env.Build.OK, "%v", env.Diagnostics)
+		})
+	}
+}
+
 var (
 	tryShortcode = regexp.MustCompile(`\{\{<\s*try\s+(.*?)\s*>\}\}`)
 	tryParam     = regexp.MustCompile(`(\w+)="([^"]*)"`)

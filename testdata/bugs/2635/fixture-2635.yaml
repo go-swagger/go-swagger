@@ -1,0 +1,29 @@
+swagger: '2.0'
+info:
+  title: required map of objects accepts zero values
+  version: 1.0.0
+  description: repro issue 2635
+produces:
+  - application/json
+paths:
+  /send_email:
+    post:
+      operationId: operation
+      parameters:
+        - name: params
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/Model"
+      responses:
+        200:
+          description: "Success"
+definitions:
+  Model:
+    type: object
+    required:
+      - template_data
+    properties:
+      template_data:
+        additionalProperties:
+          type: object

@@ -41,7 +41,6 @@ export class Playground {
 
   diagnostics = $state<Diagnostic[]>([]);
   build = $state<Build>({ checked: false, ok: false, packages: 0 });
-  log = $state<string[]>([]);
   /** The generate arguments of the last run, as swaggerplay received them. */
   ranArgs = $state<string[]>([]);
   /** Counts the finished runs, for components that react to a new result. */
@@ -71,7 +70,7 @@ export class Playground {
   /** Where the module is served from. Set by whoever mounts the app; see src/main.ts. */
   wasmUrl = $state(new URL(`${import.meta.env.BASE_URL}swaggerplay.wasm`, location.href).href);
 
-  shown = $state<Record<Severity, boolean>>({ error: true, warning: true, hint: true });
+  shown = $state<Record<Severity, boolean>>({ error: true, warning: true, info: true, hint: true });
 
   /** Following a diagnostic opens its file. Always on here; the drawer reads it. */
   tracking = true;
@@ -139,10 +138,10 @@ export class Playground {
     return this.diagnostics.filter((d) => this.shown[d.severity]);
   }
 
-  get counts(): { errors: number; warnings: number; hints: number } {
+  get counts(): { errors: number; warnings: number; infos: number; hints: number } {
     const by = (s: Severity) => this.diagnostics.filter((d) => d.severity === s).length;
 
-    return { errors: by('error'), warnings: by('warning'), hints: by('hint') };
+    return { errors: by('error'), warnings: by('warning'), infos: by('info'), hints: by('hint') };
   }
 
   get buildState(): BuildState {
@@ -389,7 +388,6 @@ export class Playground {
     this.files = reply.files;
     this.diagnostics = reply.diagnostics;
     this.build = reply.build;
-    this.log = reply.log;
     this.ranArgs = reply.args;
     this.runMs = reply.runMs;
     this.typecheckMs = reply.typecheckMs;

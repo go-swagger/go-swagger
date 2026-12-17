@@ -25,49 +25,47 @@
 </script>
 
 <aside id="generate-options" class="cs-scroll">
-  {#if playground.action === 'validate'}
-    <p class="cs-muted none">swagger validate takes no option here. Pick an action to generate code.</p>
-  {:else}
-    <div class="groups">
-      {#each visible as group (group.title)}
-        <fieldset>
-          <legend class="cs-label">{group.title}</legend>
-          {#each group.flags as f (f.flag)}
-            {#if f.kind === 'bool'}
-              <label title="--{f.flag}: {f.help}">
-                <input
-                  type="checkbox"
-                  checked={playground.options[f.flag] === true}
-                  onchange={(e) => playground.setOption(f.flag, e.currentTarget.checked)}
-                />
-                <span>{f.label}</span>
-              </label>
-            {:else if f.kind === 'choice'}
-              <label class="field" title="--{f.flag}: {f.help}">
-                <span>{f.label}</span>
-                <select
-                  value={String(playground.options[f.flag] ?? f.default)}
-                  onchange={(e) => playground.setOption(f.flag, e.currentTarget.value)}
-                >
-                  {#each f.choices ?? [] as c (c)}<option value={c}>{c || 'built-in'}</option>{/each}
-                </select>
-              </label>
-            {:else}
-              <label class="field" title="--{f.flag}: {f.help}">
-                <span>{f.label}</span>
-                <input
-                  type="text"
-                  value={String(playground.options[f.flag] ?? '')}
-                  placeholder={f.placeholder ?? f.default ?? ''}
-                  onchange={(e) => playground.setOption(f.flag, e.currentTarget.value)}
-                />
-              </label>
-            {/if}
-          {/each}
-        </fieldset>
-      {/each}
-    </div>
+  <div class="groups">
+    {#each visible as group (group.title)}
+      <fieldset>
+        <legend class="cs-label">{group.title}</legend>
+        {#each group.flags as f (f.flag)}
+          {#if f.kind === 'bool'}
+            <label title="--{f.flag}: {f.help}">
+              <input
+                type="checkbox"
+                checked={playground.options[f.flag] === true}
+                onchange={(e) => playground.setOption(f.flag, e.currentTarget.checked)}
+              />
+              <span>{f.label}</span>
+            </label>
+          {:else if f.kind === 'choice'}
+            <label class="field" title="--{f.flag}: {f.help}">
+              <span>{f.label}</span>
+              <select
+                value={String(playground.options[f.flag] ?? f.default)}
+                onchange={(e) => playground.setOption(f.flag, e.currentTarget.value)}
+              >
+                {#each f.choices ?? [] as c (c)}<option value={c}>{c || 'built-in'}</option>{/each}
+              </select>
+            </label>
+          {:else}
+            <label class="field" title="--{f.flag}: {f.help}">
+              <span>{f.label}</span>
+              <input
+                type="text"
+                value={String(playground.options[f.flag] ?? '')}
+                placeholder={f.placeholder ?? f.default ?? ''}
+                onchange={(e) => playground.setOption(f.flag, e.currentTarget.value)}
+              />
+            </label>
+          {/if}
+        {/each}
+      </fieldset>
+    {/each}
+  </div>
 
+  {#if playground.action !== 'validate'}
     <label class="field extra" title="Any other swagger generate flag, such as --model=Item or --exclude-spec">
       <span>More flags</span>
       <input
@@ -89,9 +87,7 @@
   <div class="command">
     <span class="cs-mono cmd" title="The same run on your machine">$ {playground.command}</span>
     <button class="cs-btn-quiet" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
-    {#if playground.action !== 'validate'}
-      <button class="cs-btn-quiet" onclick={() => playground.resetOptions()}>Reset options</button>
-    {/if}
+    <button class="cs-btn-quiet" onclick={() => playground.resetOptions()}>Reset options</button>
   </div>
 </aside>
 
@@ -173,9 +169,5 @@
     padding: var(--cs-s1) var(--cs-s2);
     background: var(--cs-bg-inset);
     border-radius: var(--cs-r1);
-  }
-
-  .none {
-    margin: 0;
   }
 </style>

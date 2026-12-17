@@ -1,0 +1,42 @@
+swagger: "2.0"
+info:
+  title: sessions
+  version: "1.0"
+consumes: [application/json]
+produces: [application/json]
+securityDefinitions:
+  bearer:
+    type: apiKey
+    in: header
+    name: Authorization
+  session:
+    type: apiKey
+    in: header
+    name: Cookie
+    x-go-cookie: sid
+  csrf:
+    type: apiKey
+    in: header
+    name: Cookie
+    x-go-cookie: csrf
+paths:
+  /me:
+    get:
+      operationId: getMe
+      security:
+        - bearer: []
+        - session: []
+      responses:
+        200:
+          description: the name of the caller
+          schema:
+            type: string
+  /both:
+    get:
+      operationId: getBoth
+      security:
+        - session: []
+          csrf: []
+      responses:
+        200:
+          description: OK

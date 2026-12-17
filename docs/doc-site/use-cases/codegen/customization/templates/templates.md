@@ -8,7 +8,7 @@ description: Overriding the built-in code generation templates
 
 {{% notice style="tip" title="Templates written for v0.36" %}}
 v0.37.0 matches an override by its path, and renamed some templates and functions.
-See [Migrate to v0.37.0: custom templates](../../../../migrate/templates.md).
+See [Migrate to v0.37.0: custom templates](../../../../migrate/v0.37/templates.md).
 {{% /notice %}}
 
 When generating a server or client you can specify a directory to load custom templates from

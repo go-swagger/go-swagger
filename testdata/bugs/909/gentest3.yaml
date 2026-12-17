@@ -31,9 +31,6 @@ paths:
             sanityCheckHeader3:
               type: integer
               format: uint32
-            sanityCheckHeader3:
-              type: integer
-              format: uint32
             X-sanityCheckHeader4:
               type: string
               format: password
@@ -80,10 +77,6 @@ paths:
               type: string
               format: date
               default: 1972-01-01
-            sanityCheckHeader3:
-              type: integer
-              format: uint32
-              default: 100
             sanityCheckHeader3:
               type: number
               format: float32

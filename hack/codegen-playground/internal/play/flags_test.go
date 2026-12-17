@@ -12,6 +12,8 @@ import (
 	flags "github.com/jessevdk/go-flags"
 
 	"github.com/go-openapi/testify/v2/require"
+
+	"github.com/go-swagger/go-swagger/cmd/swagger/commands"
 )
 
 // catalog mirrors web/src/lib/flags.json, the options the playground shows.
@@ -29,7 +31,7 @@ type catalog struct {
 }
 
 // TestFlagCatalog parses every flag of the options panel with each action it is offered for, so the panel cannot
-// offer a flag the generate command rejects.
+// offer a flag the swagger command rejects.
 func TestFlagCatalog(t *testing.T) {
 	raw, err := os.ReadFile("../../web/src/lib/flags.json")
 	require.NoError(t, err)
@@ -66,7 +68,16 @@ func TestFlagCatalog(t *testing.T) {
 			for _, action := range f.Actions {
 				require.True(t, slices.Contains(Actions, action), "flag %q: unknown action %q", f.Flag, action)
 				for _, v := range values {
-					parser, err := newParser()
+					if action == ActionValidate {
+						// both the command and its copy here must know the flag
+						for _, data := range []any{&commands.ValidateSpec{}, &validateFlags{}} {
+							_, err = flags.NewParser(data, flags.None).ParseArgs([]string{v})
+							require.NoError(t, err, "%s %s", action, v)
+						}
+
+						continue
+					}
+					parser, err := newParser(nil)
 					require.NoError(t, err)
 					var ran string
 					parser.CommandHandler = func(_ flags.Commander, _ []string) error {

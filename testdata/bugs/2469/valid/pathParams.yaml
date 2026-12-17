@@ -1,0 +1,7 @@
+testParam:
+  name: testId
+  in: path
+  description: Test param
+  required: true
+  type: integer
+  format: int32

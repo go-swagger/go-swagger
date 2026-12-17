@@ -66,3 +66,5 @@ jobs:
       CR_PAT: ${{ secrets.CR_PAT }}
       QUAY_USERNAME: ${{ secrets.QUAY_USERNAME }}
       QUAY_PASS: ${{ secrets.QUAY_PASS }}
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

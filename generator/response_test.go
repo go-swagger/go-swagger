@@ -198,8 +198,6 @@ func TestGenResponses_Issue718_Required(t *testing.T) {
 
 // Issue776 includes references that span multiple files. Flattening or Expanding is required.
 func TestGenResponses_Issue776_Spec(t *testing.T) {
-	defer discardOutput()()
-
 	b, err := opBuilderWithFlatten(t, "GetItem", "../testdata/bugs/776/spec.yaml")
 	require.NoError(t, err)
 	op, err := b.MakeOperation()
@@ -218,8 +216,6 @@ func TestGenResponses_Issue776_Spec(t *testing.T) {
 }
 
 func TestGenResponses_Issue776_SwaggerTemplate(t *testing.T) {
-	defer discardOutput()()
-
 	b, err := opBuilderWithFlatten(t, "getHealthy", "../testdata/bugs/776/swagger-template.yml")
 	require.NoError(t, err)
 	op, err := b.MakeOperation()
@@ -346,8 +342,6 @@ func TestGenResponses_Issue1013(t *testing.T) {
 }
 
 func TestGenResponse_15362_WithExpand(t *testing.T) {
-	defer discardOutput()()
-
 	fixtureConfig := map[string]map[string][]string{
 		// load expectations for parameters in operation get_nested_required_responses.go
 		"getNestedRequired": { // fixture index
@@ -380,8 +374,6 @@ func TestGenResponse_15362_WithExpand(t *testing.T) {
 }
 
 func TestGenResponse_1572(t *testing.T) {
-	defer discardOutput()()
-
 	const genNullResponseDocComment = `// GetNullRequestProcessed OK`
 	// testing fixture-1572.yaml with minimal flatten
 	// edge cases for operations schemas
@@ -498,8 +490,6 @@ func TestGenResponse_1572(t *testing.T) {
 }
 
 func TestGenResponse_1893(t *testing.T) {
-	defer discardOutput()()
-
 	fixtureConfig := map[string]map[string][]string{
 		// load expectations for parameters in operation get_nested_required_responses.go
 		"getRecords": { // fixture index

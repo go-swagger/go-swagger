@@ -101,7 +101,7 @@ func (a *App) GetPets(params pet_operations.GetPetsParams) middleware.Responder 
 }
 
 func main() {
-	swaggerSpec, err := loads.Embedded(restapi.SwaggerJSON, restapi.FlatSwaggerJSON)
+	swaggerSpec, err := loads.Analyzed(restapi.SwaggerJSON, "")
 	if err != nil {
 		log.Fatalln(err)
 	}
@@ -130,6 +130,42 @@ Pass `params.HTTPRequest.Context()` to your calls, so that they stop when the cl
 
 This `main` skips the command line. To keep the generated flags (`--port`, `--tls-certificate`, ...), copy the
 generated `main.go` and add your code between `NewPetstoreAPI` and `server.ConfigureAPI()`.
+
+## Use an encrypted private key
+
+When the private key of `--tls-key` is encrypted, write its passphrase to a file and pass the file to the server:
+
+```sh
+petstore-server --tls-certificate server.pem --tls-key server.key --tls-key-passphrase-file /run/secrets/tls-passphrase
+```
+
+The server ignores line breaks at the end of the file. There is no flag for the passphrase itself, because the other users
+of the machine can see the arguments of a process.
+
+Make the file readable by the server only. A passphrase protects a key that is copied or backed up without the passphrase:
+do not store the two files together.
+
+The key must be in PKCS#8 format (`BEGIN ENCRYPTED PRIVATE KEY`), encrypted with AES-CBC and PBKDF2 (HMAC-SHA-256, SHA-384 or
+SHA-512). The server returns an error for older encryptions. To convert a key:
+
+```sh
+openssl pkcs8 -topk8 -v2 aes-256-cbc -v2prf hmacWithSHA256 -in old.key -out new.key
+```
+
+To get the key or the passphrase from somewhere else, such as a secret manager, do not set `--tls-certificate` and
+`--tls-key`. Load the certificate in `configureTLS`:
+
+```go
+func configureTLS(tlsConfig *tls.Config) {
+	cert, err := security.X509KeyPair(certPEM, keyPEM, passphrase)
+	if err != nil {
+		log.Fatal(err)
+	}
+	tlsConfig.Certificates = []tls.Certificate{cert}
+}
+```
+
+`security` is the package `github.com/go-openapi/runtime/security`.
 
 ## Add flags
 

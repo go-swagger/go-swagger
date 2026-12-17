@@ -123,7 +123,7 @@ const diagnosticsGutter = gutter({
   lineMarker(view, line) {
     const at = view.state.doc.lineAt(line.from).number;
     // Worst first: a line carrying both an error and a hint is an error line.
-    const order: Severity[] = ['error', 'warning', 'hint'];
+    const order: Severity[] = ['error', 'warning', 'info', 'hint'];
     const here = view.state.field(marksField).filter((m) => m.line === at);
     if (!here.length) {
       return null;
@@ -207,6 +207,7 @@ const theme = EditorView.theme({
   },
   '.cs-cm-mark-error': { backgroundColor: 'var(--cs-error)' },
   '.cs-cm-mark-warning': { backgroundColor: 'var(--cs-warning)' },
+  '.cs-cm-mark-info': { backgroundColor: 'var(--cs-info)' },
   '.cs-cm-mark-hint': { backgroundColor: 'var(--cs-hint)' },
 });
 

@@ -3,6 +3,9 @@ title: Install from Docker
 date: 2023-01-01T01:01:01-08:00
 weight: 20
 description: Installation instructions for go-swagger, from a docker image
+# badges are links: the relearn lightbox would wrap each image in a second link, which drops the badge's own
+imageEffects:
+  lightbox: false
 ---
 
 ## Running from Docker
@@ -36,13 +39,23 @@ or
 docker pull ghcr.io/go-swagger/go-swagger
 ```
 
+or
+
+3. From Docker Hub [![Docker Hub image](https://img.shields.io/docker/v/goopenapi/go-swagger?sort=semver&label=Docker%20Hub%20image&logo=docker)](https://hub.docker.com/r/goopenapi/go-swagger/tags)
+
+```cmd
+docker pull goopenapi/go-swagger
+```
+
+Docker Hub gets the release tags, `latest`, `master` and `edge`, but not the `sha-*` tags of each master build.
+
 
 {{< tabs groupid="dockerInstallType" >}}
 {{% tab title="MacOS/Linux" %}}
 #### For Mac and Linux users
 
 ```sh
-IMAGE="quay.io/goswagger/swagger"    # or "ghcr.io/go-swagger/go-swagger"
+IMAGE="quay.io/goswagger/swagger"    # or "ghcr.io/go-swagger/go-swagger", or "goopenapi/go-swagger"
 alias swagger='docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" '"$IMAGE"
 swagger version
 ```
@@ -62,7 +75,7 @@ directory is empty in the container, and `swagger` cannot find the spec.
 #### For windows users
 
 ```cmd
-REM or ghcr.io/go-swagger/go-swagger
+REM or ghcr.io/go-swagger/go-swagger, or goopenapi/go-swagger
 set IMAGE=quay.io/goswagger/swagger
 docker run --rm -it -v %CD%:/app -w /app %IMAGE%
 ```
@@ -71,7 +84,7 @@ You can put the following in a file called **swagger.bat** and include it in you
 
 ```cmd
 @echo off
-REM or ghcr.io/go-swagger/go-swagger
+REM or ghcr.io/go-swagger/go-swagger, or goopenapi/go-swagger
 set IMAGE=quay.io/goswagger/swagger
 echo.
 docker run --rm -it -v %CD%:/app -w /app %IMAGE% %*
@@ -97,5 +110,5 @@ Then open `http://localhost:8080/docs`.
 Remove the alias from your shell profile, or the `swagger.bat` file from your path, then remove the image:
 
 ```sh
-docker rmi quay.io/goswagger/swagger          # or ghcr.io/go-swagger/go-swagger
+docker rmi quay.io/goswagger/swagger          # or ghcr.io/go-swagger/go-swagger, or goopenapi/go-swagger
 ```

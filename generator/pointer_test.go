@@ -362,32 +362,32 @@ var strfmtValues = []builtinVal{
 	{Type: "string", Format: "password", Expected: "strfmt.Password", Nullable: true, Required: true, Default: 3, ReadOnly: true, Extensions: nullableExt()},
 	{Type: "string", Format: "password", Expected: "strfmt.Password", Nullable: true, Required: true, Default: 3, ReadOnly: true, Extensions: isNullableExt()}, // 19
 
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Extensions: nullableExt()},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Extensions: isNullableExt()}, // 22
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Extensions: nullableExt()},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Extensions: isNullableExt()}, // 22
 
 	// plain vanilla readonly and defaults
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, ReadOnly: true},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, ReadOnly: true, Extensions: nullableExt()},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, ReadOnly: true, Extensions: isNullableExt()},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Default: 3},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Default: 3, ReadOnly: true},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Default: 3, ReadOnly: true, Extensions: nullableExt()},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Default: 3, ReadOnly: true, Extensions: isNullableExt()}, // 29
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, ReadOnly: true},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, ReadOnly: true, Extensions: nullableExt()},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, ReadOnly: true, Extensions: isNullableExt()},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Default: 3},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Default: 3, ReadOnly: true},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Default: 3, ReadOnly: true, Extensions: nullableExt()},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Default: 3, ReadOnly: true, Extensions: isNullableExt()}, // 29
 
 	// required
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Required: true},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Required: true, Extensions: nullableExt()},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Required: true, Extensions: isNullableExt()}, // 32
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Required: true},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Required: true, Extensions: nullableExt()},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Required: true, Extensions: isNullableExt()}, // 32
 
 	// required, readonly and defaults
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Required: true, ReadOnly: true},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Required: true, ReadOnly: true, Extensions: nullableExt()},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Required: true, ReadOnly: true, Extensions: isNullableExt()},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Required: true, Default: 3},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Required: true, Default: 3, ReadOnly: true},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Required: true, Default: 3, ReadOnly: true, Extensions: nullableExt()},
-	{Type: "string", Format: "binary", Expected: "io.ReadCloser", Nullable: false, Required: true, Default: 3, ReadOnly: true, Extensions: isNullableExt()}, // 39
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Required: true, ReadOnly: true},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Required: true, ReadOnly: true, Extensions: nullableExt()},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Required: true, ReadOnly: true, Extensions: isNullableExt()},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Required: true, Default: 3},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Required: true, Default: 3, ReadOnly: true},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Required: true, Default: 3, ReadOnly: true, Extensions: nullableExt()},
+	{Type: "string", Format: "binary", Expected: "strfmt.Binary", Nullable: false, Required: true, Default: 3, ReadOnly: true, Extensions: isNullableExt()}, // 39
 }
 
 func testPointToAdditionalPropertiesElements(t *testing.T, tr typeResolver, aliased bool) bool {

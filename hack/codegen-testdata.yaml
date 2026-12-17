@@ -14,12 +14,18 @@
 #
 - dir: testdata/bugs/1621
   spec: fixture-1621.yaml
+# invalid: scopes on an apiKey security requirement
 - dir: testdata/bugs/1774
   spec: def_api.yaml
+  skipped:
+    knownValidationFailure: true
 - dir: testdata/bugs/1767
   spec: fixture-1767.yaml
 - dir: testdata/bugs/1260
   spec: fixture-realiased-types.yaml
+  # invalid: the discriminator is not a declared, required property
+  skipped:
+    knownValidationFailure: true
 - dir: testdata/bugs/1260
   spec: test3-bis-swagger.yaml
 - dir: testdata/bugs/1260
@@ -166,7 +172,17 @@
   skipped:
     knownClientFailure: true
 - spec: swagger-codegen-tests.json
+# invalid: the security scheme is not declared
 - spec: fixture-1414.json
+  skipped:
+    knownValidationFailure: true
+- spec: queryIssue.json
+  skipped:
+    knownValidationFailure: true
+# invalid: the discriminators are not declared, required properties
+- spec: fixture-1839-mini.yaml
+  skipped:
+    knownValidationFailure: true
 - spec: fixture-909-3.yaml
 - spec: fixture-909-4.yaml
 - spec: fixture-909-5.yaml

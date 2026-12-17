@@ -1,0 +1,16 @@
+parameters:
+  - $ref: '../pathParams.yaml#/testParam'
+get:
+  description: Test get handler
+  operationId: listSomething
+  responses:
+    "200":
+      description: List response
+      schema:
+        type: array
+        items:
+          $ref: '../models/TestModel.yaml'
+    default:
+      description: Unexpected error
+      schema:
+        $ref: '../models/Error.yaml'

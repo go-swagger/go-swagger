@@ -13,11 +13,7 @@ import (
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
-
-	"github.com/go-swagger/go-swagger/generator/internal/gentest"
 )
-
-var discardOutput = gentest.DiscardOutput
 
 // testing utilities for codegen assertions
 

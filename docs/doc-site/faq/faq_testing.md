@@ -33,7 +33,7 @@ can live in any package that imports `restapi`, so there is no import cycle:
 
 ```go
 func TestListPets(t *testing.T) {
-	spec, err := loads.Embedded(restapi.SwaggerJSON, restapi.FlatSwaggerJSON)
+	spec, err := loads.Analyzed(restapi.SwaggerJSON, "")
 	if err != nil {
 		t.Fatal(err)
 	}

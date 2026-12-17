@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/go-openapi/testify/v2/assert"
@@ -261,8 +262,6 @@ func TestMakeOperation(t *testing.T) {
 }
 
 func TestRenderOperation_InstagramSearch(t *testing.T) {
-	defer discardOutput()()
-
 	b, err := methodPathOpBuilder(t, "get", "/media/search", "../testdata/codegen/instagram.yml")
 	require.NoError(t, err)
 
@@ -372,8 +371,6 @@ func TestDateFormat_Spec2(t *testing.T) {
 }
 
 func TestBuilder_Issue1703(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -410,8 +407,6 @@ func TestBuilder_Issue1703(t *testing.T) {
 }
 
 func TestBuilder_Issue287(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -445,8 +440,6 @@ func TestBuilder_Issue287(t *testing.T) {
 }
 
 func TestBuilder_Issue465(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -481,8 +474,6 @@ func TestBuilder_Issue465(t *testing.T) {
 }
 
 func TestBuilder_Issue500(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -561,8 +552,6 @@ func TestGenClient_Issue733(t *testing.T) {
 }
 
 func TestGenServerIssue890_ValidationTrueFlatteningTrue(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -607,8 +596,6 @@ func TestGenServerIssue890_ValidationTrueFlatteningTrue(t *testing.T) {
 const fixture890 = "../testdata/bugs/890/swagger.yaml"
 
 func TestGenClientIssue890_ValidationTrueFlatteningTrue(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 	defer func() {
 		_ = os.RemoveAll(filepath.Join(filepath.FromSlash(dr), "restapi"))
@@ -625,8 +612,6 @@ func TestGenClientIssue890_ValidationTrueFlatteningTrue(t *testing.T) {
 }
 
 func TestGenServerIssue890_ValidationFalseFlattenTrue(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -668,8 +653,6 @@ func TestGenServerIssue890_ValidationFalseFlattenTrue(t *testing.T) {
 }
 
 func TestGenClientIssue890_ValidationFalseFlatteningTrue(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 	defer func() {
 		_ = os.RemoveAll(filepath.Join(filepath.FromSlash(dr), "restapi"))
@@ -687,8 +670,6 @@ func TestGenClientIssue890_ValidationFalseFlatteningTrue(t *testing.T) {
 }
 
 func TestGenServerIssue890_ValidationFalseFlattenFalse(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -718,8 +699,6 @@ func TestGenServerIssue890_ValidationFalseFlattenFalse(t *testing.T) {
 }
 
 func TestGenClientIssue890_ValidationFalseFlattenFalse(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 	defer func() {
 		_ = os.RemoveAll(filepath.Join(filepath.FromSlash(dr), "restapi"))
@@ -737,8 +716,6 @@ func TestGenClientIssue890_ValidationFalseFlattenFalse(t *testing.T) {
 }
 
 func TestGenServerIssue890_ValidationTrueFlattenFalse(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -769,8 +746,6 @@ func TestGenServerIssue890_ValidationTrueFlattenFalse(t *testing.T) {
 }
 
 func TestGenServerWithTemplate(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	tests := []struct {
@@ -849,8 +824,6 @@ func TestGenServerWithTemplate(t *testing.T) {
 }
 
 func TestGenClientIssue890_ValidationTrueFlattenFalse(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 	defer func() {
 		_ = os.RemoveAll(filepath.Join(filepath.FromSlash(dr), "restapi"))
@@ -867,8 +840,6 @@ func TestGenClientIssue890_ValidationTrueFlattenFalse(t *testing.T) {
 
 // This tests that securityDefinitions generate stable code.
 func TestBuilder_Issue1214(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 	const matchAny = `(.|\n)+`
 
@@ -923,19 +894,24 @@ func TestBuilder_Issue1214(t *testing.T) {
 			`DAuth: func\(token string\) \(any, error\) {`+matchAny+
 			`EAuth: func\(token string, scopes \[\]string\) \(any, error\) {`+matchAny+
 			`AAuth func\(string, string\) \(any, error\)`+matchAny+
+			`AAuthCtx func\(context\.Context, string, string\) \(context\.Context, any, error\)`+matchAny+
 			`BAuth func\(string\) \(any, error\)`+matchAny+
+			`BAuthCtx func\(context\.Context, string\) \(context\.Context, any, error\)`+matchAny+
 			`CAuth func\(string\) \(any, error\)`+matchAny+
+			`CAuthCtx func\(context\.Context, string\) \(context\.Context, any, error\)`+matchAny+
 			`DAuth func\(string\) \(any, error\)`+matchAny+
+			`DAuthCtx func\(context\.Context, string\) \(context\.Context, any, error\)`+matchAny+
 			`EAuth func\(string, \[\]string\) \(any, error\)`+matchAny+
-			`if o\.AAuth == nil {`+matchAny+
+			`EAuthCtx func\(context\.Context, string, \[\]string\) \(context\.Context, any, error\)`+matchAny+
+			`if o\.AAuth == nil && o\.AAuthCtx == nil {`+matchAny+
 			`unregistered = append\(unregistered, "AAuth"\)`+matchAny+
-			`if o\.BAuth == nil {`+matchAny+
+			`if o\.BAuth == nil && o\.BAuthCtx == nil {`+matchAny+
 			`unregistered = append\(unregistered, "BAuth"\)`+matchAny+
-			`if o\.CAuth == nil {`+matchAny+
+			`if o\.CAuth == nil && o\.CAuthCtx == nil {`+matchAny+
 			`unregistered = append\(unregistered, "CAuth"\)`+matchAny+
-			`if o\.DAuth == nil {`+matchAny+
+			`if o\.DAuth == nil && o\.DAuthCtx == nil {`+matchAny+
 			`unregistered = append\(unregistered, "DAuth"\)`+matchAny+
-			`if o\.EAuth == nil {`+matchAny+
+			`if o\.EAuth == nil && o\.EAuthCtx == nil {`+matchAny+
 			`unregistered = append\(unregistered, "EAuth"\)`+matchAny+
 			`case "A":`+matchAny+
 			`case "B":`+matchAny+
@@ -1035,8 +1011,6 @@ func TestGenSecurityRequirements(t *testing.T) {
 }
 
 func TestGenerateServerOperation(t *testing.T) {
-	defer discardOutput()()
-
 	fname := fixtureTodoList
 
 	tgt := t.TempDir()
@@ -1122,8 +1096,6 @@ func TestGenerateServerOperation(t *testing.T) {
 
 // This tests that mimetypes generate stable code.
 func TestBuilder_Issue1646(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -1161,8 +1133,6 @@ func TestBuilder_Issue1646(t *testing.T) {
 }
 
 func TestGenServer_StrictAdditionalProperties(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	opts := &GenOpts{
@@ -1247,7 +1217,6 @@ func TestParamMappings(t *testing.T) {
 
 func TestGenServer_2161_panic(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	generated := t.TempDir()
 	t.Run("shoud init go.mod", gentest.GoModInit(generated, gentest.WithGoModuleName("fixture-2161")))
@@ -1301,10 +1270,8 @@ func TestGenServer_2161_panic(t *testing.T) {
 	})
 }
 
-//nolint:maintidx // TODO(fredbi): refactor
+//nolint:maintidx // maintainers: refactor
 func TestGenServer_1659_Principal(t *testing.T) {
-	defer discardOutput()()
-
 	dr := testCwd(t)
 
 	for _, toPin := range []struct {
@@ -1602,6 +1569,48 @@ func TestGenServer_1659_Principal(t *testing.T) {
 					assertNotInCode(t, line, bufO.String())
 				}
 			}
+		})
+	}
+}
+
+func TestUndecodableSchemas1787(t *testing.T) {
+	for _, tc := range []struct {
+		operation string
+		want      []string
+	}{
+		{operation: "textArray", want: []string{"200"}},
+		{operation: "textDefault", want: []string{"default"}},
+		{operation: "textAndJSON"},
+		{operation: "binary"},
+		{operation: "textDate"},
+		{operation: "custom"},
+	} {
+		t.Run(tc.operation, func(t *testing.T) {
+			b, err := opBuilder(t, tc.operation, "../testdata/bugs/1787/fixture-1787.yaml")
+			require.NoError(t, err)
+			op, err := b.MakeOperation()
+			require.NoError(t, err)
+
+			responses := slices.Clone(op.Responses)
+			if op.DefaultResponse != nil {
+				responses = append(responses, *op.DefaultResponse)
+			}
+			assert.Equal(t, tc.want, undecodableResponses(op.ProducesMediaTypes, responses...))
+		})
+	}
+
+	for operation, want := range map[string]string{
+		"textBody":       "item",
+		"textBodyString": "",
+		"jsonBody":       "",
+	} {
+		t.Run(operation, func(t *testing.T) {
+			b, err := opBuilder(t, operation, "../testdata/bugs/1787/fixture-1787.yaml")
+			require.NoError(t, err)
+			op, err := b.MakeOperation()
+			require.NoError(t, err)
+
+			assert.Equal(t, want, undecodableBody(op.ConsumesMediaTypes, op.Params...))
 		})
 	}
 }

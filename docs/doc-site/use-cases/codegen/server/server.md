@@ -43,7 +43,8 @@ go-swagger writes:
 |---|---|
 | `cmd/todo-list-server/main.go` | the `main` package: parses the flags and starts the server |
 | `restapi/configure_todo_list.go` | your code: handlers, authentication, middleware. Written once, never overwritten |
-| `restapi/server.go`, `restapi/embedded_spec.go`, `restapi/doc.go` | the listeners and the embedded spec |
+| `restapi/server.go`, `restapi/doc.go` | the listeners |
+| `restapi/swagger.json`, `restapi/embedded_spec.go` | the flattened spec, and the `SwaggerJSON` variable that embeds it |
 | `restapi/operations/todo_list_api.go` | the API type, with one handler field per operation |
 | `restapi/operations/{tag}/{operation}*.go` | per operation: the handler interface, the parameters, the responses, a URL builder |
 | `models/` | one file per definition |
@@ -90,6 +91,10 @@ The generated server takes these flags. Some also read an environment variable, 
                            [$TLS_CERTIFICATE]
       --tls-key=           the private key to use for secure connections
                            [$TLS_PRIVATE_KEY]
+      --tls-key-passphrase-file=
+                           the file with the passphrase of the private key,
+                           when the key is encrypted
+                           [$TLS_PRIVATE_KEY_PASSPHRASE_FILE]
       --tls-ca=            the certificate authority file to be used with
                            mutual tls auth [$TLS_CA_CERTIFICATE]
       --tls-listen-limit=  limit the number of outstanding requests

@@ -63,8 +63,6 @@ func TestGenerateModel_DiscriminatorSlices(t *testing.T) {
 }
 
 func TestGenerateModel_Discriminators(t *testing.T) {
-	defer discardOutput()()
-
 	specDoc, e := loads.Spec("../testdata/codegen/todolist.discriminators.yml")
 	require.NoError(t, e)
 
@@ -157,8 +155,6 @@ func TestGenerateModel_Discriminators(t *testing.T) {
 }
 
 func TestGenerateModel_UsesDiscriminator(t *testing.T) {
-	defer discardOutput()()
-
 	specDoc, err := loads.Spec("../testdata/codegen/todolist.discriminators.yml")
 	require.NoError(t, err)
 
@@ -186,8 +182,6 @@ func TestGenerateModel_UsesDiscriminator(t *testing.T) {
 }
 
 func TestGenerateClient_OKResponseWithDiscriminator(t *testing.T) {
-	defer discardOutput()()
-
 	specDoc, err := loads.Spec("../testdata/codegen/todolist.discriminators.yml")
 	require.NoError(t, err)
 
@@ -229,8 +223,6 @@ func TestGenerateClient_OKResponseWithDiscriminator(t *testing.T) {
 }
 
 func TestGenerateServer_Parameters(t *testing.T) {
-	defer discardOutput()()
-
 	specDoc, err := loads.Spec("../testdata/codegen/todolist.discriminators.yml")
 	require.NoError(t, err)
 
@@ -270,8 +262,6 @@ func TestGenerateServer_Parameters(t *testing.T) {
 }
 
 func TestGenerateModel_Discriminator_Billforward(t *testing.T) {
-	defer discardOutput()()
-
 	specDoc, err := loads.Spec("../testdata/codegen/billforward.discriminators.yml")
 	require.NoError(t, err)
 
@@ -322,8 +312,6 @@ func TestGenerateModel_DiscriminatorAllOfBaseProperties(t *testing.T) {
 }
 
 func TestGenerateModel_Bitbucket_Repository(t *testing.T) {
-	defer discardOutput()()
-
 	specDoc, err := loads.Spec("../testdata/codegen/bitbucket.json")
 	require.NoError(t, err)
 
@@ -356,8 +344,6 @@ func TestGenerateModel_Bitbucket_Repository(t *testing.T) {
 }
 
 func TestGenerateModel_Bitbucket_WebhookSubscription(t *testing.T) {
-	defer discardOutput()()
-
 	specDoc, err := loads.Spec("../testdata/codegen/bitbucket.json")
 	require.NoError(t, err)
 
@@ -381,8 +367,6 @@ func TestGenerateModel_Bitbucket_WebhookSubscription(t *testing.T) {
 }
 
 func TestGenerateModel_Issue319(t *testing.T) {
-	defer discardOutput()()
-
 	specDoc, err := loads.Spec("../testdata/bugs/319/swagger.yml")
 	require.NoError(t, err)
 
@@ -407,8 +391,6 @@ func TestGenerateModel_Issue319(t *testing.T) {
 }
 
 func TestGenerateModel_Issue541(t *testing.T) {
-	defer discardOutput()()
-
 	specDoc, err := loads.Spec("../testdata/bugs/541/swagger.json")
 	require.NoError(t, err)
 
@@ -433,8 +415,6 @@ func TestGenerateModel_Issue541(t *testing.T) {
 }
 
 func TestGenerateModel_Issue436(t *testing.T) {
-	defer discardOutput()()
-
 	specDoc, err := loads.Spec("../testdata/bugs/436/swagger.yml")
 	require.NoError(t, err)
 
@@ -462,8 +442,6 @@ func TestGenerateModel_Issue436(t *testing.T) {
 }
 
 func TestGenerateModel_Issue740(t *testing.T) {
-	defer discardOutput()()
-
 	specDoc, err := loads.Spec("../testdata/bugs/740/swagger.yml")
 	require.NoError(t, err)
 
@@ -488,8 +466,6 @@ func TestGenerateModel_Issue740(t *testing.T) {
 }
 
 func TestGenerateModel_Issue743(t *testing.T) {
-	defer discardOutput()()
-
 	specDoc, err := loads.Spec("../testdata/bugs/743/swagger.yml")
 	require.NoError(t, err)
 

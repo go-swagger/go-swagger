@@ -24,8 +24,6 @@ import (
 // produces the same finalized state as the historical
 // EnsureDefaults -> CheckOpts -> loadTemplates sequence.
 func TestPrepare_EquivalentToLegacySequence(t *testing.T) {
-	defer discardOutput()()
-
 	spec := filepath.Join("..", "testdata", "codegen", "simplesearch.yml")
 
 	mk := func() *GenOpts {
@@ -88,8 +86,6 @@ func TestPrepare_EquivalentToLegacySequence(t *testing.T) {
 // sections keep their defaults (rather than being wiped, as the historical
 // wholesale-replace bug did).
 func TestPrepare_ConfigLayoutOverridesDefaults(t *testing.T) {
-	defer discardOutput()()
-
 	const partialLayout = `
 layout:
   models:
@@ -123,8 +119,6 @@ layout:
 }
 
 func TestPrepare_ConfigFormatting(t *testing.T) {
-	defer discardOutput()()
-
 	prepared := func(t *testing.T, config string, opts ...Option) (*GenOpts, error) {
 		t.Helper()
 
@@ -199,8 +193,6 @@ formatting:
 // TestPrepare_ValidationFailsBeforeMutation asserts that a validation failure is
 // reported without leaving the options half-built.
 func TestPrepare_ValidationFailsBeforeMutation(t *testing.T) {
-	defer discardOutput()()
-
 	g := &GenOpts{}
 	// an absolute --server-package fails validation; use filepath.Abs so the path
 	// is absolute on every platform (a leading separator is not absolute on Windows).
@@ -218,8 +210,6 @@ func TestPrepare_ValidationFailsBeforeMutation(t *testing.T) {
 // TestEnsureTarget asserts the pre-flight check on the generation target: the target
 // must be a directory this process may write to, and is only created when asked for.
 func TestEnsureTarget(t *testing.T) {
-	defer discardOutput()()
-
 	t.Run("should accept an existing writable directory", func(t *testing.T) {
 		g := &GenOpts{Target: t.TempDir()}
 
@@ -269,7 +259,7 @@ func TestEnsureTarget(t *testing.T) {
 
 	t.Run("should fail when the target is not a directory", func(t *testing.T) {
 		target := filepath.Join(t.TempDir(), "afile")
-		require.NoError(t, os.WriteFile(target, []byte("x"), readAllFile))
+		require.NoError(t, os.WriteFile(target, []byte("x"), readAllFile)) // #nosec G306 -- a test file in a temporary folder
 
 		// EnsureTarget doesn't help here: the path exists, it is just not a directory.
 		g := &GenOpts{Target: target, EnsureTarget: true}
@@ -320,8 +310,6 @@ func TestEnsureTarget(t *testing.T) {
 // TestPrepare_TargetCheckedAfterSpec asserts that Prepare resolves the spec before it
 // touches the target, so a run that fails early leaves no target tree behind.
 func TestPrepare_TargetCheckedAfterSpec(t *testing.T) {
-	defer discardOutput()()
-
 	target := filepath.Join(t.TempDir(), "target")
 	g := &GenOpts{
 		Spec:         filepath.Join("..", "testdata", "codegen", "nosuchspec.yml"),

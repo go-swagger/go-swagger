@@ -22,9 +22,6 @@ Help Options:
 [operation command options]
       -c, --client-package=                                                                  the package to save the client specific code (default: client)
       -s, --server-package=                                                                  the package to save the server specific code (default: restapi)
-          --main-package=                                                                    the location of the generated main. Defaults to cmd/{name}-server
-          --implementation-package=                                                          the location of the backend implementation of the server, which will be
-                                                                                             autowired with api
       -P, --principal=                                                                       the model to use for the security principal
           --default-scheme=                                                                  the default scheme for this API (default: http)
           --principal-is-interface                                                           the security principal provided is an interface, not a struct
@@ -40,6 +37,8 @@ Help Options:
 
     Options common to all code generation commands:
           --with-expand                                                                      expands all $ref's in the spec (shorthand to --with-flatten=expand)
+          --allow-duplicate-keys                                                             accept a YAML mapping that repeats a key, and keep the first value
+          --yaml11                                                                           read YAML as version 1.1: yes is true, 010 is 8
           --with-flatten=[minimal|full|expand|verbose|noverbose|remove-unused|keep-names]    flattens all $ref's in the spec (default: minimal, verbose)
       -f, --spec=                                                                            the spec file to use (default swagger.{json,yml,yaml})
           --skip-validation                                                                  skips validation of spec prior to generation
@@ -66,6 +65,12 @@ Help Options:
           --init-module                                                                      write a go.mod in the target when it is in no module
           --module-path=                                                                     module path for --init-module (default: target dir name)
       -p, --template-plugin=                                                                 the template plugin to use
+
+    Diagnostics:
+      -q, --quiet                                                                            mute diagnostics on stderr
+          --colorized                                                                        enable colorized diagnostics on stderr
+          --min-severity=[hint|info|warning|error]
+                                                                                             the lowest severity of the diagnostics shown (default: info)
 
     Options for operation generation:
       -O, --operation=                                                                       specify an operation to include, repeat for multiple (defaults to all)

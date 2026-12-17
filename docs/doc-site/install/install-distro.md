@@ -2,12 +2,21 @@
 title: Install from distribution package
 weight: 20
 description: Installation instructions for go-swagger, from a distribution package
+# badges are links: the relearn lightbox would wrap each image in a second link, which drops the badge's own
+imageEffects:
+  lightbox: false
 ---
 
 `go-swagger` packages for linux distributions are shipped courtesy of the [CloudSmith](https://broadcasts.cloudsmith.com/go-swagger/go-swagger) service.
 
+The repositories serve packages for `amd64` (`x86_64`) and `arm64` (`aarch64`): `apt`, `dnf` and `apk` pick the one for
+your machine. Packages for `armv6`, `ppc64le` and `s390x` are attached to each [GitHub release](https://github.com/go-swagger/go-swagger/releases).
+
+Cloudsmith publishes its own [setup instructions](https://cloudsmith.io/~go-swagger/repos/go-swagger/setup/) for our
+repository, including a one-line setup script for each format. The steps below do the same by hand.
+
 {{% notice style="warning" %}}
-At this moment, we do not support pre-packaged binaries for Windows and Alpine Linux.
+At this moment, we do not support pre-packaged binaries for Windows.
 {{% /notice %}}
 
 ## Installing from distribution package
@@ -20,6 +29,8 @@ At this moment, we do not support pre-packaged binaries for Windows and Alpine L
 [![Download](https://api.cloudsmith.io/v1/badges/version/go-swagger/go-swagger/deb/go-swagger/latest/a=amd64;d=any-distro%252Fany-version;t=binary/?render=true&show_latest=true)](https://cloudsmith.io/~go-swagger/repos/go-swagger/packages/detail/deb/go-swagger/latest/a=amd64;d=any-distro%252Fany-version;t=binary/)
 
 This package will work for any Debian. The only file it contains gets copied to `/usr/bin`
+
+Cloudsmith's instructions: [deb setup](https://cloudsmith.io/~go-swagger/repos/go-swagger/setup/#formats-deb)
 
 * Update and install prerequisite packages
 ```cmd
@@ -56,6 +67,8 @@ sudo apt remove swagger
 
 This package should work on any distro that wants RPM packages. The only file it contains gets copied to `/usr/bin`
 
+Cloudsmith's instructions: [rpm setup](https://cloudsmith.io/~go-swagger/repos/go-swagger/setup/#formats-rpm)
+
 * Update and install prerequisite packages
 
 ```cmd
@@ -85,6 +98,37 @@ dnf remove swagger
 ```
 {{% /notice %}}
 {{% /tab %}}
+
+{{% tab title="Alpine Linux (apk)" %}}
+### Alpine packages ![alpine logo](images/alpine.png)
+
+This package works on any Alpine release. The only file it contains gets copied to `/usr/bin`
+
+Cloudsmith's instructions: [alpine setup](https://cloudsmith.io/~go-swagger/repos/go-swagger/setup/#formats-alpine)
+
+* Register our repository signing key and the repository
+```cmd
+wget -qO /etc/apk/keys/go-swagger@go-swagger-EB8028EFE35B32AD.rsa.pub 'https://dl.cloudsmith.io/public/go-swagger/go-swagger/rsa.EB8028EFE35B32AD.key'
+echo 'https://dl.cloudsmith.io/public/go-swagger/go-swagger/alpine/any-version/main' >> /etc/apk/repositories
+```
+
+* Install
+
+```cmd
+apk update
+apk add go-swagger
+```
+
+To install a package downloaded from a [GitHub release](https://github.com/go-swagger/go-swagger/releases) instead,
+register our package signing key first. The release attaches it as `go-swagger.rsa.pub`: it is the key that signs our
+deb and rpm packages too.
+
+```cmd
+wget -qO /etc/apk/keys/go-swagger.rsa.pub 'https://github.com/go-swagger/go-swagger/releases/latest/download/go-swagger.rsa.pub'
+apk add ./swagger-*.apk
+```
+
+{{% /tab %}}
 {{< /tabs >}}
 
 ## Uninstall
@@ -112,7 +156,17 @@ sudo rm /etc/yum.repos.d/go-swagger-go-swagger.repo
 ```
 
 {{% /tab %}}
+{{% tab title="Alpine Linux (apk)" %}}
+
+Remove the package, then the repository line and the signing key:
+
+```cmd
+apk del go-swagger
+sed -i '\|dl.cloudsmith.io/public/go-swagger/go-swagger|d' /etc/apk/repositories
+rm /etc/apk/keys/go-swagger@go-swagger-EB8028EFE35B32AD.rsa.pub
+```
+
+{{% /tab %}}
 {{< /tabs >}}
 
-<!-- TODO apk package for alpine -->
 <!-- TODO msi package for windows -->

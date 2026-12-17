@@ -99,13 +99,27 @@ The positional arguments are package patterns, as for `go build` (default: `./..
   the `x-go-enum-desc` extension, unless `--skip-extensions` is set.
   <br>codescan: [`SkipEnumDescriptions`](https://go-openapi.github.io/codescan/usage/options-reference/)
 
+#### Required fields and validations
+
+* `--infer-required`: make a struct field required when nothing lets its key be missing. A field stays optional if it is
+  a pointer, if its `json` tag has `omitempty` or `omitzero`, or if its comment sets `x-nullable: true`, `readOnly: true` or a
+  `default:`. A `required:` line in the comment always wins. By default, only that line makes a field required.
+  <br>codescan: [`InferRequired`](https://go-openapi.github.io/codescan/shaping-the-output/field-types-and-formats/inferring-required-fields/)
+* `--validation-tags`: the struct tags to read as [go-playground/validator](https://github.com/go-playground/validator)
+  rules: `binding` for gin, `validate`, or both (`--validation-tags binding,validate`, or repeat the flag).
+  For instance, `validate:"required,min=3"` on a string field makes it required, with `minLength: 3`. An annotation in the comment wins over a
+  tag. Rules with no Swagger 2.0 equivalent are skipped.
+  <br>codescan: [`ValidationTags`](https://go-openapi.github.io/codescan/shaping-the-output/field-types-and-formats/validations-from-struct-tags/)
+
 #### Diagnostics
 
-codescan reports errors, warnings and hints about your annotations on the standard error. Hints are shown only when
-`DEBUG` or `SWAGGER_DEBUG` is set in the environment.
+codescan reports errors, warnings and hints about your annotations on the standard error.
 
+* `--min-severity`: the lowest severity shown, from lowest to highest `hint`, `info`, `warning`, `error`. The default,
+  `info`, shows warnings and errors: codescan reports no info. Use `--min-severity=hint` to see the hints.
 * `--colorized`: color the diagnostics.
-* `-q`, `--quiet`: write no diagnostics.
+* `-q`, `--quiet`: write no diagnostics. An error that stops the scan is still printed. The global `-q` and
+  `--log-output` apply to the diagnostics too.
 
 ### Example
 

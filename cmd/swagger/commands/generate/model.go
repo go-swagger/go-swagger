@@ -5,7 +5,6 @@ package generate
 
 import (
 	"errors"
-	"log"
 
 	"github.com/go-swagger/go-swagger/generator"
 )
@@ -94,9 +93,6 @@ func (m *Model) Execute(args []string) error {
 		return errors.New("only 1 model at a time is supported for dumping data")
 	}
 
-	if m.Models.ExistingModels != "" {
-		log.Println("warning: Ignoring existing-models flag when generating models.")
-	}
 	return createSwagger(m, args)
 }
 
@@ -108,6 +104,9 @@ func (m *Model) initOptions(opts ...generator.Option) *generator.GenOpts {
 
 // apply options.
 func (m *Model) apply(opts *generator.GenOpts) {
+	if m.Models.ExistingModels != "" {
+		reportf(opts, generator.SeverityWarning, codeIgnoredOption, "option --existing-models is ignored when generating models")
+	}
 	m.Shared.apply(opts)
 	m.Models.apply(opts)
 
@@ -120,6 +119,6 @@ func (m *Model) generate(opts *generator.GenOpts) error {
 	return generator.GenerateModels(append(m.Name, m.Models.Models...), opts)
 }
 
-func (m Model) log(_ string) {
-	noticeImports()
+func (m Model) log(opts *generator.GenOpts) {
+	noticeImports(opts)
 }

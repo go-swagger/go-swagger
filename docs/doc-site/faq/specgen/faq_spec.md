@@ -188,6 +188,18 @@ type ListOneParams struct {
 
 Originally from issue [#668](https://github.com/go-swagger/go-swagger/issues/668).
 
+### Can a field be required without a `required: true` comment?
+
+**Answer**: yes, with one of these flags of [`generate spec`](../../usage/generate_spec.md):
+
+- `--infer-required` makes every field required, except pointers, fields with `omitempty` or `omitzero`, and those
+  annotated as nullable, read-only or with a default
+- `--validation-tags binding,validate` reads the rules of gin and go-playground/validator from the struct tags
+
+A `required: false` comment makes one field optional again.
+
+Originally from issue [#3275](https://github.com/go-swagger/go-swagger/issues/3275).
+
 ### Empty definitions
 _Use-Case_: I don't understand how to deal with model annotation.
 When I generate a spec from source, I get empty definitions.

@@ -5,6 +5,7 @@ package generator
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -27,8 +28,6 @@ const (
 )
 
 func TestServer_UrlEncoded(t *testing.T) {
-	defer discardOutput()()
-
 	gen, err := testAppGenerator(t, "../testdata/codegen/simplesearch.yml", "search")
 	require.NoError(t, err)
 
@@ -54,8 +53,6 @@ func TestServer_UrlEncoded(t *testing.T) {
 }
 
 func TestServer_MultipartForm(t *testing.T) {
-	defer discardOutput()()
-
 	gen, err := testAppGenerator(t, "../testdata/codegen/shipyard.yml", "shipyard")
 	require.NoError(t, err)
 
@@ -80,8 +77,6 @@ func TestServer_MultipartForm(t *testing.T) {
 }
 
 func TestServer_StreamingMultipartForm(t *testing.T) {
-	defer discardOutput()()
-
 	gen, err := testAppGenerator(t, "../testdata/codegen/streaming-form.yml", "streaming multipart")
 	require.NoError(t, err)
 
@@ -103,7 +98,6 @@ func TestServer_StreamingMultipartForm(t *testing.T) {
 func TestServer_ConfigureAPIAssignsStubs(t *testing.T) {
 	// Issue #2380: NewXxxAPI sets every handler and authenticator to a 501 stub,
 	// so a "== nil" guard in configure_xxx.go never fires and hides the code a user writes inside it.
-	defer discardOutput()()
 
 	gen, err := testAppGenerator(t, "../testdata/enhancements/184/fixture-184.yaml", "greeter")
 	require.NoError(t, err)
@@ -128,7 +122,6 @@ func TestServer_ConfigureAPIAssignsStubs(t *testing.T) {
 func TestServer_ValidateNamesAuthField(t *testing.T) {
 	// The api_key scheme sends its key in the x-api-key header: the field is APIKeyAuth, named from the scheme id.
 	// Validate used to name the header instead, in "missing registration: XAPIKeyAuth".
-	defer discardOutput()()
 
 	gen, err := testAppGenerator(t, "../testdata/enhancements/184/fixture-184.yaml", "greeter")
 	require.NoError(t, err)
@@ -151,8 +144,6 @@ func TestServer_ValidateNamesAuthField(t *testing.T) {
 }
 
 func TestServer_InvalidSpec(t *testing.T) {
-	defer discardOutput()()
-
 	opts := testGenOpts(t)
 	opts.Spec = invalidSpecExample
 	opts.ValidateSpec = true
@@ -161,8 +152,6 @@ func TestServer_InvalidSpec(t *testing.T) {
 }
 
 func TestServer_TrailingSlash(t *testing.T) {
-	defer discardOutput()()
-
 	gen, err := testAppGenerator(t, "../testdata/bugs/899/swagger.yml", "trailing slash")
 	require.NoError(t, err)
 
@@ -179,8 +168,6 @@ func TestServer_TrailingSlash(t *testing.T) {
 }
 
 func TestServer_Issue987(t *testing.T) {
-	defer discardOutput()()
-
 	gen, err := testAppGenerator(t, "../testdata/bugs/987/swagger.yml", "deeper consumes produces")
 	require.NoError(t, err)
 
@@ -201,8 +188,6 @@ func TestServer_Issue987(t *testing.T) {
 }
 
 func TestServer_FilterByTag(t *testing.T) {
-	defer discardOutput()()
-
 	gen, err := testAppGenerator(t, "../testdata/codegen/simplesearch.yml", "search")
 	require.NoError(t, err)
 
@@ -224,8 +209,6 @@ func TestServer_FilterByTag(t *testing.T) {
 func TestServer_BadTemplate(t *testing.T) {
 	// Checking error handling code: panic on mismatched template
 
-	defer discardOutput()()
-
 	gen, err := testAppGenerator(t, "../testdata/bugs/899/swagger.yml", "trailing slash")
 	require.NoError(t, err)
 
@@ -244,8 +227,6 @@ func TestServer_ErrorParsingTemplate(t *testing.T) {
 	// Checking error handling code: panic on bad parsing template
 	// High level test with AppGenerator
 
-	defer discardOutput()()
-
 	badParse := `{{{ define "T1" }}T1{{end}}{{ define "T2" }}T2{{end}}`
 
 	gen, err := testAppGenerator(t, "../testdata/bugs/899/swagger.yml", "trailing slash")
@@ -261,7 +242,6 @@ func TestServer_ErrorParsingTemplate(t *testing.T) {
 }
 
 func TestServer_OperationGroups(t *testing.T) {
-	defer discardOutput()()
 	defer func() {
 		_ = os.RemoveAll(filepath.Join(".", "restapi"))
 		_ = os.RemoveAll(filepath.Join(".", "search"))
@@ -315,8 +295,6 @@ func TestServer_OperationGroups(t *testing.T) {
 }
 
 func TestServer_Issue1301(t *testing.T) {
-	defer discardOutput()()
-
 	gen, err := testAppGenerator(t, "../testdata/enhancements/1301/swagger.yml", "custom producers")
 	require.NoError(t, err)
 
@@ -345,8 +323,6 @@ func TestServer_Issue1301(t *testing.T) {
 }
 
 func TestServer_PreServerShutdown_Issue2108(t *testing.T) {
-	defer discardOutput()()
-
 	gen, err := testAppGenerator(t, "../testdata/enhancements/2108/swagger.yml", "pre server shutdown")
 	require.NoError(t, err)
 
@@ -376,8 +352,6 @@ func TestServer_PreServerShutdown_Issue2108(t *testing.T) {
 }
 
 func TestServer_Issue1557(t *testing.T) {
-	defer discardOutput()()
-
 	gen, err := testAppGenerator(t, "../testdata/enhancements/1557/swagger.yml", "generate consumer/producer handlers that are not whitelisted")
 	require.NoError(t, err)
 
@@ -404,8 +378,6 @@ func TestServer_Issue1557(t *testing.T) {
 }
 
 func TestServer_Issue1648(t *testing.T) {
-	defer discardOutput()()
-
 	gen, err := testAppGenerator(t, "../testdata/bugs/1648/fixture-1648.yaml", "generate format with missing type in model")
 	require.NoError(t, err)
 
@@ -414,8 +386,6 @@ func TestServer_Issue1648(t *testing.T) {
 }
 
 func TestServer_Issue1746(t *testing.T) {
-	defer discardOutput()()
-
 	specPath, err := filepath.Abs(filepath.Join("..", "testdata"))
 	require.NoError(t, err)
 
@@ -447,25 +417,29 @@ func TestServer_Issue1746(t *testing.T) {
 	})
 }
 
-func TestServer_Issue1816(t *testing.T) {
-	defer discardOutput()()
+func TestServer_EmbeddedSpec(t *testing.T) {
+	res := doGenAppTemplateWithEmbed(t, "../testdata/bugs/1816/fixture-1816.yaml", "swaggerJsonEmbed")
+	assertInCode(t, `import _ "embed"`, res)
+	assertRegexpInCode(t, `//go:embed swagger.json\s+var SwaggerJSON \[\]byte`, res)
+	assertNotInCode(t, "FlatSwaggerJSON", res)
+}
 
+func TestServer_Issue1816(t *testing.T) {
 	t.Run("should resolve $ref from embedded spec correctly", func(t *testing.T) {
 		// fixed regression: gob encoding in $ref
-		res := doGenAppTemplateWithEmbed(t, "../testdata/bugs/1816/fixture-1816.yaml", "swaggerJsonEmbed")
+		res := doGenAppSpecWithEmbed(t, "../testdata/bugs/1816/fixture-1816.yaml")
 		assertNotInCode(t, `"$ref": "#"`, res)
 	})
 
 	t.Run("should resolve security requirements from embedded spec correctly", func(t *testing.T) {
 		// fixed regression: gob encoding in operation security requirements
-		res := doGenAppTemplateWithEmbed(t, "../testdata/bugs/1824/swagger.json", "swaggerJsonEmbed")
+		res := doGenAppSpecWithEmbed(t, "../testdata/bugs/1824/swagger.json")
 		assertInCode(t, `"api_key": []`, res)
 		assertNotInCode(t, `"api_key": null`, res)
 	})
 }
 
 func TestServer_Issue2346(t *testing.T) {
-	defer discardOutput()()
 	specPath, err := filepath.Abs(filepath.Join("..", "testdata"))
 	require.NoError(t, err)
 
@@ -538,6 +512,9 @@ func testAppGeneratorWithOptions(t *testing.T, specPath, name string, opts *GenO
 	opts.Spec = specPath
 	apiPackage := opts.LanguageOpts.MangleName(mangler.FileName(opts.APIPackage), apiPkg)
 
+	flatSpec, err := marshalFlatSpec(specDoc)
+	require.NoError(t, err)
+
 	return &appGenerator{
 		Name:            appNameOrDefault(opts.LanguageOpts, specDoc, name, "swagger"),
 		Receiver:        "o",
@@ -557,6 +534,7 @@ func testAppGeneratorWithOptions(t *testing.T, specPath, name string, opts *GenO
 		DefaultProduces: runtime.JSONMime,
 		DefaultConsumes: runtime.JSONMime,
 		GenOpts:         opts,
+		flatSpec:        flatSpec,
 		mangler:         mangler,
 	}, nil
 }
@@ -580,6 +558,23 @@ func doGenAppTemplate(t *testing.T, fixture, template string) string {
 	return string(formatted)
 }
 */
+
+// doGenAppSpecWithEmbed renders the swagger.json asset of a server for fixture, and checks that it is valid JSON.
+func doGenAppSpecWithEmbed(t *testing.T, fixture string) string {
+	t.Helper()
+
+	gen, err := testAppGeneratorWithEmbed(t, fixture, "generate: "+fixture)
+	require.NoError(t, err)
+
+	app, err := gen.makeCodegenApp()
+	require.NoError(t, err)
+
+	buf := bytes.NewBuffer(nil)
+	require.NoError(t, gen.GenOpts.templates.MustGet("swaggerJson").Execute(buf, app))
+	require.TrueT(t, json.Valid(buf.Bytes()), "swagger.json should be valid JSON")
+
+	return buf.String()
+}
 
 func doGenAppTemplateWithEmbed(t *testing.T, fixture, template string) string {
 	t.Helper()

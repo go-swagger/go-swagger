@@ -3,7 +3,7 @@ import { allFlags, argsFor, commandLine, defaults, groups, optionsFromArgs, spli
 
 describe('flags', () => {
   it('starts from defaults that add no flag', () => {
-    for (const action of ['model', 'server', 'client', 'cli'] as const) {
+    for (const action of ['validate', 'markdown', 'model', 'server', 'client', 'cli'] as const) {
       expect(argsFor(action, defaults())).toEqual([]);
     }
   });
@@ -20,6 +20,16 @@ describe('flags', () => {
     expect(argsFor('server', options)).toEqual(['--keep-spec-order', '--strict-responders']);
     expect(argsFor('cli', options)).toEqual(['--keep-spec-order', '--cli-app-name=pets']);
     expect(argsFor('validate', options)).toEqual([]);
+  });
+
+  it('passes the YAML flags to every action, and the free-form flags to generate only', () => {
+    const options = { ...defaults(), 'allow-duplicate-keys': true, yaml11: true };
+    const yaml = ['--allow-duplicate-keys', '--yaml11'];
+    for (const action of ['model', 'server', 'client', 'cli', 'markdown'] as const) {
+      expect(argsFor(action, options, '--tags=a')).toEqual([...yaml, '--tags=a']);
+    }
+    expect(argsFor('validate', options, '--tags=a')).toEqual(yaml);
+    expect(commandLine('validate', yaml)).toBe('swagger validate --allow-duplicate-keys --yaml11 spec.yaml');
   });
 
   it('repeats a list flag and drops a value equal to its default', () => {

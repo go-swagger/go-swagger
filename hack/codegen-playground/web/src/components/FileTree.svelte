@@ -36,7 +36,7 @@
 
   // Worst severity per file, so a package with nothing reported against it looks that way.
   const worst = $derived.by(() => {
-    const rank: Record<Severity, number> = { error: 0, warning: 1, hint: 2 };
+    const rank: Record<Severity, number> = { error: 0, warning: 1, info: 2, hint: 3 };
     const map = new Map<string, Severity>();
     for (const d of playground.visibleDiagnostics) {
       if (!d.file) {

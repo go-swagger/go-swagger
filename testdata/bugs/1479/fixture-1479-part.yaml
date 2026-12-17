@@ -404,7 +404,6 @@ definitions:
             description: |
                 An integer value containing the score given to the container in order to tune OOM killer preferences.
                 The range is in [-1000, 1000].
-            type: "integer"
             format: "int"
             x-nullable: false
             minimum: -1000

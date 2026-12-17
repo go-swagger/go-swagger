@@ -17,7 +17,7 @@ export type Flag = {
 export type FlagGroup = { title: string; flags: Flag[] };
 
 // The options panel. A Go test (internal/play/flags_test.go) parses every flag here with each of its
-// actions, so a flag the generate command does not know fails the Go tests, not the page.
+// actions, so a flag the swagger command does not know fails the Go tests, not the page.
 export const groups: FlagGroup[] = catalog.groups as FlagGroup[];
 
 export const allFlags: Flag[] = groups.flatMap((g) => g.flags);
@@ -32,13 +32,9 @@ export function defaults(): Options {
   return options;
 }
 
-// argsFor returns the generate flags for action: only the flags the action accepts, and only those
+// argsFor returns the command line flags for action: only the flags the action accepts, and only those
 // that differ from their default, so the command line shown to the reader stays short.
 export function argsFor(action: Action, options: Options, extra = ''): string[] {
-  if (action === 'validate') {
-    return [];
-  }
-
   const args: string[] = [];
   for (const f of allFlags) {
     if (!f.actions.includes(action)) {
@@ -65,7 +61,8 @@ export function argsFor(action: Action, options: Options, extra = ''): string[] 
     }
   }
 
-  return [...args, ...splitExtra(extra)];
+  // the free-form flags are for swagger generate
+  return action === 'validate' ? args : [...args, ...splitExtra(extra)];
 }
 
 // splitExtra splits the free-form flags field on spaces. Quotes group words: --principal "a b".
@@ -87,7 +84,7 @@ const modulePath = allFlags.find((f) => f.flag === 'module-path');
 // when the option keeps its default.
 export function commandLine(action: Action, args: string[]): string {
   if (action === 'validate') {
-    return 'swagger validate spec.yaml';
+    return ['swagger validate', ...args, 'spec.yaml'].join(' ');
   }
 
   const shown = [...args];

@@ -29,7 +29,6 @@ import (
 // asserted here.
 func TestSanitizeGenHarness(t *testing.T) {
 	t.Parallel()
-	defer discardOutput()()
 
 	root := t.TempDir()
 

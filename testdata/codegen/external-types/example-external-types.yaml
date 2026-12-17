@@ -578,32 +578,6 @@ definitions:
       This is useful if you want to reuse some types from the standard library and don't
       want to resort to an embedded type.
 
-    x-go-type:
-      type: Request
-      import:
-        package: net/http
-      hints:
-        noValidation: true
-
-  ObjectWithNoValidate:
-    description: |
-      A reference to the NoValidateExternal external type.
-
-      If the "noValidation" hint is omitted in the definition above, this code won't build because `http.Request` has no `Validate` method.
-
-    type: object
-    properties:
-      request:
-        $ref: '#/definitions/NoValidateExternal'
-
-  NoValidateExternal:
-    description: |
-
-      This type demonstrates how we can disable validation for an external type.
-
-      This is useful if you want to reuse some types from the standard library and don't
-      want to resort to an embedded type.
-
     type: object
     x-go-type:
       type: Request

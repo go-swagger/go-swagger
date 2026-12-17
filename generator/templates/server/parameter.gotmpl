@@ -240,7 +240,7 @@ if err := validate.EnumCase(
   {{- if .IsPrimitive }}
     {{ template "validationPrimitive" . }}
   {{- end }}
-  {{- if and .IsCustomFormatter (not .IsStream) (not .IsBase64) }}
+  {{- if and .IsCustomFormatter (not .IsStream) (not .IsBase64) (not .IsBinary) }}
 
 if err := validate.FormatOf({{.Path}}, {{ printf "%q" .Location }}, {{ printf "%q" .SwaggerFormat }}, {{ .ValueExpression}}.String(), formats); err != nil {
   return err
@@ -652,6 +652,11 @@ func ({{ .ReceiverName }} *{{ $className }}Params) bind{{ .ID }}(rawData []strin
       {{- else if and ( not .IsPathParam ) (or (not .Required) .AllowEmptyValue) }}
 
   if raw == "" { // empty values pass all other validations
+        {{- if and .AllowEmptyValue (eq .GoType "string") (not .Converter) (not .IsCustomFormatter) }}
+    if hasKey { // allowEmptyValue: the parameter is sent with an empty value, which replaces any default
+      {{ .ValueExpression }} = {{ if .IsNullable }}&{{ end }}raw
+    }
+        {{- end }}
         {{- if .HasDefault }}
     // Default values have been previously initialized by New{{ $className }}Params()
         {{- end }}

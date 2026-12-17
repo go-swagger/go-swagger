@@ -20,7 +20,8 @@ a generated server, and `swagger generate markdown`.
 | `{basePath}/docs` | Swagger UI, titled with the spec's `info.title` |
 | `/swagger.json` | the spec, as JSON |
 
-With `basePath: /v2`, the UI is at `/v2/docs`. The spec stays at `/swagger.json`.
+With `basePath: /v2`, the UI is at `/v2/docs`, and the spec stays at `/swagger.json`. To serve the spec at
+`/v2/swagger.json`, see [Serve the docs or the spec at another path](../../use-cases/docgen/_index.md#serve-the-docs-or-the-spec-at-another-path).
 
 To serve ReDoc instead, edit `restapi/configure_{name}.go`: replace `api.UseSwaggerUI()` with `api.UseRedoc()`.
 
