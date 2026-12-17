@@ -72,3 +72,19 @@ A tagged release produces:
 - Docker multi-arch images (ghcr.io, quay.io)
 - Release notes (git-cliff with tag message)
 - Discord announcement
+
+### Documentation site
+
+The repo contains documentation as markdown to produce a hugo static documentation
+site, published on github pages at `https://goswagger.io`.
+
+When modifying CLI options or commands, please update the usage documentation, like so:
+
+```
+go install ./cmd/swagger
+cd docs/doc-site/usage
+swagger doc -d . -w 173 -i
+```
+
+The `-i` flag generate an `xx_include.md` file where to add a more detailed description than
+the command line description.

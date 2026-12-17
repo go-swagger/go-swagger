@@ -30,6 +30,19 @@ Entry point: `cmd/swagger/swagger.go` (CLI built on `jessevdk/go-flags`).
 
 Coding conventions are found beneath `.github/copilot/`
 
+### Documentation site
+
+When modifying CLI options or commands, please update the usage documentation, like so:
+
+```
+go install ./cmd/swagger
+cd docs/doc-site/usage
+swagger doc -d . -w 173 -i
+```
+
+The `-i` flag generate an `xx_include.md` file where to add a more detailed description than
+the command line description.
+
 ### Summary
 
 - All `.go` files must have SPDX license headers (Apache-2.0).

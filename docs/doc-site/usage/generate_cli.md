@@ -48,7 +48,8 @@ Help Options:
                                                                                              files
           --ensure-target                                                                    Create the target directory if it does not already exist
           --legacy-naming                                                                    name things as go-swagger did up to v0.36
-          --title-case-caps-runs                                                             title-case upper-case words that are not known initialisms: AcmeType, not ACMEType
+          --title-case-caps-runs                                                             title-case upper-case words that are not known initialisms: AcmeType, not
+                                                                                             ACMEType
           --with-sprig                                                                       add the sprig functions to the templates
           --parallel=                                                                        number of parallel generation routines (1 is sequential) (default: 1)
           --template=[stratoscale]                                                           load contributed templates
@@ -73,6 +74,8 @@ Help Options:
                                                                                              JSON (see issue #872)
           --generate-getters                                                                 generate a Get<Field> method for each field on models and each parameter on
                                                                                              operations
+          --validation-constants                                                             generate exported constants for validation parameters such as minLength and
+                                                                                             maximum
           --no-default-omit-empty                                                            do not default to omitempty struct tags unless x-omitempty is explicitly set on
                                                                                              a property (see issue #2386)
           --with-model-enum-ci                                                               allow case-insensitive enumerations
