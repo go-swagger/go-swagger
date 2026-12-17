@@ -4,7 +4,7 @@
 package generate
 
 import (
-	"github.com/jessevdk/go-flags"
+	flags "github.com/jessevdk/go-flags"
 
 	"github.com/go-swagger/go-swagger/generator"
 )

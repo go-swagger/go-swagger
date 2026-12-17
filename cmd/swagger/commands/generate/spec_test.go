@@ -11,11 +11,11 @@ import (
 	"testing"
 
 	"github.com/go-openapi/codescan"
+	_ "github.com/go-openapi/testify/enable/go-yaml/v2" // enable yaml assertions
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 
-	"github.com/jessevdk/go-flags"
-	"go.yaml.in/yaml/v3"
+	flags "github.com/jessevdk/go-flags"
 )
 
 const (
@@ -114,7 +114,7 @@ func TestGenerateJSONSpec(t *testing.T) {
 	expected, err := os.ReadFile(jsonResultFile)
 	require.NoError(t, err)
 
-	verifyJSONData(t, data, expected)
+	require.JSONEqT(t, expected, data)
 }
 
 func TestGenerateYAMLSpec(t *testing.T) {
@@ -132,14 +132,6 @@ func TestGenerateYAMLSpec(t *testing.T) {
 
 	expected, err := os.ReadFile(yamlResultFile)
 	require.NoError(t, err)
-	{
-		var jsonObj any
-		require.NoError(t, yaml.Unmarshal(expected, &jsonObj))
-
-		rewritten, err := yaml.Marshal(jsonObj)
-		require.NoError(t, err)
-		expected = rewritten
-	}
 
 	if enableSpecOutput {
 		require.NoError(t,
@@ -150,7 +142,7 @@ func TestGenerateYAMLSpec(t *testing.T) {
 		)
 	}
 
-	verifyYAMLData(t, data, expected)
+	require.YAMLEqT(t, expected, data)
 }
 
 func TestGenerateJSONSpecWithSpec(t *testing.T) {
@@ -170,7 +162,7 @@ func TestGenerateJSONSpecWithSpec(t *testing.T) {
 	expected, err := os.ReadFile(jsonResultFileRef)
 	require.NoError(t, err)
 
-	verifyJSONData(t, data, expected)
+	require.JSONEqT(t, expected, data)
 }
 
 func TestGenerateYAMLSpecWithRefAliases(t *testing.T) {
@@ -189,14 +181,6 @@ func TestGenerateYAMLSpecWithRefAliases(t *testing.T) {
 
 	expected, err := os.ReadFile(yamlResultFileRef)
 	require.NoError(t, err)
-	{
-		var jsonObj any
-		require.NoError(t, yaml.Unmarshal(expected, &jsonObj))
-
-		rewritten, err := yaml.Marshal(jsonObj)
-		require.NoError(t, err)
-		expected = rewritten
-	}
 
 	if enableSpecOutput {
 		require.NoError(t,
@@ -207,7 +191,7 @@ func TestGenerateYAMLSpecWithRefAliases(t *testing.T) {
 		)
 	}
 
-	verifyYAMLData(t, data, expected)
+	require.YAMLEqT(t, expected, data)
 }
 
 func TestGenerateJSONSpecWithTransparentAliases(t *testing.T) {
@@ -227,7 +211,7 @@ func TestGenerateJSONSpecWithTransparentAliases(t *testing.T) {
 	expected, err := os.ReadFile(jsonResultFileTransparent)
 	require.NoError(t, err)
 
-	verifyJSONData(t, data, expected)
+	require.JSONEqT(t, expected, data)
 }
 
 func TestGenerateYAMLSpecWithTransparentAliases(t *testing.T) {
@@ -246,14 +230,6 @@ func TestGenerateYAMLSpecWithTransparentAliases(t *testing.T) {
 
 	expected, err := os.ReadFile(yamlResultFileTransparent)
 	require.NoError(t, err)
-	{
-		var jsonObj any
-		require.NoError(t, yaml.Unmarshal(expected, &jsonObj))
-
-		rewritten, err := yaml.Marshal(jsonObj)
-		require.NoError(t, err)
-		expected = rewritten
-	}
 
 	if enableSpecOutput {
 		require.NoError(t,
@@ -264,25 +240,5 @@ func TestGenerateYAMLSpecWithTransparentAliases(t *testing.T) {
 		)
 	}
 
-	verifyYAMLData(t, data, expected)
-}
-
-func verifyJSONData(t *testing.T, data, expectedJSON []byte) {
-	t.Helper()
-
-	var got, expected any
-
-	require.NoError(t, json.Unmarshal(data, &got))
-	require.NoError(t, json.Unmarshal(expectedJSON, &expected))
-	assert.Equal(t, expected, got)
-}
-
-func verifyYAMLData(t *testing.T, data, expectedYAML []byte) {
-	t.Helper()
-
-	var got, expected any
-
-	require.NoError(t, yaml.Unmarshal(data, &got))
-	require.NoError(t, yaml.Unmarshal(expectedYAML, &expected))
-	assert.Equal(t, expected, got)
+	require.YAMLEqT(t, expected, data)
 }

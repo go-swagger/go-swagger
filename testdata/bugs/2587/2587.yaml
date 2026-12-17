@@ -54,7 +54,6 @@ definitions:
   #EmbeddedMap:
   #  $ref: '#/definitions/NestedThing'
 paths:
-paths:
   /test:
     get:
       responses:
