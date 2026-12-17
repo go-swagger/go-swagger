@@ -4,7 +4,7 @@ info:
   version: "1.0.0"
   title: "check nested AllOf validations (from Pouch Engine API)"
   description: |
-    The breakage with allOf occurs when a schema with an allOf has itself a  
+    The breakage with allOf occurs when a schema with an allOf has itself a
     property which is an allOf construct
 produces:
   - application/json
@@ -34,7 +34,7 @@ definitions:
   ContainerConfig:
     type: "object"
     description: "Configuration for a container that is portable between hosts"
-    required: 
+    required:
       - Image
     properties:
       Hostname:
@@ -177,7 +177,7 @@ definitions:
       QuotaID:
         type: "string"
         description: "set disk quota by specified quota id, if id < 0, it means pouchd alloc a unique quota id"
- 
+
   NetworkingConfig:
     description: "Configuration for a network used to create a container."
     type: "object"

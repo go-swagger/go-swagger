@@ -24,89 +24,89 @@ definitions:
     type: object
     required: [ origin ]
     properties:
-      origin: 
+      origin:
         type: string
         enum: [ print, e-book, collection, museum ]
-      status: 
+      status:
         type: string
         enum: [ OK, KO ]
     additionalProperties:
       type: string
       enum: [ bookshop, amazon, library ]
   additionalSliceOfObjects:
-    type: object 
-    properties: 
+    type: object
+    properties:
       prop1:
         type: string
     additionalProperties:
       type: array
       uniqueItems: true
-      items: 
+      items:
         type: object
         properties:
-          prop2: 
+          prop2:
             type: integer
   additionalSliceOfPrimitives:
-    type: object 
-    properties: 
+    type: object
+    properties:
       prop1:
         type: string
     additionalProperties:
       type: array
       uniqueItems: true
-      items: 
+      items:
         type: string
         format: date
   additionalSliceOfAliasedPrimitives:
-    type: object 
-    properties: 
+    type: object
+    properties:
       prop2:
         type: string
         format: uuid
     additionalProperties:
       type: array
       maxItems: 10
-      items: 
+      items:
         $ref: '#/definitions/aliasedDate'
   additionalSliceOfAliasedNullablePrimitives:
-    type: object 
-    properties: 
+    type: object
+    properties:
       prop3:
         type: string
         format: uuid
     additionalProperties:
       type: array
       minItems: 10
-      items: 
+      items:
         $ref: '#/definitions/aliasedNullableDate'
   additionalSliceOfSlice:
-    type: object 
-    properties: 
+    type: object
+    properties:
       prop4:
         type: string
         format: uuid
     additionalProperties:
       type: array
-      items: 
+      items:
         type: array
         maxItems: 10
-        items: 
+        items:
           type: object
           uniqueItems: true
-          properties: 
+          properties:
             prop5:
-              type: integer 
+              type: integer
               maximum: 10
   additionalObject:
     type: object
     properties:
-      mockId: 
+      mockId:
         type: number
     additionalProperties:
       type: object
       required: [ mockB ]
       properties:
-        mockA: 
+        mockA:
           type: string
           pattern: '^[A-Z]$'
         mockB:
@@ -118,7 +118,7 @@ definitions:
     type: object
     properties:
       # this one is rendered as interface{}: this is debatable
-      propA: 
+      propA:
         type: object
     additionalProperties:
       # this one is rendered as map[string]interface{}, which is correct
@@ -130,21 +130,21 @@ definitions:
       items:
         type: object
         properties:
-          dummyProp1: 
+          dummyProp1:
             type: string
             format: date
   additionalThingsNested:
     type: object
     properties:
-      origin: 
+      origin:
         type: string
         enum: [ goPrint, goE-book, goCollection, goMuseum ]
     additionalProperties:
       type: object
       properties:
-        printerAddress: 
+        printerAddress:
           type: string
-        printerDate: 
+        printerDate:
           type: string
           format: date
         printerCountry:
@@ -160,7 +160,7 @@ definitions:
     type: object
     additionalProperties: true
     properties:
-      discourse: 
+      discourse:
         type: string
       hoursSpent:
         type: number
@@ -170,7 +170,7 @@ definitions:
   additionalFormatedThing:
     type: object
     additionalProperties:
-      type: string 
+      type: string
       format: date
   aliasedDate:
     type: string
@@ -213,7 +213,7 @@ definitions:
         type: integer
         minimum: 1
     additionalProperties:
-      type: string 
+      type: string
       format: date
   additionalArrayThing:
     type: object
@@ -224,7 +224,7 @@ definitions:
     additionalProperties:
       type: array
       uniqueItems: true
-      items: 
+      items:
         type: string
         format: uuid
   additionalNullableArrayThing:
@@ -237,7 +237,7 @@ definitions:
       type: array
       x-nullable: true
       uniqueItems: true
-      items: 
+      items:
         type: string
         format: isbn
   additionalArrayOfRefedThing:
@@ -249,8 +249,8 @@ definitions:
     additionalProperties:
       type: array
       uniqueItems: true
-      items: 
-        $ref: '#/definitions/aliasedDate' 
+      items:
+        $ref: '#/definitions/aliasedDate'
   additionalTransitiveRefedThing:
     type: object
     properties:
@@ -260,8 +260,8 @@ definitions:
     additionalProperties:
       type: array
       uniqueItems: true
-      items: 
-        $ref: '#/definitions/transitiveRefedThing' 
+      items:
+        $ref: '#/definitions/transitiveRefedThing'
   transitiveRefedThing:
     type: object
     properties:
@@ -270,8 +270,8 @@ definitions:
         maximum: 20
     additionalProperties:
       type: object
-      properties: 
-        a1: 
+      properties:
+        a1:
           type: string
           format: date-time
       additionalProperties:
@@ -285,7 +285,7 @@ definitions:
     additionalProperties:
       type: array
       uniqueItems: true
-      items: 
+      items:
         type: object
         additionalProperties: true
   additionalArrayOfRefedObject:
@@ -297,5 +297,5 @@ definitions:
     additionalProperties:
       type: array
       uniqueItems: true
-      items: 
-        $ref: '#/definitions/noValidationThing' 
+      items:
+        $ref: '#/definitions/noValidationThing'
