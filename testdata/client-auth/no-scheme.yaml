@@ -1,0 +1,5 @@
+swagger: "2.0"
+info: {title: plain, version: "1.0"}
+paths:
+  /health:
+    get: {operationId: health, responses: {200: {description: OK}}}

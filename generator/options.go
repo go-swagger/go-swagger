@@ -56,6 +56,7 @@ type GenOpts struct {
 	CliPackage             string
 	CliAppName             string // name of cli app. For example "dockerctl"
 	ImplementationPackage  string
+	WithAuth               bool // generate {name}_auth.go for a client: each operation sends the credentials it requires
 	Principal              string
 	PrincipalCustomIface   bool   // user-provided interface for Principal (non-nullable)
 	Target                 string // dir location where generated code is written to

@@ -235,7 +235,8 @@ func main() {
 ```
 
 Or set it once on the transport, and pass `nil` as `authInfo`. The runtime uses `DefaultAuthentication` when the
-call passes no writer:
+call passes no writer. It applies to every operation, public ones included: if your spec has several security schemes,
+[set the credentials once](#set-the-credentials-once) instead.
 
 ```go
 r := httptransport.New(apiclient.DefaultHost, apiclient.DefaultBasePath, apiclient.DefaultSchemes)
@@ -248,7 +249,55 @@ resp, err := client.Todos.Find(todos.NewFindParams(), nil)
 Each tag package also has two shortcuts, `NewClientWithBasicAuth(host, basePath, scheme, user, password)` and
 `NewClientWithBearerToken(host, basePath, scheme, token)`, which set `DefaultAuthentication` for you.
 
+For tokens that expire, use the package
+[`client/credentials`](https://pkg.go.dev/github.com/go-openapi/runtime/client/credentials). It fetches a credential
+when a request needs it, and keeps it until it expires. It has the OAuth2 client credentials and refresh token grants.
+
 See [Client authentication](https://go-openapi.github.io/runtime/usage/client/auth/) in the runtime documentation.
+
+#### Set the credentials once
+
+Generate the client with `--with-auth` to get one more file, `{name}_auth.go`. It declares `Authentication`, with one field
+for each security scheme that the operations use. Each operation then sends only the credentials it requires:
+
+```go
+import (
+  "os"
+
+  apiclient "github.com/myproject/client"
+  "github.com/go-openapi/runtime/client/credentials"
+)
+
+service := apiclient.ServiceClientCredentials(os.Getenv("CLIENT_ID"), os.Getenv("CLIENT_SECRET"),
+  apiclient.WithOAuth2Scopes("read"))
+
+client := apiclient.NewHTTPClientWithAuth(nil, nil, apiclient.Authentication{
+  Key:     credentials.Static(os.Getenv("API_KEY")),
+  Service: credentials.New(credentials.ClientCredentials(service)),
+})
+
+resp, err := client.Todos.Find(todos.NewFindParams(), nil)
+```
+
+| Scheme in the spec | Type of the field |
+|---|---|
+| `basic` | `*credentials.Cache[credentials.UserPassword]` |
+| `apiKey` | `*credentials.Cache[string]` |
+| `oauth2` | `*credentials.Cache[credentials.Token]` |
+
+- `credentials.Static` holds a credential that does not change. If it is empty, because an environment variable is not
+  set for example, the request fails before it is sent.
+- For an `oauth2` scheme with `flow: application`, the file has a function such as `ServiceClientCredentials`. It returns a
+  configuration with the `tokenUrl` of the spec: change `TokenURL` if your server uses another one. Without
+  `WithOAuth2Scopes`, the server grants the default scopes of your client.
+- For the other `oauth2` flows, get the token yourself, and pass `credentials.Static(credentials.Token{AccessToken: token})` or
+  your own `credentials.Source`.
+- If `security` has several alternatives, the operation sends the first one for which all the credentials are set. If
+  there is none, the call returns an error and sends nothing, unless the operation accepts anonymous requests.
+- An `authInfo` passed to the operation takes precedence.
+- If you build the transport yourself, wrap it: `apiclient.New(apiclient.NewAuthTransport(transport, auth), nil)`. Do the
+  same when you call `SetTransport`, which replaces the wrapper.
+- If your application is named `authentication`, the type is `ClientAuthentication`.
 
 ### Handle error responses
 

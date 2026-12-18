@@ -28,6 +28,7 @@ Help Options:
           --default-consumes=                                                                the default mime type that API operations consume (default: application/json)
           --skip-models                                                                      no models will be generated when this flag is specified
           --skip-operations                                                                  no operations will be generated when this flag is specified
+          --with-auth                                                                        generate {name}_auth.go: each operation sends the credentials it requires
       -A, --name=                                                                            the name of the application, defaults to a mangled value of info.title
 
     Options common to all code generation commands:

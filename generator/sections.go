@@ -90,13 +90,20 @@ func applicationSection(gen *GenOpts) []TemplateOpts {
 }
 
 func clientApplicationSection(gen *GenOpts) []TemplateOpts {
-	_ = gen
-	return []TemplateOpts{
+	section := []TemplateOpts{
 		{
 			Name:   "facade",
 			Source: "clientFacade",
 		},
 	}
+	if gen.WithAuth {
+		section = append(section, TemplateOpts{
+			Name:   "auth",
+			Source: "clientAuth",
+		})
+	}
+
+	return section
 }
 
 func cliApplicationSection(gen *GenOpts) []TemplateOpts {
