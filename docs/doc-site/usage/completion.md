@@ -12,8 +12,8 @@ Usage:
 
 Print the shell completion script for swagger.
 
-With no shell, the command uses the name of the shell in $SHELL (powershell on Windows when $SHELL is not set). $SHELL is your
-login shell: name the shell in your startup files.
+With no shell, the command uses the name of the shell in $SHELL (powershell on Windows when $SHELL is not set). $SHELL is your login shell: name the shell in your startup
+files.
 
 Bash: add this line to ~/.bashrc:
 source <(swagger completion bash)

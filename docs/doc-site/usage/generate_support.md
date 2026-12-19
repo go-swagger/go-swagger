@@ -1,7 +1,7 @@
 ---
 title: "generate support"
 description: "generate supporting files like the http server and the api builder"
-weight: 21
+weight: 25
 ---
 
 ## generate support
@@ -37,9 +37,9 @@ Help Options:
 
     Options common to all code generation commands:
           --with-expand                                                                      expands all $ref's in the spec (shorthand to --with-flatten=expand)
+          --with-flatten=[minimal|full|expand|verbose|noverbose|remove-unused|keep-names]    flattens all $ref's in the spec (default: minimal, verbose)
           --allow-duplicate-keys                                                             accept a YAML mapping that repeats a key, and keep the first value
           --yaml11                                                                           read YAML as version 1.1: yes is true, 010 is 8
-          --with-flatten=[minimal|full|expand|verbose|noverbose|remove-unused|keep-names]    flattens all $ref's in the spec (default: minimal, verbose)
       -f, --spec=                                                                            the spec file to use (default swagger.{json,yml,yaml})
           --skip-validation                                                                  skips validation of spec prior to generation
           --restricted                                                                       Use restricted http client for remote $ref
@@ -97,6 +97,7 @@ Help Options:
                                                                                              generation
       -a, --api-package=                                                                     the package to save the operations (default: operations)
           --with-enum-ci                                                                     allow case-insensitive enumerations
+
 ```
 
 {{% include file="generate_support_include.md" %}}

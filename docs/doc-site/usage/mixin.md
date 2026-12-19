@@ -1,7 +1,7 @@
 ---
 title: "mixin"
 description: "merge swagger documents"
-weight: 28
+weight: 32
 ---
 
 ## mixin

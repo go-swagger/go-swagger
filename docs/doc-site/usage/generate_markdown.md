@@ -1,7 +1,7 @@
 ---
 title: "generate markdown"
 description: "generate a markdown representation from the swagger spec"
-weight: 11
+weight: 12
 ---
 
 ## generate markdown

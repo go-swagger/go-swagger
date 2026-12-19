@@ -1,7 +1,7 @@
 ---
 title: "expand"
 description: "expand $ref fields in a swagger spec"
-weight: 4
+weight: 5
 ---
 
 ## expand

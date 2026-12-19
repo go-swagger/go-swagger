@@ -1,7 +1,7 @@
 ---
 title: "validate"
 description: "validate the swagger document"
-weight: 30
+weight: 34
 ---
 
 ## validate

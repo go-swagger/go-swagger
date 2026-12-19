@@ -1,7 +1,7 @@
 ---
 title: "flatten"
 description: "flattens a swagger document"
-weight: 5
+weight: 6
 ---
 
 ## flatten

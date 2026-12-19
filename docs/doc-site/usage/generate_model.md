@@ -1,7 +1,7 @@
 ---
 title: "generate model"
 description: "generate one or more models from the swagger spec"
-weight: 13
+weight: 17
 ---
 
 ## generate model
@@ -25,9 +25,9 @@ Help Options:
 
     Options common to all code generation commands:
           --with-expand                                                                      expands all $ref's in the spec (shorthand to --with-flatten=expand)
+          --with-flatten=[minimal|full|expand|verbose|noverbose|remove-unused|keep-names]    flattens all $ref's in the spec (default: minimal, verbose)
           --allow-duplicate-keys                                                             accept a YAML mapping that repeats a key, and keep the first value
           --yaml11                                                                           read YAML as version 1.1: yes is true, 010 is 8
-          --with-flatten=[minimal|full|expand|verbose|noverbose|remove-unused|keep-names]    flattens all $ref's in the spec (default: minimal, verbose)
       -f, --spec=                                                                            the spec file to use (default swagger.{json,yml,yaml})
           --skip-validation                                                                  skips validation of spec prior to generation
           --restricted                                                                       Use restricted http client for remote $ref
@@ -57,8 +57,7 @@ Help Options:
     Diagnostics:
       -q, --quiet                                                                            mute diagnostics on stderr
           --colorized                                                                        enable colorized diagnostics on stderr
-          --min-severity=[hint|info|warning|error]
-                                                                                             the lowest severity of the diagnostics shown (default: info)
+          --min-severity=[hint|info|warning|error]                                           the lowest severity of the diagnostics shown (default: info)
 
     Options for model generation:
       -M, --model=                                                                           specify a model to include in generation, repeat for multiple (defaults to all)

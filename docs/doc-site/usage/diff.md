@@ -1,7 +1,7 @@
 ---
 title: "diff"
 description: "diff swagger documents"
-weight: 2
+weight: 3
 ---
 
 ## diff

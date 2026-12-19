@@ -1,7 +1,7 @@
 ---
 title: "generate spec"
 description: "generate a swagger spec document from a go application"
-weight: 19
+weight: 23
 ---
 
 ## generate spec
