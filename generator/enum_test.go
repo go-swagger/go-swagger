@@ -6,6 +6,8 @@ package generator
 import (
 	"bytes"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -164,6 +166,10 @@ func TestEnum_IntThing(t *testing.T) {
 	assertInCode(t, "var intThingEnum []any", res)
 	assertInCode(t, k+") validateIntThingEnum(path, location string, value IntThing)", res)
 	assertInCode(t, "m.validateIntThingEnum(\"\", \"body\", m)", res)
+
+	// an enum factory is generated for non-string enums too, so clients can build values
+	assertInCode(t, "func NewIntThing(value IntThing) *IntThing {", res)
+	assertInCode(t, "func (m IntThing) Pointer() *IntThing {", res)
 }
 
 func TestEnum_FloatThing(t *testing.T) {
@@ -439,6 +445,7 @@ func TestEnum_Cluster(t *testing.T) {
 	assertInCode(t, `ClusterDataStatusDeleting string = "deleting"`, res)
 	assertInCode(t, `ClusterDataStatusExited string = "exited"`, res)
 	assertInCode(t, `ClusterDataStatusError string = "error"`, res)
+	assertInCode(t, `// Default: "scheduled"`, res)
 }
 
 func TestEnum_NewPrototype(t *testing.T) {
@@ -611,4 +618,135 @@ func TestEnum_Issue352(t *testing.T) {
 			})
 		})
 	})
+}
+
+func TestEnum_DefaultAndCustomFormatters(t *testing.T) {
+	t.Parallel()
+
+	const specYAML = `swagger: "2.0"
+info:
+  title: "Enum torture"
+  version: "1.0.0"
+definitions:
+  IP:
+    type: "string"
+    format: "ipv4"
+    enum: ["127.0.0.1", "8.8.8.8"]
+  IPWithDefault:
+    type: "string"
+    format: "ipv4"
+    enum: ["127.0.0.1", "8.8.8.8"]
+    default: "127.0.0.1"
+  Date:
+    type: "string"
+    format: "date"
+    enum: ["2026-01-01", "1999-12-12"]
+  DateWithDefault:
+    type: "string"
+    format: "date"
+    enum: ["2026-01-01", "1999-12-12"]
+    default: "1999-12-12"
+  PrivatePort:
+    type: "integer"
+    format: "uint16"
+    x-nullable: false
+    enum: [1, 2, 65535, 3.00]
+  PrivatePortWithDefault:
+    type: "integer"
+    format: "uint16"
+    x-nullable: false
+    enum: [1, 2, 65535, 3.00]
+    default: 65535
+  X:
+    type: "number"
+    format: "double"
+    enum: [1e100, -1e-50, 0.1111111, 0.00000000000000001]
+  XWithDefault:
+    type: "number"
+    format: "double"
+    enum: [1e100, -1e-50, 0.1111111, 0.00000000000000001, 5]
+    default: 1e100
+  Type:
+    type: "string"
+    x-nullable: false
+    enum: ["tcp", "udp", "sctp"]
+  TypeWithDefault:
+    type: "string"
+    x-nullable: false
+    enum: ["tcp", "udp", "sctp"]
+    default: "udp"
+  Bool:
+    type: "boolean"
+    x-nullable: false
+    enum: [true, false]
+  BoolWithDefault:
+    type: "boolean"
+    x-nullable: false
+    enum: [true, false]
+    default: false
+  IntZeroDefault:
+    type: "integer"
+    format: "int64"
+    enum: [-9223372036854775808, 0, 9223372036854775807]
+    default: 0
+`
+	specPath := filepath.Join(t.TempDir(), "enum_torture.yaml")
+	require.NoError(t, os.WriteFile(specPath, []byte(specYAML), 0o600))
+	specDoc, err := loads.Spec(specPath)
+	require.NoError(t, err)
+
+	modelOpts := opts(t)
+	definitions := specDoc.Spec().Definitions
+
+	render := func(name string) string {
+		t.Helper()
+		genModel, err := makeGenDefinition(name, "models", definitions[name], specDoc, modelOpts)
+		require.NoError(t, err)
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, modelOpts.templates.MustGet("model").Execute(buf, genModel))
+		ff, err := modelOpts.LanguageOpts.FormatContent(strings.ToLower(name)+".go", buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+		return string(ff)
+	}
+
+	// Models without an explicit default do not emit a misleading zero-value Default() method.
+	for _, name := range []string{"IP", "Date", "PrivatePort", "X", "Type", "Bool"} {
+		res := render(name)
+		assertInCode(t, "func New"+name+"(value "+name+") *"+name+" {", res)
+		assertInCode(t, "func (m "+name+") Pointer() *"+name+" {", res)
+		assertNotInCode(t, ") Default() "+name, res)
+	}
+
+	// Non-string custom formatters (e.g. strfmt.Date) must not emit invalid string consts or string conversions.
+	dateRes := render("Date")
+	assertNotInCode(t, "const (", dateRes)
+
+	dateDefRes := render("DateWithDefault")
+	assertNotInCode(t, "const (", dateDefRes)
+	assertNotInCode(t, `DateWithDefault("1999-12-12")`, dateDefRes)
+	assertInCode(t, "var dateWithDefaultDefault DateWithDefault", dateDefRes)
+	assertInCode(t, `json.Unmarshal([]byte(`+"`"+`"1999-12-12"`+"`"+`), &dateWithDefaultDefault)`, dateDefRes)
+	assertInCode(t, "func (m DateWithDefault) Default() DateWithDefault {", dateDefRes)
+
+	// String-backed custom formatters (e.g. strfmt.IPv4) keep string consts and unmarshal default cleanly.
+	ipDefRes := render("IPWithDefault")
+	assertInCode(t, `IPWithDefaultOneHundredAndTwentySevenDot0Dot0Dot1 IPWithDefault = "127.0.0.1"`, ipDefRes)
+	assertInCode(t, "func (m IPWithDefault) Default() IPWithDefault {", ipDefRes)
+
+	// Numeric bounds and falsy defaults (false, 0) emit valid Default() methods.
+	portDefRes := render("PrivatePortWithDefault")
+	assertInCode(t, `json.Unmarshal([]byte(`+"`65535`"+`), &privatePortWithDefaultDefault)`, portDefRes)
+	assertInCode(t, "func (m PrivatePortWithDefault) Default() PrivatePortWithDefault {", portDefRes)
+
+	xDefRes := render("XWithDefault")
+	assertInCode(t, `json.Unmarshal([]byte(`+"`1e+100`"+`), &xWithDefaultDefault)`, xDefRes)
+	assertInCode(t, "func (m XWithDefault) Default() XWithDefault {", xDefRes)
+
+	boolDefRes := render("BoolWithDefault")
+	assertInCode(t, `json.Unmarshal([]byte(`+"`false`"+`), &boolWithDefaultDefault)`, boolDefRes)
+	assertInCode(t, "func (m BoolWithDefault) Default() BoolWithDefault {", boolDefRes)
+
+	zeroDefRes := render("IntZeroDefault")
+	assertInCode(t, `json.Unmarshal([]byte(`+"`0`"+`), &intZeroDefaultDefault)`, zeroDefRes)
+	assertInCode(t, "func (m IntZeroDefault) Default() IntZeroDefault {", zeroDefRes)
 }
