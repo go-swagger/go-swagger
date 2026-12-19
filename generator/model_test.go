@@ -3075,11 +3075,11 @@ func TestGenerateGetters(t *testing.T) {
 	})
 }
 
-// TestValidationConstants covers exported constants for schema validation parameters.
+// TestValidationConstants covers unexported constants for schema validation parameters.
 //
 // The --validation-constants flag replaces inlined minLength, maxLength, minimum,
-// maximum and minProperties literals with named constants. The default output
-// keeps the literals.
+// maximum and minProperties literals with named constants.
+// The default output keeps the literals.
 func TestValidationConstants(t *testing.T) {
 	specDoc, err := loads.Spec("../testdata/enhancements/validation-constants/fixture.yaml")
 	require.NoError(t, err)
@@ -3107,9 +3107,9 @@ func TestValidationConstants(t *testing.T) {
 	t.Run("named string", func(t *testing.T) {
 		res := render(t, "NamedString", true)
 
-		assertInCode(t, "namedStringMinLength = 1", res)
-		assertInCode(t, "namedStringMaxLength = 45", res)
-		assertInCode(t, "namedStringPattern = `^[A-Za-z]+$`", res)
+		assertRegexpInCode(t, "namedStringMinLength\\s+= 1", res)
+		assertRegexpInCode(t, "namedStringMaxLength\\s+= 45", res)
+		assertRegexpInCode(t, "namedStringPattern\\s+= `"+regexp.QuoteMeta("^[A-Za-z]+$")+"`", res)
 		assertInCode(t, `validate.MinLength("", "body", string(m), namedStringMinLength)`, res)
 		assertInCode(t, `validate.MaxLength("", "body", string(m), namedStringMaxLength)`, res)
 		assertInCode(t, "validate.Pattern(", res)
@@ -3120,21 +3120,21 @@ func TestValidationConstants(t *testing.T) {
 		pet := render(t, "Pet", true)
 		owner := render(t, "Owner", true)
 
-		assertInCode(t, "petNameMinLength = 1", pet)
-		assertInCode(t, "ownerNameMinLength = 2", owner)
-		assertInCode(t, "ownerNameMaxLength = 40", owner)
+		assertRegexpInCode(t, "petNameMinLength\\s+= 1", pet)
+		assertRegexpInCode(t, "ownerNameMinLength\\s+= 2", owner)
+		assertRegexpInCode(t, "ownerNameMaxLength\\s+= 40", owner)
 		assertNotInCode(t, "petNameMinLength", owner)
-		assertInCode(t, "ownerMinProperties = 1", owner)
-		assertInCode(t, "ownerMaxProperties = 8", owner)
-		assertInCode(t, "ownerTagsMinItems = 1", owner)
-		assertInCode(t, "ownerTagsMaxItems = 5", owner)
-		assertInCode(t, "ownerTagsItemMinLength = 2", owner)
+		assertRegexpInCode(t, "ownerMinProperties\\s+= 1", owner)
+		assertRegexpInCode(t, "ownerMaxProperties\\s+= 8", owner)
+		assertRegexpInCode(t, "ownerTagsMinItems\\s+= 1", owner)
+		assertRegexpInCode(t, "ownerTagsMaxItems\\s+= 5", owner)
+		assertRegexpInCode(t, "ownerTagsItemMinLength\\s+= 2", owner)
 		assertInCode(t, "ownerTagsItemPattern", owner)
-		assertInCode(t, "ownerLabelsValueMinLength = 1", owner)
-		assertInCode(t, "ownerLabelsValueMaxLength = 12", owner)
-		assertInCode(t, "ownerScoreMinimum = 0", owner)
-		assertInCode(t, "ownerScoreMaximum = 100", owner)
-		assertInCode(t, "ownerScoreMultipleOf = 1", owner)
+		assertRegexpInCode(t, "ownerLabelsValueMinLength\\s+= 1", owner)
+		assertRegexpInCode(t, "ownerLabelsValueMaxLength\\s+= 12", owner)
+		assertRegexpInCode(t, "ownerScoreMinimum\\s+= 0", owner)
+		assertRegexpInCode(t, "ownerScoreMaximum\\s+= 100", owner)
+		assertRegexpInCode(t, "ownerScoreMultipleOf\\s+= 1", owner)
 	})
 
 	t.Run("default keeps literals", func(t *testing.T) {

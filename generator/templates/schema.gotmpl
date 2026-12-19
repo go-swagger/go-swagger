@@ -1,7 +1,6 @@
 {{- if .DeclaredValidationConstants }}
 const (
 {{- range .DeclaredValidationConstants }}
-	// {{ .Name }} is a validation bound generated from the specification.
 	{{ .Name }} = {{ .Value }}
 {{- end }}
 )
