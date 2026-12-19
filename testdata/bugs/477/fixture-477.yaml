@@ -1,0 +1,18 @@
+swagger: "2.0"
+info:
+  title: Spec path under basePath (#477)
+  version: "1.0"
+basePath: /v1
+produces:
+  - application/json
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses:
+        200:
+          description: ok
+          schema:
+            type: array
+            items:
+              type: string

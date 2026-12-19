@@ -19,12 +19,31 @@ To serve a documentation site:
       -p, --port=                     the port to serve this site [$PORT]
           --host=                     the interface to serve this site, defaults to 0.0.0.0 (default: 0.0.0.0) [$HOST]
           --path=                     the uri path at which the docs will be served (default: docs)
+          --watch                     reload the spec when its file, or with --flatten a file it references, changes
 ```
 
 This will start a server with CORS enabled so that sites on other domains can load your specification document.
 
 > **Attention**: the server only serves the main document. If your spec has `$ref`s to other files, pass `--flatten`:
 > it copies the schemas they point to into `definitions`, as [`swagger flatten`](./flatten.md) does.
+
+#### Reload on change
+
+With `--watch`, the server reloads the spec when you save it. Refresh the page in the browser to see the change.
+
+```cmd
+swagger serve --watch --flatten ./api/swagger.yml
+```
+
+The server watches the files it read to build the spec: the spec file, and with `--flatten` every local file that a
+`$ref` points to. Each reload reads the files again, so a `$ref` added to the spec is watched from the next save.
+A reload runs `--flatten` again on the whole spec.
+
+If the new spec does not load (for example while a file is half-edited), the server logs the error and keeps serving
+the previous spec.
+
+`--watch` needs a local spec file: it does not work with a spec served over `http://` or `https://`. Remote files that a
+`$ref` points to are not watched.
 
 #### Flavors
 

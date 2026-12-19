@@ -1,0 +1,39 @@
+swagger: '2.0'
+info:
+  title: banana
+  version: 0.0.0
+  description: |
+    Paths that differ only by a trailing slash, with different methods (#1858).
+    The runtime routes /fruit/banana and /fruit/banana/ as one path: GET and POST share it.
+consumes:
+  - application/json
+produces:
+  - application/json
+paths:
+  /fruit/banana:
+    get:
+      operationId: GetBanana
+      responses:
+        '200':
+          description: OK
+          schema:
+            $ref: '#/definitions/BananaResponse'
+  /fruit/banana/:
+    post:
+      operationId: PostBanana
+      parameters:
+        - in: query
+          name: ripe
+          type: integer
+          maximum: 10
+      responses:
+        '200':
+          description: OK
+          schema:
+            $ref: '#/definitions/BananaResponse'
+definitions:
+  BananaResponse:
+    type: object
+    properties:
+      status:
+        type: string

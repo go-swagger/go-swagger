@@ -114,13 +114,13 @@ definitions:
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "other.yaml"), []byte(other), 0o600))
 
 	t.Run("serves the spec as written", func(t *testing.T) {
-		b, err := (&ServeCmd{}).loadSpec(filepath.Join(dir, "main.yaml"))
+		b, err := (&ServeCmd{}).loadSpec(filepath.Join(dir, "main.yaml"), nil)
 		require.NoError(t, err)
 		assert.Contains(t, string(b), `"$ref": "other.yaml#/definitions/Pet"`)
 	})
 
 	t.Run("with --flatten, imports remote $ref's and keeps local ones", func(t *testing.T) {
-		b, err := (&ServeCmd{Flatten: true}).loadSpec(filepath.Join(dir, "main.yaml"))
+		b, err := (&ServeCmd{Flatten: true}).loadSpec(filepath.Join(dir, "main.yaml"), nil)
 		require.NoError(t, err)
 
 		spec := string(b)

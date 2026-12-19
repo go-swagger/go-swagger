@@ -61,6 +61,7 @@ func TestTemplateRoots(t *testing.T) {
 
 		assert.FalseT(t, server.templates.Has("serverMain"))
 		assert.FalseT(t, server.templates.Has("swaggerJsonEmbed"))
+		assert.FalseT(t, server.templates.Has("swaggerJson"))
 	})
 
 	t.Run("should report a section naming a template no source declares", func(t *testing.T) {

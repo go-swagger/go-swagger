@@ -1,7 +1,7 @@
 ---
 title: "generate"
 description: "generate go code"
-weight: 6
+weight: 7
 ---
 
 ## generate

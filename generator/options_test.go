@@ -12,8 +12,6 @@ import (
 )
 
 func TestNewGenOpts_Presets(t *testing.T) {
-	defer discardOutput()()
-
 	t.Run("ForServer applies the standard server bundle", func(t *testing.T) {
 		g := NewGenOpts(ForServer(),
 			WithSpec(filepath.Join("..", "testdata", "codegen", "simplesearch.yml")),

@@ -10,6 +10,11 @@ description: Options common to code generation targets
 * `--restricted`: use a restricted http client for remote $ref (prevent localhost, check DNS, etc. See [how this works](https://pkg.go.dev/github.com/go-openapi/loads#readme-security)
 * `--rooted`: local $ref resolution is contained relative to root FS that you provide. This prevents the load to explore your local drive if some $ref is not trusted.
 
+* `--allow-duplicate-keys`: accept a YAML mapping that repeats a key, and keep the first value
+* `--yaml11`: read YAML documents as YAML 1.1 instead of YAML 1.2
+
+See [How does go-swagger read YAML specs?](../../faq/faq_swagger.md#how-does-go-swagger-read-yaml-specs)
+
 ### Spec preprocessing options
 
 * `--with-expand` (shorthand to `--with-flatten=expand`): expand the spec prior to generation (most users won't want that)
@@ -110,8 +115,8 @@ operation goes in `{api-package}`.
 * `--parallel`: the number of files rendered at the same time (default: 1, one after the other). go-swagger builds the
   data for every file first, one at a time, then renders the files concurrently: the generated code is the same
   whatever the value. Use it to speed up large specs.
-* `-q`, `--quiet`: silence the logs. This option, and `--log-output`, apply to every `swagger` command.
-* `--log-output`: write the logs to this file instead of the standard error. The file is overwritten.
+* `--log-output`: write the logs and the diagnostics to this file instead of the standard error. The file is
+  overwritten. This option applies to every `swagger` command.
 
 * `--additional-initialism`: drives the name mangler - consecutive capitals that should be considered initialisms, 
 
@@ -119,12 +124,28 @@ operation goes in `{api-package}`.
 > `JSON`, `YAML`, `ID` etc remain all-caps. All other parts in a name get "Pascalized" (i.e. camel-case with the first letter being upper-cased).
 > This option allow to add more such strings.
 
-* `--legacy-naming`: name things as go-swagger did up to v0.36 (see [Naming](../../migrate/naming.md))
+* `--legacy-naming`: name things as go-swagger did up to v0.36 (see [Naming](../../migrate/v0.37/naming.md))
 * `--title-case-caps-runs`: title-case a word written in upper case that is not a known initialism: a definition
   `ACMEChallengeType` gives the type `AcmeChallengeType` instead of `ACMEChallengeType`. No effect with `--legacy-naming`
-  (see [Naming](../../migrate/naming.md#words-in-upper-case))
+  (see [Naming](../../migrate/v0.37/naming.md#words-in-upper-case))
 * `--with-custom-formatter`: deprecated and ignored. go-swagger always formats with `codegen/formatting`
   (see [Formatting generated code](../../use-cases/codegen/customization/templates/template_layout.md#formatting-generated-code))
+
+#### Diagnostics
+
+The generator writes diagnostics on the standard error: warnings about the parts of the spec it skipped or worked
+around, then one line with the number of files, models, operations and operation packages written, and one with the
+packages your `go.mod` needs. An error that stops the generation is an `error` diagnostic, with the code `cmd.failed`.
+Each diagnostic has a severity, a code such as `codegen.undecodable-media` and, when it is about an operation, the JSON
+pointer of that operation in the spec.
+
+* `--min-severity`: the lowest severity shown, from lowest to highest `hint`, `info`, `warning`, `error`. The default,
+  `info`, shows everything but the hints. A hint records a choice the generator made: the spec type it infers for an
+  external type, the name it gives an operation whose `operationId` is taken, or the names it gives parameters that
+  share a name across locations, such as `PathID` and `QueryID`.
+* `--colorized`: color the diagnostics.
+* `-q`, `--quiet`: write no diagnostics. An error that stops the command is still printed, without the diagnostic
+  format. `swagger -q` does the same for every command.
 
 #### Consumers & Producers
 
@@ -162,7 +183,7 @@ Options to injecct a custom principal type to the authorizer.
 * `--template=[stratoscale]`: load contributed templates
 * `--with-sprig`: add the [sprig](https://masterminds.github.io/sprig/) functions to the templates
 
-See [Migrate to v0.37.0](../../migrate/templates.md) if your templates were written for v0.36.
+See [Migrate to v0.37.0](../../migrate/v0.37/templates.md) if your templates were written for v0.36.
 
 Compare the built-in server with the contributed one:
 

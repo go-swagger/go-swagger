@@ -11,15 +11,12 @@ import (
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
-	"github.com/go-swagger/go-swagger/generator/internal/gentest"
 
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
 )
 
 func TestSpec_Issue1429(t *testing.T) {
-	defer gentest.DiscardOutput()()
-
 	// acknowledge fix in go-openapi/spec
 	specPath := filepath.Join("..", "..", "..", "testdata", "bugs", "1429", "swagger-1429.yaml")
 	_, err := loads.Spec(specPath)
@@ -50,8 +47,6 @@ func TestSpec_Issue1429(t *testing.T) {
 }
 
 func TestSpec_Issue2527(t *testing.T) {
-	defer gentest.DiscardOutput()()
-
 	t.Run("spec should be detected as invalid", func(t *testing.T) {
 		specPath := filepath.Join("..", "..", "..", "testdata", "bugs", "2527", "swagger.yml")
 		_, err := loads.Spec(specPath)
@@ -78,8 +73,6 @@ func TestSpec_Issue2527(t *testing.T) {
 }
 
 func TestSpec_Issue1621(t *testing.T) {
-	defer gentest.DiscardOutput()()
-
 	// acknowledge fix in go-openapi/spec
 	specPath := filepath.Join("..", "..", "..", "testdata", "bugs", "1621", "fixture-1621.yaml")
 	_, err := loads.Spec(specPath)
@@ -93,8 +86,6 @@ func TestSpec_Issue1621(t *testing.T) {
 }
 
 func TestSpec_Issue1614(t *testing.T) {
-	defer gentest.DiscardOutput()()
-
 	// acknowledge fix in go-openapi/spec
 	specPath := filepath.Join("..", "..", "..", "testdata", "bugs", "1614", "gitea.json")
 	_, err := loads.Spec(specPath)
@@ -108,8 +99,6 @@ func TestSpec_Issue1614(t *testing.T) {
 }
 
 func Test_AnalyzeSpec_Issue2216(t *testing.T) {
-	defer gentest.DiscardOutput()()
-
 	t.Run("single-swagger-file", func(t *testing.T) {
 		specPath := filepath.Join("..", "..", "..", "testdata", "bugs", "2216", "swagger-single.yml")
 
@@ -149,8 +138,6 @@ func Test_AnalyzeSpec_Issue2216(t *testing.T) {
 }
 
 func TestAnalyze_KeepSpecOrderJSON(t *testing.T) {
-	defer gentest.DiscardOutput()()
-
 	spec := filepath.Join(t.TempDir(), "order.json")
 	require.NoError(t, os.WriteFile(spec, []byte(`{"swagger": "2.0", "info": {"title": "t", "version": "1"}, "paths": {},
   "definitions": {"P": {"type": "object", "properties": {"zeta": {"type": "string"}, "alpha": {"type": "string"}}}}}`,
@@ -185,8 +172,6 @@ func assertDefs2216Order(t *testing.T, doc *loads.Document) {
 }
 
 func TestSpec_Issue2113(t *testing.T) {
-	defer gentest.DiscardOutput()()
-
 	// acknowledge fix in go-openapi/spec
 	specPath := filepath.Join("..", "..", "..", "testdata", "bugs", "2113", "base.yaml")
 	_, err := loads.Spec(specPath)
@@ -200,8 +185,6 @@ func TestSpec_Issue2113(t *testing.T) {
 }
 
 func TestSpec_Issue2743(t *testing.T) {
-	defer gentest.DiscardOutput()()
-
 	// acknowledge fix in go-openapi/spec
 	t.Run("should NOT flatten invalid spec that used to work", func(t *testing.T) {
 		specPath := filepath.Join("..", "..", "..", "testdata", "bugs", "2743", "working", "spec.yaml")

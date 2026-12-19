@@ -6,9 +6,7 @@ package generator
 import (
 	"bytes"
 	"errors"
-	"io"
 	"io/fs"
-	"log"
 	"os"
 	"path"
 	"path/filepath"
@@ -119,18 +117,14 @@ func TestTemplates_CustomTemplates(t *testing.T) {
 			},
 		})
 
-		// the log output is shared with other tests capturing it
-		var logCapture bytes.Buffer
-		modelTestMutex.Lock()
-		log.SetOutput(&logCapture)
-		err := opts.Seed()
-		log.SetOutput(io.Discard)
-		modelTestMutex.Unlock()
-		require.NoError(t, err)
+		diagnostics := collectDiagnostics(opts)
+		require.NoError(t, opts.Seed())
 
-		logs := logCapture.String()
-		assert.StringContainsT(t, logs, `template "serializers/basetypeserializer.gotmpl" in --template-dir doesn't override anything`)
-		assert.StringContainsT(t, logs, `template "custom/helpers.gotmpl" in --template-dir doesn't override anything`)
+		logs := diagnostics.String()
+		assert.StringContainsT(t, logs,
+			`warning: template "serializers/basetypeserializer.gotmpl" in --template-dir does not override any built-in template [codegen.template-override]`)
+		assert.StringContainsT(t, logs,
+			`warning: template "custom/helpers.gotmpl" in --template-dir does not override any built-in template [codegen.template-override]`)
 		assert.StringNotContainsT(t, logs, "server/builder.gotmpl")
 		assert.StringNotContainsT(t, logs, "server/custom.gotmpl")
 	})
@@ -162,8 +156,6 @@ func TestTemplates_CustomNewTemplates(t *testing.T) {
 
 // Test copyright definition.
 func TestTemplates_DefinitionCopyright(t *testing.T) {
-	defer discardOutput()()
-
 	const copyright = `{{ .Copyright }}`
 
 	repo, err := templatesrepo.New(templatesrepo.FromTemplate("copyright", []byte(copyright)))
@@ -196,7 +188,6 @@ func TestTemplates_DefinitionCopyright(t *testing.T) {
 // Test TargetImportPath definition.
 func TestTemplates_DefinitionTargetImportPath(t *testing.T) {
 	const targetImportPath = `{{ .TargetImportPath }}`
-	defer discardOutput()()
 
 	repo, err := templatesrepo.New(templatesrepo.FromTemplate("targetimportpath", []byte(targetImportPath)))
 	require.NoError(t, err)
@@ -230,8 +221,6 @@ func TestTemplates_DefinitionTargetImportPath(t *testing.T) {
 
 // Simulates a definition environment for model templates.
 func getModelEnvironment(_ string, opts *GenOpts) (*GenDefinition, error) {
-	defer discardOutput()()
-
 	specDoc, err := loads.Spec("../testdata/codegen/todolist.models.yml")
 	if err != nil {
 		return nil, err
@@ -265,8 +254,6 @@ func getModelEnvironment(_ string, opts *GenOpts) (*GenDefinition, error) {
 func getOperationEnvironment(t *testing.T, operation string, path string, spec string, opts *GenOpts) (*GenOperation, error) {
 	t.Helper()
 
-	defer discardOutput()()
-
 	b, err := methodPathOpBuilder(t, operation, path, spec)
 	if err != nil {
 		return nil, err
@@ -284,8 +271,6 @@ func getOperationEnvironment(t *testing.T, operation string, path string, spec s
 // Any template may be replaced: a template the generator ships is a default, never a fixture, and
 // the repository holds no notion of one that may not be overridden.
 func TestTemplates_AddTemplate(t *testing.T) {
-	defer discardOutput()()
-
 	const funcTpl = `{{ pascalize "hello world" }}`
 
 	t.Run("should add a template of its own", func(t *testing.T) {

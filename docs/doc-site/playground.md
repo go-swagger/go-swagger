@@ -18,7 +18,7 @@ The first run downloads go-swagger, about 9 MB.
 ## What to try
 
 - **Presets** loads an example spec: the extensions tour, polymorphism, a todo list server, the petstore client.
-- **Options** sets the flags of `swagger generate`. The command line under the panel is the one to type to get the
+- **Options** sets the flags of `swagger generate` or `swagger validate`. The command line under the panel is the one to type to get the
   same result.
 - **Pin as A** keeps the current output. Every later run is compared with it: tick a flag, edit an `x-go-*`
   extension, or switch from Models to Server, and the output shows the diff.

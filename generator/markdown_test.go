@@ -13,8 +13,6 @@ import (
 )
 
 func TestGenerateMarkdown(t *testing.T) {
-	defer discardOutput()()
-
 	t.Run("should generate doc for demo fixture", func(t *testing.T) {
 		opts := markdownOpts(t,
 			"../testdata/enhancements/184/fixture-184.yaml",

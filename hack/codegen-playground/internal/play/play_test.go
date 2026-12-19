@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/go-openapi/testify/v2/assert"
@@ -35,13 +36,26 @@ func TestRun(t *testing.T) {
 			require.Contains(t, env.Args, "--restricted")
 			require.False(t, env.Build.Checked)
 			require.Equal(t, "no export data in this build", env.Build.Reason)
-			require.NotEmpty(t, env.Log, "the generator log is captured")
+			require.True(t, slices.ContainsFunc(env.Diagnostics, func(d Diagnostic) bool {
+				return d.Severity == SeverityInfo && d.Source == SourceGenerate && d.Code == "codegen.summary"
+			}), "the generator diagnostics are collected: %v", env.Diagnostics)
 			require.Positive(t, env.Timings.Run)
 			for _, f := range env.Files {
 				require.FileExists(t, filepath.Join(out, filepath.FromSlash(f)))
 			}
 		})
 	}
+
+	t.Run("generator warnings carry their code and location", func(t *testing.T) {
+		out := filepath.Join(t.TempDir(), "out")
+		env := Run(Config{Action: "model", Spec: "../../../../testdata/bugs/1787/fixture-1787.yaml", Out: out})
+		require.True(t, env.OK, "%v", env.Diagnostics)
+		require.Contains(t, env.Diagnostics, Diagnostic{
+			Severity: SeverityWarning, Source: SourceGenerate, Code: "codegen.undecodable-media", Location: "/paths/~1text-array/get",
+			Message: `operation "textArray" produces only text/plain, which cannot decode the object, array or map schema of ` +
+				`response(s) 200. If the server sends JSON, add application/json to "produces"`,
+		})
+	})
 
 	t.Run("generate markdown", func(t *testing.T) {
 		out := filepath.Join(t.TempDir(), "out")
@@ -115,8 +129,50 @@ definitions:
 
 		env := Run(Config{Action: "model", Spec: spec, Out: filepath.Join(t.TempDir(), "out")})
 		require.False(t, env.OK)
+		errs := slices.DeleteFunc(slices.Clone(env.Diagnostics), func(d Diagnostic) bool { return d.Severity != SeverityError })
+		require.Len(t, errs, 1)
+		require.Contains(t, errs[0].Message, "blocked dial to a non-public address")
+	})
+
+	t.Run("the YAML flags reach every action", func(t *testing.T) {
+		spec := filepath.Join(t.TempDir(), "spec.yaml")
+		require.NoError(t, os.WriteFile(spec, []byte(`swagger: "2.0"
+info: {title: yaml, version: "1"}
+paths:
+  /pets:
+    get: {operationId: getPets, responses: {"204": {description: done}}}
+definitions:
+  Pet:
+    type: object
+    type: object
+    properties:
+      tame: {type: boolean, default: yes}
+`), 0o600))
+
+		for _, action := range Actions {
+			run := func(args ...string) Envelope {
+				return Run(Config{Action: action, Spec: spec, Out: filepath.Join(t.TempDir(), "out"), Args: args})
+			}
+
+			env := run()
+			require.False(t, env.OK, action)
+			require.Contains(t, env.Diagnostics[len(env.Diagnostics)-1].Message, `[9:5] mapping key "type" already defined at [8:5]`, action)
+
+			// YAML 1.2 reads the default as the string "yes", YAML 1.1 as true
+			env = run("--allow-duplicate-keys")
+			require.False(t, env.OK, action)
+			require.Equal(t, SourceValidate, env.Diagnostics[len(env.Diagnostics)-1].Source, action)
+
+			env = run("--allow-duplicate-keys", "--yaml11")
+			require.True(t, env.OK, "%s: %v", action, env.Diagnostics)
+		}
+	})
+
+	t.Run("validate rejects an unknown flag", func(t *testing.T) {
+		env := Run(Config{Action: ActionValidate, Spec: todoPreset, Args: []string{"--no-such-flag"}})
+		require.False(t, env.OK)
 		require.Len(t, env.Diagnostics, 1)
-		require.Contains(t, env.Diagnostics[0].Message, "blocked dial to a non-public address")
+		require.Equal(t, SourceArgs, env.Diagnostics[0].Source)
 	})
 
 	t.Run("unknown action", func(t *testing.T) {

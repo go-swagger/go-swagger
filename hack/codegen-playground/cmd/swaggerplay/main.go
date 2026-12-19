@@ -16,7 +16,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/go-swagger/go-swagger/hack/codegen-playground/internal/exportdata"
@@ -33,13 +32,6 @@ func main() {
 	flag.Parse()
 
 	cfg.Args = flag.Args()
-
-	// The generator looks for $GOPATH/src before it looks for go.mod, and skips only a GOPATH that does not exist.
-	// Outside the preopened directories a WASI runtime returns EBADF instead, so point GOPATH at a missing directory
-	// inside the work tree. This also spares the default, which needs $HOME.
-	if os.Getenv("GOPATH") == "" {
-		_ = os.Setenv("GOPATH", filepath.Join(filepath.Dir(cfg.Out), ".gopath"))
-	}
 	cfg.Exports = exportdata.Zip
 
 	enc := json.NewEncoder(os.Stdout)

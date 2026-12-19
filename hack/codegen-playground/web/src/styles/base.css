@@ -143,6 +143,7 @@
   .cs-root .cs-pill-success { color: var(--cs-success); background: var(--cs-success-soft); }
   .cs-root .cs-pill-error { color: var(--cs-error); background: var(--cs-error-soft); }
   .cs-root .cs-pill-warning { color: var(--cs-warning); background: var(--cs-warning-soft); }
+  .cs-root .cs-pill-info { color: var(--cs-info); background: var(--cs-info-soft); }
   .cs-root .cs-pill-hint { color: var(--cs-hint); background: var(--cs-hint-soft); }
 
   /* Scrolling regions. Every pane body is one, and none of them scrolls the page. */

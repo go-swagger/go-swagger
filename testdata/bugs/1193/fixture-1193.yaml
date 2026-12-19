@@ -1,0 +1,39 @@
+swagger: '2.0'
+info:
+  title: merged YAML anchors
+  version: "1.0.0"
+parameters:
+  RequestIdParam:
+    name: X-Request-ID
+    in: header
+    type: string
+
+x-DefaultParameters: &DEFAULT_HEADERS
+  parameters:
+    - $ref: '#/parameters/RequestIdParam'
+
+x-Timestamps: &TIMESTAMPS
+  createdAt:
+    type: string
+    format: date-time
+
+paths:
+  /objects:
+    <<: *DEFAULT_HEADERS
+    get:
+      operationId: listObjects
+      summary: Lists the objects
+      responses:
+        200:
+          description: OK
+          schema:
+            type: array
+            items:
+              $ref: '#/definitions/Object'
+definitions:
+  Object:
+    type: object
+    properties:
+      name:
+        type: string
+      <<: *TIMESTAMPS

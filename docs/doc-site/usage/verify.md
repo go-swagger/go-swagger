@@ -1,7 +1,7 @@
 ---
 title: "verify"
 description: "check generated files"
-weight: 31
+weight: 35
 ---
 
 ## verify

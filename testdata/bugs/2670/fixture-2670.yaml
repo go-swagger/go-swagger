@@ -1,0 +1,56 @@
+swagger: '2.0'
+info:
+  title: empty query and formData values
+  version: 1.0.0
+  description: repro issue 2670
+schemes:
+  - http
+paths:
+  /query:
+    get:
+      operationId: getQuery
+      parameters:
+        - in: query
+          name: allowEmpty
+          type: string
+          allowEmptyValue: true
+        - in: query
+          name: allowEmptyDefault
+          type: string
+          allowEmptyValue: true
+          default: preset
+        - in: query
+          name: allowEmptyRequired
+          type: string
+          allowEmptyValue: true
+          required: true
+        - in: query
+          name: allowEmptyNumber
+          type: integer
+          allowEmptyValue: true
+        - in: query
+          name: plain
+          type: string
+        - in: query
+          name: plainMinLength
+          type: string
+          minLength: 2
+      responses:
+        200:
+          description: OK
+  /form:
+    post:
+      operationId: postForm
+      consumes:
+        - application/x-www-form-urlencoded
+      parameters:
+        - in: formData
+          name: allowEmpty
+          type: string
+          allowEmptyValue: true
+        - in: formData
+          name: plain
+          type: string
+      responses:
+        200:
+          description: OK

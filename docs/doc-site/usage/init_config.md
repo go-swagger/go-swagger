@@ -1,7 +1,7 @@
 ---
 title: "init config"
 description: "initialize a config file for go-swagger"
-weight: 24
+weight: 28
 ---
 
 ## init config

@@ -329,12 +329,7 @@ func TestAddXOrder_Corpus(t *testing.T) {
 }
 
 func toJSON(data []byte) (json.RawMessage, error) {
-	doc, err := yamlutils.BytesToYAMLDoc(data)
-	if err != nil {
-		return nil, err
-	}
-
-	return yamlutils.YAMLToJSON(doc)
+	return yamlutils.BytesToJSON(data, yamlutils.WithAllowDuplicateKeys())
 }
 
 func toGeneric(data []byte) (any, error) {

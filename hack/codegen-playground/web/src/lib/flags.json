@@ -3,7 +3,7 @@
     {
       "title": "Models",
       "flags": [
-        { "flag": "keep-spec-order", "kind": "bool", "label": "Keep the spec order", "help": "Keep struct fields in the order of the spec properties, instead of sorting them.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "keep-spec-order", "kind": "bool", "label": "Keep the spec order", "help": "Keep struct fields in the order of the spec properties, instead of sorting them.", "actions": ["model", "server", "client", "cli", "markdown"] },
         { "flag": "strict-additional-properties", "kind": "bool", "label": "Strict additionalProperties", "help": "Reject extra properties when additionalProperties is false.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "no-default-omit-empty", "kind": "bool", "label": "No default omitempty", "help": "Add omitempty to a json tag only when x-omitempty is set.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "generate-getters", "kind": "bool", "label": "Getters", "help": "Add a Get<Field> method for each field and each parameter.", "actions": ["model", "server", "client", "cli"] },
@@ -19,8 +19,12 @@
     {
       "title": "Spec",
       "flags": [
-        { "flag": "with-flatten", "kind": "choice", "label": "Flatten", "help": "How $ref are resolved before generation. full also turns inline objects into definitions.", "choices": ["minimal", "full", "expand", "remove-unused", "keep-names"], "default": "minimal", "actions": ["model", "server", "client", "cli"] },
-        { "flag": "skip-validation", "kind": "bool", "label": "Skip validation", "help": "Generate without validating the spec first.", "actions": ["model", "server", "client", "cli"] }
+        { "flag": "with-flatten", "kind": "choice", "label": "Flatten", "help": "How $ref are resolved before generation. full also turns inline objects into definitions.", "choices": ["minimal", "full", "expand", "remove-unused", "keep-names"], "default": "minimal", "actions": ["model", "server", "client", "cli", "markdown"] },
+        { "flag": "skip-validation", "kind": "bool", "label": "Skip validation", "help": "Generate without validating the spec first.", "actions": ["model", "server", "client", "cli", "markdown"] },
+        { "flag": "allow-duplicate-keys", "kind": "bool", "label": "Allow duplicate keys", "help": "Accept a YAML mapping that repeats a key, and keep the first value. By default, this is an error.", "actions": ["validate", "model", "server", "client", "cli", "markdown"] },
+        { "flag": "yaml11", "kind": "bool", "label": "YAML 1.1", "help": "Read the spec as YAML 1.1 instead of 1.2: yes is true, 010 is 8.", "actions": ["validate", "model", "server", "client", "cli", "markdown"] },
+        { "flag": "stop-on-error", "kind": "bool", "label": "Stop on error", "help": "Stop after the first stage that finds errors: structure, then references, then rules.", "actions": ["validate"] },
+        { "flag": "skip-warnings", "kind": "bool", "label": "Skip warnings", "help": "Hide the warnings.", "actions": ["validate"] }
       ]
     },
     {
@@ -37,7 +41,8 @@
         { "flag": "principal-is-interface", "kind": "bool", "label": "Principal is an interface", "help": "The principal type is an interface, not a struct.", "actions": ["server", "client", "cli"] },
         { "flag": "skip-tag-packages", "kind": "bool", "label": "No tag packages", "help": "Put all operations in one package, instead of one package per tag.", "actions": ["server", "client", "cli"] },
         { "flag": "default-scheme", "kind": "choice", "label": "Default scheme", "help": "The scheme used when the spec lists none.", "choices": ["http", "https"], "default": "http", "actions": ["server", "client", "cli"] },
-        { "flag": "template", "kind": "choice", "label": "Templates", "help": "The contributed stratoscale templates, instead of the built-in ones. They exist for the server and the client.", "choices": ["", "stratoscale"], "default": "", "actions": ["server", "client"] }
+        { "flag": "template", "kind": "choice", "label": "Templates", "help": "The contributed stratoscale templates, instead of the built-in ones. They exist for the server and the client.", "choices": ["", "stratoscale"], "default": "", "actions": ["server", "client"] },
+        { "flag": "with-auth", "kind": "bool", "label": "Simple authentication", "help": "Server: generate simple authentication functions, with the scopes checked for you. Client and CLI: send the credentials each operation requires.", "actions": ["server", "client", "cli"] }
       ]
     },
     {
@@ -46,7 +51,9 @@
         { "flag": "strict-responders", "kind": "bool", "label": "Strict responders", "help": "Handlers return a type listing only the declared responses.", "actions": ["server"] },
         { "flag": "return-errors", "kind": "bool", "label": "Handlers return errors", "help": "Handlers return an error as their second value.", "actions": ["server"] },
         { "flag": "flag-strategy", "kind": "choice", "label": "Flag package", "help": "The flag package of the generated server command.", "choices": ["go-flags", "pflag", "flag"], "default": "go-flags", "actions": ["server"] },
-        { "flag": "exclude-main", "kind": "bool", "label": "No main", "help": "Generate the library only, without cmd/.", "actions": ["server"] }
+        { "flag": "exclude-main", "kind": "bool", "label": "No main", "help": "Generate the library only, without cmd/.", "actions": ["server"] },
+        { "flag": "with-auth-context", "kind": "bool", "label": "Auth gets the context", "help": "Authentication functions get the request context and return a context. Excludes the two other authentication options.", "actions": ["server"] },
+        { "flag": "with-auth-request", "kind": "bool", "label": "Auth gets the request", "help": "Authentication functions get the HTTP request. Excludes \"Auth gets the context\".", "actions": ["server"] }
       ]
     },
     {
@@ -54,6 +61,12 @@
       "flags": [
         { "flag": "client-package", "kind": "string", "label": "Client package", "help": "The package of the client.", "default": "client", "actions": ["client", "cli"] },
         { "flag": "cli-app-name", "kind": "string", "label": "CLI name", "help": "The name of the CLI executable.", "default": "cli", "actions": ["cli"] }
+      ]
+    },
+    {
+      "title": "Markdown",
+      "flags": [
+        { "flag": "markdown-anchors", "kind": "choice", "label": "Anchors", "help": "How headings declare link targets: ids from the heading text (github), or {#id} attributes.", "choices": ["github", "attributes"], "default": "github", "actions": ["markdown"] }
       ]
     }
   ]

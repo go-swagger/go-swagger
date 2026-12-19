@@ -19,15 +19,17 @@ export type OutFile = {
 // The option values, keyed by flag name (without the leading dashes). See flags.json.
 export type Options = Record<string, boolean | string>;
 
-// hint is never sent by swaggerplay; it stays so the drawer and the gutter keep one severity scale.
-export type Severity = 'error' | 'warning' | 'hint';
+// Highest first. The generator sends info (the summary of a run) and hints (choices it made).
+export type Severity = 'error' | 'warning' | 'info' | 'hint';
 
-// One diagnostic. code holds where it came from: args, validate, generate or typecheck. file and line
-// are set on type errors, and point into the generated files.
+// One diagnostic. code is the code of a generator diagnostic, such as codegen.undecodable-media, or else
+// where it came from: args, validate, generate or typecheck. location is the JSON pointer of a generator
+// diagnostic into the spec. file and line are set on type errors, and point into the generated files.
 export type Diagnostic = {
   severity: Severity;
   code: string;
   message: string;
+  location?: string;
   file?: string;
   line?: number;
   col?: number;
@@ -52,9 +54,17 @@ export type Envelope = {
   args: string[];
   ok: boolean;
   files: string[];
-  diagnostics: { severity: Severity; source: string; message: string; file?: string; line?: number; col?: number }[];
+  diagnostics: {
+    severity: Severity;
+    source: string;
+    message: string;
+    code?: string;
+    location?: string;
+    file?: string;
+    line?: number;
+    col?: number;
+  }[];
   build: Build;
-  log: string[];
   timings: { runMs: number; typecheckMs?: number };
 };
 
@@ -64,7 +74,6 @@ export type RunResult = {
   files: OutFile[];
   diagnostics: Diagnostic[];
   build: Build;
-  log: string[];
   /** Generation and type check, measured inside the guest. */
   runMs: number;
   typecheckMs: number;

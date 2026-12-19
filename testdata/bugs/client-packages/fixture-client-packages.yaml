@@ -1,0 +1,32 @@
+# A client and a cli generated with non-default package options must build: one tagged operation, one untagged
+# operation (in the API package), one model.
+swagger: "2.0"
+info:
+  title: client packages
+  version: "1"
+produces: [application/json]
+consumes: [application/json]
+paths:
+  /items:
+    get:
+      operationId: listItems
+      tags: [items]
+      responses:
+        200:
+          description: ok
+          schema:
+            type: array
+            items: {$ref: "#/definitions/item"}
+    post:
+      operationId: addItem
+      parameters:
+        - {name: body, in: body, required: true, schema: {$ref: "#/definitions/item"}}
+      responses:
+        201: {description: created}
+definitions:
+  item:
+    type: object
+    required: [name]
+    properties:
+      name: {type: string}
+      count: {type: integer, format: int64}

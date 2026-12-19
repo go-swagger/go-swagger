@@ -8,28 +8,29 @@ require (
 	github.com/Masterminds/sprig/v3 v3.3.0
 	github.com/SladkyCitron/slogcolor v1.9.0
 	github.com/creack/pty v1.1.24
-	github.com/go-openapi/analysis v1.0.2
+	github.com/fsnotify/fsnotify v1.10.1
+	github.com/go-openapi/analysis v1.0.4
 	github.com/go-openapi/codegen v0.0.11
 	github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.11
 	github.com/go-openapi/codegen/mangling v0.0.11
-	github.com/go-openapi/codescan v0.36.9
+	github.com/go-openapi/codescan v0.36.10
 	github.com/go-openapi/errors v0.22.9
-	github.com/go-openapi/go-yaml v0.0.4
-	github.com/go-openapi/loads v0.25.5
-	github.com/go-openapi/runtime v0.33.6
-	github.com/go-openapi/runtime/server-middleware v0.33.5
-	github.com/go-openapi/spec v1.0.2
-	github.com/go-openapi/strfmt v0.27.5
-	github.com/go-openapi/swag/conv v0.29.3
-	github.com/go-openapi/swag/jsonutils v0.29.3
-	github.com/go-openapi/swag/loading v0.29.3
-	github.com/go-openapi/swag/mangling v0.29.3
-	github.com/go-openapi/swag/netutils v0.29.3
-	github.com/go-openapi/swag/stringutils v0.29.3
-	github.com/go-openapi/swag/typeutils v0.29.3
-	github.com/go-openapi/swag/yamlutils v0.29.3
-	github.com/go-openapi/testify/v2 v2.8.2
-	github.com/go-openapi/validate v1.0.4
+	github.com/go-openapi/go-yaml v0.0.6
+	github.com/go-openapi/loads v0.26.1
+	github.com/go-openapi/runtime v0.34.1
+	github.com/go-openapi/runtime/server-middleware v0.34.1
+	github.com/go-openapi/spec v1.0.4
+	github.com/go-openapi/strfmt v0.28.1
+	github.com/go-openapi/swag/conv v0.30.1
+	github.com/go-openapi/swag/jsonutils v0.30.1
+	github.com/go-openapi/swag/loading v0.30.1
+	github.com/go-openapi/swag/mangling v0.30.1
+	github.com/go-openapi/swag/netutils v0.30.1
+	github.com/go-openapi/swag/stringutils v0.30.1
+	github.com/go-openapi/swag/typeutils v0.30.1
+	github.com/go-openapi/swag/yamlutils v0.30.1
+	github.com/go-openapi/testify/v2 v2.9.0
+	github.com/go-openapi/validate v1.0.6
 	github.com/go-viper/mapstructure/v2 v2.5.0
 	github.com/gorilla/handlers v1.5.2
 	github.com/jessevdk/go-flags v1.6.1
@@ -48,15 +49,14 @@ require (
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
-	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
 	github.com/go-openapi/inflect v1.0.1 // indirect
 	github.com/go-openapi/jsonpointer v1.0.4 // indirect
-	github.com/go-openapi/jsonreference v1.0.3 // indirect
-	github.com/go-openapi/swag/fileutils v0.29.3 // indirect
-	github.com/go-openapi/swag/pools v0.29.3 // indirect
+	github.com/go-openapi/jsonreference v1.0.4 // indirect
+	github.com/go-openapi/swag/fileutils v0.30.1 // indirect
+	github.com/go-openapi/swag/pools v0.30.1 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/huandu/xstrings v1.6.8 // indirect
+	github.com/huandu/xstrings v1.6.11 // indirect
 	github.com/kr/text v0.2.0 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect

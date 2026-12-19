@@ -73,7 +73,7 @@ func TestCmd_FlattenKeepNames_Issue2334(t *testing.T) {
 	require.NoError(t, err)
 	spec := string(buf)
 
-	require.StringContainsT(t, spec, "$ref: '#/definitions/Bar'")
+	require.StringContainsT(t, spec, `$ref: "#/definitions/Bar"`)
 	require.StringContainsT(t, spec, "Bar:")
 	require.StringContainsT(t, spec, "Baz:")
 }

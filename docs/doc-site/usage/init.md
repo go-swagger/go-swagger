@@ -1,7 +1,7 @@
 ---
 title: "init"
 description: "initialize a spec document"
-weight: 23
+weight: 27
 ---
 
 ## init

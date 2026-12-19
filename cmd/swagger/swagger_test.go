@@ -90,4 +90,23 @@ func TestVerify(t *testing.T) {
 		_, err = os.Stat(file)
 		assert.ErrorIs(t, err, os.ErrNotExist)
 	})
+
+	t.Run("accepts the flags that initialized the module", func(t *testing.T) {
+		spec, err := filepath.Abs("../../testdata/codegen/tasklist.basic.yml")
+		require.NoError(t, err)
+		t.Chdir(t.TempDir())
+		flags := []string{"--init-module", "--module-path", "example.org/verify", spec}
+		require.NoError(t, invoke(t, append([]string{"generate", "server"}, flags...)...))
+		assert.NoError(t, invoke(t, append([]string{"verify", "server"}, flags...)...))
+	})
+
+	t.Run("does not initialize a module", func(t *testing.T) {
+		spec, err := filepath.Abs("../../testdata/codegen/tasklist.basic.yml")
+		require.NoError(t, err)
+		t.Chdir(t.TempDir())
+		require.Error(t, invoke(t, "verify", "server", "--init-module", spec))
+		entries, err := os.ReadDir(".")
+		require.NoError(t, err)
+		assert.Empty(t, entries)
+	})
 }

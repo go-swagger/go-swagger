@@ -1,0 +1,45 @@
+# a client that sends to each operation the credentials it requires
+swagger: "2.0"
+info: {title: tenants, version: "1.0"}
+consumes: [application/json]
+produces: [application/json]
+securityDefinitions:
+  basic:
+    type: basic
+  key:
+    type: apiKey
+    in: header
+    name: X-API-Key
+  query_key:
+    type: apiKey
+    in: query
+    name: key
+  service:
+    type: oauth2
+    flow: application
+    tokenUrl: https://example.com/token
+    scopes:
+      read: read tenants
+      admin: administer tenants
+security:
+  - key: []
+paths:
+  /health:
+    get: {operationId: health, security: [], responses: {200: {description: OK}}}
+  /users:
+    get: {operationId: listUsers, responses: {200: {description: OK}}}
+  /admin:
+    get:
+      operationId: admin
+      security: [{service: [read, admin]}, {basic: []}]
+      responses: {200: {description: OK}}
+  /audit:
+    get:
+      operationId: audit
+      security: [{service: [read], query_key: []}]
+      responses: {200: {description: OK}}
+  /news:
+    get:
+      operationId: news
+      security: [{key: []}, {}]
+      responses: {200: {description: OK}}

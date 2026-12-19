@@ -1,0 +1,20 @@
+# media types without a codec in runtime, for an auto-configured server
+swagger: "2.0"
+info:
+  title: test case
+  version: "1.0"
+paths:
+  /echo:
+    post:
+      operationId: echo
+      consumes: [application/x-foo, application/json]
+      produces: [application/x-bar]
+      parameters:
+        - {name: body, in: body, required: true, schema: {$ref: "#/definitions/message"}}
+      responses:
+        200: {description: ok, schema: {$ref: "#/definitions/message"}}
+definitions:
+  message:
+    type: object
+    properties:
+      text: {type: string}

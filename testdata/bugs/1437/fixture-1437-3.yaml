@@ -24,7 +24,6 @@ definitions:
       thisListOfDates:
         $ref: '#/definitions/aListOfDates'      #<- there is still (another) a bug to validate this
 paths:
-paths:
   /fixture:
     get:
       responses:

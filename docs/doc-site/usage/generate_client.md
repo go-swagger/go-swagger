@@ -1,7 +1,7 @@
 ---
 title: "generate client"
 description: "generate all the files for a client library"
-weight: 9
+weight: 10
 ---
 
 ## generate client
@@ -28,11 +28,14 @@ Help Options:
           --default-consumes=                                                                the default mime type that API operations consume (default: application/json)
           --skip-models                                                                      no models will be generated when this flag is specified
           --skip-operations                                                                  no operations will be generated when this flag is specified
+          --with-auth                                                                        generate {name}_auth.go: each operation sends the credentials it requires
       -A, --name=                                                                            the name of the application, defaults to a mangled value of info.title
 
     Options common to all code generation commands:
           --with-expand                                                                      expands all $ref's in the spec (shorthand to --with-flatten=expand)
           --with-flatten=[minimal|full|expand|verbose|noverbose|remove-unused|keep-names]    flattens all $ref's in the spec (default: minimal, verbose)
+          --allow-duplicate-keys                                                             accept a YAML mapping that repeats a key, and keep the first value
+          --yaml11                                                                           read YAML as version 1.1: yes is true, 010 is 8
       -f, --spec=                                                                            the spec file to use (default swagger.{json,yml,yaml})
           --skip-validation                                                                  skips validation of spec prior to generation
           --restricted                                                                       Use restricted http client for remote $ref
@@ -58,6 +61,11 @@ Help Options:
           --init-module                                                                      write a go.mod in the target when it is in no module
           --module-path=                                                                     module path for --init-module (default: target dir name)
       -p, --template-plugin=                                                                 the template plugin to use
+
+    Diagnostics:
+      -q, --quiet                                                                            mute diagnostics on stderr
+          --colorized                                                                        enable colorized diagnostics on stderr
+          --min-severity=[hint|info|warning|error]                                           the lowest severity of the diagnostics shown (default: info)
 
     Options for model generation:
       -M, --model=                                                                           specify a model to include in generation, repeat for multiple (defaults to all)

@@ -5,13 +5,10 @@ package generator
 
 import (
 	"bytes"
-	"io"
-	"log"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/go-openapi/loads"
@@ -180,8 +177,7 @@ func newModelFixture(specFile string, description string) *modelFixture {
 // all tested specs: init at the end of this source file
 // you may append to those with different initXXX() funcs below.
 var (
-	modelTestMutex = &sync.Mutex{} // mutex to protect log capture
-	testedModels   []*modelFixture
+	testedModels []*modelFixture
 
 	// convenient vars for (not) matching some lines.
 	noLines     []string
@@ -335,7 +331,6 @@ func initTxxx() {
 
 func TestModelGenerateDefinition(t *testing.T) {
 	// exercise the top level model generation func
-	defer discardOutput()()
 
 	const fixtureSpec = "../testdata/bugs/1487/fixture-is-nullable.yaml"
 
@@ -425,8 +420,6 @@ func TestModelGenerateDefinition(t *testing.T) {
 }
 
 func TestMoreModelValidations(t *testing.T) {
-	defer discardOutput()()
-
 	initModelFixtures()
 
 	t.Logf("INFO: model specs tested: %d", len(testedModels))
@@ -483,26 +476,13 @@ func findTestDefinition(k string, definitions spec.Definitions, opts *GenOpts) (
 }
 
 func checkDefinitionCodegen(t *testing.T, definitionName, fixtureSpec string, schema *spec.Schema, specDoc *loads.Document, opts *GenOpts, fixtureExpectations *modelExpectations) {
-	// prepare assertions on log output (e.g. generation warnings)
-	var logCapture bytes.Buffer
-	var msg string
-
-	if fixtureExpectations.ExpectLogs() {
-		// lock when capturing shared log resource (hopefully not for all testcases)
-		modelTestMutex.Lock()
-		log.SetOutput(&logCapture)
-
-		defer func() {
-			log.SetOutput(io.Discard)
-			modelTestMutex.Unlock()
-		}()
-	}
-
-	// generate the schema for this definition
+	// generate the schema for this definition, and collect its diagnostics (e.g. generation warnings).
+	//
+	// The collector is new for each definition: the sink drops repeats, and another definition of the run may have
+	// reported the same warning already.
+	diagnostics := collectDiagnostics(opts)
 	genModel, err := makeGenDefinition(definitionName, "models", *schema, specDoc, opts)
-	if fixtureExpectations.ExpectLogs() {
-		msg = logCapture.String()
-	}
+	msg := diagnostics.String()
 
 	if fixtureExpectations.ExpectFailure {
 		// expected an error here, and it has not happened

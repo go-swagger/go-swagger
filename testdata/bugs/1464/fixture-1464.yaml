@@ -1,0 +1,23 @@
+# This spec repeats a mapping key on purpose: it must be rejected.
+swagger: '2.0'
+info:
+  title: repeated mapping key
+  version: "1.0.0"
+paths:
+  /a:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/A'
+definitions:
+  A:
+    type: object
+    properties:
+      name:
+        type: string
+      label:
+        type: string
+      label:
+        type: string
