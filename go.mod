@@ -15,7 +15,7 @@ require (
 	github.com/go-openapi/codegen/mangling v0.0.11
 	github.com/go-openapi/codescan v0.36.10
 	github.com/go-openapi/errors v0.22.9
-	github.com/go-openapi/go-yaml v0.0.6
+	github.com/go-openapi/go-yaml v0.0.7
 	github.com/go-openapi/loads v0.26.1
 	github.com/go-openapi/runtime v0.34.1
 	github.com/go-openapi/runtime/server-middleware v0.34.1
@@ -29,6 +29,7 @@ require (
 	github.com/go-openapi/swag/stringutils v0.30.1
 	github.com/go-openapi/swag/typeutils v0.30.1
 	github.com/go-openapi/swag/yamlutils v0.30.1
+	github.com/go-openapi/testify/enable/go-yaml/v2 v2.9.0
 	github.com/go-openapi/testify/v2 v2.9.0
 	github.com/go-openapi/validate v1.0.6
 	github.com/go-viper/mapstructure/v2 v2.5.0
@@ -37,7 +38,6 @@ require (
 	github.com/kr/pretty v0.3.1
 	github.com/spf13/viper v1.21.0
 	github.com/toqueteos/webbrowser v1.2.1
-	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/mod v0.44.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.51.0
@@ -72,6 +72,7 @@ require (
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/text v0.45.0 // indirect

@@ -94,10 +94,10 @@ paths:
         name: myObject
         schema:
           type: object
-          properties: 
-            p1: 
+          properties:
+            p1:
               type: string
-            p2: 
+            p2:
               type: integer
       responses:
         default:
@@ -155,7 +155,7 @@ paths:
           type: array
           minItems: 3
           items:
-            type: array 
+            type: array
             uniqueItems: true
             items:
               type: string
@@ -237,7 +237,7 @@ paths:
         name: myquery
         type: array
         collectionFormat: pipes
-        items: 
+        items:
           type: array
           items:
             type: string
@@ -322,7 +322,7 @@ definitions:
     type: string
     minLength: 10
   aPrimitiveNumber:
-    type: integer 
+    type: integer
     format: uint32
     multipleOf: 10
   aPrimitiveValidable:
@@ -351,22 +351,22 @@ definitions:
       type: integer
       format: uint32
   anInterface:
-    type: string 
+    type: string
     format: binary
     #anObjectOfInterfaces:
     #type: object
     #properties:
     #  aReader:
-    #   type: string 
+    #   type: string
     #  format: binary
   anArrayOfInterfaces:
     type: array
     maxItems: 6
     items:
-      type: string 
+      type: string
       format: binary
   aNestedArray:
-    type: array 
+    type: array
     maxItems: 6
     items:
       type: array
