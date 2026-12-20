@@ -66,14 +66,14 @@
   </div>
 
   {#if playground.action !== 'validate'}
-    <label class="field extra" title="Any other swagger generate flag, such as --model=Item or --exclude-spec">
+    <label class="field extra" title="Any other swagger generate flag, such as --with-sprig">
       <span>More flags</span>
       <input
         type="text"
         class="cs-mono"
         bind:value={playground.extra}
         onchange={() => playground.run()}
-        placeholder="--model=Item --exclude-spec"
+        placeholder="--with-sprig"
       />
     </label>
     {#if needsFiles}
