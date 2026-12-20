@@ -136,6 +136,36 @@ paths:
 	}
 }
 
+// TestPanelFlagsBuild requires the output of options no preset exercises to type-check, with every import covered.
+func TestPanelFlagsBuild(t *testing.T) {
+	zip := exports(t)
+
+	for _, tc := range []struct{ action, flag string }{
+		{"model", "--validation-constants"},
+		{"model", "--rooted-error-path"},
+		{"server", "--api-package=ops"},
+		{"server", "--server-package=srv"},
+		{"server", "--main-package=petstore"},
+		{"server", "--exclude-spec"},
+		{"server", "--compatibility-mode=intermediate"},
+		{"server", "--with-go-run"},
+		{"server", "--skip-support"},
+		{"server", "--default-consumes=application/xml"},
+		{"client", "--default-produces=application/xml"},
+		{"cli", "--cli-package=petcli"},
+	} {
+		t.Run(tc.action+" "+tc.flag, func(t *testing.T) {
+			env := play.Run(play.Config{
+				Action: tc.action, Spec: filepath.Join(presetDir, "petstore.yaml"), Out: filepath.Join(t.TempDir(), "out"),
+				Args: []string{tc.flag}, Exports: zip,
+			})
+			require.True(t, env.OK, "%v", env.Diagnostics)
+			require.Empty(t, env.Build.NotChecked)
+			require.True(t, env.Build.OK, "%v", env.Diagnostics)
+		})
+	}
+}
+
 var (
 	tryShortcode = regexp.MustCompile(`\{\{<\s*try\s+(.*?)\s*>\}\}`)
 	tryParam     = regexp.MustCompile(`(\w+)="([^"]*)"`)

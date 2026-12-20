@@ -61,13 +61,13 @@ describe('flags', () => {
 
   it('sorts command-line flags into options and extra', () => {
     const { options, extra } = optionsFromArgs(
-      splitExtra('--generate-getters --struct-tags=db --struct-tags yaml --with-flatten full --rooted-error-path --principal "a b"'),
+      splitExtra('--generate-getters --struct-tags=db --struct-tags yaml --with-flatten full --with-sprig --principal "a b"'),
     );
     expect(options['generate-getters']).toBe(true);
     expect(options['struct-tags']).toBe('db,yaml');
     expect(options['with-flatten']).toBe('full');
     expect(options['principal']).toBe('a b');
-    expect(extra).toBe('--rooted-error-path');
+    expect(extra).toBe('--with-sprig');
     expect(argsFor('model', options, extra)).toContain('--struct-tags=yaml');
   });
 });

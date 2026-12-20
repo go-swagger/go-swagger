@@ -6,14 +6,17 @@
         { "flag": "keep-spec-order", "kind": "bool", "label": "Keep the spec order", "help": "Keep struct fields in the order of the spec properties, instead of sorting them.", "actions": ["model", "server", "client", "cli", "markdown"] },
         { "flag": "strict-additional-properties", "kind": "bool", "label": "Strict additionalProperties", "help": "Reject extra properties when additionalProperties is false.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "no-default-omit-empty", "kind": "bool", "label": "No default omitempty", "help": "Add omitempty to a json tag only when x-omitempty is set.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "validation-constants", "kind": "bool", "label": "Validation constants", "help": "Export a constant for each validation parameter, such as minLength and maximum.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "rooted-error-path", "kind": "bool", "label": "Rooted error path", "help": "Start the path of a validation error with the type name, when the model is an array or a map.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "generate-getters", "kind": "bool", "label": "Getters", "help": "Add a Get<Field> method for each field and each parameter.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "with-stringer", "kind": "bool", "label": "Stringer", "help": "Add a String() method on models, rendering the value as JSON.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "with-model-enum-ci", "kind": "bool", "label": "Case-insensitive enums", "help": "Accept enum values in any case.", "actions": ["model", "server", "client", "cli"] },
-        { "flag": "legacy-naming", "kind": "bool", "label": "Legacy naming", "help": "Name things as go-swagger did up to v0.36.", "actions": ["model", "server", "client", "cli"] },
-        { "flag": "title-case-caps-runs", "kind": "bool", "label": "Title-case caps runs", "help": "Title-case words in upper case that are not known initialisms: AcmeType, not ACMEType. No effect with legacy naming.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "legacy-naming", "kind": "bool", "label": "Legacy naming", "help": "Name things as go-swagger did up to v0.36.", "actions": ["model", "server", "client", "cli", "markdown"] },
+        { "flag": "title-case-caps-runs", "kind": "bool", "label": "Title-case caps runs", "help": "Title-case words in upper case that are not known initialisms: AcmeType, not ACMEType. No effect with legacy naming.", "actions": ["model", "server", "client", "cli", "markdown"] },
         { "flag": "struct-tags", "kind": "list", "label": "Struct tags", "help": "Struct tags to generate, comma-separated. Defaults to json.", "placeholder": "json,yaml", "actions": ["model", "server", "client", "cli"] },
-        { "flag": "additional-initialism", "kind": "list", "label": "Initialisms", "help": "Extra initialisms kept upper case in Go names, comma-separated.", "placeholder": "SKU,EAN", "actions": ["model", "server", "client", "cli"] },
-        { "flag": "model-package", "kind": "string", "label": "Model package", "help": "The package of the models.", "default": "models", "actions": ["model", "server", "client", "cli"] }
+        { "flag": "additional-initialism", "kind": "list", "label": "Initialisms", "help": "Extra initialisms kept upper case in Go names, comma-separated.", "placeholder": "SKU,EAN", "actions": ["model", "server", "client", "cli", "markdown"] },
+        { "flag": "model-package", "kind": "string", "label": "Model package", "help": "The package of the models.", "default": "models", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "existing-models", "kind": "string", "label": "Existing models", "help": "Import the models from this package, instead of the generated one. The build check does not cover it.", "placeholder": "example.com/api/models", "actions": ["server", "client", "cli"] }
       ]
     },
     {
@@ -28,6 +31,18 @@
       ]
     },
     {
+      "title": "What to generate",
+      "flags": [
+        { "flag": "model", "kind": "list", "label": "Models", "help": "Generate only these models, comma-separated. Defaults to all.", "placeholder": "Pet,Error", "actions": ["model", "server", "client", "cli", "markdown"] },
+        { "flag": "operation", "kind": "list", "label": "Operations", "help": "Generate only these operations, by operationId, comma-separated. Defaults to all.", "placeholder": "listPets", "actions": ["server", "client", "cli", "markdown"] },
+        { "flag": "tags", "kind": "list", "label": "Tags", "help": "Generate only the operations with these tags, comma-separated. Defaults to all.", "placeholder": "pets", "actions": ["server", "client", "cli", "markdown"] },
+        { "flag": "accept-definitions-only", "kind": "bool", "label": "Definitions only", "help": "Accept a spec with nothing but definitions.", "actions": ["model"] },
+        { "flag": "skip-models", "kind": "bool", "label": "No models", "help": "Do not generate the models. The build check fails: the other files import them.", "actions": ["server", "client", "cli"] },
+        { "flag": "skip-operations", "kind": "bool", "label": "No operations", "help": "Do not generate the operations. The build check fails: the other files import them.", "actions": ["server", "client", "cli"] },
+        { "flag": "skip-support", "kind": "bool", "label": "No support files", "help": "Do not generate the files that set up the server.", "actions": ["server"] }
+      ]
+    },
+    {
       "title": "Go module",
       "flags": [
         { "flag": "module-path", "kind": "string", "label": "Module path", "help": "The module of the go.mod written in the output (--module-path implies --init-module).", "default": "example.com/play", "actions": ["model", "server", "client", "cli"] }
@@ -39,8 +54,11 @@
         { "flag": "name", "kind": "string", "label": "API name", "help": "The application name. Defaults to a Go name made from info.title.", "actions": ["server", "client", "cli"] },
         { "flag": "principal", "kind": "string", "label": "Principal", "help": "The Go type of the authenticated principal, such as models.User.", "actions": ["server", "client", "cli"] },
         { "flag": "principal-is-interface", "kind": "bool", "label": "Principal is an interface", "help": "The principal type is an interface, not a struct.", "actions": ["server", "client", "cli"] },
-        { "flag": "skip-tag-packages", "kind": "bool", "label": "No tag packages", "help": "Put all operations in one package, instead of one package per tag.", "actions": ["server", "client", "cli"] },
+        { "flag": "skip-tag-packages", "kind": "bool", "label": "No tag packages", "help": "Put all operations in one package, instead of one package per tag.", "actions": ["server", "client", "cli", "markdown"] },
+        { "flag": "api-package", "kind": "string", "label": "API package", "help": "The package of the operations.", "default": "operations", "actions": ["server", "client", "cli"] },
         { "flag": "default-scheme", "kind": "choice", "label": "Default scheme", "help": "The scheme used when the spec lists none.", "choices": ["http", "https"], "default": "http", "actions": ["server", "client", "cli"] },
+        { "flag": "default-consumes", "kind": "string", "label": "Default consumes", "help": "The media type of requests when the spec lists none.", "default": "application/json", "actions": ["server", "client", "cli"] },
+        { "flag": "default-produces", "kind": "string", "label": "Default produces", "help": "The media type of responses when the spec lists none.", "default": "application/json", "actions": ["server", "client", "cli"] },
         { "flag": "template", "kind": "choice", "label": "Templates", "help": "The contributed stratoscale templates, instead of the built-in ones. They exist for the server and the client.", "choices": ["", "stratoscale"], "default": "", "actions": ["server", "client"] },
         { "flag": "with-auth", "kind": "bool", "label": "Simple authentication", "help": "Server: generate simple authentication functions, with the scopes checked for you. Client and CLI: send the credentials each operation requires.", "actions": ["server", "client", "cli"] }
       ]
@@ -52,6 +70,12 @@
         { "flag": "return-errors", "kind": "bool", "label": "Handlers return errors", "help": "Handlers return an error as their second value.", "actions": ["server"] },
         { "flag": "flag-strategy", "kind": "choice", "label": "Flag package", "help": "The flag package of the generated server command.", "choices": ["go-flags", "pflag", "flag"], "default": "go-flags", "actions": ["server"] },
         { "flag": "exclude-main", "kind": "bool", "label": "No main", "help": "Generate the library only, without cmd/.", "actions": ["server"] },
+        { "flag": "main-package", "kind": "string", "label": "Main package", "help": "The directory of the server command below cmd/. Defaults to <name>-server.", "actions": ["server"] },
+        { "flag": "server-package", "kind": "string", "label": "Server package", "help": "The package of the server.", "default": "restapi", "actions": ["server"] },
+        { "flag": "implementation-package", "kind": "string", "label": "Implementation package", "help": "The package implementing the API, which the server calls. The build check does not cover it.", "placeholder": "example.com/api/impl", "actions": ["server"] },
+        { "flag": "exclude-spec", "kind": "bool", "label": "No embedded spec", "help": "Load the spec from a file at run time, instead of embedding it.", "actions": ["server"] },
+        { "flag": "compatibility-mode", "kind": "choice", "label": "TLS compatibility", "help": "The TLS versions and ciphers the server accepts.", "choices": ["modern", "intermediate"], "default": "modern", "actions": ["server"] },
+        { "flag": "with-go-run", "kind": "bool", "label": "go:generate with go run", "help": "The //go:generate directive calls swagger with go run, instead of an installed binary.", "actions": ["server"] },
         { "flag": "with-auth-context", "kind": "bool", "label": "Auth gets the context", "help": "Authentication functions get the request context and return a context. Excludes the two other authentication options.", "actions": ["server"] },
         { "flag": "with-auth-request", "kind": "bool", "label": "Auth gets the request", "help": "Authentication functions get the HTTP request. Excludes \"Auth gets the context\".", "actions": ["server"] }
       ]
@@ -60,7 +84,8 @@
       "title": "Client and CLI",
       "flags": [
         { "flag": "client-package", "kind": "string", "label": "Client package", "help": "The package of the client.", "default": "client", "actions": ["client", "cli"] },
-        { "flag": "cli-app-name", "kind": "string", "label": "CLI name", "help": "The name of the CLI executable.", "default": "cli", "actions": ["cli"] }
+        { "flag": "cli-app-name", "kind": "string", "label": "CLI name", "help": "The name of the CLI executable.", "default": "cli", "actions": ["cli"] },
+        { "flag": "cli-package", "kind": "string", "label": "CLI package", "help": "The package of the CLI code.", "default": "cli", "actions": ["cli"] }
       ]
     },
     {
