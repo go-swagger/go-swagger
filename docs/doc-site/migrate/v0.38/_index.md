@@ -42,4 +42,4 @@ The new options don't change anything until you use them: see [New features](new
 
 5. Check the changes that the compiler does not show: see [Generated code](generated-code.md#changes-in-behaviour).
 
-{{< children type="card" description="true" >}}
+{{< pages display="cards" description="true" >}}

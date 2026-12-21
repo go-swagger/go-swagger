@@ -50,9 +50,9 @@ markdown:
 
 The `--markdown-anchors` flag wins over the configuration file.
 
-{{% notice style="info" title="Changed in v0.38.0" %}}
+{{% callout style="info" title="Changed in v0.38.0" %}}
 Before v0.38.0, headings declared their ids with `<span id="...">` HTML tags, which renderers that strip raw HTML
 dropped: links pointed at no heading. Ids have changed: `#add-pet` is now `#operation-addpet`, and `#pet` is now
 `#model-pet`.
-{{% /notice %}}
+{{% /callout %}}
 

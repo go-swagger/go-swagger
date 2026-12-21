@@ -52,6 +52,6 @@ Enabled CI engines and apps:
 - Codecov
 - DCO
 
-{{% notice style="info" %}}
+{{% callout style="info" %}}
 We are trying to keep the CI configuration in all go-openapi repos aligned.
-{{% /notice %}}
+{{% /callout %}}

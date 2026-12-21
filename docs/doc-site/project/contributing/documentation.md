@@ -8,7 +8,7 @@ description: Contributing guide - Documentation site
 
 The `go-swagger` documentation site (`goswagger.io`) is built with [`hugo`][hugo-url], a fast static site builder.
 
-Hugo configuration sits in `hack/hugo/hugo.yaml`. The documents root is in `./docs/doc-site`.
+Hugo configuration sits in `hack/doc-site/hugo/hugo.yaml`. The documents root is in `./docs/doc-site`.
 
 We use the theme [`hugo-relearn`][relearn-url].
 
@@ -16,8 +16,8 @@ Assets (images, css, other hugo resources) are located in `hack/doc-site/hugo/th
 
 We systematically copy the repository main `README.md` to `docs/README.md`.
 
-To build the site locally, clone the relearn theme in `hack/doc-site/hugo/theme/hugo-relearn` and run hugo locally
-with `go run gendoc.go`.
+To build the site locally, unpack the relearn theme in `hack/doc-site/hugo/themes/hugo-relearn` and run hugo locally
+with `go run gendoc.go`. Use the versions pinned in `.github/workflows/update-doc.yml`: Hugo v0.172.3 and Relearn 9.6.0.
 
 ---
 

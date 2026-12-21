@@ -17,13 +17,13 @@ The flatten command (and the code generation commands) use `minimal` by default.
 
 The default behavior of flatten is to bundle remote refs into definitions and normalize JSON pointers to definitions.
 
-{{% notice style="info" %}}
+{{% callout style="info" %}}
 Flattening merges all remote definitions into the root namespace and this operation may discover name conflicts
 when remote documents are hoisted in the root spec.
 
 Currently, name conflicts produce "fake" names that may not be desirable for your code generation.
 You may want to add "x-go-name" extensions to guide code generation and work around such auto-generated names.
-{{% /notice %}}
+{{% /callout %}}
 
 ### Example
 

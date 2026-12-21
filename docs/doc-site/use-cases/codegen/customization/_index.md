@@ -20,4 +20,4 @@ Try these in order: each step costs more to set up and to maintain than the one 
 Steps 5 to 8 depend on the shipped templates and on the data go-swagger passes to them, which change between
 releases. When you upgrade, read the [migration guide](../../../migrate/_index.md).
 
-{{< children type="card" description="true" >}}
+{{< pages display="cards" description="true" >}}

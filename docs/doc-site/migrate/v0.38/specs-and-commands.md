@@ -15,9 +15,9 @@ cannot load spec: [9:7] mapping key "a" already defined at [8:7]
 v0.37 kept the last value and dropped the others without a word. Remove one of the two keys. If you cannot change the spec, use
 `--allow-duplicate-keys`.
 
-{{% notice style="warning" %}}
+{{% callout style="warning" %}}
 `--allow-duplicate-keys` keeps the **first** value, where v0.37 kept the last one. Compare the generated code.
-{{% /notice %}}
+{{% /callout %}}
 
 JSON specs are not checked for repeated keys.
 

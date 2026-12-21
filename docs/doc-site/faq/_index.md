@@ -20,11 +20,11 @@ Original issues are kept as links for additional details about the inquirer's us
 
 >We regularly update this document based on questions asked by the community in the "issues" section of the go-swagger repository.
 
-{{% notice style="info" %}}
+{{% callout style="info" %}}
 **Disclaimer**: some of this material might be outdated, as the project is constantly evolving.
-{{% /notice %}}
+{{% /callout %}}
 
-{{< children type="tree" depth=2 description="true" >}}
+{{% pages display="tree" levels=2 description="true" %}}
 
 [question-issues-url]: https://github.com/go-swagger/go-swagger/issues?utf8=%E2%9C%93&q=is%3Aissue+is%3Aopen+label%3Aquestion
 [question-issues-all-url]: https://github.com/go-swagger/go-swagger/issues?q=is%3Aissue+label%3Aquestion

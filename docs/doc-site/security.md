@@ -8,9 +8,9 @@ description: Treat external OpenAPI specifications like any untrusted input
 
 `go-swagger` turns an OpenAPI 2.0 specification into source code.
 
-{{% notice style="warning" %}}
+{{% callout style="warning" %}}
 Treat a specification like any other untrusted input: if you obtained it from a remote or untrusted location, review its contents before generating code from it.
-{{% /notice %}}
+{{% /callout %}}
 
 The generator **never executes the spec**, and the generated **code runs only when _you_ build and import it**.
 

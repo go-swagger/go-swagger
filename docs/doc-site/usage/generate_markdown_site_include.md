@@ -26,14 +26,14 @@ command writes no layout and no Hugo configuration.
 An operation goes in the folder of its first tag, or directly in `operations` when it has no tag. The options that select operations
 and models work as they do for code: `--tags`, `--skip-tag-packages` (no tag folders), `--operation` and `--model`.
 
-{{% notice style="note" %}}
+{{% callout style="note" %}}
 The command does not delete pages. When you remove an operation or a model from your spec, empty the folder before you generate.
-{{% /notice %}}
+{{% /callout %}}
 
-{{% notice style="note" %}}
+{{% callout style="note" %}}
 Hugo drops the HTML tags that your descriptions may hold. To keep them, set `markup.goldmark.renderer.unsafe: true`
 in the configuration of your site.
-{{% /notice %}}
+{{% /callout %}}
 
 ### Links between pages
 

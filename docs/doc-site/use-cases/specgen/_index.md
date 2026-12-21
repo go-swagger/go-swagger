@@ -50,7 +50,7 @@ For all options, see [`generate spec`](../../usage/generate_spec.md).
 
 ### Parsing rules
 
-{{% notice style="warning" %}}
+{{% callout style="warning" %}}
 This command relies heavily on the way godoc works.
 
 This means you should be very aware of all the things godoc supports.
@@ -63,7 +63,7 @@ This means you should be very aware of all the things godoc supports.
 Single page which documents all the currently supported godoc rules:
 
 * [godoc tricks](https://pkg.go.dev/github.com/fluhus/godoc-tricks)
-{{% /notice %}}
+{{% /callout %}}
 
 When an object has a title and a description field, it will use the go rules to parse those.
 

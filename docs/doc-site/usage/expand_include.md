@@ -1,13 +1,13 @@
 ### Caveats
 
-{{% notice style="warning" %}}
+{{% callout style="warning" %}}
 Expanding a spec may render it unusable for proper OpenAPI definitions and is usually discouraged to generate code.
 
 For instance, polymorphism is explicitly defined by an `allOf` composition on a `$ref`ed type, which disappears when expanded.
 
 Spec expansion is a utility essentially needed for validation. What you usually want instead is to transform a spec
 composed of multiple nested documents into a self-contained document: use [`flatten`](./flatten.md) for that.
-{{% /notice %}}
+{{% /callout %}}
 
 
 ### Example

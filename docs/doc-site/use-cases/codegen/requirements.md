@@ -43,10 +43,10 @@ You can get these now with: go mod tidy
 Run `go mod tidy` in your module after generation. It adds every module the generated code imports to `go.mod` and
 `go.sum`. Run it again when a new generation imports new packages.
 
-{{% notice style="info" %}}
+{{% callout style="info" %}}
 A build error such as `no required module provides package github.com/go-openapi/strfmt` means that `go.mod` lacks
 a module: run `go mod tidy`. See [the FAQ](../../faq/faq_setup.md#building-generated-code).
-{{% /notice %}}
+{{% /callout %}}
 
 #### What are the dependencies required by the generated server?
 

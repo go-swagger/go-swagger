@@ -1,7 +1,7 @@
 baseURL: https://goswagger.io/go-swagger
 title: go-swagger
 theme: hugo-relearn
-languageCode: en-us
+locale: en-us
 
 # Enable features
 enableEmoji: true
@@ -67,10 +67,10 @@ module:
 # Relearn theme parameters
 params:
   editURL: 'https://github.com/go-swagger/go-swagger/edit/master/docs/doc-site/'
-  externalLinkTarget: _blank
 
-  # Warn about internal links and images that do not resolve
+  # Open external links in a new tab; warn about internal links and images that do not resolve
   link:
+    externalTarget: _blank
     errorlevel: warning
   image:
     errorlevel: warning

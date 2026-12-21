@@ -10,7 +10,7 @@ imageEffects:
 
 ## Running from Docker
 
-{{% notice style="info" %}}
+{{% callout style="info" %}}
 We release current master as docker images too.
 
 Images are built for the following architectures:
@@ -19,7 +19,7 @@ Images are built for the following architectures:
 - linux/arm64
 - linux/ppc64le
 - linux/s390x
-{{% /notice %}}
+{{% /callout %}}
 
 ### Docker image
 

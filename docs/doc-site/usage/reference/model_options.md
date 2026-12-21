@@ -9,11 +9,11 @@ description: Options common to code generation targets (models)
 * `--accept-definitions-only`: accepts a partial swagger spec with only the definitions - so this just generate models from schemas not an API
 * `--keep-spec-order`: preprocess the spec to insert `x-order` extensions, so schema properties remain in their original order.
 
-{{% notice style="warning" title="Existing x-order" %}}
+{{% callout style="warning" title="Existing x-order" %}}
 `--keep-spec-order` overwrites any `x-order` already set in the spec. It works on JSON and YAML specs, and on every
 document a `$ref` loads. It orders the properties of every schema: definitions, `allOf` members, array items, body
 parameters and responses.
-{{% /notice %}}
+{{% /callout %}}
 
 ### Code generation options
 
@@ -21,7 +21,7 @@ parameters and responses.
 
 * `--model-package`: folder where models are generated (within the top-most `--target` folder).
 
-{{% notice style="info" title="Generating into a new module" %}}
+{{% callout style="info" title="Generating into a new module" %}}
 The generated code does not depend on what the go toolchain can find when you generate it. The templates write every
 import, and formatting never calls the toolchain. You may generate into a new module, with an empty module cache or
 without network access, then run `go mod tidy` to add the go-openapi requirements.
@@ -29,7 +29,7 @@ without network access, then run `go mod tidy` to add the go-openapi requirement
 Up to v0.36, go-swagger formatted with `goimports`, which looked packages up in the module cache to add the imports the
 templates left out. Without the go-openapi packages in the cache, a response header of `format: date-time` gave a file
 that used `strfmt` without importing it, and did not build.
-{{% /notice %}}
+{{% /callout %}}
 
 #### Scope
 
@@ -155,10 +155,10 @@ type Triangle struct {
 }
 ```
 
-{{% notice style="warning" title="Partial implementation" %}}
+{{% callout style="warning" title="Partial implementation" %}}
 At this moment, it is not possible to customize the content of the tag. You'd need to use a custom template or
 a custom funcmap to achieve this.
-{{% /notice %}}
+{{% /callout %}}
 
 ### Error path
 

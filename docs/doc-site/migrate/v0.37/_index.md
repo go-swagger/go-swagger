@@ -59,4 +59,4 @@ If you use the generator with its shipped templates, nothing breaks. You may nee
 
 Each step leaves you with a working build, so you may stop at any of them.
 
-{{< children type="card" description="true" >}}
+{{< pages display="cards" description="true" >}}

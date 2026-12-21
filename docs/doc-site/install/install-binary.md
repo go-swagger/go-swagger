@@ -11,7 +11,7 @@ You can also download a binary for your platform from github:
 
 <https://github.com/go-swagger/go-swagger/releases/latest>
 
-{{% notice style="info" %}}
+{{% callout style="info" %}}
 We currently release binary builds for the following platforms:
 
 * MacOS (darwin)
@@ -27,7 +27,7 @@ We currently release binary builds for the following platforms:
   * AMD64 (x86_64)
   * ARM64
 
-{{% /notice %}}
+{{% /callout %}}
 
 Binaries are compressed with UPX (when supported by the platform) and are available as tarballs:
 ```
