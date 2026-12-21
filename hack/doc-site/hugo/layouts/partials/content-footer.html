@@ -24,10 +24,10 @@
   {{- end }}
 {{- end }}
 {{- if $LastModifierDisplayName }}
-              Last edited by: <i class='fa-fw fas fa-user'></i> {{ with $LastModifierEmail }}<a href="mailto:{{ . }}">{{ end }}{{ $LastModifierDisplayName }}{{ with $LastModifierEmail }}</a>{{ end }}
+              Last edited by: <i class='fa-fw fas fa-user' aria-hidden="true"></i> {{ with $LastModifierEmail }}<a href="mailto:{{ . }}">{{ end }}{{ $LastModifierDisplayName }}{{ with $LastModifierEmail }}</a>{{ end }}
 {{- end }}
 {{- with $Date }}
-              <i class='fa-fw fas fa-calendar'></i> {{ . }}
+              <i class='fa-fw fas fa-calendar-days' aria-hidden="true"></i> {{ . }}
 {{- end }}
 <br/><small>Copyright 2015-2025 go-openapi maintainers. This documentation is under an Apache 2.0 license.</small>
 {{- partial "term-list.html" (dict

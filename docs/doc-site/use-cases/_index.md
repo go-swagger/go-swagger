@@ -39,4 +39,4 @@ description: Start from what you want to do, and find the commands and pages tha
 
 ## All use cases
 
-{{< children type="card" description="true" >}}
+{{< pages display="cards" description="true" >}}

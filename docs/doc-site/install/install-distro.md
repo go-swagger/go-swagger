@@ -15,9 +15,9 @@ your machine. Packages for `armv6`, `ppc64le` and `s390x` are attached to each [
 Cloudsmith publishes its own [setup instructions](https://cloudsmith.io/~go-swagger/repos/go-swagger/setup/) for our
 repository, including a one-line setup script for each format. The steps below do the same by hand.
 
-{{% notice style="warning" %}}
+{{% callout style="warning" %}}
 At this moment, we do not support pre-packaged binaries for Windows.
-{{% /notice %}}
+{{% /callout %}}
 
 ## Installing from distribution package
 
@@ -51,13 +51,13 @@ sudo apt update
 sudo apt install go-swagger
 ```
 
-{{% notice style="warning" %}}
+{{% callout style="warning" %}}
 If you already had package `swagger` installed from a previous release, please remove it first (the package name has changed from `swagger` to `go-swagger`):
 
 ```cmd
 sudo apt remove swagger
 ```
-{{% /notice %}}
+{{% /callout %}}
 
 {{% /tab %}}
 
@@ -90,13 +90,13 @@ dnf -q makecache -y --disablerepo='*' --enablerepo='go-swagger-go-swagger' --ena
 dnf install -y go-swagger
 ```
 
-{{% notice style="warning" %}}
+{{% callout style="warning" %}}
 If you already had package `swagger` installed from a previous release, please remove it first (the package name has changed from `swagger` to `go-swagger`):
 
 ```cmd
 dnf remove swagger
 ```
-{{% /notice %}}
+{{% /callout %}}
 {{% /tab %}}
 
 {{% tab title="Alpine Linux (apk)" %}}

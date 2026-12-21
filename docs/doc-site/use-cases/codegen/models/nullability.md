@@ -307,11 +307,11 @@ as a missing parameter.
 The generated client sends `name=` when the field points to `""`, and leaves the parameter out when the field is
 `nil`.
 
-{{% notice style="info" title="Changed in v0.38.0" %}}
+{{% callout style="info" title="Changed in v0.38.0" %}}
 Before v0.38.0, an optional parameter with `allowEmptyValue` was a value, not a pointer, so `?name=` and a missing
 parameter both gave `""`. Code that reads or sets such a parameter must now use a pointer: `conv.Value(params.Name)`
 and `conv.Pointer("")`.
-{{% /notice %}}
+{{% /callout %}}
 
 ## Working with pointers
 

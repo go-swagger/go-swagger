@@ -10,10 +10,10 @@ imageEffects:
 
 ## How to contribute?
 
-{{% notice style="info" %}}
+{{% callout style="info" %}}
 A quick guide on how to contribute to `go-swagger` and to the family of the `go-openapi` repositories
 may be found [there](https://go-openapi.github.io/doc-site/contributing/index.html).
-{{% /notice %}}
+{{% /callout %}}
 
 You are welcome to clone this repo and start helping the `go-openapi` community:
 
@@ -26,4 +26,4 @@ Have an idea? A problem? Engage the conversation on our discord channel [![Disco
 [discord-badge]: https://img.shields.io/discord/1446918742398341256?logo=discord&label=discord&color=blue
 [discord-url]: https://discord.gg/FfnFYaC3k5
 
-{{< children type="card" description="true" >}}
+{{< pages display="cards" description="true" >}}

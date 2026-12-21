@@ -51,7 +51,9 @@ func main() {
 	// Check if theme exists.
 	if _, err := os.Stat("themes/hugo-relearn"); os.IsNotExist(err) {
 		fatalf("Relearn theme not found at themes/hugo-relearn\n" +
-			"Run: unzip hugo-theme-relearn-main.zip -d themes/ && mv themes/hugo-theme-relearn-main themes/hugo-relearn")
+			"Run: curl -sL https://github.com/McShelby/hugo-theme-relearn/archive/refs/tags/9.6.0.tar.gz | " +
+			"tar xz -C themes/ && " +
+			"mv themes/hugo-theme-relearn-9.6.0 themes/hugo-relearn")
 	}
 
 	// Check if generated docs exist.

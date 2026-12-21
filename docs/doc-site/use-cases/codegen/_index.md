@@ -20,4 +20,4 @@ Before you generate, check the [build requirements](requirements.md).
 To change what comes out, see [templates](customization/templates/_index.md) and
 [middleware](customization/middleware.md).
 
-{{< children type="card" description="true" >}}
+{{< pages display="cards" description="true" >}}

@@ -62,7 +62,7 @@ workflows:
         - 'actions/setup-go@v7.1.0'
         - 'actions/setup-node@v7.2.0'
         - 'actions/upload-pages-artifact@v5.0.0'
-        - 'crazy-max/ghaction-hugo@v3.3.0'
+        - 'peaceiris/actions-hugo@v3.3.0'
     '.github/workflows/webhook-announcements.yml': []
     '.github/workflows/weekly-test.yml': []
 dependencies:
@@ -149,11 +149,6 @@ dependencies:
         commit: 'sha1-588ab68e633b5d891e63f9135ec265c053f2fedf'
         owner_id: 7657912
         repo_id: 848282034
-    'crazy-max/ghaction-hugo@v3.3.0':
-        ref: 'v3.3.0'
-        commit: 'sha1-d629f74d3e4a9da53050610da35a59863ab9b26c'
-        owner_id: 1951866
-        repo_id: 214520580
     'crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd':
         ref: 'v7.0.0'
         commit: 'sha1-2dc316deee8e90f13e1a351ab510b4d5bc0c82cd'
@@ -234,6 +229,11 @@ dependencies:
         commit: 'sha1-23f22cd43608bae7a1f1fa2603d7314dee9538a5'
         owner_id: 67707773
         repo_id: 421101922
+    'peaceiris/actions-hugo@v3.3.0':
+        ref: 'v3.3.0'
+        commit: 'sha1-d1c81a15d4e6dca7086a17b9c2565cb70fd576bf'
+        owner_id: 30958501
+        repo_id: 187902720
     'peter-evans/create-pull-request@v8.1.4':
         ref: 'v8.1.4'
         commit: 'sha1-197560e40247a4a511e4a792e6dbcfbcabd37b03'

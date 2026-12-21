@@ -8,9 +8,9 @@ description: All CLI flags explained
 
 CLI options may be specified by command line flags or from a config file.
 
-{{% notice style="warning" title="Limitations" %}}
+{{% callout style="warning" title="Limitations" %}}
 At this moment, only code generation commands support a config file.
-{{% /notice %}}
+{{% /callout %}}
 
 
-{{< children type="card" description="true" >}}
+{{< pages display="cards" description="true" >}}

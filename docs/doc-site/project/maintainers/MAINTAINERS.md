@@ -4,10 +4,10 @@ description: General guidelines for maintainers
 weight: 1
 ---
 
-{{% notice primary "TL;DR" "meteor" %}}
+{{% callout primary "TL;DR" "meteor" %}}
 > Comprehensive guide for maintainers covering repository structure, CI/CD workflows, release procedures, and development practices.
 > Essential reading for anyone contributing to or maintaining this project.
-{{% /notice %}}
+{{% /callout %}}
 
 ## Repo structure
 

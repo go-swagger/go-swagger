@@ -46,4 +46,4 @@ The model generator reads these vendor extensions:
 
 ## Topics
 
-{{< children type="card" description="true" >}}
+{{< pages display="cards" description="true" >}}

@@ -7,7 +7,7 @@
 
   Called once, from the home page (see custom-header.html).
 */ -}}
-{{- range site.Data.redirects }}
+{{- range hugo.Data.redirects }}
   {{- $from := .from }}
   {{- $to := .to }}
   {{- if not (hasPrefix $to "https://") }}

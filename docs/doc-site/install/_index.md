@@ -19,14 +19,14 @@ A multi-arch docker image is published on Quay.io, ghcr.io and Docker Hub.
 
 <!-- a `brew` recipe. TODO: must be reinstated, currently broken -->
 
-{{% notice style="info" %}}
+{{% callout style="info" %}}
 `go-swagger` works on all unix platforms as well as Windows OS.
 
 After a successful installation, make sure that your development environment meets [the prerequisites](../use-cases/codegen/requirements.md).
 
 To complete `swagger` commands in your shell, see [Shell completion](../usage/cli_helpers.md). In bash, add
 `source <(swagger completion bash)` to your `~/.bashrc`.
-{{% /notice %}}
+{{% /callout %}}
 
 Feel free to post issues if you think we should extend the list of supported platforms or distros.
 
@@ -36,4 +36,4 @@ At this moment, we plan to extend available installations to:
 * apk packages in the official Alpine Linux repositories. Today, `apk` installs go-swagger from our repository on
   Cloudsmith: see [Install from distribution package](install-distro.md)
 
-{{< children type="card" description="true" >}}
+{{< pages display="cards" description="true" >}}

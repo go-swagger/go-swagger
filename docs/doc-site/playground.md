@@ -8,10 +8,10 @@ description: |
 Everything below runs in this tab: go-swagger itself, compiled to WebAssembly (a WASI build).
 There is no server, and your spec never leaves your browser.
 
-{{% notice style="note" title="Experimental" %}}
+{{% callout style="note" title="Experimental" %}}
 The playground is new. Report problems as [issues](https://github.com/go-swagger/go-swagger/issues).
 The first run downloads go-swagger, about 9 MB.
-{{% /notice %}}
+{{% /callout %}}
 
 {{< playground >}}
 
@@ -41,4 +41,4 @@ example here.
   not checked, and an error in them goes unseen.
 - **Speed up with `--parallel`.** The flag works, but the browser build runs on one thread.
 
-`swagger` does all of this from a terminal: see [Install]({{< relref "/install" >}}).
+`swagger` does all of this from a terminal: see [Install](install/_index.md).

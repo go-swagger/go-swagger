@@ -4,16 +4,18 @@ weight: 1
 description: A golang toolkit to work with OpenAPI 2.0 (Swagger) specifications
 ---
 
-## Swagger 2.0 {{% button href="https://github.com/go-swagger/go-swagger/fork" hint="fork me on github" style=primary icon=code-fork %}}Fork me{{% /button %}}
+## Swagger 2.0
 
-{{% notice style="info" %}}
+{{% button href="https://github.com/go-swagger/go-swagger/fork" hint="fork me on github" style=primary icon=code-fork %}}Fork me{{% /button %}}
+
+{{% callout style="info" %}}
 {{< param goswagger.versionMessage >}}
-{{% /notice %}}
+{{% /callout %}}
 
-{{% notice style="tip" title="Upgrading from v0.37?" %}}
+{{% callout style="tip" title="Upgrading from v0.37?" %}}
 v0.38.0 changes some generated types, the spec a server embeds, and rejects YAML specs that repeat a key.
 See [Migrate to v0.38.0](migrate/v0.38/_index.md), or all the [migration guides](migrate/_index.md).
-{{% /notice %}}
+{{% /callout %}}
 
 `go-swagger` is a golang implementation of Swagger 2.0 (aka [OpenAPI 2.0][swagger-spec-url]:
 a complete suite of API components to work with a Swagger API — server, client, CLI and data model.
