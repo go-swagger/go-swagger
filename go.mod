@@ -25,7 +25,7 @@ require (
 	github.com/go-openapi/swag/jsonutils v0.31.0
 	github.com/go-openapi/swag/loading v0.31.0
 	github.com/go-openapi/swag/mangling v0.31.0
-	github.com/go-openapi/swag/netutils v0.30.1
+	github.com/go-openapi/swag/netutils v0.31.0
 	github.com/go-openapi/swag/stringutils v0.31.0
 	github.com/go-openapi/swag/typeutils v0.31.0
 	github.com/go-openapi/swag/yamlutils v0.31.0
@@ -68,7 +68,7 @@ require (
 	github.com/sagikazarmark/locafero v0.12.0 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
 	github.com/spf13/afero v1.16.1 // indirect
-	github.com/spf13/cast v1.10.0 // indirect
+	github.com/spf13/cast v1.11.0 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect
