@@ -4,7 +4,9 @@ weight: 1
 description: A golang toolkit to work with OpenAPI 2.0 (Swagger) specifications
 ---
 
-## Swagger 2.0 {{% button href="https://github.com/go-swagger/go-swagger/fork" hint="fork me on github" style=primary icon=code-fork %}}Fork me{{% /button %}}
+## Swagger 2.0
+
+{{% button href="https://github.com/go-swagger/go-swagger/fork" hint="fork me on github" style=primary icon=code-fork %}}Fork me{{% /button %}}
 
 {{% callout style="info" %}}
 {{< param goswagger.versionMessage >}}
