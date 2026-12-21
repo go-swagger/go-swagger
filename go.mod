@@ -56,7 +56,7 @@ require (
 	github.com/go-openapi/swag/fileutils v0.30.1 // indirect
 	github.com/go-openapi/swag/pools v0.30.1 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/huandu/xstrings v1.6.11 // indirect
+	github.com/huandu/xstrings v1.6.12 // indirect
 	github.com/kr/text v0.2.0 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
