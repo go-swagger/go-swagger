@@ -10,5 +10,6 @@ Some changes can break your scripts:
 | Change | Who must act | Page |
 |---|---|---|
 | `flatten`, `mixin`, `diff` and `serve --flatten` log diagnostics | a script reads the logs of these commands, or of `generate` | [Specs and commands](specs-and-commands.md#logs) |
+| Generated code calls `validate.UniqueScalarItems` | your project requires `github.com/go-openapi/validate` older than v1.1.0 | [Specs and commands](specs-and-commands.md#uniqueitems-on-scalars) |
 
 {{< pages display="cards" description="true" >}}

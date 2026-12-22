@@ -142,7 +142,15 @@ if err := validate.MaxItems({{ .Path }}, {{ printf "%q" .Location }}, {{ cameliz
   {{- if .UniqueItems }}
 
 // {{ .ItemsDepth }}uniqueItems: true
-if err := validate.UniqueItems({{ .Path }}, {{ printf "%q" .Location }}, {{ if and (not .IsArray) (not .HasDiscriminator) (not .IsInterface) (not .IsStream) .IsNullable }}*{{ end }}{{ if and .Child (not ( hasPrefix .ValueExpression "o." )) }}{{ .Child.ValueExpression }}C{{ else }}{{ .ValueExpression }}{{ end }}); err != nil {
+    {{- $raw := and .Child (not ( hasPrefix .ValueExpression "o." )) (not .SkipParse) }}{{/* the strings split from the parameter */}}
+    {{- $unique := "UniqueItems" }}
+    {{- if or $raw (and .ElemType .ElemType.IsScalar) }}
+      {{- $unique = "UniqueScalarItems" }}
+      {{- if and (not $raw) .ElemType.IsNullable }}
+        {{- $unique = "UniqueScalarPointerItems" }}
+      {{- end }}
+    {{- end }}
+if err := validate.{{ $unique }}({{ .Path }}, {{ printf "%q" .Location }}, {{ if and (not .IsArray) (not .HasDiscriminator) (not .IsInterface) (not .IsStream) .IsNullable }}*{{ end }}{{ if and .Child (not ( hasPrefix .ValueExpression "o." )) }}{{ .Child.ValueExpression }}C{{ else }}{{ .ValueExpression }}{{ end }}); err != nil {
   return err
 }
  {{- end }}

@@ -156,6 +156,7 @@ func (t *typeResolver) ResolveSchema(schema *spec.Schema, isAnonymous, isRequire
 			result.IsMap = false
 			result.AliasedType = result.GoType
 			result.IsInterface = false
+			result.IsScalar = false
 
 			if result.IsEmbedded {
 				result.ElemType = &resolvedType{
@@ -246,6 +247,7 @@ func (t *typeResolver) ResolveSchema(schema *spec.Schema, isAnonymous, isRequire
 		result.Extensions = schema.Extensions
 		result.GoType = typeMapping[tpe]
 		result.SwaggerType = tpe
+		result.IsScalar = isScalarGoType(result.GoType)
 		t.inferAliasing(&result, schema, isAnonymous, isRequired)
 
 		switch tpe {
@@ -263,6 +265,7 @@ func (t *typeResolver) ResolveSchema(schema *spec.Schema, isAnonymous, isRequire
 	case str:
 		result.GoType = str
 		result.SwaggerType = str
+		result.IsScalar = true
 		t.inferAliasing(&result, schema, isAnonymous, isRequired)
 
 		result.IsPrimitive = true
@@ -490,6 +493,7 @@ func (t *typeResolver) resolveFormat(schema *spec.Schema, isAnonymous bool, isRe
 		}
 
 		result.SwaggerFormat = schema.Format
+		result.IsScalar = isScalarGoType(result.GoType)
 		t.inferAliasing(&result, schema, isAnonymous, isRequired)
 		result.IsPrimitive = true
 		if schFmt == binary && t.streamBinary {
@@ -1027,6 +1031,9 @@ type resolvedType struct {
 	// IsBinary marks "format": "binary" resolved as strfmt.Binary: like IsBase64, it gets no format validation.
 	IsBinary   bool
 	IsExternal bool
+	// IsScalar marks a Go type with a string, boolean or numeric underlying type: it satisfies validate.Scalar.
+	// An external type (x-go-type) is never a scalar, since its underlying type is unknown.
+	IsScalar bool
 
 	// A tuple gets rendered as an anonymous struct with P{index} as property name
 	IsTuple            bool
@@ -1092,6 +1099,7 @@ func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.It
 			if tpe, ok := fmm[fmtn]; ok {
 				result.GoType = tpe
 				result.IsPrimitive = true
+				result.IsScalar = isScalarGoType(tpe)
 				_, result.IsCustomFormatter = customFormatters[tpe]
 				// special case of swagger format "byte", rendered as a strfmt.Base64 type: no validation
 				result.IsBase64 = fmt == b64
@@ -1105,6 +1113,7 @@ func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.It
 		result.GoType = tpe
 		_, result.IsPrimitive = primitives[tpe]
 		result.IsPrimitive = ok
+		result.IsScalar = isScalarGoType(tpe)
 		return result
 	}
 
@@ -1119,6 +1128,7 @@ func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.It
 		}
 		res := simpleResolvedType(diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations)
 		result.GoType = "[]" + res.GoType
+		result.ElemType = &res
 		return result
 	}
 	result.GoType = tn

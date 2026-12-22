@@ -45,6 +45,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"name_conflicts_options_1857":      fixtureServerNameConflictsOptions1857(),
 		"deep_copy_2129":                   fixtureServerDeepCopy2129(),
 		"vendor_extensions_839":            fixtureServerVendorExtensions839(),
+		"unique_items":                     fixtureServerUniqueItems(),
 		"go_run_generate_default_3000":     fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":               fixtureServerYamlpcImport1603(),
 		"issue 1943":                       fixtureServer1943(),

@@ -24,6 +24,14 @@ See the codes on the pages of [flatten](../../usage/flatten.md#diagnostics), [mi
 `--with-deep-copy` adds the methods `DeepCopyInto` and `DeepCopy` to the models. See
 [Deep copy](../../usage/reference/model_options.md#deep-copy).
 
+## uniqueItems on scalars
+
+An array with `uniqueItems` checks its elements with `validate.UniqueScalarItems` or `validate.UniqueScalarPointerItems`
+when they are strings, numbers or booleans, a strfmt type such as `strfmt.UUID`, or a model that aliases one of these.
+These functions use no reflection. Other arrays still call `validate.UniqueItems`, with the same result.
+They need `github.com/go-openapi/validate` v1.1.0 or later: run `go get github.com/go-openapi/validate@latest` if your
+project requires an older version.
+
 ## Vendor extensions in templates
 
 More template data holds the vendor extensions of the spec: models and inline types, operation groups, headers,

@@ -1329,6 +1329,10 @@ func (sg *schemaGenContext) buildArray() error {
 	} else {
 		sg.GenSchema.GoType = "[]" + elProp.GenSchema.GoType
 	}
+	if sg.GenSchema.ElemType != nil {
+		// the element is a pointer when the slice says so: the template picks validate.UniqueScalarPointerItems from it
+		sg.GenSchema.ElemType.IsNullable = elProp.GenSchema.IsNullable
+	}
 
 	sg.GenSchema.IsArray = true
 
