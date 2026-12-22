@@ -46,6 +46,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"deep_copy_2129":                   fixtureServerDeepCopy2129(),
 		"vendor_extensions_839":            fixtureServerVendorExtensions839(),
 		"unique_items":                     fixtureServerUniqueItems(),
+		"local_names":                      fixtureLocalNames(defaultServerOpts),
 		"go_run_generate_default_3000":     fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":               fixtureServerYamlpcImport1603(),
 		"issue 1943":                       fixtureServer1943(),
@@ -131,6 +132,7 @@ func generateClientFixtures() map[string]generateFixture {
 		"with_auth":                       fixtureClientWithAuth("WithAuth", "Authentication"),
 		"authentication":                  fixtureClientWithAuth("Authentication", "ClientAuthentication"), // the name of the client
 		"with_auth_no_scheme":             fixtureClientWithAuthNoScheme(),
+		"local_names":                     fixtureLocalNames(defaultClientOpts),
 	}
 }
 
@@ -2018,5 +2020,20 @@ func generateExternalModel(opts *GenOpts, modelSpecPath string, modelsPackage st
 				"-replace", fmt.Sprintf("%s=%s", modelsPackage, targetPackageLocation),
 			),
 		)
+	}
+}
+
+// fixtureLocalNames builds code for parameters and headers named like the locals and the receiver of the generated
+// methods: qs in the URL builder, o for the receiver, rw and payload in WriteResponse.
+func fixtureLocalNames(prepare func(*testing.T, string, string) *GenOpts) generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/local-names/fixture-local-names.yaml",
+		prepare: prepare,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
+			}
+		},
 	}
 }

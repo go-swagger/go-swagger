@@ -1,0 +1,28 @@
+swagger: '2.0'
+info:
+  title: local names
+  description: Parameters and headers named like the locals of the generated URL builder and response writer.
+  version: '1'
+paths:
+  /a/{qs}:
+    get:
+      parameters:
+        - {name: qs, in: path, required: true, type: string}
+        - {name: o, in: query, type: array, items: {type: string}}
+      responses:
+        200:
+          description: ok
+          schema: {type: string}
+          headers:
+            rw: {type: string}
+            producer: {type: array, items: {type: string}}
+            payload: {type: string}
+            o: {type: array, items: {type: integer}}
+  /b/{o}:
+    get:
+      parameters:
+        - {name: o, in: path, required: true, type: array, items: {type: string}}
+        - {name: qs, in: query, type: array, items: {type: string}}
+        - {name: result, in: query, type: string}
+      responses:
+        200: {description: ok}
