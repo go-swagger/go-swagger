@@ -10,8 +10,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	flags "github.com/jessevdk/go-flags"
+
 	"github.com/go-openapi/codescan"
 	"github.com/go-openapi/testify/v2/assert"
+	"github.com/go-openapi/testify/v2/require"
 
 	"github.com/go-swagger/go-swagger/cmd/swagger/internal/diag"
 )
@@ -54,4 +57,28 @@ func TestSpecFileDiagnosticHandler(t *testing.T) {
 
 		assert.StringContainsT(t, run(diag.SeverityHint), `level=INFO msg="a hint" severity=hint diagnostic=scan.hint`)
 	})
+}
+
+// TestSpecFileNameCollisions_Issue1098 scans two packages that declare the same model. codescan keeps both models
+// under distinct names and warns about the collision.
+//
+// swagger flatten and swagger mixin warn about their own name collisions: see the tests of the commands package.
+func TestSpecFileNameCollisions_Issue1098(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+	s := &SpecFile{
+		WorkDir:    filepath.Join("..", "..", "..", "..", "testdata", "enhancements", "caps-runs"),
+		ScanModels: true,
+		Output:     flags.Filename(filepath.Join(t.TempDir(), "spec.json")),
+	}
+	require.NoError(t, s.scan(nil, diag.NewLogger(slog.New(slog.NewTextHandler(&buf, nil)), diag.SeverityHint)))
+
+	out := buf.String()
+	assert.StringContainsT(t, out, `level=WARN msg="model name \"ACMEChallengeType\" is declared in 2 packages`)
+	assert.StringContainsT(t, out, "diagnostic=validate.colliding-model-name")
+	assert.StringContainsT(t, out, `api -> APIACMEChallengeType, `)
+	assert.StringContainsT(t, out, `system -> SystemACMEChallengeType]`)
+	assert.StringContainsT(t, out, "diagnostic=scan.renamed-definition file="+filepath.Join("api", "api.go"))
+	assert.StringContainsT(t, out, "diagnostic=scan.renamed-definition file="+filepath.Join("system", "system.go"))
 }
