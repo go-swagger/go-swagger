@@ -38,6 +38,28 @@ definitions:
 
 `Name` keeps the `maxLength` check in its `Validate` method.
 
+### An object with no properties: `any` or a map {#object-as-map}
+
+`Blank` becomes `any`, so `Blank` also accepts a JSON array or a string. Use `--with-object-as-map` to render every
+`type: object` without properties as `map[string]any`, as if it had `additionalProperties: {}`. Use `x-go-map` to choose
+for one schema: `x-go-map: true` gives a map without the flag, `x-go-map: false` keeps `any` with the flag.
+
+```yaml
+definitions:
+  Blank:
+    type: object
+    x-go-map: true    # type Blank map[string]any
+```
+
+A schema with no `type` stays `any`. Known limits, in both modes:
+
+- An object with `additionalProperties: false` and no properties stays `any`: it has no `Validate` method and accepts
+  any JSON value, `{"a":1}`, `[]` or `"x"` alike.
+- In an `allOf`, a member without properties becomes a field: `any` by default, `AO1 map[string]any` with the flag.
+  The map holds every key of the JSON object, so `MarshalJSON` writes again the keys of the other members:
+  `{"name":"x","extra":"y","name":"x"}`. An `additionalProperties` member written by hand does the same.
+- A subtype declares this map field, but does not fill it when it reads or writes JSON.
+
 ## Schemas that become structs
 
 <!-- example: models/mapping/structs -->

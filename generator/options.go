@@ -96,6 +96,7 @@ type GenOpts struct {
 	WantsStringer          bool
 	WantsGetters           bool // generate a Get<Field> method for each field on models (--generate-getters)
 	WantsDeepCopy          bool // generate DeepCopy and DeepCopyInto methods on models (--with-deep-copy)
+	WantsObjectAsMap       bool // render an object without properties as map[string]any (--with-object-as-map)
 	ValidationConstants    bool // generate exported constants for validation parameters (--validation-constants)
 	ReturnErrors           bool
 	StopOnNameConflict     bool // fail when a name from the spec takes the name of a generated method or field (--stop-on-name-conflict)

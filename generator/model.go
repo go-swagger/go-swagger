@@ -1063,6 +1063,9 @@ func (sg *schemaGenContext) buildAllOf() error {
 
 //nolint:gocognit,gocyclo,cyclop,maintidx // maintainers: refactor
 func (sg *schemaGenContext) buildAdditionalProperties() error {
+	// an object without properties may imply "additionalProperties: {}", as the type resolver does: with
+	// minProperties or maxProperties, --with-object-as-map or x-go-map.
+	sg.Schema.AdditionalProperties = impliedAdditionalProperties(&sg.Schema, sg.TypeResolver.objectAsMap)
 	if sg.Schema.AdditionalProperties == nil {
 		if sg.Schema.MinProperties == nil && sg.Schema.MaxProperties == nil {
 			return nil
@@ -1672,6 +1675,10 @@ func (sg *schemaGenContext) liftSpecialAllOf() error {
 		tpe, err := sg.TypeResolver.ResolveSchema(&sch, true, true)
 		if err != nil {
 			return err
+		}
+		if tpe.IsBaseType {
+			// a subtype of a discriminated base type stays a struct: lifting the base would turn it into an interface
+			return nil
 		}
 		if sg.TypeResolver.isNullable(&sch) {
 			seenNullable = true

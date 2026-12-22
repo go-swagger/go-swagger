@@ -79,6 +79,7 @@ Help Options:
           --no-default-omit-empty                                                            do not default to omitempty struct tags unless x-omitempty is explicitly set on
                                                                                              a property (see issue #2386)
           --with-model-enum-ci                                                               allow case-insensitive enumerations
+          --with-object-as-map                                                               render an object without properties as map[string]any instead of any
 
 ```
 

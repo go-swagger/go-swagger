@@ -39,6 +39,16 @@ that an empty header differs from a missing one. Code that sets such a header mu
 `WithXTag(conv.Pointer("x"))`, and code that reads it on the client must check for `nil`. Headers without the extension
 do not change. See [Response headers](../../use-cases/codegen/models/nullability.md#response-headers).
 
+## Objects without properties
+
+`--with-object-as-map` renders an object without properties as `map[string]any` instead of `any`, and `x-go-map` sets
+this for one schema. The default does not change. Two cases that did not compile now do:
+
+  - a subtype whose other `allOf` member has no type, such as `{required: [name]}`, is a struct, not an interface;
+  - an `allOf` member with `minProperties` or `maxProperties` and no properties.
+
+See [An object with no properties](../../use-cases/codegen/models/mapping.md#object-as-map).
+
 ## Update the swagger binary
 
 `swagger version --check` tells if a newer release exists. `swagger self-update` replaces the running binary with the

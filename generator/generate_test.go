@@ -50,6 +50,8 @@ func generateServerFixtures() map[string]generateFixture {
 		"x_go_type_allof_1879":             fixture1879("fixture-1879.yaml", defaultServerOpts),
 		"x_go_type_allof_operations_1879":  fixture1879("fixture-1879-operations.yaml", defaultServerOpts),
 		"novalidation_body_2724":           fixture2724(defaultServerOpts),
+		"object_any_1450":                  fixture1450(defaultServerOpts, false),
+		"object_as_map_1450":               fixture1450(defaultServerOpts, true),
 		"nullable_headers_2249":            fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":     fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":               fixtureServerYamlpcImport1603(),
@@ -140,6 +142,7 @@ func generateClientFixtures() map[string]generateFixture {
 		"x_go_type_allof_1879":            fixture1879("fixture-1879.yaml", defaultClientOpts),
 		"x_go_type_allof_operations_1879": fixture1879("fixture-1879-operations.yaml", defaultClientOpts),
 		"novalidation_body_2724":          fixture2724(defaultClientOpts),
+		"object_as_map_1450":              fixture1450(defaultClientOpts, true),
 		"nullable_headers_2249":           fixture2249(defaultClientOpts, "client_nullable_headers_test.go", defaultClientTarget),
 	}
 }
@@ -2067,6 +2070,43 @@ func fixture2724(prepare func(*testing.T, string, string) *GenOpts) generateFixt
 			return func(t *testing.T) {
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
+			}
+		},
+	}
+}
+
+// fixture1450 builds objects without properties, as any or with --with-object-as-map, and runs a test program in the
+// models package.
+func fixture1450(prepare func(*testing.T, string, string) *GenOpts, objectAsMap bool) generateFixture {
+	program := "models_any_test.go"
+	if objectAsMap {
+		program = "models_map_test.go"
+	}
+
+	return generateFixture{
+		spec: "../testdata/bugs/1450/fixture-1450.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := prepare(t, spec, target)
+			g.WantsObjectAsMap = objectAsMap
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", "1450", program))
+				require.NoError(t, err)
+				modelsTarget := filepath.Join(target, defaultModelsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(modelsTarget, program),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
+				t.Run("should render objects without properties", gentest.GoExecInDir(modelsTarget, "test", "."))
 			}
 		},
 	}

@@ -54,6 +54,8 @@ that used `strfmt` without importing it, and did not build.
   See the [example snippet](#models-with-getters) below.
 * `--no-default-omit-empty`: do not default to omitempty struct tags unless `x-omitempty` is explicitly set on a property
 * `--with-model-enum-ci`: string enums become case-insensitive in every generated model, parameter and response header.
+* `--with-object-as-map`: an object without properties becomes `map[string]any` instead of `any`. The `x-go-map`
+  extension sets this for one schema. See [An object with no properties](../../use-cases/codegen/models/mapping.md#object-as-map).
 
 > `--with-enum-ci` and `--with-model-enum-ci` set the same option. `generate model` takes `--with-model-enum-ci`,
 > `generate operation` takes `--with-enum-ci`, and `generate server`, `client`, `support` and `markdown` take both:

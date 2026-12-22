@@ -38,6 +38,7 @@ type modelCodegenOptions struct {
 	ValidationConstants        bool     `description:"generate exported constants for validation parameters such as minLength and maximum"                          long:"validation-constants"`
 	NoDefaultOmitEmpty         bool     `description:"do not default to omitempty struct tags unless x-omitempty is explicitly set on a property (see issue #2386)" long:"no-default-omit-empty"`
 	WithModelEnumCI            bool     `description:"allow case-insensitive enumerations"                                                                          long:"with-model-enum-ci"`
+	WithObjectAsMap            bool     `description:"render an object without properties as map[string]any instead of any"                                         long:"with-object-as-map"`
 }
 
 func (mo modelCodegenOptions) apply(opts *generator.GenOpts) {
@@ -51,6 +52,7 @@ func (mo modelCodegenOptions) apply(opts *generator.GenOpts) {
 	opts.WantsDeepCopy = mo.WithDeepCopy
 	opts.ValidationConstants = mo.ValidationConstants
 	opts.NoDefaultOmitEmpty = mo.NoDefaultOmitEmpty
+	opts.WantsObjectAsMap = mo.WithObjectAsMap
 	// --with-model-enum-ci and --with-enum-ci set the same option: either one enables it.
 	opts.AllowEnumCI = opts.AllowEnumCI || mo.WithModelEnumCI
 }

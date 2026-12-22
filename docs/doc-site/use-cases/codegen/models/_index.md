@@ -43,6 +43,7 @@ The model generator reads these vendor extensions:
 | `x-order` | Sets the order of fields in the struct. | [Struct tags and field order](tags.md#order-of-fields) |
 | `x-class` | Sets the discriminator value of a subtype. | [Base types and subtypes](polymorphism.md#change-the-discriminator-value-x-class) |
 | `x-go-enum-ci` | Validates an enum without regard to case. | [Validating models](validation.md#accept-any-case-in-an-enum) |
+| `x-go-map` | Makes an object without properties a `map[string]any`, or keeps it `any`. | [Which Go type does a schema become?](mapping.md#object-as-map) |
 
 ## Topics
 
