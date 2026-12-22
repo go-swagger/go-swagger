@@ -292,6 +292,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		WantsGetters:               opts.WantsGetters,
 		ValidationConstants:        opts.ValidationConstants,
 		WantsEnumCI:                opts.AllowEnumCI,
+		stopOnNameConflict:         opts.StopOnNameConflict,
 		mangler:                    opts.LanguageOpts.Mangler,
 		pascalize:                  pascalize,
 		jsonify:                    jsonify,
@@ -541,6 +542,12 @@ type schemaGenContext struct {
 
 	// diagnostics receives the observations of the model builder, see [GenOpts.OnDiagnostic]. Branches share it.
 	diagnostics *diagnostics
+
+	// Name conflicts between properties and generated methods, see reserved_names.go.
+	stopOnNameConflict bool              // see [GenOpts.StopOnNameConflict]
+	goName             string            // Go name of a property, when its parent renamed it
+	propertyGoNames    map[string]string // Go names of the properties, by spec name, set by buildProperties
+	ownerReserved      reservedNames     // for an inline member of allOf: the names reserved on the enclosing type
 }
 
 func (sg *schemaGenContext) NewSliceBranch(schema *spec.Schema) *schemaGenContext {
@@ -629,7 +636,11 @@ func (sg *schemaGenContext) NewStructBranch(name string, schema spec.Schema) *sc
 		pg.Path = pg.Path + "+\".\"+" + fmt.Sprintf("%q", name)
 	}
 	pg.Name = name
-	pg.ValueExpr = pg.ValueExpr + "." + goident.SchemaName(&schema, name, sg.mangler)
+	pg.goName = goident.SchemaName(&schema, name, sg.mangler)
+	if renamed, ok := sg.propertyGoNames[name]; ok {
+		pg.goName = renamed
+	}
+	pg.ValueExpr = pg.ValueExpr + "." + pg.goName
 	pg.Schema = schema
 	pg.IsProperty = true
 	pg.constPlace = ""
@@ -712,6 +723,9 @@ func (sg *schemaGenContext) shallowClone() *schemaGenContext {
 		pg.Container = sg.Name
 	}
 	pg.GenSchema = GenSchema{StructTags: sg.StructTags}
+	pg.goName = ""
+	pg.propertyGoNames = nil
+	pg.ownerReserved = nil
 	pg.Dependencies = nil
 	pg.Named = false
 	pg.Index = 0
@@ -751,6 +765,10 @@ func (sg *schemaGenContext) schemaValidations() sharedValidations {
 
 //nolint:gocognit,gocyclo,cyclop,maintidx // maintainers: refactor
 func (sg *schemaGenContext) buildProperties() error {
+	if err := sg.resolvePropertyNames(); err != nil {
+		return err
+	}
+
 	for k, v := range sg.Schema.Properties {
 		vv := v
 
@@ -996,6 +1014,10 @@ func (sg *schemaGenContext) buildAllOf() error {
 		}
 
 		comprop := sg.NewCompositionBranch(sch, i)
+		if sch.Ref.String() == "" {
+			// the properties of an inline member are fields of this type
+			comprop.ownerReserved = sg.typeMethods(true)
+		}
 		if err := comprop.makeGenSchema(); err != nil {
 			return err
 		}
@@ -1238,6 +1260,7 @@ func (sg *schemaGenContext) makeNewStruct(name string, schema spec.Schema) *sche
 		StrictAdditionalProperties: sg.StrictAdditionalProperties,
 		ValidationConstants:        sg.ValidationConstants,
 		StructTags:                 sg.StructTags,
+		stopOnNameConflict:         sg.stopOnNameConflict,
 		mangler:                    sg.mangler,
 		pascalize:                  sg.pascalize,
 		jsonify:                    sg.jsonify,
@@ -1812,6 +1835,9 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	sg.GenSchema.IsElem = sg.IsElem
 	sg.GenSchema.IsProperty = sg.IsProperty
 	sg.GenSchema.GoName = goident.SchemaName(&sg.Schema, sg.Name, sg.mangler)
+	if sg.goName != "" {
+		sg.GenSchema.GoName = sg.goName
+	}
 	sg.GenSchema.ValueExpression = sg.ValueExpr
 
 	var err error
@@ -1964,6 +1990,8 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	// but not for:
 	// - any
 	// - io.Reader
+	//
+	// When this changes, check the names reserved for the properties in [schemaGenContext.typeMethods].
 	gs := sg.GenSchema
 	sg.GenSchema.WantsMarshalBinary = !gs.IsInterface && !gs.IsStream && !gs.IsBaseType &&
 		(gs.IsTuple || gs.IsComplexObject || gs.IsAdditionalProperties || (gs.IsPrimitive && gs.IsAliased && gs.IsCustomFormatter && !strings.Contains(gs.Zero(), `("`)))

@@ -1,0 +1,75 @@
+# Names from the spec that take the name of a method or a field generated on the same type (#1857).
+# Every one of them broke the build: the generator now renames the Go field and warns.
+swagger: '2.0'
+info:
+  version: 0.0.1
+  title: name conflicts
+produces: [application/json]
+consumes: [application/json]
+paths:
+  /items/{build}:
+    get:
+      operationId: getItem
+      parameters:
+        - {name: build, in: path, required: true, type: string}     # URL builder: method Build
+        - {name: must, in: query, type: string}                     # URL builder: method Must
+        - {name: stringFull, in: query, type: string}               # URL builder: method StringFull
+        - {name: httpClient, in: query, type: string}               # client parameters: field HTTPClient
+        - {name: defaults, in: query, type: string}                 # client parameters: WithDefaults, SetDefaults
+        - {name: httpRequest, in: query, type: string}              # server parameters: field HTTPRequest
+        - {name: build, in: header, type: string}                   # same name in another location
+      responses:
+        '200':
+          description: OK
+          headers:
+            code: {type: integer}                                   # client response: method Code
+            error: {type: string}                                   # client response: method Error
+            payload: {type: string}                                 # field Payload
+          schema: {$ref: '#/definitions/item'}
+        default:
+          description: error
+          headers:
+            isSuccess: {type: boolean}                              # client response: method IsSuccess
+            statusCode: {type: integer}                             # server default response: WithStatusCode
+          schema: {$ref: '#/definitions/item'}
+    post:
+      operationId: postItem
+      parameters:
+        - {name: build, in: path, required: true, type: string}
+        - {name: body, in: body, schema: {$ref: '#/definitions/dog'}}
+      responses:
+        '201': {description: created}
+definitions:
+  item:
+    type: object
+    properties:
+      validate: {type: boolean}
+      contextValidate: {type: boolean}
+      marshalBinary: {type: string}
+      unmarshalBinary: {type: string}
+      validateField: {type: string}                                 # takes the first rename: ValidateField2
+      string: {type: string}                                        # with --with-stringer
+      name: {type: string}
+      getName: {type: string}                                       # with --generate-getters
+  withAdditional:
+    type: object
+    properties:
+      marshalJSON: {type: string}
+      unmarshalJSON: {type: string}
+    additionalProperties: {type: string}
+  pet:
+    type: object
+    discriminator: petType
+    required: [petType]
+    properties:
+      petType: {type: string}
+      name: {type: string}
+      setTag: {type: string}                                        # base interface: setter of tag
+      tag: {type: string}
+  dog:
+    allOf:
+      - $ref: '#/definitions/pet'
+      - type: object
+        properties:
+          setName: {type: string}                                   # setter of the base property name
+          validate: {type: string}

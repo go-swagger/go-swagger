@@ -1,0 +1,15 @@
+# x-go-name takes the name of a generated method: the generator keeps the author's name, and warns.
+swagger: '2.0'
+info:
+  version: 0.0.1
+  title: name conflicts with x-go-name
+paths: {}
+definitions:
+  item:
+    type: object
+    properties:
+      check:
+        type: boolean
+        x-go-name: Validate
+      validate:
+        type: string

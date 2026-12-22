@@ -214,13 +214,14 @@ func (o *outputOptions) apply(opts *generator.GenOpts) {
 //
 // Commands that do not produce go source, such as "generate markdown", do not expose them.
 type goCodegenOptions struct {
-	Template            string         `choice:"stratoscale"                                                          description:"load contributed templates" group:"shared"               long:"template"`
-	CopyrightFile       flags.Filename `description:"copyright file used to add copyright header"                     group:"shared"                           long:"copyright-file"        short:"r"`
-	StrictResponders    bool           `description:"Use strict type for the handler return value"                    long:"strict-responders"`
-	ReturnErrors        bool           `description:"handlers explicitly return an error as the second value"         group:"shared"                           long:"return-errors"         short:"e"`
-	WithCustomFormatter bool           `description:"use faster custom contributed go import processing (deprecated)" group:"shared"                           long:"with-custom-formatter"`
-	InitModule          bool           `description:"write a go.mod in the target when it is in no module"            group:"shared"                           long:"init-module"`
-	ModulePath          string         `description:"module path for --init-module (default: target dir name)"        group:"shared"                           long:"module-path"`
+	Template            string         `choice:"stratoscale"                                                                        description:"load contributed templates" group:"shared"               long:"template"`
+	CopyrightFile       flags.Filename `description:"copyright file used to add copyright header"                                   group:"shared"                           long:"copyright-file"        short:"r"`
+	StrictResponders    bool           `description:"Use strict type for the handler return value"                                  long:"strict-responders"`
+	ReturnErrors        bool           `description:"handlers explicitly return an error as the second value"                       group:"shared"                           long:"return-errors"         short:"e"`
+	WithCustomFormatter bool           `description:"use faster custom contributed go import processing (deprecated)"               group:"shared"                           long:"with-custom-formatter"`
+	InitModule          bool           `description:"write a go.mod in the target when it is in no module"                          group:"shared"                           long:"init-module"`
+	ModulePath          string         `description:"module path for --init-module (default: target dir name)"                      group:"shared"                           long:"module-path"`
+	StopOnNameConflict  bool           `description:"fail on a name that takes a generated method or field, instead of renaming it" group:"shared"                           long:"stop-on-name-conflict"`
 }
 
 func (g goCodegenOptions) apply(opts *generator.GenOpts) {
@@ -230,6 +231,7 @@ func (g goCodegenOptions) apply(opts *generator.GenOpts) {
 	opts.ReturnErrors = g.ReturnErrors
 	opts.InitModule = g.InitModule || g.ModulePath != ""
 	opts.ModulePath = g.ModulePath
+	opts.StopOnNameConflict = g.StopOnNameConflict
 
 	if g.WithCustomFormatter {
 		deprecated(opts, "--with-custom-formatter")

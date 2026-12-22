@@ -18,3 +18,12 @@ format that `swagger generate` uses since v0.38.0. They take the same options: `
 
 See the codes on the pages of [flatten](../../usage/flatten.md#diagnostics), [mixin](../../usage/mixin.md#diagnostics) and
 [diff](../../usage/diff.md#diagnostics).
+
+## Names that take a generated method
+
+A property, a parameter or a header named like a method or a field that go-swagger generates on the same type, such as
+`validate` or `httpClient`, gave code that did not compile. The generator now adds a suffix to the Go name
+(`ValidateField`, `HTTPClientParam`) and writes a `codegen.name-conflict` warning. Code that compiled does not change.
+A name from `x-go-name` is kept as written, with the same warning when it conflicts.
+Use `--stop-on-name-conflict` to make it an error. See
+[Diagnostics](../../usage/reference/codegen_options.md#diagnostics).

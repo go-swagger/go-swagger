@@ -437,8 +437,12 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 	mangle := b.GenOpts.LanguageOpts.Mangler.GoName
 
 	// prepare response headers
+	goNames, err := b.resolveHeaderNames(resp, code)
+	if err != nil {
+		return GenResponse{}, err
+	}
 	for hName, header := range resp.Headers {
-		hdr, err := b.MakeHeader(receiver, hName, header)
+		hdr, err := b.MakeHeader(receiver, hName, goNames[hName], header)
 		if err != nil {
 			return GenResponse{}, err
 		}
@@ -470,10 +474,14 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 	return res, nil
 }
 
-func (b *codeGenOpBuilder) MakeHeader(receiver, name string, hdr spec.Header) (GenHeader, error) {
+// MakeHeader builds the header name of a response. goName is its Go name, or empty to derive it from name.
+func (b *codeGenOpBuilder) MakeHeader(receiver, name, goName string, hdr spec.Header) (GenHeader, error) {
 	tpe := simpleResolvedType(b.GenOpts.diagnostics, hdr.Type, hdr.Format, hdr.Items, &hdr.CommonValidations)
 
-	id := goident.ExtensionName(hdr.Extensions, name, b.GenOpts.LanguageOpts.Mangler)
+	id := goName
+	if id == "" {
+		id = goident.ExtensionName(hdr.Extensions, name, b.GenOpts.LanguageOpts.Mangler)
+	}
 	res := GenHeader{
 		sharedValidations: sharedValidations{
 			Required:          true,
@@ -949,6 +957,10 @@ func (b *codeGenOpBuilder) paramMappings(params map[string]spec.Parameter) (map[
 		seenIDs[strings.ToLower(idMapping[p.In][p.Name])] = struct{ id, in string }{id: id, in: p.In}
 	}
 
+	if err := b.resolveParameterNames(params, idMapping); err != nil {
+		return nil, "", "", err
+	}
+
 	// pick a deconflicted private name for timeout for this operation
 	timeoutName := rename(timeoutVarNamePreferences)(seenIDs, timeoutVarNamePreferences[0], 0)
 	ctxName := rename(contextVarNamePreferences)(seenIDs, contextVarNamePreferences[0], 0)
@@ -1185,6 +1197,7 @@ func (b *codeGenOpBuilder) buildOperationSchema(schemaPath, containerName, schem
 		StrictAdditionalProperties: b.GenOpts.StrictAdditionalProperties,
 		ExtraSchemas:               make(map[string]GenSchema),
 		StructTags:                 b.GenOpts.StructTags,
+		stopOnNameConflict:         b.GenOpts.StopOnNameConflict,
 		mangler:                    b.GenOpts.LanguageOpts.Mangler,
 		pascalize:                  pascalize,
 		jsonify:                    jsonify,

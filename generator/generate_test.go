@@ -41,6 +41,8 @@ func TestGenerateAndTest(t *testing.T) {
 func generateServerFixtures() map[string]generateFixture {
 	return map[string]generateFixture{
 		"go_run_generate_3000":             fixtureServerGoRunGenerate3000(),
+		"name_conflicts_1857":              fixtureServerNameConflicts1857(),
+		"name_conflicts_options_1857":      fixtureServerNameConflictsOptions1857(),
 		"go_run_generate_default_3000":     fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":               fixtureServerYamlpcImport1603(),
 		"issue 1943":                       fixtureServer1943(),
@@ -114,6 +116,8 @@ func generateServerFixtures() map[string]generateFixture {
 func generateClientFixtures() map[string]generateFixture {
 	return map[string]generateFixture{
 		"issue1083":                       fixtureClientRoundTrip1083(),
+		"name_conflicts_1857":             fixtureClientNameConflicts1857(),
+		"name_conflicts_options_1857":     fixtureClientNameConflictsOptions1857(),
 		"conflict_name_client_issue_2730": fixtureClientNameConflict2730(),
 		"type conversions":                fixtureClientTypeConversions(),
 		"empty_param_values_2670":         fixtureClientEmptyParamValues2670(),
