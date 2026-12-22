@@ -459,7 +459,7 @@ func headerNames(opts *GenOpts, operationName string, hasPayload, isDefault bool
 		return m
 	}
 
-	m.fixed.methods("WriteResponse")
+	m.fixed.methods("WriteResponse", "Code")
 	m.derived = append(m.derived, derivedName{prefix: "With"}, derivedName{prefix: "Set"})
 	if hasPayload {
 		m.fixed.fields("Payload")

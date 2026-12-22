@@ -121,6 +121,28 @@ return pets.NewGetPetOK().WithPayloadValue(pet) // Payload is a pointer to a cop
 The response holds a copy: changing `pet` afterwards does not change it. Only the payload itself is taken by value:
 an array of models is still a `[]*models.Pet`.
 
+#### Read the status code of a response
+
+Every server response has a `Code() int` method, like the client response. It returns the status that `WriteResponse`
+writes, including the code set on a `default` response. Use it to wrap handlers without recording the response:
+
+```go
+type coder interface{ Code() int }
+
+func observe[P any](handle func(P) middleware.Responder) func(P) middleware.Responder {
+	return func(params P) middleware.Responder {
+		resp := handle(params)
+		if c, ok := resp.(coder); ok {
+			requests.WithLabelValues(strconv.Itoa(c.Code())).Inc()
+		}
+
+		return resp
+	}
+}
+
+api.PetGetPetHandler = pet.GetPetHandlerFunc(observe(handlers.GetPet))
+```
+
 ### File uploads from a converted OpenAPI 3 spec: `x-go-file`
 
 OpenAPI 3 has no `type: file`. A spec converted from OpenAPI 3 declares an upload as a `formData` string with

@@ -52,7 +52,8 @@ func generateServerFixtures() map[string]generateFixture {
 		"novalidation_body_2724":           fixture2724(defaultServerOpts),
 		"object_any_1450":                  fixture1450(defaultServerOpts, false),
 		"object_as_map_1450":               fixture1450(defaultServerOpts, true),
-		"payload_value_1457":               fixture1457(),
+		"payload_value_1457":               fixtureOperationsProgram("1457", "fixture-1457.yaml", "server_payload_value_test.go"),
+		"response_code_2316":               fixtureOperationsProgram("2316", "fixture-2316.yaml", "server_code_test.go"),
 		"nullable_headers_2249":            fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":     fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":               fixtureServerYamlpcImport1603(),
@@ -2113,16 +2114,14 @@ func fixture1450(prepare func(*testing.T, string, string) *GenOpts, objectAsMap 
 	}
 }
 
-// fixture1457 runs a test program against WithPayloadValue and SetPayloadValue, in the operations package of the server.
-func fixture1457() generateFixture {
-	const program = "server_payload_value_test.go"
-
+// fixtureOperationsProgram runs a test program from testdata/bugs/{issue} in the operations package of the server.
+func fixtureOperationsProgram(issue, spec, program string) generateFixture {
 	return generateFixture{
-		spec:    "../testdata/bugs/1457/fixture-1457.yaml",
+		spec:    "../testdata/bugs/" + issue + "/" + spec,
 		prepare: defaultServerOpts,
 		verify: func(target string) func(*testing.T) {
 			return func(t *testing.T) {
-				input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", "1457", program))
+				input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", issue, program))
 				require.NoError(t, err)
 				operationsTarget := filepath.Join(target, defaultServerTarget, defaultOperationsTarget)
 				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
@@ -2132,7 +2131,7 @@ func fixture1457() generateFixture {
 				))
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
-				t.Run("should set payloads by value", gentest.GoExecInDir(operationsTarget, "test", "."))
+				t.Run("should run "+program, gentest.GoExecInDir(operationsTarget, "test", "."))
 			}
 		},
 	}

@@ -56,6 +56,12 @@ by value, whether the `Payload` field is a pointer or not. See
 [Set the payload of a response](../../use-cases/codegen/server/handlers.md#set-the-payload-of-a-response). A response
 header named `payload-value` now becomes `PayloadValueHeader`, with a `codegen.name-conflict` warning.
 
+## Read the status code of a server response
+
+A server response now has a `Code() int` method, like the client response. See
+[Read the status code of a response](../../use-cases/codegen/server/handlers.md#read-the-status-code-of-a-response).
+A response header named `code` now becomes `CodeHeader`, with a `codegen.name-conflict` warning.
+
 ## Update the swagger binary
 
 `swagger version --check` tells if a newer release exists. `swagger self-update` replaces the running binary with the

@@ -155,10 +155,10 @@ func fixtureNameConflicts1857(defaults optionsBuilder, configure func(*GenOpts),
 }
 
 func fixtureServerNameConflicts1857() generateFixture {
-	return fixtureNameConflicts1857(defaultServerOpts, nil, 15,
+	return fixtureNameConflicts1857(defaultServerOpts, nil, 16,
 		"ValidateField2", "ContextValidateField", "MarshalJSONField", "SetNameField", "SetTagField",
 		"BuildParam", "MustParam", "StringFullParam", "HTTPRequestParam",
-		"PayloadHeader", "StatusCodeHeader",
+		"CodeHeader", "PayloadHeader", "StatusCodeHeader",
 	)
 }
 
@@ -167,7 +167,7 @@ func fixtureServerNameConflictsOptions1857() generateFixture {
 		g.WantsGetters = true
 		g.WantsStringer = true
 		g.StrictResponders = true
-	}, 17, "GetNameField", "StringField")
+	}, 18, "GetNameField", "StringField")
 }
 
 func fixtureClientNameConflicts1857() generateFixture {
