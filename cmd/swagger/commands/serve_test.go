@@ -76,6 +76,46 @@ func TestServeHandler(t *testing.T) {
 	}
 }
 
+func TestServeTitle(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		spec     string
+		expected string
+	}{
+		{
+			name:     "title of the spec",
+			spec:     `{"swagger":"2.0","info":{"title":"Pet store","version":"1"},"paths":{}}`,
+			expected: "<title>Pet store</title>",
+		},
+		{
+			name:     "title with HTML",
+			spec:     `{"swagger":"2.0","info":{"title":"</title><script>alert(1)</script>","version":"1"},"paths":{}}`,
+			expected: "<title>&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>",
+		},
+		{
+			name:     "blank title",
+			spec:     `{"swagger":"2.0","info":{"title":" ","version":"1"},"paths":{}}`,
+			expected: "<title>API Documentation</title>",
+		},
+		{
+			name:     "no info",
+			spec:     `{"swagger":"2.0","paths":{}}`,
+			expected: "<title>API Documentation</title>",
+		},
+	} {
+		for _, flavor := range []string{"redoc", "swagger"} {
+			t.Run(tc.name+", "+flavor, func(t *testing.T) {
+				cmd := ServeCmd{Flavor: flavor, Path: "docs"}
+				handler, visit := cmd.handler([]byte(tc.spec), "localhost:8080")
+
+				rec := httptest.NewRecorder()
+				handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, visit, nil))
+				assert.Contains(t, rec.Body.String(), tc.expected)
+			})
+		}
+	}
+}
+
 func TestServeOpenBrowser(t *testing.T) {
 	const visit = "http://localhost:8080/docs"
 	var buf bytes.Buffer

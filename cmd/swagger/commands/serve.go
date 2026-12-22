@@ -203,7 +203,7 @@ func (s *ServeCmd) loadSpec(specPath string, ldr loads.DocLoader) ([]byte, error
 
 // handler builds the handler serving the spec and the doc UI, and returns the URL to visit on host.
 //
-// The URL is the doc UI's, or the spec's with --no-ui.
+// The URL is the doc UI's, or the spec's with --no-ui. The title of the spec is the title of the page.
 func (s *ServeCmd) handler(specJSON []byte, host string) (http.Handler, string) {
 	basePath := s.BasePath
 	if basePath == "" {
@@ -221,6 +221,10 @@ func (s *ServeCmd) handler(specJSON []byte, host string) (http.Handler, string) 
 			docui.WithSpecURL(specPath),
 		}
 
+		if title := specTitle(specJSON); title != "" {
+			opts = append(opts, docui.WithUITitle(title))
+		}
+
 		if s.AssetsURL != "" {
 			opts = append(opts, docui.WithUIAssetsURL(s.AssetsURL))
 		}
@@ -235,4 +239,18 @@ func (s *ServeCmd) handler(specJSON []byte, host string) (http.Handler, string) 
 	}
 
 	return handlers.CORS()(docui.ServeSpec(specJSON, handler, docui.WithSpecPath(specPath))), visit.String()
+}
+
+// specTitle returns the title in the info section of a spec, or an empty string if there is none.
+func specTitle(specJSON []byte) string {
+	var doc struct {
+		Info struct {
+			Title string `json:"title"`
+		} `json:"info"`
+	}
+	if err := json.Unmarshal(specJSON, &doc); err != nil {
+		return ""
+	}
+
+	return strings.TrimSpace(doc.Info.Title)
 }
