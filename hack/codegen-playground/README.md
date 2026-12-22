@@ -3,12 +3,7 @@
 The Go side of the go-swagger playground on the doc site: a WASI command that validates a spec, or generates code from
 it and type-checks the result. The browser runs it in a Web Worker.
 
-This module is not released. It builds against the go-swagger tree it sits in, through a `go.work` the doc build
-creates at the repository root:
-
-```sh
-go work init . ./hack/codegen-playground
-```
+This module is not released. It builds against the go-swagger tree it sits in, through a `replace` in its `go.mod`.
 
 ## Build
 
