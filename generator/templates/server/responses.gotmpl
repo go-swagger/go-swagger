@@ -179,6 +179,21 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}) WithPayload(payload {{ if and 
 func ({{ .ReceiverName }} *{{ pascalize .Name }}) SetPayload(payload {{ if and .Schema.IsComplexObject (not .Schema.IsBaseType) }}*{{ end }}{{ .Schema.GoType }}) {
   {{ .ReceiverName }}.Payload = payload
 }
+
+// WithPayloadValue adds a copy of the payload to the {{ humanize .Name }} response.
+//
+// Unlike WithPayload, it takes the payload by value, whether the Payload field is a pointer or not.
+func ({{ .ReceiverName }} *{{ pascalize .Name }}) WithPayloadValue(payload {{ .Schema.GoType }}) *{{ pascalize .Name }} {
+  {{ .ReceiverName }}.Payload = {{ if and .Schema.IsComplexObject (not .Schema.IsBaseType) }}&{{ end }}payload
+  return {{ .ReceiverName }}
+}
+
+// SetPayloadValue sets a copy of the payload to the {{ humanize .Name }} response.
+//
+// Unlike SetPayload, it takes the payload by value, whether the Payload field is a pointer or not.
+func ({{ .ReceiverName }} *{{ pascalize .Name }}) SetPayloadValue(payload {{ .Schema.GoType }}) {
+  {{ .ReceiverName }}.Payload = {{ if and .Schema.IsComplexObject (not .Schema.IsBaseType) }}&{{ end }}payload
+}
 {{ end }}
 
 // WriteResponse to the client

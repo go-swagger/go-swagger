@@ -49,6 +49,13 @@ this for one schema. The default does not change. Two cases that did not compile
 
 See [An object with no properties](../../use-cases/codegen/models/mapping.md#object-as-map).
 
+## Set a response payload by value
+
+A server response with a body has two more methods, `WithPayloadValue` and `SetPayloadValue`. They take the payload
+by value, whether the `Payload` field is a pointer or not. See
+[Set the payload of a response](../../use-cases/codegen/server/handlers.md#set-the-payload-of-a-response). A response
+header named `payload-value` now becomes `PayloadValueHeader`, with a `codegen.name-conflict` warning.
+
 ## Update the swagger binary
 
 `swagger version --check` tells if a newer release exists. `swagger self-update` replaces the running binary with the

@@ -52,6 +52,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"novalidation_body_2724":           fixture2724(defaultServerOpts),
 		"object_any_1450":                  fixture1450(defaultServerOpts, false),
 		"object_as_map_1450":               fixture1450(defaultServerOpts, true),
+		"payload_value_1457":               fixture1457(),
 		"nullable_headers_2249":            fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":     fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":               fixtureServerYamlpcImport1603(),
@@ -2107,6 +2108,31 @@ func fixture1450(prepare func(*testing.T, string, string) *GenOpts, objectAsMap 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
 				t.Run("should render objects without properties", gentest.GoExecInDir(modelsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixture1457 runs a test program against WithPayloadValue and SetPayloadValue, in the operations package of the server.
+func fixture1457() generateFixture {
+	const program = "server_payload_value_test.go"
+
+	return generateFixture{
+		spec:    "../testdata/bugs/1457/fixture-1457.yaml",
+		prepare: defaultServerOpts,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", "1457", program))
+				require.NoError(t, err)
+				operationsTarget := filepath.Join(target, defaultServerTarget, defaultOperationsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(operationsTarget, program),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should set payloads by value", gentest.GoExecInDir(operationsTarget, "test", "."))
 			}
 		},
 	}
