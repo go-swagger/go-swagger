@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -27,9 +28,7 @@ import (
 	"github.com/go-swagger/go-swagger/cmd/swagger/internal/yamlflags"
 )
 
-const defaultSpecDoc = "swagger.json"
-
-// ServeCmd to serve a swagger spec with docs ui.
+// ServeCmd to serve one or several swagger specs with docs ui.
 type ServeCmd struct {
 	yamlflags.Flags
 
@@ -59,9 +58,12 @@ func (s *ServeCmd) Execute(args []string) error {
 		log.Printf("warning: deprecated option --doc-url is ignored")
 	}
 
-	specPath := args[0]
-	if _, local := localFile(specPath); s.Watch && !local {
-		return errors.New("--watch needs a local spec file")
+	if s.Watch {
+		for _, specPath := range args {
+			if _, local := localFile(specPath); !local {
+				return fmt.Errorf("--watch needs a local spec file: %s", specPath)
+			}
+		}
 	}
 
 	listener, err := net.Listen("tcp4", net.JoinHostPort(s.Host, strconv.Itoa(s.Port))) //nolint:noctx // that's ok for a demo server
@@ -79,7 +81,7 @@ func (s *ServeCmd) Execute(args []string) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	handler, visit, err := s.serveHandler(ctx, specPath, net.JoinHostPort(sh, strconv.Itoa(sp)))
+	handler, visit, err := s.serveHandler(ctx, args, net.JoinHostPort(sh, strconv.Itoa(sp)))
 	if err != nil {
 		_ = listener.Close()
 
@@ -96,16 +98,18 @@ func (s *ServeCmd) Execute(args []string) error {
 	}()
 
 	if s.NoUI {
-		log.Println("serving spec at", visit)
+		for _, specURL := range visit {
+			log.Println("serving spec at", specURL)
+		}
 
 		return <-errFuture
 	}
 
 	if !s.NoOpen {
-		s.openBrowser(visit)
+		s.openBrowser(visit[0])
 	}
 
-	log.Println("serving docs at", visit)
+	log.Println("serving docs at", visit[0])
 
 	return <-errFuture
 }
@@ -124,45 +128,45 @@ func (s *ServeCmd) openBrowser(visit string) {
 	}
 }
 
-// serveHandler loads the spec at specPath and returns the handler serving it, and the URL to visit on host.
+// serveHandler loads the specs and returns the handler serving them, and the URLs to visit on host.
 //
-// With --watch, the handler serves the spec reloaded after each change, until ctx is done.
-func (s *ServeCmd) serveHandler(ctx context.Context, specPath, host string) (http.Handler, string, error) {
+// With --watch, the handler serves the specs reloaded after each change, until ctx is done.
+func (s *ServeCmd) serveHandler(ctx context.Context, sources []string, host string) (http.Handler, []string, error) {
 	if !s.Watch {
-		specJSON, err := s.loadSpec(specPath, s.DocLoader())
+		specs, err := s.loadSpecs(sources, s.DocLoader())
 		if err != nil {
-			return nil, "", err
+			return nil, nil, err
 		}
 
-		handler, visit := s.handler(specJSON, host)
+		handler, visit := s.handler(specs, host)
 
 		return handler, visit, nil
 	}
 
 	reload := func() (http.Handler, []string, error) {
 		rec := newRecordingLoader(s.DocLoader())
-		specJSON, err := s.loadSpec(specPath, rec.Load)
+		specs, err := s.loadSpecs(sources, rec.Load)
 		if err != nil {
 			return nil, rec.Files(), err
 		}
 
-		handler, _ := s.handler(specJSON, host)
+		handler, _ := s.handler(specs, host)
 
 		return handler, rec.Files(), nil
 	}
 
 	rec := newRecordingLoader(s.DocLoader())
-	specJSON, err := s.loadSpec(specPath, rec.Load)
+	specs, err := s.loadSpecs(sources, rec.Load)
 	if err != nil {
-		return nil, "", err
+		return nil, nil, err
 	}
 
-	handler, visit := s.handler(specJSON, host)
+	handler, visit := s.handler(specs, host)
 	files := rec.Files()
 	live := newLiveHandler(handler)
 	watcher, err := newSpecWatcher(live, files, reload, s.debounce)
 	if err != nil {
-		return nil, "", err
+		return nil, nil, err
 	}
 
 	go func() {
@@ -173,6 +177,20 @@ func (s *ServeCmd) serveHandler(ctx context.Context, specPath, host string) (htt
 	log.Println("watching", strings.Join(files, ", "))
 
 	return live, visit, nil
+}
+
+// loadSpecs loads each spec with loadSpec. It stops at the first error, which contains the source of the spec.
+func (s *ServeCmd) loadSpecs(sources []string, ldr loads.DocLoader) ([]servedSpec, error) {
+	specs := make([]servedSpec, 0, len(sources))
+	for _, source := range sources {
+		doc, err := s.loadSpec(source, ldr)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", source, err)
+		}
+		specs = append(specs, servedSpec{source: source, doc: doc})
+	}
+
+	return specs, nil
 }
 
 // loadSpec loads the spec at specPath, flattens it with --flatten, and returns it as indented JSON.
@@ -201,27 +219,29 @@ func (s *ServeCmd) loadSpec(specPath string, ldr loads.DocLoader) ([]byte, error
 	return json.MarshalIndent(specDoc.Spec(), "", "  ")
 }
 
-// handler builds the handler serving the spec and the doc UI, and returns the URL to visit on host.
+// handler builds the handler serving the specs and the doc UI, and returns the URLs to visit on host.
 //
-// The URL is the doc UI's, or the spec's with --no-ui. The title of the spec is the title of the page.
-func (s *ServeCmd) handler(specJSON []byte, host string) (http.Handler, string) {
-	basePath := s.BasePath
-	if basePath == "" {
-		basePath = "/"
-	}
-	specPath := path.Join(basePath, defaultSpecDoc)
-
+// There is one URL for the doc UI, or one for each spec with --no-ui.
+//
+// The title of the page is the title of the first spec. With several specs, the page has a selector.
+func (s *ServeCmd) handler(specs []servedSpec, host string) (http.Handler, []string) {
+	basePath := path.Join("/", s.BasePath)
+	paths := specPaths(basePath, specs)
 	handler := http.NotFoundHandler()
-	visit := &url.URL{Scheme: "http", Host: host, Path: specPath}
+	var visit []string
 
-	if !s.NoUI {
+	if s.NoUI {
+		for _, specPath := range paths {
+			visit = append(visit, visitURL(host, specPath))
+		}
+	} else {
 		opts := []docui.Option{
 			docui.WithUIBasePath(basePath),
 			docui.WithUIPath(s.Path),
-			docui.WithSpecURL(specPath),
+			docui.WithSpecURLs(specURLs(specs, paths)...),
 		}
 
-		if title := specTitle(specJSON); title != "" {
+		if title, _ := specs[0].info(); title != "" {
 			opts = append(opts, docui.WithUITitle(title))
 		}
 
@@ -235,22 +255,16 @@ func (s *ServeCmd) handler(specJSON []byte, host string) (http.Handler, string) 
 			handler = docui.Redoc(handler, opts...)
 		}
 
-		visit.Path = path.Join(basePath, s.Path)
+		visit = append(visit, visitURL(host, path.Join(basePath, s.Path)))
 	}
 
-	return handlers.CORS()(docui.ServeSpec(specJSON, handler, docui.WithSpecPath(specPath))), visit.String()
+	for i, spec := range specs {
+		handler = docui.ServeSpec(spec.doc, handler, docui.WithSpecPath(paths[i]))
+	}
+
+	return handlers.CORS()(handler), visit
 }
 
-// specTitle returns the title in the info section of a spec, or an empty string if there is none.
-func specTitle(specJSON []byte) string {
-	var doc struct {
-		Info struct {
-			Title string `json:"title"`
-		} `json:"info"`
-	}
-	if err := json.Unmarshal(specJSON, &doc); err != nil {
-		return ""
-	}
-
-	return strings.TrimSpace(doc.Info.Title)
+func visitURL(host, pth string) string {
+	return (&url.URL{Scheme: "http", Host: host, Path: pth}).String()
 }

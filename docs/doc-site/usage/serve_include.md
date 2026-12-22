@@ -1,4 +1,4 @@
-This command serves a swagger specification as a JSON document and optionally a UI to render this spec.
+This command serves one or several swagger specifications as JSON documents, and optionally a UI to render them.
 
 This server publishes UI widgets `redoc` or `swaggerUI`.
 
@@ -25,12 +25,30 @@ To serve a documentation site:
 The command opens the docs page in your browser. If it cannot, for example in a container, it logs a warning and keeps
 serving. Pass `--no-open` to skip this step.
 
-The title of the page is the `title` in the `info` section of your spec.
+The title of the page is the `title` in the `info` section of your spec, or of the first one if you serve several.
 
 This will start a server with CORS enabled so that sites on other domains can load your specification document.
 
 > **Attention**: the server only serves the main document. If your spec has `$ref`s to other files, pass `--flatten`:
 > it copies the schemas they point to into `definitions`, as [`swagger flatten`](./flatten.md) does.
+
+#### Several specs
+
+Pass several specs to browse them in the same page:
+
+```cmd
+swagger serve ./pets.yaml ./orders.yaml https://example.com/users.json
+```
+
+A selector at the top of the page switches from one spec to another. It works with the `redoc` and `swagger` flavors. The
+name of a spec in the selector is its title and version, with the file name if several specs have the same.
+
+The first spec is served at `/swagger.json`, and the others at `/specs/{file name}.json`: here `/specs/orders.json` and
+`/specs/users.json`. If several files have the same name, the next ones get a number, such as `/specs/orders-2.json`.
+
+To link to a spec, pass its name in the query: `/docs?urls.primaryName=Orders+1.0`.
+
+All the options apply to all the specs: `--flavor`, `--flatten`, `--base-path`, `--watch`.
 
 #### Reload on change
 
@@ -45,7 +63,7 @@ The server watches the files it read to build the spec: the spec file, and with 
 A reload runs `--flatten` again on the whole spec.
 
 If the new spec does not load (for example while a file is half-edited), the server logs the error and keeps serving
-the previous spec.
+the previous spec. With several specs, an error in one of them keeps the previous version of all.
 
 `--watch` needs a local spec file: it does not work with a spec served over `http://` or `https://`. Remote files that a
 `$ref` points to are not watched.
@@ -71,6 +89,7 @@ For the swagger flavor we use the UI bundle hosted at <https://unpkg.com/swagger
 You can use your own UI by pointing it to the spec served by this command.
 
 With `--no-ui`, the spec is served at `/swagger.json` (under `--base-path`, if set), and the command prints its URL.
+With several specs, it prints the URL of each.
 
 `--doc-url` is deprecated and ignored. To open the spec in a UI hosted elsewhere, serve it with `--no-ui` and
 pass the printed URL to that UI, for example as its `?url=` query parameter.

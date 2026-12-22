@@ -57,12 +57,12 @@ func TestServeHandler(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			handler, visit := tc.cmd.handler(specJSON, host)
-			require.Equal(t, tc.visit, visit)
+			handler, visit := tc.cmd.handler([]servedSpec{{source: "spec.json", doc: specJSON}}, host)
+			require.Equal(t, []string{tc.visit}, visit)
 
 			// the URL to visit is served
 			rec := httptest.NewRecorder()
-			handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, visit, nil))
+			handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, visit[0], nil))
 			assert.Equal(t, http.StatusOK, rec.Code)
 
 			if tc.notFound == "" {
@@ -106,10 +106,10 @@ func TestServeTitle(t *testing.T) {
 		for _, flavor := range []string{"redoc", "swagger"} {
 			t.Run(tc.name+", "+flavor, func(t *testing.T) {
 				cmd := ServeCmd{Flavor: flavor, Path: "docs"}
-				handler, visit := cmd.handler([]byte(tc.spec), "localhost:8080")
+				handler, visit := cmd.handler([]servedSpec{{source: "spec.json", doc: []byte(tc.spec)}}, "localhost:8080")
 
 				rec := httptest.NewRecorder()
-				handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, visit, nil))
+				handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, visit[0], nil))
 				assert.Contains(t, rec.Body.String(), tc.expected)
 			})
 		}

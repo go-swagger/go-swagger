@@ -37,6 +37,7 @@ The server sends CORS headers, so a page on another domain can load `/swagger.js
 | everything under a prefix, such as `/v2/docs` and `/v2/swagger.json` | `--base-path /v2` |
 | the UI at another path, such as `/api-docs` | `--path api-docs` |
 | a spec split across several files | `--flatten`: it copies the schemas of remote `$ref`s into `definitions`, because the server only serves the main document |
+| several specs in the same page | `swagger serve a.yaml b.yaml` |
 | only the spec, for your own UI | `--no-ui` |
 | no browser window | `--no-open` |
 

@@ -10,7 +10,7 @@ weight: 33
 Usage:
   swagger [OPTIONS] serve [serve-OPTIONS]
 
-serve a spec and swagger or redoc documentation ui
+serve one or several specs and swagger or redoc documentation ui
 
 Application Options:
   -q, --quiet                         silence logs

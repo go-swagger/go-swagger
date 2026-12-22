@@ -123,7 +123,7 @@ It aims to represent the contract of your API with a language agnostic descripti
 		return nil, err
 	}
 
-	_, err = parser.AddCommand("serve", "serve spec and docs", "serve a spec and swagger or redoc documentation ui", &commands.ServeCmd{})
+	_, err = parser.AddCommand("serve", "serve spec and docs", "serve one or several specs and swagger or redoc documentation ui", &commands.ServeCmd{})
 	if err != nil {
 		return nil, err
 	}
