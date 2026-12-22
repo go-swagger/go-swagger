@@ -39,6 +39,11 @@ that an empty header differs from a missing one. Code that sets such a header mu
 `WithXTag(conv.Pointer("x"))`, and code that reads it on the client must check for `nil`. Headers without the extension
 do not change. See [Response headers](../../use-cases/codegen/models/nullability.md#response-headers).
 
+## Order of properties in flatten and mixin
+
+`swagger flatten` takes `--keep-spec-order`, like `swagger generate model`. `swagger mixin --keep-spec-order` now keeps
+the order of the primary spec too, not only that of the mixins. See [flatten](../../usage/flatten.md).
+
 ## Vendor extensions in templates
 
 More template data holds the vendor extensions of the spec: models and inline types, operation groups, headers,

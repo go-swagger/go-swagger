@@ -1,0 +1,8 @@
+definitions:
+  Remote:
+    type: object
+    properties:
+      "y":
+        type: string
+      x:
+        type: string

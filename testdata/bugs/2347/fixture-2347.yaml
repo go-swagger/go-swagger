@@ -1,0 +1,41 @@
+swagger: "2.0"
+info:
+  title: keep spec order with flatten
+  version: "1.0"
+paths:
+  /persons:
+    post:
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              zz:
+                type: string
+              aa:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Person'
+definitions:
+  Person:
+    type: object
+    properties:
+      zeta:
+        type: string
+      alpha:
+        type: string
+      mid:
+        type: object
+        properties:
+          c:
+            type: string
+          b:
+            type: string
+          a:
+            type: string
+      remote:
+        $ref: 'other.yaml#/definitions/Remote'

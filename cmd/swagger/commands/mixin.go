@@ -114,17 +114,18 @@ func (c *MixinSpec) Execute(args []string) error {
 // Returns the warning messages for collisions that occurred during the mixin
 // process and any error.
 func (c *MixinSpec) MixinFiles(primaryFile string, mixinFiles []string, _ io.Writer) ([]string, error) {
-	primaryDoc, err := c.Spec(primaryFile)
+	ldr := c.DocLoader()
+	if c.KeepSpecOrder {
+		ldr = generator.XOrderLoader(c.YAMLOptions()...)
+	}
+
+	primaryDoc, err := loads.Spec(primaryFile, c.LoaderOptions(ldr)...)
 	if err != nil {
 		return nil, err
 	}
 	primary := primaryDoc.Spec()
 
 	mixins := make([]*spec.Swagger, 0, len(mixinFiles))
-	ldr := c.DocLoader()
-	if c.KeepSpecOrder {
-		ldr = generator.XOrderLoader(c.YAMLOptions()...)
-	}
 
 	for _, mixinFile := range mixinFiles {
 		mixin, lerr := loads.Spec(mixinFile, c.LoaderOptions(ldr)...)

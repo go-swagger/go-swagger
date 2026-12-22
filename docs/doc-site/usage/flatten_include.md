@@ -25,6 +25,13 @@ Most conflicts are solved with another name, or by inlining the schema. As a las
 that ends with `OAIGen`. Add an `x-go-name` extension to the remote schema to choose the name of the generated type.
 {{% /callout %}}
 
+### Order of properties
+
+The flattened spec lists the properties of a schema in alphabetical order. With `--keep-spec-order`, it keeps the
+order of the spec files, local and remote, and writes an `x-order` extension on each property. A property that the
+flattening replaces by a `$ref` loses its `x-order` and moves to the end. Paths and definitions stay in alphabetical
+order.
+
 ### Diagnostics
 
 The command, like the code generation commands, writes diagnostics about the flattened spec on the standard error:

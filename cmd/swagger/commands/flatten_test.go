@@ -10,6 +10,8 @@ import (
 
 	flags "github.com/jessevdk/go-flags"
 
+	"github.com/go-openapi/loads"
+	"github.com/go-openapi/spec"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 
@@ -132,4 +134,60 @@ func testProduceOutput(t *testing.T, v executable, specDoc, output string) {
 	require.NoError(t, v.Execute([]string{specDoc}))
 	_, exists := os.Stat(output)
 	assert.FalseT(t, os.IsNotExist(exists))
+}
+
+func TestCmd_FlattenKeepSpecOrder_Issue2347(t *testing.T) {
+	specDoc := filepath.Join(fixtureBase(), "bugs", "2347", "fixture-2347.yaml")
+
+	flatten := func(t *testing.T, keepOrder bool) *spec.Swagger {
+		t.Helper()
+
+		output := filepath.Join(t.TempDir(), "fixture-2347-flat.yaml")
+		v := &FlattenSpec{
+			Format:        "yaml",
+			Output:        flags.Filename(output),
+			KeepSpecOrder: keepOrder,
+		}
+		testProduceOutput(t, v, specDoc, output)
+
+		doc, err := loads.Spec(output)
+		require.NoError(t, err)
+
+		return doc.Spec()
+	}
+
+	t.Run("with --keep-spec-order, properties keep the order of the spec files", func(t *testing.T) {
+		flat := flatten(t, true)
+
+		person := flat.Definitions["Person"]
+		assert.Equal(t, []string{"zeta", "alpha", "mid", "remote"}, orderedNames(person.Properties))
+		assert.Equal(t, []string{"c", "b", "a"}, orderedNames(person.Properties["mid"].Properties))
+
+		remote := flat.Definitions["remote"]
+		assert.Equal(t, []string{"y", "x"}, orderedNames(remote.Properties))
+
+		body := flat.Paths.Paths["/persons"].Post.Parameters[0].Schema
+		require.NotNil(t, body)
+		assert.Equal(t, []string{"zz", "aa"}, orderedNames(body.Properties))
+	})
+
+	t.Run("without --keep-spec-order, properties are sorted", func(t *testing.T) {
+		flat := flatten(t, false)
+
+		person := flat.Definitions["Person"]
+		assert.Equal(t, []string{"alpha", "mid", "remote", "zeta"}, orderedNames(person.Properties))
+		_, hasOrder := person.Properties["zeta"].Extensions["x-order"]
+		assert.FalseT(t, hasOrder)
+	})
+}
+
+// orderedNames returns the property names in the order spec.SchemaProperties marshals them.
+func orderedNames(properties spec.SchemaProperties) []string {
+	items := properties.ToOrderedSchemaItems()
+	names := make([]string, 0, len(items))
+	for _, item := range items {
+		names = append(names, item.Name)
+	}
+
+	return names
 }

@@ -108,4 +108,24 @@ func TestCmd_Mixin(t *testing.T) {
 			assert.EqualValues(t, want, def.Properties[name].Extensions["x-order"], name)
 		}
 	})
+
+	t.Run("should add x-order to the primary spec with --keep-spec-order", func(t *testing.T) {
+		output := filepath.Join(t.TempDir(), "ordered-primary.json")
+		ordered := filepath.Join(fixtureBase(), "codegen", "keep-spec-order.yml")
+
+		v := MixinSpec{
+			IgnoreConflicts: true,
+			KeepSpecOrder:   true,
+			Output:          flags.Filename(output),
+		}
+		require.NoError(t, v.Execute([]string{ordered, specDoc1}))
+
+		doc, err := loads.Spec(output)
+		require.NoError(t, err)
+		def, ok := doc.Spec().Definitions["abctype"]
+		require.TrueT(t, ok)
+		for name, want := range map[string]float64{"ccc": 0, "bbb": 1, "aaa": 2} {
+			assert.EqualValues(t, want, def.Properties[name].Extensions["x-order"], name)
+		}
+	})
 }
