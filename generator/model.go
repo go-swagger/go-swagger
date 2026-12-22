@@ -410,6 +410,10 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 	}
 
 	imports := findImports(&pg.GenSchema)
+	for _, extra := range pg.ExtraSchemas {
+		// extra schemas are rendered in the same file: an anonymous allOf member may embed an external type
+		maps.Copy(imports, findImports(&extra))
+	}
 	if err := pkgnames.EnsureDedupedImports(defaultImports, imports); err != nil {
 		// guard against internal dev errors
 		return nil, err
@@ -1029,8 +1033,9 @@ func (sg *schemaGenContext) buildAllOf() error {
 			comprop.GenSchema.AdditionalProperties.ValueExpression = comprop.GenSchema.ValueExpression + "[" + comprop.GenSchema.AdditionalProperties.KeyVar + "]"
 		}
 
-		// lift validations when complex or ref'ed
-		if (comprop.GenSchema.IsComplexObject || comprop.Schema.Ref.String() != "") && !comprop.GenSchema.IsInterface && !comprop.GenSchema.IsStream {
+		// lift validations when complex or ref'ed, unless the external type disables validation
+		if (comprop.GenSchema.IsComplexObject || comprop.Schema.Ref.String() != "") &&
+			!comprop.GenSchema.IsInterface && !comprop.GenSchema.IsStream && !comprop.GenSchema.SkipExternalValidation {
 			comprop.GenSchema.HasValidations = true
 		}
 		sg.MergeResult(comprop, true)

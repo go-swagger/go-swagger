@@ -1145,6 +1145,7 @@ func (b *codeGenOpBuilder) liftExtraSchemas(resolver, rslv *typeResolver, bs *sp
 		vv := v
 		if !v.IsStream {
 			b.ExtraSchemas[vv.Name] = vv
+			maps.Copy(b.Imports, findImports(&vv))
 		}
 	}
 

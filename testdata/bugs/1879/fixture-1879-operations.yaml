@@ -1,0 +1,39 @@
+swagger: "2.0"
+info:
+  title: external type in an anonymous allOf member of an operation
+  description: |
+    An anonymous allOf member in a body parameter and a response embeds an external type (x-go-type).
+    No definition uses that package, so only the lifted schemas carry the import.
+  version: "1.0"
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /inline:
+    post:
+      operationId: postInline
+      parameters:
+      - name: body
+        in: body
+        schema:
+          type: object
+          additionalProperties:
+            allOf:
+            - x-go-type:
+                import:
+                  package: encoding/json
+                type: RawMessage
+                hints:
+                  noValidation: true
+      responses:
+        200:
+          description: ok
+          schema:
+            type: object
+            additionalProperties:
+              allOf:
+              - x-go-type:
+                  import:
+                    package: encoding/json
+                  type: RawMessage
+                  hints:
+                    noValidation: true
