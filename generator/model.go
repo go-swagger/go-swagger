@@ -927,7 +927,7 @@ func (sg *schemaGenContext) buildProperties() error {
 			emprop.GenSchema.ValueExpression += asMethod
 		}
 
-		emprop.GenSchema.Extensions = emprop.Schema.Extensions
+		emprop.GenSchema.Extensions = maps.Clone(emprop.Schema.Extensions)
 
 		// set custom serializer tag
 		if customTag, found := tpe.Extensions[extensions.GoCustomTag]; found {
@@ -1814,6 +1814,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 		sg.GenSchema.Example = strings.Trim(data, "\"")
 	}
 	sg.GenSchema.ExternalDocs = trimExternalDoc(sg.Schema.ExternalDocs)
+	sg.GenSchema.Extensions = maps.Clone(sg.Schema.Extensions)
 	sg.GenSchema.IsExported = true
 	sg.GenSchema.Path = sg.Path
 	sg.GenSchema.IndexVar = sg.IndexVar

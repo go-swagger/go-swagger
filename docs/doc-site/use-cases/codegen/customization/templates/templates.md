@@ -40,7 +40,7 @@ For example, `templates/schemavalidator/primitivefieldvalidator.gotmpl` replaces
 check driven by your own extension, `x-max-bytes`:
 
 ```gotmpl
-  {{- with index .Extensions "x-max-bytes" }}
+  {{- with extension .Extensions "x-max-bytes" }}
   if len({{ $.ToString }}) > {{ . }} {
     return errors.TooLong({{ $.ErrPath }}, {{ printf "%q" $.Location }}, {{ . }}, {{ $.ToString }})
   }
@@ -69,6 +69,33 @@ body: it must then hold a full copy. `--allow-template-override` is deprecated a
 overridden.
 
 From [#2567](https://github.com/go-swagger/go-swagger/issues/2567).
+
+## Vendor extensions
+
+The data of a template holds the `x-*` extensions of its spec object in `.Extensions`: a model, a property, the items
+of an array, the members of an `allOf`, an operation, a parameter, a response, a header and a security scheme.
+More objects hold them too:
+
+| Data | Extensions of |
+|---|---|
+| an operation group (the package of a tag) | the tag, unless `x-go-operation-tag` names the package |
+| `.PathExtensions` of an operation | the path item |
+| the app (`.Extensions`) | the root of the spec |
+| `.Info.Extensions` of the app | the `info` object |
+
+A `$ref` does not bring the extensions of the definition it points to: they are on the model. An inline object becomes
+a type of its own, which holds its extensions.
+
+Use `hasExtension` to test for an extension, and `extension` to get its value, or nothing:
+
+```gotmpl
+{{- if hasExtension .Extensions "x-audit" }}
+// Audit: {{ extension .Extensions "x-audit" }}
+{{- end }}
+```
+
+The key matches as written in the spec: `x-Audit` does not match `x-audit`. A value comes from JSON: a string, a bool,
+a `float64`, a list or a map.
 
 ## Available templates
 

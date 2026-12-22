@@ -1,0 +1,68 @@
+# Vendor extensions on every kind of spec object, one name per object: see TestVendorExtensions.
+swagger: '2.0'
+info: {title: ext, version: '1', x-info: i}
+x-root: r
+tags: [{name: pets, x-tag: t}]
+paths:
+  /pets:
+    x-path: p
+    get:
+      tags: [pets]
+      x-op: o
+      parameters:
+        - {name: q, in: query, type: array, items: {type: string, x-pitems: pi}, x-param: pa}
+      responses:
+        200:
+          description: ok
+          x-resp: re
+          headers:
+            X-H: {type: string, x-header: h}
+            X-L: {type: array, items: {type: string, x-hitems: hi}}
+          schema: {$ref: '#/definitions/obj'}
+    post:
+      tags: [pets]
+      parameters:
+        - name: body
+          in: body
+          schema: {type: object, x-body: b, properties: {e: {type: string}}}
+      responses:
+        204: {description: done}
+definitions:
+  obj:
+    type: object
+    x-def: d
+    x-Mixed: m
+    properties:
+      prim: {type: string, x-prim: v}
+      ref: {$ref: '#/definitions/other', x-refsib: v}
+      inline:
+        type: object
+        x-inline: v
+        properties: {a: {type: string, x-inner: v}}
+      arr:
+        type: array
+        x-arr: v
+        items: {type: object, x-items: v, properties: {b: {type: integer}}}
+      mp:
+        type: object
+        x-map: v
+        additionalProperties: {type: string, x-ap: v}
+      en: {type: string, enum: [a, b], x-enum: v}
+      dt: {type: string, format: date-time, x-fmt: v}
+  other:
+    type: object
+    x-other: v
+    properties: {c: {type: string}}
+  arrdef:
+    type: array
+    x-arrdef: v
+    items: {type: string, x-arritems: v}
+  composed:
+    x-composed: v
+    allOf:
+      - $ref: '#/definitions/other'
+      - {type: object, x-member: v, properties: {d: {type: string}}}
+  tuple:
+    type: array
+    x-tuple: v
+    items: [{type: string, x-t0: v}, {type: integer}]

@@ -397,7 +397,8 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		ExtraSchemeOverrides: originalExtraSchemes, // raw operation extra schemes, for doc
 		TimeoutName:          timeoutName,          // deconflicted names for internal fields (and methods)
 		ContextName:          ctxName,
-		Extensions:           operation.Extensions,
+		Extensions:           maps.Clone(operation.Extensions),
+		PathExtensions:       pathExtensions(b.Doc, b.Path),
 		StrictResponders:     b.GenOpts.StrictResponders,
 		PrincipalIsNullable:  pkgnames.PrincipalIsNullable(b.GenOpts.Principal, b.GenOpts.PrincipalCustomIface),
 		ExternalDocs:         trimExternalDoc(operation.ExternalDocs),
@@ -427,7 +428,7 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 		Code:             code,
 		Method:           b.Method,
 		Path:             b.Path,
-		Extensions:       resp.Extensions,
+		Extensions:       maps.Clone(resp.Extensions),
 		StrictResponders: b.GenOpts.StrictResponders,
 		OperationName:    b.Name,
 		Examples:         examples,
@@ -498,6 +499,7 @@ func (b *codeGenOpBuilder) MakeHeader(receiver, name, goName string, hdr spec.He
 		Description:      trimBOM(hdr.Description),
 		Default:          hdr.Default,
 		HasDefault:       hdr.Default != nil,
+		Extensions:       maps.Clone(hdr.Extensions),
 		Converter:        stringConverters[tpe.GoType],
 		Formatter:        stringFormatters[tpe.GoType],
 		ZeroValue:        tpe.Zero(),
@@ -549,6 +551,7 @@ func (b *codeGenOpBuilder) MakeHeaderItem(receiver, paramName, indexVar, path, v
 	res.IndexVar = indexVar
 	res.HasValidations, res.HasSliceValidations = b.HasValidations(items.CommonValidations, res.resolvedType)
 	res.IsEnumCI = b.GenOpts.AllowEnumCI || hasEnumCI(items.Extensions)
+	res.Extensions = maps.Clone(items.Extensions)
 
 	if items.Items == nil {
 		return res, nil
@@ -598,6 +601,7 @@ func (b *codeGenOpBuilder) MakeParameterItem(receiver, paramName, indexVar, path
 
 	res.HasValidations, res.HasSliceValidations = b.HasValidations(items.CommonValidations, res.resolvedType)
 	res.IsEnumCI = b.GenOpts.AllowEnumCI || hasEnumCI(items.Extensions)
+	res.Extensions = maps.Clone(items.Extensions)
 	res.NeedsIndex = res.HasValidations || res.Converter != "" || (res.IsCustomFormatter && !res.SkipParse)
 
 	if items.Items == nil {
@@ -658,7 +662,7 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 		Child:            child,
 		Location:         param.In,
 		AllowEmptyValue:  (param.In == "query" || param.In == "formData") && param.AllowEmptyValue,
-		Extensions:       param.Extensions,
+		Extensions:       maps.Clone(param.Extensions),
 	}
 
 	// res.CustomTag, err = b.inferCustomTag(param)
@@ -1682,4 +1686,13 @@ func isBinaryStream(root *spec.Swagger, sch *spec.Schema) bool {
 	}
 
 	return false
+}
+
+// pathExtensions returns a copy of the vendor extensions of the path item at path.
+func pathExtensions(doc *loads.Document, path string) map[string]any {
+	if doc == nil || doc.Spec().Paths == nil {
+		return nil
+	}
+
+	return maps.Clone(doc.Spec().Paths.Paths[path].Extensions)
 }

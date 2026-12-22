@@ -24,6 +24,13 @@ See the codes on the pages of [flatten](../../usage/flatten.md#diagnostics), [mi
 `--with-deep-copy` adds the methods `DeepCopyInto` and `DeepCopy` to the models. See
 [Deep copy](../../usage/reference/model_options.md#deep-copy).
 
+## Vendor extensions in templates
+
+More template data holds the vendor extensions of the spec: models and inline types, operation groups, headers,
+the items of a parameter, path items (`.PathExtensions`) and the root of the spec. Custom templates get
+`hasExtension` and `extension` to read them. See
+[Vendor extensions](../../use-cases/codegen/customization/templates/templates.md#vendor-extensions).
+
 ## Names that take a generated method
 
 A property, a parameter or a header named like a method or a field that go-swagger generates on the same type, such as

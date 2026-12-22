@@ -1,0 +1,16 @@
+{{- /* Replaces the annotations block of model.gotmpl: adds lines driven by vendor extensions. */}}
+{{- with extension .Extensions "x-def" }}
+//
+// x-def: {{ . }}
+{{- end }}
+{{- if hasExtension .Extensions "x-inline" }}
+//
+// x-inline: {{ extension .Extensions "x-inline" }}
+{{- end }}
+{{- if not .IsBaseType }}
+//
+// swagger:model {{ escapeDoubleQuoted .Name }}
+{{- else }}
+//
+// swagger:discriminator {{ escapeDoubleQuoted .Name }} {{ escapeDoubleQuoted .DiscriminatorField }}
+{{- end }}

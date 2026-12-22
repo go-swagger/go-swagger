@@ -417,7 +417,7 @@ func gatherSecuritySchemes(securitySchemes map[string]spec.SecurityScheme, appNa
 			Flow:             req.Flow,
 			AuthorizationURL: req.AuthorizationURL,
 			TokenURL:         req.TokenURL,
-			Extensions:       req.Extensions,
+			Extensions:       maps.Clone(req.Extensions),
 
 			PrincipalIsNullable: nullable,
 		})

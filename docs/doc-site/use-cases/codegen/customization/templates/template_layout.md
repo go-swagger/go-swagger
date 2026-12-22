@@ -135,6 +135,7 @@ Function | Description
 `cleanupEnumVariant` | spells out the symbols of an enum value before `pascalize`: `2.4Ghz` gives `2-Dot-4Ghz`
 `hasSecure`, `hasInsecure` | whether a list of schemes has `https`/`wss`, or `http`/`ws`
 `httpStatus` | the text of an HTTP status code: `404` gives `Not Found`
+`hasExtension`, `extension` | test for a vendor extension and fetch its value: `{{ extension .Extensions "x-foo" }}`. See [Vendor extensions](templates.md#vendor-extensions)
 `assert` | fails the template with a message when its condition is false: `{{ assert "no name" (ne .Name "") }}`
 `inspect` | renders a value with its type and fields, to explore the data a template gets
 
