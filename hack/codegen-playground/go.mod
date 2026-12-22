@@ -6,7 +6,7 @@ require (
 	github.com/go-openapi/analysis v1.0.5
 	github.com/go-openapi/errors v0.22.9
 	github.com/go-openapi/loads v0.27.0
-	github.com/go-openapi/runtime v0.35.0
+	github.com/go-openapi/runtime v0.35.1
 	github.com/go-openapi/spec v1.0.4
 	github.com/go-openapi/strfmt v0.28.2
 	github.com/go-openapi/swag v0.31.0
@@ -47,7 +47,7 @@ require (
 	github.com/go-openapi/inflect v1.0.1 // indirect
 	github.com/go-openapi/jsonpointer v1.0.4 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
-	github.com/go-openapi/runtime/server-middleware v0.35.0 // indirect
+	github.com/go-openapi/runtime/server-middleware v0.35.1 // indirect
 	github.com/go-openapi/swag/cmdutils v0.31.0 // indirect
 	github.com/go-openapi/swag/conv v0.31.0 // indirect
 	github.com/go-openapi/swag/fileutils v0.31.0 // indirect
