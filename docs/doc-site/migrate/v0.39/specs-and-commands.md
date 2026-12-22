@@ -32,6 +32,13 @@ These functions use no reflection. Other arrays still call `validate.UniqueItems
 They need `github.com/go-openapi/validate` v1.1.0 or later: run `go get github.com/go-openapi/validate@latest` if your
 project requires an older version.
 
+## Nullable response headers
+
+The generator used to ignore `x-nullable` on a response header. A header with `x-nullable: true` is now a pointer, so
+that an empty header differs from a missing one. Code that sets such a header must pass a pointer, as in
+`WithXTag(conv.Pointer("x"))`, and code that reads it on the client must check for `nil`. Headers without the extension
+do not change. See [Response headers](../../use-cases/codegen/models/nullability.md#response-headers).
+
 ## Vendor extensions in templates
 
 More template data holds the vendor extensions of the spec: models and inline types, operation groups, headers,

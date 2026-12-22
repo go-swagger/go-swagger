@@ -1,0 +1,25 @@
+swagger: "2.0"
+info:
+  title: nullable response headers
+  description: |
+    Response headers with x-nullable are pointers: the server sends a nullable header whenever it is set, even empty,
+    and the client sets a nullable string header whenever it is present, even empty.
+  version: "1.0"
+produces: [application/json]
+paths:
+  /foo:
+    get:
+      operationId: getFoo
+      responses:
+        200:
+          description: ok
+          headers:
+            sPlain: {type: string}
+            sNull: {type: string, x-nullable: true}
+            sIsNull: {type: string, x-isnullable: true}
+            sNotNull: {type: string, x-nullable: false}
+            iNull: {type: integer, format: int64, x-nullable: true}
+            bNull: {type: boolean, x-nullable: true}
+            dNull: {type: string, format: date-time, x-nullable: true}
+            aNull: {type: array, items: {type: string}, x-nullable: true}
+            sDefNull: {type: string, default: abc, x-nullable: true}

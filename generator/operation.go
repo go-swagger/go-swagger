@@ -478,6 +478,11 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 // MakeHeader builds the header name of a response. goName is its Go name, or empty to derive it from name.
 func (b *codeGenOpBuilder) MakeHeader(receiver, name, goName string, hdr spec.Header) (GenHeader, error) {
 	tpe := simpleResolvedType(b.GenOpts.diagnostics, hdr.Type, hdr.Format, hdr.Items, &hdr.CommonValidations)
+	if nullable := nullableExtension(hdr.Extensions); nullable != nil && !tpe.IsArray {
+		// x-nullable renders a header as a pointer, to tell an empty header from a missing one.
+		// An array is never a pointer: a nil slice is a missing header.
+		tpe.IsNullable = *nullable
+	}
 
 	id := goName
 	if id == "" {

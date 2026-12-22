@@ -50,6 +50,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"x_go_type_allof_1879":             fixture1879("fixture-1879.yaml", defaultServerOpts),
 		"x_go_type_allof_operations_1879":  fixture1879("fixture-1879-operations.yaml", defaultServerOpts),
 		"novalidation_body_2724":           fixture2724(defaultServerOpts),
+		"nullable_headers_2249":            fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":     fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":               fixtureServerYamlpcImport1603(),
 		"issue 1943":                       fixtureServer1943(),
@@ -139,6 +140,7 @@ func generateClientFixtures() map[string]generateFixture {
 		"x_go_type_allof_1879":            fixture1879("fixture-1879.yaml", defaultClientOpts),
 		"x_go_type_allof_operations_1879": fixture1879("fixture-1879-operations.yaml", defaultClientOpts),
 		"novalidation_body_2724":          fixture2724(defaultClientOpts),
+		"nullable_headers_2249":           fixture2249(defaultClientOpts, "client_nullable_headers_test.go", defaultClientTarget),
 	}
 }
 
@@ -2065,6 +2067,30 @@ func fixture2724(prepare func(*testing.T, string, string) *GenOpts) generateFixt
 			return func(t *testing.T) {
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
+			}
+		},
+	}
+}
+
+// fixture2249 runs a test program against response headers with x-nullable, in the operations package of the server
+// or the client.
+func fixture2249(prepare func(*testing.T, string, string) *GenOpts, program, pkgTarget string) generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/2249/fixture-2249.yaml",
+		prepare: prepare,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", "2249", program))
+				require.NoError(t, err)
+				operationsTarget := filepath.Join(target, pkgTarget, defaultOperationsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(operationsTarget, program),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should handle nullable headers", gentest.GoExecInDir(operationsTarget, "test", "."))
 			}
 		},
 	}

@@ -313,6 +313,27 @@ parameter both gave `""`. Code that reads or sets such a parameter must now use 
 and `conv.Pointer("")`.
 {{% /callout %}}
 
+## Response headers
+
+A response header is a value: the generated server does not send a header whose value is empty, and the generated
+client leaves a field at its zero value when the header is missing or empty.
+
+Set `x-nullable: true` on a header to tell an empty header from a missing one:
+
+```yaml
+responses:
+  200:
+    description: ok
+    headers:
+      X-Tag:
+        type: string
+        x-nullable: true
+```
+
+`XTag` becomes a `*string`. The server sends the header whenever the field is not `nil`, even with an empty value.
+The client sets the field whenever the header is present, and leaves it `nil` when it is missing. For a type other than
+`string`, an empty header stays `nil`, because it holds no value to parse. An array header remains a slice.
+
 ## Working with pointers
 
 `github.com/go-openapi/swag/conv` has generic helpers to build and read pointer fields:
