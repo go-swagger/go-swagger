@@ -170,10 +170,6 @@ func ({{ .Ctx.ReceiverName }} *{{ .Type }}) DeepCopy() *{{ .Type }} {
   }
   {{- else if eq $p.Kind "external" }}
     {{- template "deepCopyExternal" (dict "Type" $p.Base "In" (printf "&%s" .In) "Out" .Out "Sfx" $sfx) }}
-  {{- else if eq $p.Kind "bytes" }}
-  if {{ .In }} != nil {
-    {{ .Out }} = append({{ $p.Base }}(nil), {{ .In }}...)
-  }
   {{- else if eq $p.Kind "method" }}
   {{ .In }}.DeepCopyInto(&{{ .Out }})
   {{- else if eq $p.Kind "slice" }}

@@ -19,8 +19,7 @@ const (
 	deepCopyPointerExternal = "pointer-external" // a pointer to an external type: its DeepCopyInto or DeepCopy, if any
 	deepCopySlice           = "slice"            // a slice: a new slice, each element copied
 	deepCopyMap             = "map"              // a map: a new map, each value copied
-	deepCopyMethod          = "method"           // a model, a named slice or map, strfmt.Binary: its DeepCopyInto method
-	deepCopyBytes           = "bytes"            // strfmt.Base64: a new slice of bytes
+	deepCopyMethod          = "method"           // a model, a named slice or map, strfmt.Binary or Base64: its DeepCopyInto method
 	deepCopyExternal        = "external"         // an external type: its DeepCopyInto or DeepCopy, if any
 
 	strfmtPackagePrefix = "strfmt."
@@ -99,11 +98,8 @@ func (g GenSchema) DeepCopyPlan(goType string) DeepCopyPlan {
 		plan.Elem = g.AdditionalProperties
 	case isExternal:
 		plan.Kind = deepCopyExternal
-	case isStrfmt && g.IsBase64:
-		// strfmt.Base64.DeepCopyInto (strfmt v0.28.1) shares the bytes: copy them here
-		plan.Kind = deepCopyBytes
-	case isStrfmt && g.IsBinary, isModel, g.IsArray, g.IsMap:
-		// a model, a named slice or map, strfmt.Binary
+	case isStrfmt && (g.IsBinary || g.IsBase64), isModel, g.IsArray, g.IsMap:
+		// a model, a named slice or map, strfmt.Binary or strfmt.Base64
 		plan.Kind = deepCopyMethod
 	}
 

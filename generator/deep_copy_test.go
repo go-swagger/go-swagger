@@ -84,7 +84,7 @@ func TestDeepCopyPlan(t *testing.T) {
 		{"strfmt value", GenSchema{resolvedType: resolvedType{GoType: "strfmt.DateTime", IsCustomFormatter: true}}, "", deepCopyNone, ""},
 		{"pointer to strfmt", GenSchema{resolvedType: resolvedType{GoType: "strfmt.Date", IsNullable: true}}, "", deepCopyPointerMethod, ""},
 		{"strfmt.Binary", GenSchema{resolvedType: resolvedType{GoType: "strfmt.Binary", IsBinary: true}}, "", deepCopyMethod, ""},
-		{"strfmt.Base64", GenSchema{resolvedType: resolvedType{GoType: "strfmt.Base64", IsBase64: true}}, "", deepCopyBytes, ""},
+		{"strfmt.Base64", GenSchema{resolvedType: resolvedType{GoType: "strfmt.Base64", IsBase64: true}}, "", deepCopyMethod, ""},
 		{"stream", GenSchema{resolvedType: resolvedType{GoType: "io.ReadCloser", IsStream: true}}, "", deepCopyNone, ""},
 		{"any", GenSchema{resolvedType: resolvedType{GoType: "any", IsInterface: true, IsMap: true}}, "", deepCopyJSON, ""},
 		{"external interface", GenSchema{resolvedType: resolvedType{GoType: "io.Reader", IsInterface: true}}, "", deepCopyNone, ""},
