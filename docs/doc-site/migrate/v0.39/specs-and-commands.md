@@ -62,6 +62,18 @@ A server response now has a `Code() int` method, like the client response. See
 [Read the status code of a response](../../use-cases/codegen/server/handlers.md#read-the-status-code-of-a-response).
 A response header named `code` now becomes `CodeHeader`, with a `codegen.name-conflict` warning.
 
+## Doc UI sends nothing to third parties
+
+go-swagger v0.39.0 uses go-openapi/runtime v0.36.0. The documentation pages of `swagger serve` and of generated
+servers change two defaults:
+
+- Swagger UI no longer sends the spec URL to `validator.swagger.io`, so the validation badge is gone.
+- Redoc 3 no longer sends usage data to Redocly.
+
+A program that builds its own doc UI handler can turn them back on with
+`docui.WithSwaggerUIOptions(docui.SwaggerUIOptions{SpecValidator: true})` and
+`docui.WithRedocOptions(docui.RedocOptions{Telemetry: true})`.
+
 ## Update the swagger binary
 
 `swagger version --check` tells if a newer release exists. `swagger self-update` replaces the running binary with the
