@@ -45,7 +45,8 @@ type ServeCmd struct {
 	Path      string `default:"docs"                                                                                 description:"the uri path at which the docs will be served"         long:"path"`
 	Watch     bool   `description:"reload the spec when its file, or with --flatten a file it references, changes"   long:"watch"`
 
-	debounce time.Duration // delay before a reload with --watch, defaultWatchDebounce when 0
+	debounce time.Duration      // delay before a reload with --watch, defaultWatchDebounce when 0
+	browse   func(string) error // opens a URL in a browser, webbrowser.Open when nil
 }
 
 // Execute the serve command.
@@ -101,14 +102,26 @@ func (s *ServeCmd) Execute(args []string) error {
 	}
 
 	if !s.NoOpen {
-		if err := webbrowser.Open(visit); err != nil {
-			return err
-		}
+		s.openBrowser(visit)
 	}
 
 	log.Println("serving docs at", visit)
 
 	return <-errFuture
+}
+
+// openBrowser opens the URL to visit in a browser.
+//
+// It logs a failure and does not return it: a container or a remote host has no browser, and can still serve the docs.
+func (s *ServeCmd) openBrowser(visit string) {
+	browse := s.browse
+	if browse == nil {
+		browse = webbrowser.Open
+	}
+
+	if err := browse(visit); err != nil {
+		log.Printf("warning: cannot open a browser, use --no-open to skip this: %v", err)
+	}
 }
 
 // serveHandler loads the spec at specPath and returns the handler serving it, and the URL to visit on host.

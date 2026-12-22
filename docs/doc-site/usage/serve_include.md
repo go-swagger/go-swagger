@@ -22,6 +22,9 @@ To serve a documentation site:
           --watch                     reload the spec when its file, or with --flatten a file it references, changes
 ```
 
+The command opens the docs page in your browser. If it cannot, for example in a container, it logs a warning and keeps
+serving. Pass `--no-open` to skip this step.
+
 This will start a server with CORS enabled so that sites on other domains can load your specification document.
 
 > **Attention**: the server only serves the main document. If your spec has `$ref`s to other files, pass `--flatten`:

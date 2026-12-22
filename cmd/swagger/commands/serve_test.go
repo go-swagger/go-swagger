@@ -5,6 +5,7 @@ package commands
 
 import (
 	"bytes"
+	"errors"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -73,6 +74,28 @@ func TestServeHandler(t *testing.T) {
 			assert.Equal(t, http.StatusNotFound, rec.Code)
 		})
 	}
+}
+
+func TestServeOpenBrowser(t *testing.T) {
+	const visit = "http://localhost:8080/docs"
+	var buf bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(previous) })
+
+	var opened string
+	cmd := ServeCmd{browse: func(u string) error {
+		opened = u
+
+		return nil
+	}}
+	cmd.openBrowser(visit)
+	assert.Equal(t, visit, opened)
+	assert.Empty(t, buf.String())
+
+	cmd.browse = func(string) error { return errors.New("no screen found") }
+	cmd.openBrowser(visit)
+	assert.Contains(t, buf.String(), "warning: cannot open a browser, use --no-open to skip this: no screen found")
 }
 
 func TestServeDeprecatedDocURL(t *testing.T) {
