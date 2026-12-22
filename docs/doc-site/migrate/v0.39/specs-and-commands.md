@@ -74,6 +74,12 @@ A program that builds its own doc UI handler can turn them back on with
 `docui.WithSwaggerUIOptions(docui.SwaggerUIOptions{SpecValidator: true})` and
 `docui.WithRedocOptions(docui.RedocOptions{Telemetry: true})`.
 
+## Call a server in the same process
+
+go-openapi/runtime v0.36.0 adds `client.InProcessTransport`. A generated client calls the handler of a generated
+server in the same process, with no listener. See
+[Can the client call the server in the same process?](../../faq/faq_testing.md#can-the-client-call-the-server-in-the-same-process).
+
 ## Update the swagger binary
 
 `swagger version --check` tells if a newer release exists. `swagger self-update` replaces the running binary with the

@@ -52,6 +52,9 @@ func TestListPets(t *testing.T) {
 
 `GetHandler` returns `nil` until `ConfigureAPI` has run.
 
+To call the handler with the generated client and no listener, see
+[Can the client call the server in the same process?](#can-the-client-call-the-server-in-the-same-process).
+
 **Hint**: you don't need httptest to test a handler.
 A handler is a function from parameters to a responder.
 The responder knows how to write itself to a `http.ResponseWriter`, and that part is generated.
@@ -90,6 +93,64 @@ todos.AddOneHandlerFunc(func(params todos.AddOneParams) middleware.Responder {
 To test this second function, call it with a set of parameters and check the type of the responder it returns.
 
 Originally from issue [#719](https://github.com/go-swagger/go-swagger/issues/719).
+
+### Can the client call the server in the same process?
+_Use-Case_: I want to test my server through the generated client, without starting a listener. Or one program is
+both the client and the server of an API, and calls itself with the same code as a remote instance.
+
+**Answer**: yes, with go-openapi/runtime v0.36.0 or later. Set `InProcessTransport` as the transport of the client,
+with the handler of the server:
+
+```go
+spec, err := loads.Analyzed(restapi.SwaggerJSON, "")
+if err != nil {
+	t.Fatal(err)
+}
+server := restapi.NewServer(operations.NewPetstoreAPI(spec))
+server.ConfigureAPI()
+
+rt := httptransport.New(apiclient.DefaultHost, apiclient.DefaultBasePath, apiclient.DefaultSchemes)
+rt.Transport = httptransport.InProcessTransport(server.GetHandler())
+c := apiclient.New(rt, strfmt.Default)
+
+res, err := c.Pets.ListPets(pets.NewListPetsParams())
+```
+
+The calls are still HTTP calls: the client encodes each request, and the server binds and validates it. Streamed
+responses work. The handler's request has no TLS state, so client certificate authentication fails. See the
+[limitations](https://go-openapi.github.io/runtime/usage/client/transport/#in-process-calls--inprocesstransport).
+
+Originally from issues [#279](https://github.com/go-swagger/go-swagger/issues/279) and
+[#444](https://github.com/go-swagger/go-swagger/issues/444).
+
+### How do I serve the API over another protocol?
+_Use-Case_: requests reach my program over something other than HTTP, such as a message queue or an RPC framework. I
+want to route them to the generated handlers.
+
+**Answer**: the generated server is an `http.Handler`. Build an `*http.Request` from each message, call the handler,
+and read the response from an `httptest.ResponseRecorder`:
+
+```go
+// dispatch serves one message with the handler of the generated server.
+func dispatch(ctx context.Context, handler http.Handler, method, path string, body []byte) (int, []byte, error) {
+	req, err := http.NewRequestWithContext(ctx, method, path, bytes.NewReader(body))
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	return rec.Code, rec.Body.Bytes(), nil
+}
+```
+
+Get the handler with `server.GetHandler()`, as in the questions above. The path includes `basePath`. The recorder
+keeps the whole response in memory until the handler returns. For a streamed response, pass your own
+`http.ResponseWriter` instead.
+
+Originally from issue [#279](https://github.com/go-swagger/go-swagger/issues/279).
 
 ### How do I check a request and a response against the spec?
 _Use-Case_: I have the JSON of a request and of its response, and want to validate both against a Swagger file, as
