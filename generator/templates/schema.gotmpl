@@ -138,6 +138,9 @@ func ({{.ReceiverName}} {{ if or .IsTuple .IsComplexObject .IsAdditionalProperti
 {{- if .WantsStringer }}
   {{ template "serializersStringer" . }}
 {{- end }}
+{{- if and .WantsDeepCopy (not .IsBaseType) }}
+  {{ template "serializersDeepCopy" . }}
+{{- end }}
 
 {{- if .WantsGetters }}
   {{- range .Properties }}

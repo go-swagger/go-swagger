@@ -48,6 +48,8 @@ that used `strfmt` without importing it, and did not build.
   See the [example snippet](#error-path) below.
 * `--with-stringer`: adds a `String() string` method on generated models, that renders as JSON.
   See the [example snippet](#stringer-models) below.
+* `--with-deep-copy`: adds `DeepCopyInto(out *T)` and `DeepCopy() *T` methods on generated models.
+  See the [example snippet](#deep-copy) below.
 * `--generate-getters`: generate a Get<Field> method for each field on models
   See the [example snippet](#models-with-getters) below.
 * `--no-default-omit-empty`: do not default to omitempty struct tags unless `x-omitempty` is explicitly set on a property
@@ -230,6 +232,63 @@ func (m Deep) Validate(formats strfmt.Registry) error {
 This option adds a `String() string` method to the generated models.
 ```go
 ```
+
+### Deep copy
+
+{{< try preset="model-options" flip="--with-deep-copy" open="models/triangle.go" >}}
+
+This option adds the methods `DeepCopyInto` and `DeepCopy` to the generated models, on the model of
+[Kubernetes](https://github.com/kubernetes/code-generator). A named slice or map gets them with a value receiver:
+`DeepCopy` returns the slice or the map.
+
+`DeepCopyInto` copies each field that holds a reference:
+
+* a pointer, a slice or a map: a new one, with each element copied;
+* another model, `strfmt.Binary`, or a pointer to a `strfmt` type: its own `DeepCopyInto` or `DeepCopy`;
+* a polymorphic field: a type switch over the subtypes known to the spec;
+* an external type (`x-go-type`): its `DeepCopyInto` or `DeepCopy` method, if it has one, else an assignment;
+* an untyped value (`any`): a JSON round trip with `jsonutils.FromDynamicJSON`. If it fails, the copy shares the value;
+* a stream (`io.ReadCloser`) is shared.
+
+```yaml
+definitions:
+  order:
+    type: object
+    properties:
+      id:
+        type: integer
+      tags:
+        type: array
+        items:
+          type: string
+      customer:
+        $ref: '#/definitions/customer'
+```
+
+```go
+// DeepCopyInto copies the receiver into out. The receiver must not be nil.
+func (m *Order) DeepCopyInto(out *Order) {
+	*out = *m
+	out.Customer = m.Customer.DeepCopy()
+	if m.Tags != nil {
+		out.Tags = make([]string, len(m.Tags))
+		copy(out.Tags, m.Tags)
+	}
+}
+
+// DeepCopy returns a deep copy of the receiver, or nil.
+func (m *Order) DeepCopy() *Order {
+	if m == nil {
+		return nil
+	}
+	out := new(Order)
+	m.DeepCopyInto(out)
+	return out
+}
+```
+
+A property named `deepCopy` gets the Go name `DeepCopyField` with this option: see
+[Diagnostics](codegen_options.md#diagnostics).
 
 ### Models with getters
 

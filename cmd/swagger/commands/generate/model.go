@@ -33,6 +33,7 @@ type modelCodegenOptions struct {
 	StructTags                 []string `description:"the struct tags to generate, repeat for multiple (defaults to json)"                                          long:"struct-tags"`
 	RootedErrorPath            bool     `description:"extends validation errors with the type name instead of an empty path, in the case of arrays and maps"        long:"rooted-error-path"`
 	WithStringer               bool     `description:"generate a fmt.Stringer String() method on models, rendering field values as JSON (see issue #872)"           long:"with-stringer"`
+	WithDeepCopy               bool     `description:"generate DeepCopy and DeepCopyInto methods on models"                                                         long:"with-deep-copy"`
 	GenerateGetters            bool     `description:"generate a Get<Field> method for each field on models and each parameter on operations"                       long:"generate-getters"`
 	ValidationConstants        bool     `description:"generate exported constants for validation parameters such as minLength and maximum"                          long:"validation-constants"`
 	NoDefaultOmitEmpty         bool     `description:"do not default to omitempty struct tags unless x-omitempty is explicitly set on a property (see issue #2386)" long:"no-default-omit-empty"`
@@ -47,6 +48,7 @@ func (mo modelCodegenOptions) apply(opts *generator.GenOpts) {
 	opts.WantsRootedErrorPath = mo.RootedErrorPath
 	opts.WantsStringer = mo.WithStringer
 	opts.WantsGetters = mo.GenerateGetters
+	opts.WantsDeepCopy = mo.WithDeepCopy
 	opts.ValidationConstants = mo.ValidationConstants
 	opts.NoDefaultOmitEmpty = mo.NoDefaultOmitEmpty
 	// --with-model-enum-ci and --with-enum-ci set the same option: either one enables it.

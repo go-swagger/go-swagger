@@ -94,6 +94,7 @@ Help Options:
                                                                                              case of arrays and maps
           --with-stringer                                                                    generate a fmt.Stringer String() method on models, rendering field values as
                                                                                              JSON (see issue #872)
+          --with-deep-copy                                                                   generate DeepCopy and DeepCopyInto methods on models
           --generate-getters                                                                 generate a Get<Field> method for each field on models and each parameter on
                                                                                              operations
           --validation-constants                                                             generate exported constants for validation parameters such as minLength and

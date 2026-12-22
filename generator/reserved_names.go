@@ -283,6 +283,9 @@ func (sg *schemaGenContext) typeMethods(composed bool) reservedNames {
 	if sg.WantsStringer {
 		reserved.methods("String")
 	}
+	if sg.WantsDeepCopy {
+		reserved.methods("DeepCopy", "DeepCopyInto")
+	}
 
 	parent, isSubType := sg.parentRef()
 	if composed || isSubType || sg.Schema.AdditionalProperties != nil {

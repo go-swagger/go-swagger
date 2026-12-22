@@ -10,6 +10,7 @@
         { "flag": "rooted-error-path", "kind": "bool", "label": "Rooted error path", "help": "Start the path of a validation error with the type name, when the model is an array or a map.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "generate-getters", "kind": "bool", "label": "Getters", "help": "Add a Get<Field> method for each field and each parameter.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "with-stringer", "kind": "bool", "label": "Stringer", "help": "Add a String() method on models, rendering the value as JSON.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "with-deep-copy", "kind": "bool", "label": "Deep copy", "help": "Add DeepCopy and DeepCopyInto methods on models.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "with-model-enum-ci", "kind": "bool", "label": "Case-insensitive enums", "help": "Accept enum values in any case.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "legacy-naming", "kind": "bool", "label": "Legacy naming", "help": "Name things as go-swagger did up to v0.36.", "actions": ["model", "server", "client", "cli", "markdown"] },
         { "flag": "title-case-caps-runs", "kind": "bool", "label": "Title-case caps runs", "help": "Title-case words in upper case that are not known initialisms: AcmeType, not ACMEType. No effect with legacy naming.", "actions": ["model", "server", "client", "cli", "markdown"] },

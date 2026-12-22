@@ -290,6 +290,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		WantsRootedErrorPath:       opts.WantsRootedErrorPath,
 		WantsStringer:              opts.WantsStringer,
 		WantsGetters:               opts.WantsGetters,
+		WantsDeepCopy:              opts.WantsDeepCopy,
 		ValidationConstants:        opts.ValidationConstants,
 		WantsEnumCI:                opts.AllowEnumCI,
 		stopOnNameConflict:         opts.StopOnNameConflict,
@@ -502,6 +503,7 @@ type schemaGenContext struct {
 	WantsRootedErrorPath       bool
 	WantsStringer              bool
 	WantsGetters               bool
+	WantsDeepCopy              bool
 	ValidationConstants        bool
 	constParent                string // owning type used to prefix validation constant names
 	constPlace                 string // "", "value", or "additional items"
@@ -1259,6 +1261,7 @@ func (sg *schemaGenContext) makeNewStruct(name string, schema spec.Schema) *sche
 		IncludeModel:               sg.IncludeModel,
 		StrictAdditionalProperties: sg.StrictAdditionalProperties,
 		ValidationConstants:        sg.ValidationConstants,
+		WantsDeepCopy:              sg.WantsDeepCopy, // the enclosing type calls the DeepCopy method of this one
 		StructTags:                 sg.StructTags,
 		stopOnNameConflict:         sg.stopOnNameConflict,
 		mangler:                    sg.mangler,
@@ -2010,6 +2013,13 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	// they already expose getters via the polymorphic path.
 	sg.GenSchema.WantsGetters = sg.WantsGetters && !gs.IsInterface && !gs.IsStream && !gs.IsBaseType &&
 		(gs.IsTuple || gs.IsComplexObject || gs.IsAdditionalProperties)
+
+	// generate the DeepCopy and DeepCopyInto methods when the --with-deep-copy option is set: on structs, tuples, named
+	// slices and maps, and on the private struct of a base type. Primitives and enums copy by assignment.
+	//
+	// When this changes, check the names reserved for the properties in [schemaGenContext.typeMethods].
+	sg.GenSchema.WantsDeepCopy = sg.WantsDeepCopy && !gs.IsInterface && !gs.IsStream && !gs.IsSuperAlias && !gs.IsEmbedded &&
+		(gs.IsTuple || gs.IsComplexObject || gs.IsAdditionalProperties || gs.IsArray || gs.IsMap || gs.IsBaseType)
 
 	sg.GenSchema.IsEnumCI = (sg.WantsEnumCI && sg.Schema.Validations().HasEnum()) || tpe.IsEnumCI
 

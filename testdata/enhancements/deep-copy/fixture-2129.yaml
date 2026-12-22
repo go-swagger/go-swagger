@@ -1,0 +1,190 @@
+# DeepCopy and DeepCopyInto methods on models, with --with-deep-copy (#2129): one property per kind of copy.
+# The test copies ext/ into the generated module and rewrites the import path of the x-go-type properties.
+swagger: '2.0'
+info:
+  version: 0.0.1
+  title: deep copy
+produces:
+  - application/json
+paths:
+  /item:
+    get:
+      operationId: getItem
+      responses:
+        200:
+          description: an item
+          schema:
+            $ref: '#/definitions/item'
+definitions:
+  item:
+    type: object
+    required: [id, child]
+    properties:
+      id:
+        type: integer
+        format: int64
+      name:
+        type: string
+      nickname:
+        type: string
+        x-nullable: true
+      created:
+        type: string
+        format: date-time
+      when:
+        type: string
+        format: date
+        x-nullable: true
+      payload:
+        type: string
+        format: byte
+      tags:
+        type: array
+        items:
+          type: string
+      matrix:
+        type: array
+        items:
+          type: array
+          items:
+            type: integer
+      labels:
+        type: object
+        additionalProperties:
+          type: string
+      children:
+        type: array
+        items:
+          $ref: '#/definitions/child'
+      childByName:
+        type: object
+        additionalProperties:
+          $ref: '#/definitions/child'
+      child:
+        $ref: '#/definitions/child'
+      optionalChild:
+        $ref: '#/definitions/child'
+      value:
+        $ref: '#/definitions/value'
+      anything: {}
+      color:
+        $ref: '#/definitions/color'
+      pet:
+        $ref: '#/definitions/pet'
+      petList:
+        type: array
+        items:
+          $ref: '#/definitions/pet'
+      point:
+        $ref: '#/definitions/point'
+      extra:
+        $ref: '#/definitions/extra'
+      names:
+        $ref: '#/definitions/names'
+      dictionary:
+        $ref: '#/definitions/dictionary'
+      buffer:
+        type: string
+        x-go-type:
+          type: Buffer
+          import:
+            package: github.com/go-swagger/go-swagger/testdata/enhancements/deep-copy/ext
+          hints:
+            noValidation: true
+      bufferRef:
+        type: string
+        x-nullable: true
+        x-go-type:
+          type: Buffer
+          import:
+            package: github.com/go-swagger/go-swagger/testdata/enhancements/deep-copy/ext
+          hints:
+            noValidation: true
+      plain:
+        type: object
+        x-go-type:
+          type: Plain
+          import:
+            package: github.com/go-swagger/go-swagger/testdata/enhancements/deep-copy/ext
+          hints:
+            noValidation: true
+  child:
+    type: object
+    properties:
+      name:
+        type: string
+      deepCopy:
+        type: string
+        description: takes the name of the method DeepCopy, so its Go name is DeepCopyField
+      scores:
+        type: array
+        items:
+          type: number
+  value:
+    type: object
+    x-nullable: false
+    properties:
+      raw:
+        type: array
+        items:
+          type: string
+  names:
+    type: array
+    items:
+      type: string
+  dictionary:
+    type: object
+    additionalProperties:
+      type: array
+      items:
+        type: string
+  color:
+    type: string
+    enum: [red, green]
+  extra:
+    type: object
+    properties:
+      size:
+        type: integer
+    additionalProperties:
+      type: array
+      items:
+        type: string
+  point:
+    type: array
+    items:
+      - type: number
+      - type: array
+        items:
+          type: string
+  composed:
+    allOf:
+      - $ref: '#/definitions/child'
+      - type: object
+        properties:
+          notes:
+            type: array
+            items:
+              type: string
+  pet:
+    type: object
+    discriminator: petType
+    required: [petType]
+    properties:
+      petType:
+        type: string
+      tags:
+        type: array
+        items:
+          type: string
+  dog:
+    allOf:
+      - $ref: '#/definitions/pet'
+      - type: object
+        properties:
+          toys:
+            type: array
+            items:
+              type: string
+          friend:
+            $ref: '#/definitions/pet'

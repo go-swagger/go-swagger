@@ -95,6 +95,7 @@ type GenOpts struct {
 	WantsRootedErrorPath   bool
 	WantsStringer          bool
 	WantsGetters           bool // generate a Get<Field> method for each field on models (--generate-getters)
+	WantsDeepCopy          bool // generate DeepCopy and DeepCopyInto methods on models (--with-deep-copy)
 	ValidationConstants    bool // generate exported constants for validation parameters (--validation-constants)
 	ReturnErrors           bool
 	StopOnNameConflict     bool // fail when a name from the spec takes the name of a generated method or field (--stop-on-name-conflict)
