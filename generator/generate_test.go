@@ -49,6 +49,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"local_names":                      fixtureLocalNames(defaultServerOpts),
 		"x_go_type_allof_1879":             fixture1879("fixture-1879.yaml", defaultServerOpts),
 		"x_go_type_allof_operations_1879":  fixture1879("fixture-1879-operations.yaml", defaultServerOpts),
+		"novalidation_body_2724":           fixture2724(defaultServerOpts),
 		"go_run_generate_default_3000":     fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":               fixtureServerYamlpcImport1603(),
 		"issue 1943":                       fixtureServer1943(),
@@ -137,6 +138,7 @@ func generateClientFixtures() map[string]generateFixture {
 		"local_names":                     fixtureLocalNames(defaultClientOpts),
 		"x_go_type_allof_1879":            fixture1879("fixture-1879.yaml", defaultClientOpts),
 		"x_go_type_allof_operations_1879": fixture1879("fixture-1879-operations.yaml", defaultClientOpts),
+		"novalidation_body_2724":          fixture2724(defaultClientOpts),
 	}
 }
 
@@ -2045,6 +2047,19 @@ func fixtureLocalNames(prepare func(*testing.T, string, string) *GenOpts) genera
 func fixture1879(spec string, prepare func(*testing.T, string, string) *GenOpts) generateFixture {
 	return generateFixture{
 		spec:    filepath.Join("..", "testdata", "bugs", "1879", spec),
+		prepare: prepare,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
+			}
+		},
+	}
+}
+
+func fixture2724(prepare func(*testing.T, string, string) *GenOpts) generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/2724/fixture-2724.yaml",
 		prepare: prepare,
 		verify: func(target string) func(*testing.T) {
 			return func(t *testing.T) {

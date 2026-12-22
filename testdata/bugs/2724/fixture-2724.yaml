@@ -1,0 +1,83 @@
+swagger: "2.0"
+info:
+  title: external type with noValidation in server body parameters
+  description: |
+    A top-level definition with x-go-type and hints.noValidation is used as a body parameter,
+    as an array of bodies and as a map of bodies. The type (url.URL) has no Validate method.
+  version: "1.0"
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /events:
+    post:
+      operationId: createEvent
+      parameters:
+      - in: body
+        name: event
+        required: true
+        schema:
+          $ref: '#/definitions/Event'
+      responses:
+        201:
+          description: Created
+          schema:
+            $ref: '#/definitions/Event'
+        default:
+          description: list
+          schema:
+            type: array
+            items:
+              $ref: '#/definitions/Event'
+  /events/batch:
+    post:
+      operationId: createEvents
+      parameters:
+      - in: body
+        name: events
+        required: true
+        schema:
+          type: array
+          items:
+            $ref: '#/definitions/Event'
+      responses:
+        201:
+          description: Created
+  /events/map:
+    post:
+      operationId: createEventMap
+      parameters:
+      - in: body
+        name: events
+        schema:
+          type: object
+          additionalProperties:
+            $ref: '#/definitions/Event'
+      responses:
+        201:
+          description: Created
+definitions:
+  Event:
+    type: object
+    x-go-type:
+      type: URL
+      import:
+        package: net/url
+      hints:
+        kind: object
+        noValidation: true
+    properties:
+      id:
+        type: string
+        format: uuid
+      name:
+        type: string
+        minLength: 1
+  Holder:
+    type: object
+    properties:
+      event:
+        $ref: '#/definitions/Event'
+      events:
+        type: array
+        items:
+          $ref: '#/definitions/Event'

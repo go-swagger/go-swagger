@@ -1,5 +1,8 @@
 {{ define "bodyvalidator" }}
   {{- if .HasModelBodyParams }}
+    {{- if .Schema.SkipExternalValidation }}
+  // no validation for this external type
+    {{- else }}
   // validate body object{{/* delegate validation to model object */}}
   if err := body.Validate(route.Formats); err != nil {
     res = append(res, err)
@@ -9,13 +12,14 @@
   if err := body.ContextValidate(ctx, route.Formats); err != nil {
     res = append(res, err)
   }
+    {{- end }}
 
   if len(res) == 0 {
     {{ .ReceiverName }}.{{ .ID }} = {{ if and (not .Schema.IsBaseType) .IsNullable }}&{{ end }}body
   }
   {{- else if and .HasSimpleBodyParams .HasModelBodyItems }}
 
-    {{- if or .Schema.HasSliceValidations .Schema.Items.HasValidations }}
+    {{- if or .Schema.HasSliceValidations (and .Schema.Items.HasValidations (not .Schema.Items.SkipExternalValidation)) }}
 
   // validate array of body objects
     {{- end }}
@@ -25,7 +29,7 @@
       {{ template "sliceparamvalidator" . }}
     {{- end }}
 
-    {{- if and .Schema.Items.HasValidations (not (or .Schema.Items.IsInterface .Schema.Items.IsStream)) }}
+    {{- if and .Schema.Items.HasValidations (not (or .Schema.Items.IsInterface .Schema.Items.IsStream .Schema.Items.SkipExternalValidation)) }}
   for {{ .IndexVar }} := range body {
       {{- if .Schema.Items.IsNullable }}
     if body[{{ .IndexVar }}] == nil {
@@ -56,7 +60,7 @@
 
   {{- else if and .HasSimpleBodyParams .HasModelBodyMap }}
 
-    {{- if and .Schema.HasValidations (not (or .Schema.AdditionalProperties.IsInterface .Schema.AdditionalProperties.IsStream)) }}
+    {{- if and .Schema.HasValidations (not (or .Schema.AdditionalProperties.IsInterface .Schema.AdditionalProperties.IsStream .Schema.AdditionalProperties.SkipExternalValidation)) }}
   // validate map of body objects
   for {{ .KeyVar }} := range body {
       {{- if .Schema.AdditionalProperties.Required }}
