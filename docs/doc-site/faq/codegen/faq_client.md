@@ -33,6 +33,35 @@ See [Handle error responses](../../use-cases/codegen/client/client.md#handle-err
 Originally from issues [#1544](https://github.com/go-swagger/go-swagger/issues/1544) and
 [#2861](https://github.com/go-swagger/go-swagger/issues/2861).
 
+### How do I handle the same error from every operation?
+_Use-Case_: every operation of my API refers to `#/responses/Forbidden`. The client has a `GetFooForbidden`, a
+`GetBarForbidden`, and so on: one type per operation. I don't want one `errors.As` per operation.
+
+**Answer**: match an interface instead of a type. Each response type has `Code()`, and `GetPayload()` when it has a
+body. When the shared response refers to a definition, every operation's response returns the same model:
+
+```go
+// apiError matches every error response whose payload is a models.Error.
+type apiError interface {
+	error
+	Code() int
+	GetPayload() *models.Error
+}
+
+var e apiError
+if errors.As(err, &e) {
+	log.Printf("%d: %s", e.Code(), e.GetPayload().Message)
+}
+```
+
+This needs the payload in `definitions`. An inline schema in a shared response becomes one body type per operation,
+such as `GetFooForbiddenBody` and `GetBarForbiddenBody`, with no common type. Move the schema to `definitions` and
+refer to it.
+
+Response headers are fields, with no getter, so an interface cannot reach them.
+
+Originally from issue [#3126](https://github.com/go-swagger/go-swagger/issues/3126).
+
 ### How do I read the body of a response the spec does not declare?
 _Use-Case_: only the `200` response is defined in my spec. On a 401, I get a `runtime.APIError`. `Code()` and
 `Message()` work, but reading `Body()` fails with `http: read on closed response body`. The server may answer with
