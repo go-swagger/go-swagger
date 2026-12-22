@@ -18,6 +18,17 @@
 You may easily produce such a file by running a first diff with json output, then picking what you want to exclude from
 it. An exception is omitted if it matches all 4 criteria.
 
+### Diagnostics
+
+When the report goes to a file (`--dest`), the command also writes the changes that may break clients on the standard error:
+
+| Code | Severity | Meaning |
+|------|----------|---------|
+| `diff.breaking` | warning | a breaking change |
+| `diff.compatibility-warning` | info | a change that may break compatibility, such as a changed extension |
+
+Changes excluded by `--ignore` give no diagnostic.
+
 ### Example
 
 `diff` displays the differences between two swagger specifications.

@@ -9,6 +9,6 @@ Some changes can break your scripts:
 
 | Change | Who must act | Page |
 |---|---|---|
-| `flatten` logs diagnostics | a script reads the logs of `flatten`, or of `generate` | [Specs and commands](specs-and-commands.md#logs) |
+| `flatten`, `mixin`, `diff` and `serve --flatten` log diagnostics | a script reads the logs of these commands, or of `generate` | [Specs and commands](specs-and-commands.md#logs) |
 
 {{< pages display="cards" description="true" >}}

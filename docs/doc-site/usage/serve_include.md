@@ -31,6 +31,9 @@ This will start a server with CORS enabled so that sites on other domains can lo
 
 > **Attention**: the server only serves the main document. If your spec has `$ref`s to other files, pass `--flatten`:
 > it copies the schemas they point to into `definitions`, as [`swagger flatten`](./flatten.md) does.
+>
+> With `--flatten`, the command logs the [diagnostics of the flattening](./flatten.md#diagnostics), at startup and on each
+> reload.
 
 #### Several specs
 

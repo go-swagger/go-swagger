@@ -84,14 +84,14 @@ func TestRecordingLoader(t *testing.T) {
 
 	t.Run("without --flatten, records the root spec only", func(t *testing.T) {
 		rec := newRecordingLoader((&ServeCmd{}).DocLoader())
-		_, err := (&ServeCmd{}).loadSpec(main, rec.Load)
+		_, err := (&ServeCmd{}).loadSpec(main, rec.Load, nil)
 		require.NoError(t, err)
 		assert.Equal(t, []string{main}, rec.Files())
 	})
 
 	t.Run("with --flatten, records the files $ref's point to", func(t *testing.T) {
 		rec := newRecordingLoader((&ServeCmd{}).DocLoader())
-		_, err := (&ServeCmd{Flatten: true}).loadSpec(main, rec.Load)
+		_, err := (&ServeCmd{Flatten: true}).loadSpec(main, rec.Load, nil)
 		require.NoError(t, err)
 
 		got := rec.Files()
@@ -109,7 +109,7 @@ func TestServeWatch(t *testing.T) {
 	writeSpecFile(t, dir, "other.yaml", watchOther)
 
 	cmd := ServeCmd{Flatten: true, Watch: true, NoUI: true, debounce: 20 * time.Millisecond}
-	handler, visit, err := cmd.serveHandler(t.Context(), []string{main}, "localhost:8080")
+	handler, visit, err := cmd.serveHandler(t.Context(), []string{main}, "localhost:8080", nil)
 	require.NoError(t, err)
 	require.Equal(t, []string{"http://localhost:8080/swagger.json"}, visit)
 
@@ -173,7 +173,7 @@ func TestServeWatchSeveralSpecs(t *testing.T) {
 	orders := writeSpecFile(t, dir, "orders.yaml", minimalSpec("Orders"))
 
 	cmd := ServeCmd{Flavor: "swagger", Path: "docs", Watch: true, debounce: 20 * time.Millisecond}
-	handler, _, err := cmd.serveHandler(t.Context(), []string{pets, orders}, "localhost:8080")
+	handler, _, err := cmd.serveHandler(t.Context(), []string{pets, orders}, "localhost:8080", nil)
 	require.NoError(t, err)
 
 	served := func(pth, substr string) func() bool {

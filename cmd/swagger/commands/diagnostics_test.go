@@ -11,6 +11,7 @@ import (
 	flags "github.com/jessevdk/go-flags"
 
 	"github.com/go-openapi/analysis"
+	"github.com/go-openapi/analysis/diff"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 
@@ -47,6 +48,71 @@ func TestFlattenDiagnostics(t *testing.T) {
 	t.Run("should report nothing with noverbose", func(t *testing.T) {
 		assert.Empty(t, run(t, "noverbose"))
 	})
+}
+
+func TestServeFlattenDiagnostics(t *testing.T) {
+	spec := filepath.Join(fixtureBase(), "enhancements", "flatten-conflicts", "swagger.yaml")
+
+	load := func(t *testing.T, flatten bool) []analysis.Diagnostic {
+		t.Helper()
+
+		var got []analysis.Diagnostic
+		c := &ServeCmd{Flatten: flatten}
+		_, err := c.loadSpec(spec, nil, func(d analysis.Diagnostic) { got = append(got, d) })
+		require.NoError(t, err)
+
+		return got
+	}
+
+	t.Run("should warn about generated names with --flatten", func(t *testing.T) {
+		got := load(t, true)
+		require.Len(t, got, 2)
+		assert.EqualT(t, analysis.CodeFlattenGeneratedName, got[0].Code)
+		assert.EqualT(t, "/definitions/getAOKBodyOAIGen", got[0].Location)
+	})
+
+	t.Run("should report nothing without --flatten", func(t *testing.T) {
+		assert.Empty(t, load(t, false))
+	})
+}
+
+func TestMixinDiagnostics(t *testing.T) {
+	primary := filepath.Join(fixtureBase(), "bugs", "1536", "fixture-1536.yaml")
+	mixin := filepath.Join(fixtureBase(), "bugs", "1536", "fixture-1536-2.yaml")
+
+	var got []analysis.Diagnostic
+	c := &MixinSpec{ExpectedCollisionCount: 3, Output: flags.Filename(filepath.Join(t.TempDir(), "mixed.json"))}
+	c.SetOnDiagnostic(func(d analysis.Diagnostic) { got = append(got, d) })
+	require.NoError(t, c.Execute([]string{primary, mixin}))
+
+	require.NotEmpty(t, got)
+	for _, d := range got {
+		assert.StringContainsT(t, d.Message, mixin)
+	}
+}
+
+func TestDiffDiagnostics(t *testing.T) {
+	run := func(t *testing.T, ignoreFile string) []analysis.Diagnostic {
+		t.Helper()
+
+		var got []analysis.Diagnostic
+		c := &DiffCommand{IgnoreFile: ignoreFile, Format: JSONFormat, Destination: filepath.Join(t.TempDir(), "report.json")}
+		c.Args.OldSpec = fixtureDiffPath("enum", ".v1.json")
+		c.Args.NewSpec = fixtureDiffPath("enum", ".v2.json")
+		c.SetOnDiagnostic(func(d analysis.Diagnostic) { got = append(got, d) })
+		_ = c.Execute(nil) // an error when there are breaking changes
+
+		return got
+	}
+
+	got := run(t, "")
+	require.NotEmpty(t, got)
+	for _, d := range got {
+		assert.EqualT(t, diff.CodeBreaking, d.Code)
+		assert.EqualT(t, analysis.SeverityWarning, d.Severity)
+	}
+
+	assert.Less(t, len(run(t, fixtureDiffPath("ignoreFile.json"))), len(got), "ignored changes give no diagnostic")
 }
 
 func TestDiagnosticsLog(t *testing.T) {

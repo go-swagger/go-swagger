@@ -5,7 +5,20 @@ This command merges one or several specs into the primary spec.
 * `--compact` for JSON output, do not produce prettyfied indented json
 * `--output` the output file (default is stdout)
 * `--format=[yaml|json]` the output format
-* `--ignore-conflicts` do not error on merge conflicts: last wins
+* `--ignore-conflicts` do not error on merge conflicts: the primary spec wins, then the first mixin
+
+### Diagnostics
+
+The command writes a diagnostic on the standard error for each value of a mixin it drops or renames:
+
+| Code | Severity | Meaning |
+|------|----------|---------|
+| `mixin.conflict` | warning | a value is dropped in favor of a different one. This is a hint in the `info` section |
+| `mixin.operation-renamed` | warning | an `operationId` is already taken, and gets a `Mixin<N>` suffix |
+| `mixin.duplicate` | hint | a value is dropped, but the merged spec has the same one |
+
+Hints show with `--min-severity=hint`. They count as collisions, save for the fields of `info` such as the title: without
+`-c` or `--ignore-conflicts`, the command exits with an error when it finds collisions.
 
 ### Example
 
