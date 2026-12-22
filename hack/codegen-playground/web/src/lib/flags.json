@@ -24,6 +24,7 @@
       "flags": [
         { "flag": "with-flatten", "kind": "choice", "label": "Flatten", "help": "How $ref are resolved before generation. full also turns inline objects into definitions.", "choices": ["minimal", "full", "expand", "remove-unused", "keep-names"], "default": "minimal", "actions": ["model", "server", "client", "cli", "markdown"] },
         { "flag": "skip-validation", "kind": "bool", "label": "Skip validation", "help": "Generate without validating the spec first.", "actions": ["model", "server", "client", "cli", "markdown"] },
+        { "flag": "stop-on-name-conflict", "kind": "bool", "label": "Stop on name conflict", "help": "Fail when a name from the spec takes the name of a generated method or field, instead of renaming it.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "allow-duplicate-keys", "kind": "bool", "label": "Allow duplicate keys", "help": "Accept a YAML mapping that repeats a key, and keep the first value. By default, this is an error.", "actions": ["validate", "model", "server", "client", "cli", "markdown"] },
         { "flag": "yaml11", "kind": "bool", "label": "YAML 1.1", "help": "Read the spec as YAML 1.1 instead of 1.2: yes is true, 010 is 8.", "actions": ["validate", "model", "server", "client", "cli", "markdown"] },
         { "flag": "stop-on-error", "kind": "bool", "label": "Stop on error", "help": "Stop after the first stage that finds errors: structure, then references, then rules.", "actions": ["validate"] },
