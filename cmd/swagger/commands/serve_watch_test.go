@@ -109,9 +109,9 @@ func TestServeWatch(t *testing.T) {
 	writeSpecFile(t, dir, "other.yaml", watchOther)
 
 	cmd := ServeCmd{Flatten: true, Watch: true, NoUI: true, debounce: 20 * time.Millisecond}
-	handler, visit, err := cmd.serveHandler(t.Context(), main, "localhost:8080")
+	handler, visit, err := cmd.serveHandler(t.Context(), []string{main}, "localhost:8080")
 	require.NoError(t, err)
-	require.Equal(t, "http://localhost:8080/swagger.json", visit)
+	require.Equal(t, []string{"http://localhost:8080/swagger.json"}, visit)
 
 	get := func() string {
 		rec := httptest.NewRecorder()
@@ -166,9 +166,48 @@ func TestServeWatch(t *testing.T) {
 	})
 }
 
+func TestServeWatchSeveralSpecs(t *testing.T) {
+	logs := captureLog(t)
+	dir := t.TempDir()
+	pets := writeSpecFile(t, dir, "pets.yaml", minimalSpec("Pets"))
+	orders := writeSpecFile(t, dir, "orders.yaml", minimalSpec("Orders"))
+
+	cmd := ServeCmd{Flavor: "swagger", Path: "docs", Watch: true, debounce: 20 * time.Millisecond}
+	handler, _, err := cmd.serveHandler(t.Context(), []string{pets, orders}, "localhost:8080")
+	require.NoError(t, err)
+
+	served := func(pth, substr string) func() bool {
+		return func() bool {
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, pth, nil))
+
+			return rec.Code == http.StatusOK && strings.Contains(rec.Body.String(), substr)
+		}
+	}
+	const (
+		waitFor = 5 * time.Second
+		tick    = 10 * time.Millisecond
+	)
+
+	writeSpecFile(t, dir, "orders.yaml", minimalSpec("Orders renamed"))
+	assert.Eventually(t, served("/specs/orders.json", "Orders renamed"), waitFor, tick)
+	assert.True(t, served("/docs", "Orders renamed 1")()) // in the selector
+
+	// an error in a spec keeps the previous version of all the specs
+	writeSpecFile(t, dir, "orders.yaml", "swagger: [\n")
+	assert.Eventually(t, func() bool { return strings.Contains(logs.String(), "reload failed") }, waitFor, tick)
+	assert.Contains(t, logs.String(), orders)
+	assert.True(t, served("/swagger.json", "Pets")())
+	assert.True(t, served("/specs/orders.json", "Orders renamed")())
+
+	writeSpecFile(t, dir, "orders.yaml", minimalSpec("Orders"))
+	writeSpecFile(t, dir, "pets.yaml", minimalSpec("Pets renamed"))
+	assert.Eventually(t, served("/swagger.json", "Pets renamed"), waitFor, tick)
+}
+
 func TestServeWatchRemoteSpec(t *testing.T) {
 	cmd := ServeCmd{Watch: true}
-	err := cmd.Execute([]string{"https://example.com/swagger.yaml"})
+	err := cmd.Execute([]string{"swagger.yaml", "https://example.com/swagger.yaml"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "--watch needs a local spec file")
 }

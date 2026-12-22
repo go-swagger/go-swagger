@@ -158,8 +158,9 @@ Originally from issue [#1634](https://github.com/go-swagger/go-swagger/issues/16
 _Use-Case_: `swagger serve` fails with `webbrowser: tried to open "http://localhost:39971/docs", no screen found`. I
 run it from the docker image, or in a container on Kubernetes.
 
-**Answer**: `swagger serve` opens a browser on the docs page, and stops with this error when it cannot. A container or
-a headless host has no browser. Pass `--no-open`, and a fixed `--port` that you publish:
+**Answer**: `swagger serve` opens a browser on the docs page, and a container or a headless host has none. Up to v0.38,
+the command stops with this error. Later versions log a warning and serve the docs. With all versions, pass `--no-open`,
+and a fixed `--port` that you publish:
 
 ```cmd
 docker run --rm -p 8080:8080 -v "$PWD:$PWD" -w "$PWD" quay.io/goswagger/swagger \

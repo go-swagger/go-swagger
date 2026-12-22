@@ -95,8 +95,8 @@ docker run --rm -it -v %CD%:/app -w /app %IMAGE% %*
 
 ## Serve a spec from the container
 
-`swagger serve` opens a browser, and fails in a container with `no screen found`. Pass `--no-open` and a fixed port,
-and publish that port:
+A container has no browser: pass `--no-open`, so that `swagger serve` does not try to open one. Pass a fixed port, and
+publish it:
 
 ```sh
 docker run --rm -p 8080:8080 -v "$PWD:$PWD" -w "$PWD" quay.io/goswagger/swagger \
