@@ -1,14 +1,14 @@
 ---
 title: "version"
 description: "print the version of go-swagger"
-weight: 38
+weight: 39
 ---
 
 ## version
 
 ```cmd
 Usage:
-  swagger [OPTIONS] version
+  swagger [OPTIONS] version [version-OPTIONS]
 
 print the version of the swagger command you're running
 
@@ -18,6 +18,9 @@ Application Options:
 
 Help Options:
   -h, --help                   Show this help message
+
+[version command options]
+          --check              check GitHub for a newer release
 
 ```
 

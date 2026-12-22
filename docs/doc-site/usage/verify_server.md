@@ -1,7 +1,7 @@
 ---
 title: "verify server"
 description: "check generated server files"
-weight: 36
+weight: 37
 ---
 
 ## verify server

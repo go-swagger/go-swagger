@@ -53,6 +53,17 @@ sudo install "$dir"/swagger /usr/local/bin
 /usr/local/bin/swagger version
 ```
 
+## Update
+
+From v0.39.0, `swagger` updates itself to the latest release:
+
+```cmd
+swagger version --check
+swagger self-update
+```
+
+See [self-update](../usage/self-update.md).
+
 ## Uninstall
 
 The binary is a single file. Delete it from where you installed it:

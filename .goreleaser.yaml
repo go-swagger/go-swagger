@@ -122,7 +122,8 @@ archives:
   -
     id: release-single-binary
     formats: [binary]
-    # this keeps compatibility with older releases
+    # this keeps compatibility with older releases.
+    # swagger self-update downloads this asset: keep the name in sync with selfupdate.AssetName
     name_template: swagger_{{ .Os }}_{{ .Arch }}
 
     strip_binary_directory: true

@@ -39,6 +39,11 @@ that an empty header differs from a missing one. Code that sets such a header mu
 `WithXTag(conv.Pointer("x"))`, and code that reads it on the client must check for `nil`. Headers without the extension
 do not change. See [Response headers](../../use-cases/codegen/models/nullability.md#response-headers).
 
+## Update the swagger binary
+
+`swagger version --check` tells if a newer release exists. `swagger self-update` replaces the running binary with the
+latest GitHub release, after checking its SHA-256. It leaves alone a binary installed by a package or Homebrew. See [self-update](../../usage/self-update.md).
+
 ## Order of properties in flatten and mixin
 
 `swagger flatten` takes `--keep-spec-order`, like `swagger generate model`. `swagger mixin --keep-spec-order` now keeps
