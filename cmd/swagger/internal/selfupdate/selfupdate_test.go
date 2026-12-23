@@ -188,7 +188,10 @@ func TestAssetNameMatchesRelease(t *testing.T) {
 	config, err := os.ReadFile(filepath.Join("..", "..", "..", "..", ".goreleaser.yaml"))
 	require.NoError(t, err)
 
-	_, archive, found := strings.Cut(string(config), "id: release-single-binary")
+	// a checkout on windows may have CRLF line endings
+	text := strings.ReplaceAll(string(config), "\r\n", "\n")
+
+	_, archive, found := strings.Cut(text, "id: release-single-binary")
 	require.TrueT(t, found)
 	assert.StringContainsT(t, archive, "name_template: swagger_{{ .Os }}_{{ .Arch }}\n")
 }
