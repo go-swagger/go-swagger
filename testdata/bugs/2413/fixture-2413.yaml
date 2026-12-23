@@ -1,0 +1,29 @@
+swagger: "2.0"
+info:
+  version: "1.0.0"
+  title: discriminator composed with allOf
+paths: {}
+definitions:
+  base:
+    type: object
+    properties:
+      id:
+        type: string
+  parentType:
+    discriminator: type
+    required: [type]
+    allOf:
+      - $ref: "#/definitions/base"
+      - type: object
+        properties:
+          parentProp:
+            type: string
+          type:
+            type: string
+  childType:
+    allOf:
+      - $ref: "#/definitions/parentType"
+      - type: object
+        properties:
+          childProp:
+            type: string
