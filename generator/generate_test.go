@@ -54,6 +54,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"object_as_map_1450":               fixture1450(defaultServerOpts, true),
 		"payload_value_1457":               fixtureOperationsProgram("1457", "fixture-1457.yaml", "server_payload_value_test.go"),
 		"response_code_2316":               fixtureOperationsProgram("2316", "fixture-2316.yaml", "server_code_test.go"),
+		"allof_single_ref_2956":            fixtureModelsProgram("2956", "fixture-2956.yaml", "models_test.go"),
 		"nullable_headers_2249":            fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":     fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":               fixtureServerYamlpcImport1603(),
@@ -2109,6 +2110,29 @@ func fixture1450(prepare func(*testing.T, string, string) *GenOpts, objectAsMap 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
 				t.Run("should render objects without properties", gentest.GoExecInDir(modelsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureModelsProgram runs a test program from testdata/bugs/{issue} in the models package of the server.
+func fixtureModelsProgram(issue, spec, program string) generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/" + issue + "/" + spec,
+		prepare: defaultServerOpts,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", issue, program))
+				require.NoError(t, err)
+				modelsTarget := filepath.Join(target, defaultModelsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(modelsTarget, program),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should run "+program, gentest.GoExecInDir(modelsTarget, "test", "."))
 			}
 		},
 	}

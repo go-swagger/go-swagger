@@ -1704,6 +1704,198 @@ func (sg *schemaGenContext) liftSpecialAllOf() error {
 	return nil
 }
 
+// liftSingleRefAllOfChildren replaces each child schema that is an allOf with a single $ref to a type that is not an
+// object by the $ref itself. The children are the properties, the items, additionalProperties and additionalItems.
+//
+// Specs use this form to put siblings, such as a description or x-nullable, next to a $ref. Without the lift, the
+// child becomes a struct embedding the type, which does not marshal as the type: a string enum is written as
+// {"MyEnum":"value"}.
+//
+// The allOf may also have members that only set x-nullable. A nullable property becomes allOf: [$ref, {x-nullable:
+// true}], which [schemaGenContext.liftSpecialAllOf] renders as a pointer. Other children keep x-nullable next to the
+// $ref: a map value honors it, an array item does not.
+//
+// The schema itself is not lifted. A top-level definition keeps its struct: its generated JSON methods marshal it
+// correctly. An object keeps its struct too: the embedded type passes its JSON methods to the struct.
+//
+// The children are shared with the spec: the lift copies the maps and pointers it changes.
+func (sg *schemaGenContext) liftSingleRefAllOfChildren() error {
+	if err := sg.liftSingleRefAllOfProperties(); err != nil {
+		return err
+	}
+	if err := sg.liftSingleRefAllOfItems(); err != nil {
+		return err
+	}
+
+	for _, child := range []**spec.SchemaOrBool{&sg.Schema.AdditionalProperties, &sg.Schema.AdditionalItems} {
+		if *child == nil || (*child).Schema == nil {
+			continue
+		}
+		lifted, ok, err := sg.liftedSingleRefAllOf((*child).Schema, false)
+		if err != nil {
+			return err
+		}
+		if ok {
+			*child = &spec.SchemaOrBool{Allows: true, Schema: &lifted}
+		}
+	}
+
+	return nil
+}
+
+func (sg *schemaGenContext) liftSingleRefAllOfProperties() error {
+	var props spec.SchemaProperties
+	for k, v := range sg.Schema.Properties {
+		lifted, ok, err := sg.liftedSingleRefAllOf(&v, true)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			continue
+		}
+		if props == nil {
+			props = maps.Clone(sg.Schema.Properties)
+		}
+		props[k] = lifted
+	}
+	if props != nil {
+		sg.Schema.Properties = props
+	}
+
+	return nil
+}
+
+func (sg *schemaGenContext) liftSingleRefAllOfItems() error {
+	items := sg.Schema.Items
+	if items == nil {
+		return nil
+	}
+
+	if items.Schema != nil {
+		lifted, ok, err := sg.liftedSingleRefAllOf(items.Schema, false)
+		if err != nil {
+			return err
+		}
+		if ok {
+			sg.Schema.Items = &spec.SchemaOrArray{Schema: &lifted}
+		}
+
+		return nil
+	}
+
+	var tuple []spec.Schema
+	for i := range items.Schemas {
+		lifted, ok, err := sg.liftedSingleRefAllOf(&items.Schemas[i], false)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			continue
+		}
+		if tuple == nil {
+			tuple = slices.Clone(items.Schemas)
+		}
+		tuple[i] = lifted
+	}
+	if tuple != nil {
+		sg.Schema.Items = &spec.SchemaOrArray{Schemas: tuple}
+	}
+
+	return nil
+}
+
+// liftedSingleRefAllOf returns the schema that replaces child. It returns false when child is not an allOf with a
+// single $ref to a type that is not an object, or needs no change.
+func (sg *schemaGenContext) liftedSingleRefAllOf(child *spec.Schema, isProperty bool) (spec.Schema, bool, error) {
+	ref, nullable, ok := singleRefAllOf(sg.TypeResolver, child)
+	if !ok {
+		return spec.Schema{}, false, nil
+	}
+
+	target := spec.Schema{SchemaProps: spec.SchemaProps{Ref: ref}}
+	tpe, err := sg.TypeResolver.ResolveSchema(&target, true, true)
+	if err != nil {
+		return spec.Schema{}, false, err
+	}
+	if tpe.IsBaseType || (tpe.IsComplexObject && !tpe.IsMap) {
+		return spec.Schema{}, false, nil
+	}
+
+	const nullableForm = 2 // the [$ref, {x-nullable: true}] form, which liftSpecialAllOf already renders
+	if isProperty && nullable && len(child.AllOf) == nullableForm {
+		return spec.Schema{}, false, nil
+	}
+
+	// keep the annotations and extensions of the child
+	lifted := *child
+	lifted.Extensions = maps.Clone(child.Extensions)
+	delete(lifted.Extensions, extensions.Nullable)
+	delete(lifted.Extensions, extensions.IsNullable)
+
+	switch {
+	case isProperty && nullable:
+		lifted.AllOf = []spec.Schema{target, {VendorExtensible: spec.VendorExtensible{
+			Extensions: spec.Extensions{extensions.Nullable: true},
+		}}}
+	case nullable:
+		lifted.AllOf = nil
+		lifted.Ref = ref
+		lifted.AddExtension(extensions.Nullable, true)
+	default:
+		lifted.AllOf = nil
+		lifted.Ref = ref
+	}
+
+	return lifted, true, nil
+}
+
+// singleRefAllOf returns the $ref of a schema that is only an allOf with a single $ref, and members that only set
+// x-nullable. It tells whether the schema or one of these members is nullable.
+func singleRefAllOf(resolver *typeResolver, schema *spec.Schema) (ref spec.Ref, nullable, ok bool) {
+	if len(schema.AllOf) == 0 {
+		return ref, false, false
+	}
+	// a shape or a validation next to the allOf composes with the $ref: keep the composition
+	shape := *schema
+	shape.AllOf = nil
+	if !isShapeless(&shape) {
+		return ref, false, false
+	}
+
+	nullable, _ = resolver.isNullableOverride(schema)
+	for i := range schema.AllOf {
+		member := &schema.AllOf[i]
+		if member.Ref.String() != "" {
+			if ref.String() != "" {
+				return spec.Ref{}, false, false // several $ref: a real composition
+			}
+			ref = member.Ref
+
+			continue
+		}
+
+		// any other member must only mark the $ref as nullable
+		memberNullable, isMarker := resolver.isNullableOverride(member)
+		if !isMarker || len(member.Extensions) != 1 || !isShapeless(member) {
+			return spec.Ref{}, false, false
+		}
+		nullable = nullable || memberNullable
+	}
+
+	return ref, nullable, ref.String() != ""
+}
+
+// isShapeless reports whether a schema has no type, no $ref, no structure and no validation.
+func isShapeless(schema *spec.Schema) bool {
+	v := schema.Validations()
+
+	return len(schema.Type) == 0 && schema.Ref.String() == "" && len(schema.Properties) == 0 && len(schema.AllOf) == 0 &&
+		len(schema.AnyOf) == 0 && len(schema.OneOf) == 0 && schema.Not == nil && schema.Items == nil &&
+		schema.AdditionalProperties == nil && len(schema.PatternProperties) == 0 && schema.Discriminator == "" &&
+		!v.HasNumberValidations() && !v.HasStringValidations() && !v.HasArrayValidations() && !v.HasEnum() &&
+		!v.HasObjectValidations()
+}
+
 func (sg *schemaGenContext) buildAliased() error {
 	if !sg.GenSchema.IsPrimitive && !sg.GenSchema.IsMap && !sg.GenSchema.IsArray && !sg.GenSchema.IsInterface {
 		return nil
@@ -1859,6 +2051,10 @@ func (sg *schemaGenContext) makeGenSchema() error {
 		sg.GenSchema.GoName = sg.goName
 	}
 	sg.GenSchema.ValueExpression = sg.ValueExpr
+
+	if err := sg.liftSingleRefAllOfChildren(); err != nil {
+		return err
+	}
 
 	var err error
 	returns, err := sg.shortCircuitNamedRef()

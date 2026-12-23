@@ -39,6 +39,24 @@ that an empty header differs from a missing one. Code that sets such a header mu
 `WithXTag(conv.Pointer("x"))`, and code that reads it on the client must check for `nil`. Headers without the extension
 do not change. See [Response headers](../../use-cases/codegen/models/nullability.md#response-headers).
 
+## allOf with a single $ref
+
+Specs wrap a `$ref` in `allOf` to put a description or `x-nullable` next to it. When the `$ref` names a type that is
+not an object, such as a string enum, an integer, an array or a map, a property, an array item or a map value used to
+become a struct that embeds the type:
+
+```go
+Status struct {
+	Status
+} `json:"status,omitempty"`
+```
+
+This struct does not marshal as the type: an enum is written as `{"Status":"active"}`, and reading `"active"` fails.
+The field now has the type, as with a plain `$ref`: `Status Status`. `x-nullable: true`, next to the `allOf` or as a
+member of it, makes a property a pointer.
+
+A `$ref` to an object, and a top-level definition, keep their struct: they marshal correctly.
+
 ## Objects without properties
 
 `--with-object-as-map` renders an object without properties as `map[string]any` instead of `any`, and `x-go-map` sets
