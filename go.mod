@@ -29,7 +29,7 @@ require (
 	github.com/go-openapi/swag/stringutils v0.31.0
 	github.com/go-openapi/swag/typeutils v0.31.0
 	github.com/go-openapi/swag/yamlutils v0.31.0
-	github.com/go-openapi/testify/enable/go-yaml/v2 v2.9.0
+	github.com/go-openapi/testify/enable/go-yaml/v2 v2.9.1
 	github.com/go-openapi/testify/v2 v2.9.1
 	github.com/go-openapi/validate v1.1.0
 	github.com/go-viper/mapstructure/v2 v2.6.0
