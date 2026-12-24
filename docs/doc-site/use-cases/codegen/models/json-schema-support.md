@@ -40,7 +40,7 @@ implements it.
 | `items: [...]` (tuple) | Y | Y | partial | A struct with fields `P0`, `P1`... | [Below](#tuples) |
 | `additionalItems` | Y | N | Y | Needs `--skip-validation`. A schema gives an extra `[]T` field, `true` gives `[]any`, `false` drops extra items. | [Extra properties](extensible.md) |
 | `minItems`, `maxItems`, `uniqueItems` | Y | Y | partial | `Validate` checks slices. Tuples ignore them. | [Validation](validation.md) |
-| `allOf` | Y | Y | Y | Embeds each `$ref` as a struct. | [Subtypes](polymorphism.md) |
+| `allOf` | Y | Y | Y | Embeds each `$ref` as a struct. A property, an item or a map value with a single `$ref` to a type that is not an object is that type. | [Subtypes](polymorphism.md) |
 | `anyOf`, `oneOf` | Y | N | N | Rejected. With `--skip-validation`: `any`, with no check. | [Below](#keywords-swagger-20-rejects) |
 | `not` | Y | N | N | Rejected. With `--skip-validation`: ignored. | [Below](#keywords-swagger-20-rejects) |
 | `$ref` | Y | Y | Y | The named type. Keys next to `$ref` are ignored. | [Pointers](nullability.md) |

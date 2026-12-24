@@ -202,6 +202,35 @@ var primitives = map[string]struct{}{
 	"uint64":     {},
 }
 
+// nonScalarFormatters holds the formatters with no string, boolean or numeric underlying type.
+var nonScalarFormatters = map[string]struct{}{
+	"strfmt.Base64":   {}, // []byte
+	"strfmt.Binary":   {}, // []byte
+	"strfmt.Date":     {}, // time.Time
+	"strfmt.DateTime": {}, // time.Time
+	"strfmt.ObjectId": {}, // [12]byte
+	"io.ReadCloser":   {},
+	"io.Writer":       {},
+}
+
+// isScalarGoType tells if goType satisfies validate.Scalar: a Go string, boolean or number, or a strfmt type with
+// such an underlying type, like strfmt.UUID or strfmt.Duration.
+func isScalarGoType(goType string) bool {
+	switch goType {
+	case "[]byte", "complex64", "complex128":
+		return false
+	}
+
+	if _, ok := primitives[goType]; ok {
+		return true
+	}
+
+	_, isFormatter := customFormatters[goType]
+	_, isNotScalar := nonScalarFormatters[goType]
+
+	return isFormatter && !isNotScalar
+}
+
 // Formats with a custom formatter.
 // Currently, 23 such formats are supported.
 var customFormatters = map[string]struct{}{

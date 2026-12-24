@@ -49,5 +49,8 @@ type {{ .GoName }} interface {
       {{- end }}
     }
   {{- end }}{{/* TODO(fred): AdditionalProperties */}}
+  {{- if .WantsDeepCopy }}
+    {{ template "serializersDeepCopy" . }}
+  {{- end }}
   {{ template "serializersPolymorphic" . }}
 {{- end }}

@@ -41,6 +41,21 @@ func TestGenerateAndTest(t *testing.T) {
 func generateServerFixtures() map[string]generateFixture {
 	return map[string]generateFixture{
 		"go_run_generate_3000":             fixtureServerGoRunGenerate3000(),
+		"name_conflicts_1857":              fixtureServerNameConflicts1857(),
+		"name_conflicts_options_1857":      fixtureServerNameConflictsOptions1857(),
+		"deep_copy_2129":                   fixtureServerDeepCopy2129(),
+		"vendor_extensions_839":            fixtureServerVendorExtensions839(),
+		"unique_items":                     fixtureServerUniqueItems(),
+		"local_names":                      fixtureLocalNames(defaultServerOpts),
+		"x_go_type_allof_1879":             fixture1879("fixture-1879.yaml", defaultServerOpts),
+		"x_go_type_allof_operations_1879":  fixture1879("fixture-1879-operations.yaml", defaultServerOpts),
+		"novalidation_body_2724":           fixture2724(defaultServerOpts),
+		"object_any_1450":                  fixture1450(defaultServerOpts, false),
+		"object_as_map_1450":               fixture1450(defaultServerOpts, true),
+		"payload_value_1457":               fixtureOperationsProgram("1457", "fixture-1457.yaml", "server_payload_value_test.go"),
+		"response_code_2316":               fixtureOperationsProgram("2316", "fixture-2316.yaml", "server_code_test.go"),
+		"allof_single_ref_2956":            fixtureModelsProgram("2956", "fixture-2956.yaml", "models_test.go"),
+		"nullable_headers_2249":            fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":     fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":               fixtureServerYamlpcImport1603(),
 		"issue 1943":                       fixtureServer1943(),
@@ -114,6 +129,8 @@ func generateServerFixtures() map[string]generateFixture {
 func generateClientFixtures() map[string]generateFixture {
 	return map[string]generateFixture{
 		"issue1083":                       fixtureClientRoundTrip1083(),
+		"name_conflicts_1857":             fixtureClientNameConflicts1857(),
+		"name_conflicts_options_1857":     fixtureClientNameConflictsOptions1857(),
 		"conflict_name_client_issue_2730": fixtureClientNameConflict2730(),
 		"type conversions":                fixtureClientTypeConversions(),
 		"empty_param_values_2670":         fixtureClientEmptyParamValues2670(),
@@ -124,6 +141,12 @@ func generateClientFixtures() map[string]generateFixture {
 		"with_auth":                       fixtureClientWithAuth("WithAuth", "Authentication"),
 		"authentication":                  fixtureClientWithAuth("Authentication", "ClientAuthentication"), // the name of the client
 		"with_auth_no_scheme":             fixtureClientWithAuthNoScheme(),
+		"local_names":                     fixtureLocalNames(defaultClientOpts),
+		"x_go_type_allof_1879":            fixture1879("fixture-1879.yaml", defaultClientOpts),
+		"x_go_type_allof_operations_1879": fixture1879("fixture-1879-operations.yaml", defaultClientOpts),
+		"novalidation_body_2724":          fixture2724(defaultClientOpts),
+		"object_as_map_1450":              fixture1450(defaultClientOpts, true),
+		"nullable_headers_2249":           fixture2249(defaultClientOpts, "client_nullable_headers_test.go", defaultClientTarget),
 	}
 }
 
@@ -2011,5 +2034,153 @@ func generateExternalModel(opts *GenOpts, modelSpecPath string, modelsPackage st
 				"-replace", fmt.Sprintf("%s=%s", modelsPackage, targetPackageLocation),
 			),
 		)
+	}
+}
+
+// fixtureLocalNames builds code for parameters and headers named like the locals and the receiver of the generated
+// methods: qs in the URL builder, o for the receiver, rw and payload in WriteResponse.
+func fixtureLocalNames(prepare func(*testing.T, string, string) *GenOpts) generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/local-names/fixture-local-names.yaml",
+		prepare: prepare,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
+			}
+		},
+	}
+}
+
+func fixture1879(spec string, prepare func(*testing.T, string, string) *GenOpts) generateFixture {
+	return generateFixture{
+		spec:    filepath.Join("..", "testdata", "bugs", "1879", spec),
+		prepare: prepare,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
+			}
+		},
+	}
+}
+
+func fixture2724(prepare func(*testing.T, string, string) *GenOpts) generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/2724/fixture-2724.yaml",
+		prepare: prepare,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
+			}
+		},
+	}
+}
+
+// fixture1450 builds objects without properties, as any or with --with-object-as-map, and runs a test program in the
+// models package.
+func fixture1450(prepare func(*testing.T, string, string) *GenOpts, objectAsMap bool) generateFixture {
+	program := "models_any_test.go"
+	if objectAsMap {
+		program = "models_map_test.go"
+	}
+
+	return generateFixture{
+		spec: "../testdata/bugs/1450/fixture-1450.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := prepare(t, spec, target)
+			g.WantsObjectAsMap = objectAsMap
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", "1450", program))
+				require.NoError(t, err)
+				modelsTarget := filepath.Join(target, defaultModelsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(modelsTarget, program),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
+				t.Run("should render objects without properties", gentest.GoExecInDir(modelsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureModelsProgram runs a test program from testdata/bugs/{issue} in the models package of the server.
+func fixtureModelsProgram(issue, spec, program string) generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/" + issue + "/" + spec,
+		prepare: defaultServerOpts,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", issue, program))
+				require.NoError(t, err)
+				modelsTarget := filepath.Join(target, defaultModelsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(modelsTarget, program),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should run "+program, gentest.GoExecInDir(modelsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureOperationsProgram runs a test program from testdata/bugs/{issue} in the operations package of the server.
+func fixtureOperationsProgram(issue, spec, program string) generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/" + issue + "/" + spec,
+		prepare: defaultServerOpts,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", issue, program))
+				require.NoError(t, err)
+				operationsTarget := filepath.Join(target, defaultServerTarget, defaultOperationsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(operationsTarget, program),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should run "+program, gentest.GoExecInDir(operationsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixture2249 runs a test program against response headers with x-nullable, in the operations package of the server
+// or the client.
+func fixture2249(prepare func(*testing.T, string, string) *GenOpts, program, pkgTarget string) generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/2249/fixture-2249.yaml",
+		prepare: prepare,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", "2249", program))
+				require.NoError(t, err)
+				operationsTarget := filepath.Join(target, pkgTarget, defaultOperationsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(operationsTarget, program),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should handle nullable headers", gentest.GoExecInDir(operationsTarget, "test", "."))
+			}
+		},
 	}
 }

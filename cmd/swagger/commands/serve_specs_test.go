@@ -104,7 +104,7 @@ func TestServeSeveralSpecs(t *testing.T) {
 	for _, flavor := range []string{"redoc", "swagger"} {
 		t.Run(flavor, func(t *testing.T) {
 			cmd := ServeCmd{Flavor: flavor, Path: "docs", BasePath: "v1"}
-			handler, visit, err := cmd.serveHandler(t.Context(), sources, "localhost:8080")
+			handler, visit, err := cmd.serveHandler(t.Context(), sources, "localhost:8080", nil)
 			require.NoError(t, err)
 			require.Equal(t, []string{"http://localhost:8080/v1/docs"}, visit)
 
@@ -120,7 +120,7 @@ func TestServeSeveralSpecs(t *testing.T) {
 
 	t.Run("no UI", func(t *testing.T) {
 		cmd := ServeCmd{Flavor: "redoc", Path: "docs", NoUI: true}
-		handler, visit, err := cmd.serveHandler(t.Context(), sources, "localhost:8080")
+		handler, visit, err := cmd.serveHandler(t.Context(), sources, "localhost:8080", nil)
 		require.NoError(t, err)
 		require.Equal(t, []string{"http://localhost:8080/swagger.json", "http://localhost:8080/specs/my%20orders.json"}, visit)
 
@@ -133,7 +133,7 @@ func TestServeSeveralSpecs(t *testing.T) {
 
 	t.Run("missing spec", func(t *testing.T) {
 		missing := filepath.Join(dir, "missing.yaml")
-		_, _, err := (&ServeCmd{}).serveHandler(t.Context(), []string{sources[0], missing}, "localhost:8080")
+		_, _, err := (&ServeCmd{}).serveHandler(t.Context(), []string{sources[0], missing}, "localhost:8080", nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), missing)
 	})

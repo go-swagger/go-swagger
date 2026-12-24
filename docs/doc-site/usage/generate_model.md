@@ -52,6 +52,7 @@ Help Options:
           --with-custom-formatter                                                            use faster custom contributed go import processing (deprecated)
           --init-module                                                                      write a go.mod in the target when it is in no module
           --module-path=                                                                     module path for --init-module (default: target dir name)
+          --stop-on-name-conflict                                                            fail on a name that takes a generated method or field, instead of renaming it
       -p, --template-plugin=                                                                 the template plugin to use
 
     Diagnostics:
@@ -70,6 +71,7 @@ Help Options:
                                                                                              case of arrays and maps
           --with-stringer                                                                    generate a fmt.Stringer String() method on models, rendering field values as
                                                                                              JSON (see issue #872)
+          --with-deep-copy                                                                   generate DeepCopy and DeepCopyInto methods on models
           --generate-getters                                                                 generate a Get<Field> method for each field on models and each parameter on
                                                                                              operations
           --validation-constants                                                             generate exported constants for validation parameters such as minLength and
@@ -77,6 +79,7 @@ Help Options:
           --no-default-omit-empty                                                            do not default to omitempty struct tags unless x-omitempty is explicitly set on
                                                                                              a property (see issue #2386)
           --with-model-enum-ci                                                               allow case-insensitive enumerations
+          --with-object-as-map                                                               render an object without properties as map[string]any instead of any
 
 ```
 

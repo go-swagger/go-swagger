@@ -78,8 +78,8 @@ updates:
           - "github.com/go-openapi/testify"
           - "golang.org/*"
     ignore:
-      # hack/codegen-playground requires go-swagger itself. CI builds it against this
-      # checkout through a go.work, so the required version is never used.
+      # hack/codegen-playground requires go-swagger itself. A replace in its go.mod points to
+      # this checkout, so the required version is never used.
       - dependency-name: "github.com/go-swagger/go-swagger"
     allow:
       - dependency-type: all

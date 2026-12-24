@@ -1,0 +1,94 @@
+swagger: "2.0"
+info:
+  title: objects without properties
+  version: "1.0"
+paths:
+  /things:
+    post:
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+      responses:
+        200:
+          description: an object without properties
+          schema:
+            type: object
+        201:
+          description: a list of objects without properties
+          schema:
+            type: array
+            items:
+              type: object
+        default:
+          description: an error
+          schema:
+            $ref: '#/definitions/Base'
+definitions:
+  Base:
+    type: object
+    discriminator: kind
+    required:
+      - kind
+    properties:
+      kind:
+        type: string
+  # a subtype whose other member has no type: it used to become an interface
+  SubNoType:
+    allOf:
+      - $ref: '#/definitions/Base'
+      - required:
+          - name
+  SubObject:
+    allOf:
+      - $ref: '#/definitions/Base'
+      - type: object
+  Site:
+    type: object
+    properties:
+      name:
+        type: string
+  WithObject:
+    allOf:
+      - $ref: '#/definitions/Site'
+      - type: object
+        properties: {}
+  # minProperties renders as a map already: the allOf member did not compile
+  WithMinProperties:
+    allOf:
+      - $ref: '#/definitions/Site'
+      - type: object
+        minProperties: 1
+  Free:
+    type: object
+  FreeMap:
+    type: object
+    x-go-map: true
+  FreeAny:
+    type: object
+    x-go-map: false
+  Holder:
+    type: object
+    required:
+      - required
+    properties:
+      free:
+        type: object
+      required:
+        type: object
+      list:
+        type: array
+        items:
+          type: object
+      nested:
+        type: object
+        additionalProperties:
+          type: object
+      forbidden:
+        type: object
+        additionalProperties: false
+      untyped: {}
+      forcedMap:
+        type: object
+        x-go-map: true

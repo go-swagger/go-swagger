@@ -99,6 +99,21 @@ See [Rename a type or a field](../../use-cases/codegen/models/mapping.md#rename-
 
 Originally from issue [#1864](https://github.com/go-swagger/go-swagger/issues/1864).
 
+### Why is my property `validate` named `ValidateField`?
+_Use-Case_: a model has a property `validate`, and its Go field is `ValidateField`.
+
+**Answer**: every model has a method `Validate`. A struct cannot have a field and a method with the same name, so the
+generator adds a suffix to the field and writes a `codegen.name-conflict` warning. The same goes for the other generated
+methods and fields: `MarshalBinary`, `HTTPClient` on client parameters, `Payload` on responses, and so on. Set
+`x-go-name` on the property to choose the Go name. The JSON tag keeps the spec name. The generator keeps a name from
+`x-go-name` as written, even when it conflicts.
+
+Use `--stop-on-name-conflict` to make such a conflict an error instead.
+
+See [Diagnostics](../../usage/reference/codegen_options.md#diagnostics).
+
+Originally from issue [#1857](https://github.com/go-swagger/go-swagger/issues/1857).
+
 ### How do I get `time.Time` instead of `strfmt.DateTime`?
 _Use-Case_: I want a `time.Time` field, for example so that GORM handles `CreatedAt` for me. `strfmt.DateTime`
 marshals as `2006-01-02T15:04:05.000Z07:00`, which I did not expect.

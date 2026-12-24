@@ -266,9 +266,10 @@ definitions:
 ```
 
 Properties with `x-order` come first, lowest value first, then the others in alphabetical order: `Name`, `Zip`, `Age`,
-`ID`. `x-order` also works next to a `$ref`. `encoding/json` writes fields in struct order, so this sets the order of
+`ID`. `x-order` also works next to a local `$ref`. `encoding/json` writes fields in struct order, so this sets the order of
 keys in the JSON output too.
 
 `--keep-spec-order` uses the order of the spec file instead: `Age`, `ID`, `Zip`, `Name`. The flag overwrites every
 `x-order` in the spec, so do not mix the two. It works on JSON and YAML specs, and keeps the order of the properties
-in a document reached by a `$ref` (`other.yaml#/definitions/Person`) too.
+in a document reached by a `$ref` (`other.yaml#/definitions/Person`) too. A property that the flattening replaces by a
+`$ref`, such as a `$ref` to another file, moves to the end.

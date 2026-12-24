@@ -85,7 +85,27 @@ func goswaggerFuncMap() template.FuncMap {
 		"belowIntegerRange": belowIntegerRange,
 		"formatNumber":      formatNumber,
 		"toSlash":           filepath.ToSlash,
+		"hasExtension":      hasExtension,
+		"extension":         extension,
 	}
+}
+
+// hasExtension returns true when ext holds the vendor extension key.
+//
+// The key matches as written in the spec: "x-Foo" does not match "x-foo".
+// Use it in a custom template, on the Extensions field of the data: {{ if hasExtension .Extensions "x-foo" }}.
+func hasExtension(ext map[string]any, key string) bool {
+	_, ok := ext[key]
+
+	return ok
+}
+
+// extension returns the value of the vendor extension key in ext, or nil.
+//
+// The key matches as written in the spec. The value is decoded from JSON or YAML: a string, a bool,
+// a float64, a []any or a map[string]any.
+func extension(ext map[string]any, key string) any {
+	return ext[key]
 }
 
 // debugFuncMap returns functions to explore and debug templates.

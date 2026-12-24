@@ -173,7 +173,8 @@ definitions:
             noValidation: true
 ```
 
-`Call.Validate` then skips `request` and `at`.
+`Call.Validate` then skips `request` and `at`. A server that takes `Request` as a body parameter, or an array or map
+of them, skips it too.
 
 `noValidation` also skips the `format` check. With `format: date-time` on `at`, `Validate` checks only that a
 required `at` is set.

@@ -75,6 +75,10 @@ const (
 	// level: two parameters with the same name in different locations, or a parameter that takes the name of a field
 	// of the parameters struct, such as timeout.
 	CodeParameterRenamed Code = "codegen.parameter-renamed"
+	// CodeNameConflict marks a property, a parameter or a header that the generator renamed: its Go name is the name
+	// of a method or a field that the templates generate on the same type, e.g. a property validate and the method
+	// Validate. With [GenOpts.StopOnNameConflict], the conflict is an error.
+	CodeNameConflict Code = "codegen.name-conflict"
 	// CodeUndecodableMedia marks a body or response schema that no media type of the operation can decode.
 	CodeUndecodableMedia Code = "codegen.undecodable-media"
 )

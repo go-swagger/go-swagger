@@ -17,15 +17,15 @@ require (
 	github.com/go-openapi/errors v0.22.9
 	github.com/go-openapi/go-yaml v0.0.8
 	github.com/go-openapi/loads v0.27.0
-	github.com/go-openapi/runtime v0.35.1
-	github.com/go-openapi/runtime/server-middleware v0.35.1
+	github.com/go-openapi/runtime v0.36.0
+	github.com/go-openapi/runtime/server-middleware v0.36.0
 	github.com/go-openapi/spec v1.0.4
-	github.com/go-openapi/strfmt v0.28.1
+	github.com/go-openapi/strfmt v0.28.2
 	github.com/go-openapi/swag/conv v0.31.0
 	github.com/go-openapi/swag/jsonutils v0.31.0
 	github.com/go-openapi/swag/loading v0.31.0
 	github.com/go-openapi/swag/mangling v0.31.0
-	github.com/go-openapi/swag/netutils v0.30.1
+	github.com/go-openapi/swag/netutils v0.31.0
 	github.com/go-openapi/swag/stringutils v0.31.0
 	github.com/go-openapi/swag/typeutils v0.31.0
 	github.com/go-openapi/swag/yamlutils v0.31.0
@@ -68,7 +68,7 @@ require (
 	github.com/sagikazarmark/locafero v0.12.0 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
 	github.com/spf13/afero v1.16.1 // indirect
-	github.com/spf13/cast v1.10.0 // indirect
+	github.com/spf13/cast v1.11.0 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect

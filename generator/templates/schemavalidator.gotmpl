@@ -128,7 +128,14 @@ func {{ .Func }}() []{{ template "dereffedSchemaType" .Schema }} {
     }
   {{ end }}
   {{ if .UniqueItems }}
-    if err := validate.UniqueItems({{ .ErrPath }}, {{ printf "%q" .Location }}, {{.ValueExpression }}); err != nil {
+    {{- $unique := "UniqueItems" }}
+    {{- if and .ElemType .ElemType.IsScalar }}
+      {{- $unique = "UniqueScalarItems" }}
+      {{- if .ElemType.IsNullable }}
+        {{- $unique = "UniqueScalarPointerItems" }}
+      {{- end }}
+    {{- end }}
+    if err := validate.{{ $unique }}({{ .ErrPath }}, {{ printf "%q" .Location }}, {{.ValueExpression }}); err != nil {
       return err
     }
   {{ end }}

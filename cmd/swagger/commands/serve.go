@@ -31,6 +31,7 @@ import (
 // ServeCmd to serve one or several swagger specs with docs ui.
 type ServeCmd struct {
 	yamlflags.Flags
+	withDiagnostics
 
 	BasePath  string `description:"the base path to serve the spec and UI at"                                        long:"base-path"`
 	Flavor    string `choice:"redoc"                                                                                 choice:"swagger"                                                    default:"redoc" description:"the flavor of docs, can be swagger or redoc" long:"flavor" short:"F"`
@@ -78,10 +79,19 @@ func (s *ServeCmd) Execute(args []string) error {
 		sh = "localhost"
 	}
 
+	var onDiagnostic func(analysis.Diagnostic)
+	if s.Flatten {
+		if onDiagnostic, err = s.diagnosticCallback(); err != nil {
+			_ = listener.Close()
+
+			return err
+		}
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	handler, visit, err := s.serveHandler(ctx, args, net.JoinHostPort(sh, strconv.Itoa(sp)))
+	handler, visit, err := s.serveHandler(ctx, args, net.JoinHostPort(sh, strconv.Itoa(sp)), onDiagnostic)
 	if err != nil {
 		_ = listener.Close()
 
@@ -131,9 +141,13 @@ func (s *ServeCmd) openBrowser(visit string) {
 // serveHandler loads the specs and returns the handler serving them, and the URLs to visit on host.
 //
 // With --watch, the handler serves the specs reloaded after each change, until ctx is done.
-func (s *ServeCmd) serveHandler(ctx context.Context, sources []string, host string) (http.Handler, []string, error) {
+//
+// With --flatten, onDiagnostic receives the diagnostics of the flattener each time a spec loads.
+func (s *ServeCmd) serveHandler(
+	ctx context.Context, sources []string, host string, onDiagnostic func(analysis.Diagnostic),
+) (http.Handler, []string, error) {
 	if !s.Watch {
-		specs, err := s.loadSpecs(sources, s.DocLoader())
+		specs, err := s.loadSpecs(sources, s.DocLoader(), onDiagnostic)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -145,7 +159,7 @@ func (s *ServeCmd) serveHandler(ctx context.Context, sources []string, host stri
 
 	reload := func() (http.Handler, []string, error) {
 		rec := newRecordingLoader(s.DocLoader())
-		specs, err := s.loadSpecs(sources, rec.Load)
+		specs, err := s.loadSpecs(sources, rec.Load, onDiagnostic)
 		if err != nil {
 			return nil, rec.Files(), err
 		}
@@ -156,7 +170,7 @@ func (s *ServeCmd) serveHandler(ctx context.Context, sources []string, host stri
 	}
 
 	rec := newRecordingLoader(s.DocLoader())
-	specs, err := s.loadSpecs(sources, rec.Load)
+	specs, err := s.loadSpecs(sources, rec.Load, onDiagnostic)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -180,10 +194,12 @@ func (s *ServeCmd) serveHandler(ctx context.Context, sources []string, host stri
 }
 
 // loadSpecs loads each spec with loadSpec. It stops at the first error, which contains the source of the spec.
-func (s *ServeCmd) loadSpecs(sources []string, ldr loads.DocLoader) ([]servedSpec, error) {
+func (s *ServeCmd) loadSpecs(
+	sources []string, ldr loads.DocLoader, onDiagnostic func(analysis.Diagnostic),
+) ([]servedSpec, error) {
 	specs := make([]servedSpec, 0, len(sources))
 	for _, source := range sources {
-		doc, err := s.loadSpec(source, ldr)
+		doc, err := s.loadSpec(source, ldr, onDiagnostic)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", source, err)
 		}
@@ -198,8 +214,11 @@ func (s *ServeCmd) loadSpecs(sources []string, ldr loads.DocLoader) ([]servedSpe
 // Flattening is minimal, as with swagger flatten: remote $ref's are imported into the definitions
 // of the spec, and the rest of the spec is served as written.
 //
+// With --flatten, onDiagnostic receives the diagnostics of the flattener each time the spec loads: at startup, and on
+// each reload with --watch.
+//
 // A non-nil ldr loads the spec and the documents its $ref's point to.
-func (s *ServeCmd) loadSpec(specPath string, ldr loads.DocLoader) ([]byte, error) {
+func (s *ServeCmd) loadSpec(specPath string, ldr loads.DocLoader, onDiagnostic func(analysis.Diagnostic)) ([]byte, error) {
 	specDoc, err := loads.Spec(specPath, s.LoaderOptions(ldr)...)
 	if err != nil {
 		return nil, err
@@ -211,6 +230,7 @@ func (s *ServeCmd) loadSpec(specPath string, ldr loads.DocLoader) ([]byte, error
 			BasePath:              specDoc.SpecFilePath(),
 			Minimal:               true,
 			PathLoaderWithOptions: ldr,
+			OnDiagnostic:          onDiagnostic,
 		}); err != nil {
 			return nil, err
 		}

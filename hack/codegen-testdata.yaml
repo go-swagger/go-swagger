@@ -12,6 +12,9 @@
 #
 #    Entries which resolve with same spec will be merged.
 #
+# properties, parameters and headers named like generated methods (#1857)
+- dir: testdata/enhancements/name-conflicts
+  spec: fixture-1857.yaml
 - dir: testdata/bugs/1621
   spec: fixture-1621.yaml
 # invalid: scopes on an apiKey security requirement

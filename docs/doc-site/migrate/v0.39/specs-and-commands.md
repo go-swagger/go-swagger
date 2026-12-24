@@ -1,0 +1,125 @@
+---
+title: Specs and commands
+weight: 20
+description: Changes to the swagger commands
+---
+## Logs
+
+`swagger flatten`, `swagger mixin`, `swagger diff` and `swagger serve --flatten` log their warnings as diagnostics, in the
+format that `swagger generate` uses since v0.38.0. They take the same options: `--quiet`, `--colorized` and `--min-severity`.
+
+  - The codes start with `flatten.`, `mixin.` and `diff.`.
+  - `swagger generate` logs the warnings of the flattening as diagnostics, instead of
+    `warning: duplicate flattened definition name resolved as …`. `--with-flatten=noverbose` still mutes them.
+  - `swagger mixin` logs each value it drops or renames, with its file. Duplicates are hints, hidden by default: use
+    `--min-severity=hint`. The command prints the number of collisions. Its exit code is unchanged.
+  - `swagger diff` logs breaking changes as warnings when `--dest` writes the report to a file.
+  - `swagger serve --flatten` logs the warnings of the flattening each time it loads the spec, also on a reload with `--watch`.
+
+See the codes on the pages of [flatten](../../usage/flatten.md#diagnostics), [mixin](../../usage/mixin.md#diagnostics) and
+[diff](../../usage/diff.md#diagnostics).
+
+## Deep copy of models
+
+`--with-deep-copy` adds the methods `DeepCopyInto` and `DeepCopy` to the models. See
+[Deep copy](../../usage/reference/model_options.md#deep-copy).
+
+## uniqueItems on scalars
+
+An array with `uniqueItems` checks its elements with `validate.UniqueScalarItems` or `validate.UniqueScalarPointerItems`
+when they are strings, numbers or booleans, a strfmt type such as `strfmt.UUID`, or a model that aliases one of these.
+These functions use no reflection. Other arrays still call `validate.UniqueItems`, with the same result.
+They need `github.com/go-openapi/validate` v1.1.0 or later: run `go get github.com/go-openapi/validate@latest` if your
+project requires an older version.
+
+## Nullable response headers
+
+The generator used to ignore `x-nullable` on a response header. A header with `x-nullable: true` is now a pointer, so
+that an empty header differs from a missing one. Code that sets such a header must pass a pointer, as in
+`WithXTag(conv.Pointer("x"))`, and code that reads it on the client must check for `nil`. Headers without the extension
+do not change. See [Response headers](../../use-cases/codegen/models/nullability.md#response-headers).
+
+## allOf with a single $ref
+
+Specs wrap a `$ref` in `allOf` to put a description or `x-nullable` next to it. When the `$ref` names a type that is
+not an object, such as a string enum, an integer, an array or a map, a property, an array item or a map value used to
+become a struct that embeds the type:
+
+```go
+Status struct {
+	Status
+} `json:"status,omitempty"`
+```
+
+This struct does not marshal as the type: an enum is written as `{"Status":"active"}`, and reading `"active"` fails.
+The field now has the type, as with a plain `$ref`: `Status Status`. `x-nullable: true`, next to the `allOf` or as a
+member of it, makes a property a pointer.
+
+A `$ref` to an object, and a top-level definition, keep their struct: they marshal correctly.
+
+## Objects without properties
+
+`--with-object-as-map` renders an object without properties as `map[string]any` instead of `any`, and `x-go-map` sets
+this for one schema. The default does not change. Two cases that did not compile now do:
+
+  - a subtype whose other `allOf` member has no type, such as `{required: [name]}`, is a struct, not an interface;
+  - an `allOf` member with `minProperties` or `maxProperties` and no properties.
+
+See [An object with no properties](../../use-cases/codegen/models/mapping.md#object-as-map).
+
+## Set a response payload by value
+
+A server response with a body has two more methods, `WithPayloadValue` and `SetPayloadValue`. They take the payload
+by value, whether the `Payload` field is a pointer or not. See
+[Set the payload of a response](../../use-cases/codegen/server/handlers.md#set-the-payload-of-a-response). A response
+header named `payload-value` now becomes `PayloadValueHeader`, with a `codegen.name-conflict` warning.
+
+## Read the status code of a server response
+
+A server response now has a `Code() int` method, like the client response. See
+[Read the status code of a response](../../use-cases/codegen/server/handlers.md#read-the-status-code-of-a-response).
+A response header named `code` now becomes `CodeHeader`, with a `codegen.name-conflict` warning.
+
+## Doc UI sends nothing to third parties
+
+go-swagger v0.39.0 uses go-openapi/runtime v0.36.0. The documentation pages of `swagger serve` and of generated
+servers change two defaults:
+
+- Swagger UI no longer sends the spec URL to `validator.swagger.io`, so the validation badge is gone.
+- Redoc 3 no longer sends usage data to Redocly.
+
+A program that builds its own doc UI handler can turn them back on with
+`docui.WithSwaggerUIOptions(docui.SwaggerUIOptions{SpecValidator: true})` and
+`docui.WithRedocOptions(docui.RedocOptions{Telemetry: true})`.
+
+## Call a server in the same process
+
+go-openapi/runtime v0.36.0 adds `client.InProcessTransport`. A generated client calls the handler of a generated
+server in the same process, with no listener. See
+[Can the client call the server in the same process?](../../faq/faq_testing.md#can-the-client-call-the-server-in-the-same-process).
+
+## Update the swagger binary
+
+`swagger version --check` tells if a newer release exists. `swagger self-update` replaces the running binary with the
+latest GitHub release, after checking its SHA-256. It leaves alone a binary installed by a package or Homebrew. See [self-update](../../usage/self-update.md).
+
+## Order of properties in flatten and mixin
+
+`swagger flatten` takes `--keep-spec-order`, like `swagger generate model`. `swagger mixin --keep-spec-order` now keeps
+the order of the primary spec too, not only that of the mixins. See [flatten](../../usage/flatten.md).
+
+## Vendor extensions in templates
+
+More template data holds the vendor extensions of the spec: models and inline types, operation groups, headers,
+the items of a parameter, path items (`.PathExtensions`) and the root of the spec. Custom templates get
+`hasExtension` and `extension` to read them. See
+[Vendor extensions](../../use-cases/codegen/customization/templates/templates.md#vendor-extensions).
+
+## Names that take a generated method
+
+A property, a parameter or a header named like a method or a field that go-swagger generates on the same type, such as
+`validate` or `httpClient`, gave code that did not compile. The generator now adds a suffix to the Go name
+(`ValidateField`, `HTTPClientParam`) and writes a `codegen.name-conflict` warning. Code that compiled does not change.
+A name from `x-go-name` is kept as written, with the same warning when it conflicts.
+Use `--stop-on-name-conflict` to make it an error. See
+[Diagnostics](../../usage/reference/codegen_options.md#diagnostics).

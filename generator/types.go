@@ -54,6 +54,7 @@ type typeResolver struct {
 	mangler            naming.Mangler
 	pkgMangler         func(string, string) string
 	noDefaultOmitEmpty bool
+	objectAsMap        bool // render an object without properties as map[string]any (--with-object-as-map)
 
 	// streamBinary resolves "format": "binary" as a stream (io.ReadCloser) instead of strfmt.Binary.
 	//
@@ -73,6 +74,7 @@ func newTypeResolver(pkg string, doc *loads.Document, opts *GenOpts) *typeResolv
 		mangler:            opts.LanguageOpts.Mangler,
 		pkgMangler:         opts.LanguageOpts.ManglePackageName,
 		noDefaultOmitEmpty: opts.NoDefaultOmitEmpty,
+		objectAsMap:        opts.WantsObjectAsMap,
 		diagnostics:        opts.diagnostics,
 	}
 
@@ -99,6 +101,7 @@ func (t *typeResolver) NewWithModelName(name string) *typeResolver {
 	tt.knownDefsKept = t.knownDefsKept
 	tt.definitionPkg = t.definitionPkg
 	tt.noDefaultOmitEmpty = t.noDefaultOmitEmpty
+	tt.objectAsMap = t.objectAsMap
 	tt.diagnostics = t.diagnostics
 
 	return tt
@@ -156,6 +159,7 @@ func (t *typeResolver) ResolveSchema(schema *spec.Schema, isAnonymous, isRequire
 			result.IsMap = false
 			result.AliasedType = result.GoType
 			result.IsInterface = false
+			result.IsScalar = false
 
 			if result.IsEmbedded {
 				result.ElemType = &resolvedType{
@@ -246,6 +250,7 @@ func (t *typeResolver) ResolveSchema(schema *spec.Schema, isAnonymous, isRequire
 		result.Extensions = schema.Extensions
 		result.GoType = typeMapping[tpe]
 		result.SwaggerType = tpe
+		result.IsScalar = isScalarGoType(result.GoType)
 		t.inferAliasing(&result, schema, isAnonymous, isRequired)
 
 		switch tpe {
@@ -263,6 +268,7 @@ func (t *typeResolver) ResolveSchema(schema *spec.Schema, isAnonymous, isRequire
 	case str:
 		result.GoType = str
 		result.SwaggerType = str
+		result.IsScalar = true
 		t.inferAliasing(&result, schema, isAnonymous, isRequired)
 
 		result.IsPrimitive = true
@@ -490,6 +496,7 @@ func (t *typeResolver) resolveFormat(schema *spec.Schema, isAnonymous bool, isRe
 		}
 
 		result.SwaggerFormat = schema.Format
+		result.IsScalar = isScalarGoType(result.GoType)
 		t.inferAliasing(&result, schema, isAnonymous, isRequired)
 		result.IsPrimitive = true
 		if schFmt == binary && t.streamBinary {
@@ -697,9 +704,9 @@ func (t *typeResolver) resolveObject(schema *spec.Schema, isAnonymous bool) (res
 		// no return here, still need to check for additional properties
 	}
 
-	// account for additional properties
-	if schema.AdditionalProperties != nil && schema.AdditionalProperties.Schema != nil {
-		sch := schema.AdditionalProperties.Schema
+	// account for additional properties, also when implied
+	if addp := impliedAdditionalProperties(schema, t.objectAsMap); addp != nil && addp.Schema != nil {
+		sch := addp.Schema
 		et, er := t.ResolveSchema(sch, sch.Ref.String() == "", false)
 		if er != nil {
 			err = er
@@ -719,7 +726,7 @@ func (t *typeResolver) resolveObject(schema *spec.Schema, isAnonymous bool) (res
 		// only complex map elements are nullable (when not forced by x-nullable)
 		//
 		// maintainers: figure out if required to check when not discriminated like arrays?
-		et.IsNullable = !et.IsArray && t.isNullable(schema.AdditionalProperties.Schema)
+		et.IsNullable = !et.IsArray && t.isNullable(sch)
 		if et.IsNullable {
 			result.GoType = "map[string]*" + et.GoType
 		} else {
@@ -1027,6 +1034,9 @@ type resolvedType struct {
 	// IsBinary marks "format": "binary" resolved as strfmt.Binary: like IsBase64, it gets no format validation.
 	IsBinary   bool
 	IsExternal bool
+	// IsScalar marks a Go type with a string, boolean or numeric underlying type: it satisfies validate.Scalar.
+	// An external type (x-go-type) is never a scalar, since its underlying type is unknown.
+	IsScalar bool
 
 	// A tuple gets rendered as an anonymous struct with P{index} as property name
 	IsTuple            bool
@@ -1092,6 +1102,7 @@ func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.It
 			if tpe, ok := fmm[fmtn]; ok {
 				result.GoType = tpe
 				result.IsPrimitive = true
+				result.IsScalar = isScalarGoType(tpe)
 				_, result.IsCustomFormatter = customFormatters[tpe]
 				// special case of swagger format "byte", rendered as a strfmt.Base64 type: no validation
 				result.IsBase64 = fmt == b64
@@ -1105,6 +1116,7 @@ func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.It
 		result.GoType = tpe
 		_, result.IsPrimitive = primitives[tpe]
 		result.IsPrimitive = ok
+		result.IsScalar = isScalarGoType(tpe)
 		return result
 	}
 
@@ -1119,6 +1131,7 @@ func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.It
 		}
 		res := simpleResolvedType(diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations)
 		result.GoType = "[]" + res.GoType
+		result.ElemType = &res
 		return result
 	}
 	result.GoType = tn

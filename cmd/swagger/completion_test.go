@@ -89,7 +89,7 @@ func TestCompleteBashCommand(t *testing.T) {
 		line string
 		want []string
 	}{
-		{line: "swagger ", want: []string{"completion", "diff", "doc", "expand", "flatten", "generate", "init", "mixin", "serve", "validate", "verify", "version"}},
+		{line: "swagger ", want: []string{"completion", "diff", "doc", "expand", "flatten", "generate", "init", "mixin", "self-update", "serve", "validate", "verify", "version"}},
 		{line: "swagger generate s", want: []string{"server", "spec", "support"}},
 		{line: "swagger serve --wa", want: []string{"--watch"}},
 		{line: "swagger completion ", want: []string{"bash", "fish", "powershell", "zsh"}},

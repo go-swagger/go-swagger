@@ -312,3 +312,41 @@ func TestDiagnosticsRenames(t *testing.T) {
 			diagnostics.String())
 	})
 }
+
+func TestFlattenDiagnostics(t *testing.T) {
+	t.Parallel()
+
+	for _, verbose := range []bool{true, false} {
+		opts := NewGenOpts()
+		opts.Spec = filepath.Join("..", "testdata", "enhancements", "flatten-conflicts", "swagger.yaml")
+		opts.FlattenOpts = &analysis.FlattenOpts{Minimal: true, Verbose: verbose}
+		got := collectDiagnostics(opts)
+
+		_, _, err := analyzeSpec(opts)
+		require.NoError(t, err)
+
+		if !verbose {
+			assert.EqualT(t, 0, got.Len())
+
+			continue
+		}
+
+		assert.EqualT(t, 2, got.Len())
+		assert.StringContainsT(t, got.String(), "/definitions/getAOKBodyOAIGen: warning: ")
+		assert.StringContainsT(t, got.String(), "/definitions/getCOKBodyOAIGen: hint: ")
+	}
+}
+
+func TestFromAnalysis(t *testing.T) {
+	t.Parallel()
+
+	for from, to := range map[analysis.Severity]Severity{
+		analysis.SeverityHint:    SeverityHint,
+		analysis.SeverityInfo:    SeverityInfo,
+		analysis.SeverityWarning: SeverityWarning,
+		analysis.SeverityError:   SeverityError,
+	} {
+		assert.EqualT(t, Diagnostic{Severity: to, Code: "code", Message: "text", Location: "/info"},
+			fromAnalysis(analysis.Diagnostic{Severity: from, Code: "code", Message: "text", Location: "/info"}))
+	}
+}

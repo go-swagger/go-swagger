@@ -139,6 +139,18 @@ packages your `go.mod` needs. An error that stops the generation is an `error` d
 Each diagnostic has a severity, a code such as `codegen.undecodable-media` and, when it is about an operation, the JSON
 pointer of that operation in the spec.
 
+The flattening of the spec reports its name conflicts there too: see [flatten](../flatten.md#diagnostics).
+
+A property, a parameter or a response header may take the name of a method or a field that go-swagger generates on
+the same type: a property `validate` and the method `Validate`, a parameter `httpClient` and the field `HTTPClient`.
+The generator then adds a suffix to the Go name (`ValidateField`, `HTTPClientParam`, `PayloadHeader`, then a number if
+the name is still taken), and writes a warning with the code `codegen.name-conflict`. Set `x-go-name` to choose the
+name. A name set with `x-go-name` is kept as written: if it conflicts, the warning says so, and the code does not
+compile. Some methods depend on options, such as `Get<Name>` with `--generate-getters`: the same spec may then give other
+field names with other options.
+
+* `--stop-on-name-conflict`: stop with an error at the first name conflict, instead of renaming the field.
+
 * `--min-severity`: the lowest severity shown, from lowest to highest `hint`, `info`, `warning`, `error`. The default,
   `info`, shows everything but the hints. A hint records a choice the generator made: the spec type it infers for an
   external type, the name it gives an operation whose `operationId` is taken, or the names it gives parameters that

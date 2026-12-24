@@ -1,0 +1,70 @@
+swagger: '2.0'
+info: {title: unique items, version: '1'}
+paths:
+  /things:
+    get:
+      parameters:
+        - {name: qstr, in: query, type: array, uniqueItems: true, items: {type: string}}
+        - {name: qint, in: query, type: array, uniqueItems: true, items: {type: integer, format: int32}}
+        - {name: quuid, in: query, type: array, uniqueItems: true, items: {type: string, format: uuid}}
+        - {name: qdate, in: query, type: array, uniqueItems: true, items: {type: string, format: date}}
+        - {name: qnest, in: query, type: array, uniqueItems: true, items: {type: array, uniqueItems: true, items: {type: integer}}}
+        - {name: h, in: header, type: array, uniqueItems: true, items: {type: number}}
+        - {name: f, in: formData, type: array, uniqueItems: true, items: {type: boolean}}
+      responses: {200: {description: ok}}
+    post:
+      parameters:
+        - {name: body, in: body, schema: {type: array, uniqueItems: true, items: {type: string, format: email}}}
+      responses: {200: {description: ok}}
+  /others:
+    post:
+      parameters:
+        - {name: body, in: body, schema: {type: array, uniqueItems: true, items: {$ref: '#/definitions/color'}}}
+      responses: {200: {description: ok}}
+  /nulls:
+    post:
+      parameters:
+        - {name: body, in: body, schema: {type: array, uniqueItems: true, items: {type: integer, x-nullable: true}}}
+      responses: {200: {description: ok}}
+  /nested:
+    post:
+      parameters:
+        - {name: body, in: body, schema: {type: array, uniqueItems: true, items: {type: array, uniqueItems: true, items: {type: string}}}}
+      responses: {200: {description: ok}}
+definitions:
+  color: {type: string, enum: [red, blue]}
+  id: {type: string, format: uuid}
+  dur: {type: string, format: duration}
+  strs: {type: array, uniqueItems: true, items: {type: string}}
+  colors: {type: array, uniqueItems: true, items: {$ref: '#/definitions/color'}}
+  obj:
+    type: object
+    properties:
+      s: {type: array, uniqueItems: true, items: {type: string}}
+      sn: {type: array, uniqueItems: true, items: {type: string, x-nullable: true}}
+      i64: {type: array, uniqueItems: true, items: {type: integer}}
+      u8: {type: array, uniqueItems: true, items: {type: integer, format: uint8}}
+      f32: {type: array, uniqueItems: true, items: {type: number, format: float}}
+      b: {type: array, uniqueItems: true, items: {type: boolean}}
+      en: {type: array, uniqueItems: true, items: {type: string, enum: [a, b]}}
+      col: {type: array, uniqueItems: true, items: {$ref: '#/definitions/color'}}
+      coln: {type: array, uniqueItems: true, items: {$ref: '#/definitions/color', x-nullable: true}}
+      ids: {type: array, uniqueItems: true, items: {$ref: '#/definitions/id'}}
+      durs: {type: array, uniqueItems: true, items: {$ref: '#/definitions/dur'}}
+      uuid: {type: array, uniqueItems: true, items: {type: string, format: uuid}}
+      uuidn: {type: array, uniqueItems: true, items: {type: string, format: uuid, x-nullable: true}}
+      uuid7: {type: array, uniqueItems: true, items: {type: string, format: uuid7}}
+      email: {type: array, uniqueItems: true, items: {type: string, format: email}}
+      duration: {type: array, uniqueItems: true, items: {type: string, format: duration}}
+      date: {type: array, uniqueItems: true, items: {type: string, format: date}}
+      dt: {type: array, uniqueItems: true, items: {type: string, format: date-time}}
+      b64: {type: array, uniqueItems: true, items: {type: string, format: byte}}
+      oid: {type: array, uniqueItems: true, items: {type: string, format: bsonobjectid}}
+      ulid: {type: array, uniqueItems: true, items: {type: string, format: ulid}}
+      pwd: {type: array, uniqueItems: true, items: {type: string, format: password}}
+      nested: {type: array, uniqueItems: true, items: {type: array, uniqueItems: true, items: {type: string}}}
+      objs: {type: array, uniqueItems: true, items: {type: object, properties: {a: {type: string}}}}
+      anys: {type: array, uniqueItems: true, items: {}}
+      strsref: {$ref: '#/definitions/strs'}
+      ext: {type: array, uniqueItems: true, items: {type: string, x-go-type: {type: Duration, import: {package: time}, hints: {noValidation: true}}}}
+      mp: {type: object, additionalProperties: {type: array, uniqueItems: true, items: {type: string}}}

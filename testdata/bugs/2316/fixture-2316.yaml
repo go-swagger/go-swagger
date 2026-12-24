@@ -1,0 +1,40 @@
+swagger: "2.0"
+info:
+  title: status code of server responses
+  version: "1.0"
+produces:
+  - application/json
+paths:
+  /pets/{id}:
+    get:
+      operationId: getPet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: integer
+      responses:
+        200:
+          description: a pet
+          schema:
+            $ref: '#/definitions/Pet'
+        404:
+          description: no pet, no body
+        default:
+          description: an error, with a header that takes the name of the method
+          headers:
+            code:
+              type: string
+          schema:
+            $ref: '#/definitions/Error'
+definitions:
+  Pet:
+    type: object
+    properties:
+      name:
+        type: string
+  Error:
+    type: object
+    properties:
+      message:
+        type: string

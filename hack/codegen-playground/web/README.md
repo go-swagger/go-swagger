@@ -9,7 +9,7 @@ The app started as a copy of the codescan playground (`go-openapi/codescan`, `ha
 
 ```sh
 npm ci
-npm run wasm   # export data + public/swaggerplay.wasm (needs the go.work described in ../README.md)
+npm run wasm   # export data + public/swaggerplay.wasm
 npm run dev    # http://localhost:5175
 ```
 

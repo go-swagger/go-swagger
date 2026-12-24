@@ -9,6 +9,7 @@ package main
 import (
 	_ "github.com/jessevdk/go-flags"
 	_ "github.com/spf13/cobra"
+	_ "github.com/spf13/cobra/doc"
 	_ "github.com/spf13/viper"
 	_ "golang.org/x/net/netutil"
 

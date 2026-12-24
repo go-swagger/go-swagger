@@ -1,0 +1,3 @@
+definitions:
+  pet: {type: object, properties: {remote: {type: integer}}}
+  named: {type: object, x-go-name: RemotePet, properties: {remote: {type: integer}}}

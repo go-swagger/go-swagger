@@ -79,7 +79,7 @@ func TestMakeResponseHeader(t *testing.T) {
 	require.NoError(t, err)
 
 	hdr := findResponseHeader(&b.Operation, 200, "X-Rate-Limit")
-	gh, er := b.MakeHeader("a", "X-Rate-Limit", *hdr)
+	gh, er := b.MakeHeader("a", "X-Rate-Limit", "", *hdr)
 	require.NoError(t, er)
 
 	assert.TrueT(t, gh.IsPrimitive)
@@ -123,7 +123,7 @@ func TestMakeHeader_XGoNamePreserveExplicitCasing(t *testing.T) {
 	hdr.Typed("boolean", "")
 	hdr.AddExtension(extensions.GoName, "NoTls")
 
-	gh, er := b.MakeHeader("o", "X-Tls-Skip-Verify", hdr)
+	gh, er := b.MakeHeader("o", "X-Tls-Skip-Verify", "", hdr)
 	require.NoError(t, er)
 	assert.EqualT(t, "NoTls", gh.ID)
 	assert.EqualT(t, "o.NoTls", gh.ValueExpression)
@@ -137,7 +137,7 @@ func TestMakeHeader_XGoNameInvalidTypeFallsBack(t *testing.T) {
 	hdr.Typed("boolean", "")
 	hdr.AddExtension(extensions.GoName, []any{"bad"})
 
-	gh, er := b.MakeHeader("o", "X-Tls-Skip-Verify", hdr)
+	gh, er := b.MakeHeader("o", "X-Tls-Skip-Verify", "", hdr)
 	require.NoError(t, er)
 	assert.EqualT(t, "XTLSSkipVerify", gh.ID)
 }
@@ -163,7 +163,7 @@ func TestMakeResponseHeaderDefaultValues(t *testing.T) {
 		hdr := findResponseHeader(&b.Operation, 200, tc.name)
 		require.NotNil(t, hdr)
 
-		gh, er := b.MakeHeader("a", tc.name, *hdr)
+		gh, er := b.MakeHeader("a", tc.name, "", *hdr)
 		require.NoError(t, er)
 
 		assert.TrueT(t, gh.IsPrimitive)

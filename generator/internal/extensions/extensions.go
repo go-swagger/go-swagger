@@ -22,4 +22,5 @@ const (
 	GoCookie           = "x-go-cookie"           // read an API key from this cookie
 	GoClientCert       = "x-go-client-cert"      // use the TLS certificate of the client as a credential
 	GoOperationTag     = "x-go-operation-tag"    // additional tag to override generation in operation groups
+	GoMap              = "x-go-map"              // render an object without properties as map[string]any, not any
 )

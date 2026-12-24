@@ -10,7 +10,9 @@
         { "flag": "rooted-error-path", "kind": "bool", "label": "Rooted error path", "help": "Start the path of a validation error with the type name, when the model is an array or a map.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "generate-getters", "kind": "bool", "label": "Getters", "help": "Add a Get<Field> method for each field and each parameter.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "with-stringer", "kind": "bool", "label": "Stringer", "help": "Add a String() method on models, rendering the value as JSON.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "with-deep-copy", "kind": "bool", "label": "Deep copy", "help": "Add DeepCopy and DeepCopyInto methods on models.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "with-model-enum-ci", "kind": "bool", "label": "Case-insensitive enums", "help": "Accept enum values in any case.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "with-object-as-map", "kind": "bool", "label": "Objects as maps", "help": "Render an object without properties as map[string]any instead of any.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "legacy-naming", "kind": "bool", "label": "Legacy naming", "help": "Name things as go-swagger did up to v0.36.", "actions": ["model", "server", "client", "cli", "markdown"] },
         { "flag": "title-case-caps-runs", "kind": "bool", "label": "Title-case caps runs", "help": "Title-case words in upper case that are not known initialisms: AcmeType, not ACMEType. No effect with legacy naming.", "actions": ["model", "server", "client", "cli", "markdown"] },
         { "flag": "struct-tags", "kind": "list", "label": "Struct tags", "help": "Struct tags to generate, comma-separated. Defaults to json.", "placeholder": "json,yaml", "actions": ["model", "server", "client", "cli"] },
@@ -24,6 +26,7 @@
       "flags": [
         { "flag": "with-flatten", "kind": "choice", "label": "Flatten", "help": "How $ref are resolved before generation. full also turns inline objects into definitions.", "choices": ["minimal", "full", "expand", "remove-unused", "keep-names"], "default": "minimal", "actions": ["model", "server", "client", "cli", "markdown"] },
         { "flag": "skip-validation", "kind": "bool", "label": "Skip validation", "help": "Generate without validating the spec first.", "actions": ["model", "server", "client", "cli", "markdown"] },
+        { "flag": "stop-on-name-conflict", "kind": "bool", "label": "Stop on name conflict", "help": "Fail when a name from the spec takes the name of a generated method or field, instead of renaming it.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "allow-duplicate-keys", "kind": "bool", "label": "Allow duplicate keys", "help": "Accept a YAML mapping that repeats a key, and keep the first value. By default, this is an error.", "actions": ["validate", "model", "server", "client", "cli", "markdown"] },
         { "flag": "yaml11", "kind": "bool", "label": "YAML 1.1", "help": "Read the spec as YAML 1.1 instead of 1.2: yes is true, 010 is 8.", "actions": ["validate", "model", "server", "client", "cli", "markdown"] },
         { "flag": "stop-on-error", "kind": "bool", "label": "Stop on error", "help": "Stop after the first stage that finds errors: structure, then references, then rules.", "actions": ["validate"] },

@@ -114,13 +114,11 @@ jobs:
           cache-dependency-path: hack/codegen-playground/web/package-lock.json
       -
         name: Test the playground and the "Try it" links
-        # The playground module builds against this checkout, through a go.work.
+        # The playground module builds against this checkout, through a replace in its go.mod.
         # TestPresetsBuild and TestDocLinks generate every preset and every link of the site,
         # and require the code to type-check.
-        run: |
-          go work init . ./hack/codegen-playground
-          cd hack/codegen-playground
-          go test ./...
+        working-directory: hack/codegen-playground
+        run: go test ./...
       -
         name: Build the playground
         # Builds the wasm module and the app, and copies both to the static tree of the site.

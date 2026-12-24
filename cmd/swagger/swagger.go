@@ -123,6 +123,11 @@ It aims to represent the contract of your API with a language agnostic descripti
 		return nil, err
 	}
 
+	_, err = parser.AddCommand("self-update", "update swagger to the latest release", "replace the running swagger binary with a release binary from GitHub, after checking its sha256", &commands.SelfUpdate{})
+	if err != nil {
+		return nil, err
+	}
+
 	_, err = parser.AddCommand("serve", "serve spec and docs", "serve one or several specs and swagger or redoc documentation ui", &commands.ServeCmd{})
 	if err != nil {
 		return nil, err

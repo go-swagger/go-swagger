@@ -1,0 +1,51 @@
+swagger: "2.0"
+info:
+  title: external type in an anonymous allOf member
+  description: |
+    An anonymous allOf member embeds an external type (x-go-type).
+    The generated extra schema must import the external package.
+  version: "1.0"
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /raw:
+    post:
+      operationId: postRaw
+      parameters:
+      - name: body
+        in: body
+        schema:
+          type: object
+          additionalProperties:
+            allOf:
+            - $ref: '#/definitions/rawMember'
+      responses:
+        200:
+          description: ok
+          schema:
+            type: object
+            additionalProperties:
+              allOf:
+              - $ref: '#/definitions/rawMember'
+        default:
+          description: error
+          schema:
+            $ref: '#/definitions/rawMap'
+definitions:
+  rawMember:
+    x-go-type:
+      import:
+        package: encoding/json
+      type: RawMessage
+      hints:
+        noValidation: true
+  rawMap:
+    type: object
+    additionalProperties:
+      allOf:
+      - x-go-type:
+          import:
+            package: encoding/json
+          type: RawMessage
+          hints:
+            noValidation: true

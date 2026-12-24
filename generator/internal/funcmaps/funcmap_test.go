@@ -46,3 +46,29 @@ toPackageName={{ toPackageName "d-e/f-g" }}
 	assert.StringContainsT(t, rendered, "Snakize3=ending_in_test_swagger\n")
 	assert.StringContainsT(t, rendered, "toPackageName=f_g\n")
 }
+
+// TestExtensionFuncs runs hasExtension and extension on a map of vendor extensions, a nil map and a key in another case.
+func TestExtensionFuncs(t *testing.T) {
+	const tpl = `
+{{- hasExtension .Ext "x-foo" }},{{ hasExtension .Ext "x-FOO" }},{{ hasExtension .None "x-foo" }}
+{{ extension .Ext "x-foo" }} {{ index (extension .Ext "x-list") 1 }} {{ with extension .Ext "x-bar" }}bar{{ else }}none{{ end }}`
+
+	repo, err := templatesrepo.New(
+		templatesrepo.FromTemplate("test", []byte(tpl)),
+		templatesrepo.WithFuncMap(DefaultFuncMap(language.GolangOpts(), false)),
+	)
+	require.NoError(t, err)
+
+	templ, err := repo.Get("test")
+	require.NoError(t, err)
+
+	var buf bytes.Buffer
+	data := struct {
+		Ext  map[string]any
+		None map[string]any
+	}{
+		Ext: map[string]any{"x-foo": "foo", "x-list": []any{"a", "b"}},
+	}
+	require.NoError(t, templ.Execute(&buf, data))
+	assert.Equal(t, "true,false,false\nfoo b none", buf.String())
+}

@@ -107,10 +107,16 @@ type GenSchema struct {
 	WantsMarshalBinary         bool // do we generate MarshalBinary interface?
 	WantsStringer              bool // do we generate the fmt.Stringer String() method?
 	WantsGetters               bool // do we generate a Get<Field> method for each field?
+	WantsDeepCopy              bool // do we generate the DeepCopy and DeepCopyInto methods?
 	StructTags                 []string
 	ExtraImports               map[string]string // non-standard imports detected when using external types
 	ExternalDocs               *spec.ExternalDocumentation
 	WantsRootedErrorPath       bool
+
+	// Extensions holds the vendor extensions of this schema, as written in the spec.
+	// It shadows resolvedType.Extensions, which the type resolver fills for its own needs.
+	// A $ref schema holds its sibling extensions only, not those of the definition it refers to.
+	Extensions spec.Extensions
 }
 
 // PrintTags takes care of rendering tags for a struct field.
@@ -383,6 +389,9 @@ type GenHeader struct {
 	Formatter string
 
 	ZeroValue string
+
+	// Extensions holds the vendor extensions of this header, as written in the spec.
+	Extensions spec.Extensions
 }
 
 // ItemsDepth returns a string "items.items..." with as many items as the level of nesting of the array.
@@ -588,6 +597,9 @@ type GenItems struct {
 	SkipParse bool
 	// instructs generator that some nested structure needs an higher level loop index
 	NeedsIndex bool
+
+	// Extensions holds the vendor extensions of these items, as written in the spec.
+	Extensions spec.Extensions
 }
 
 // ItemsDepth returns a string "items.items..." with as many items as the level of nesting of the array.
@@ -637,6 +649,9 @@ type GenOperationGroup struct {
 	PackageAlias   string
 
 	ClientOptions *GenClientOptions
+
+	// Extensions holds the vendor extensions of the spec tag that names this group, if any.
+	Extensions map[string]any
 }
 
 // GenOperationGroups is a sorted collection of operation groups.
@@ -756,7 +771,8 @@ type GenOperation struct {
 	TimeoutName          string
 	ContextName          string
 
-	Extensions map[string]any
+	Extensions     map[string]any
+	PathExtensions map[string]any // vendor extensions of the path item that holds this operation
 
 	StrictResponders bool
 	ReturnErrors     bool
@@ -765,6 +781,8 @@ type GenOperation struct {
 	Produces         []string // original produces for operation (for doc)
 	Consumes         []string // original consumes for operation (for doc)
 	GenOpts          *GenOpts
+
+	specTag string // the spec tag that names the package of this operation, if any
 }
 
 // ErrPath returns a quoted error location.
@@ -823,6 +841,8 @@ type GenApp struct {
 	SwaggerJSON string
 	ExcludeSpec bool
 	GenOpts     *GenOpts
+
+	Extensions map[string]any // vendor extensions at the root of the spec
 }
 
 // UseGoStructFlags returns true when no strategy is specified or it is set to "go-flags".

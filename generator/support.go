@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
 	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
 	"github.com/go-swagger/go-swagger/generator/internal/specs"
@@ -415,6 +417,9 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 
 		op.ReceiverName = receiver
 		op.Tags = tags // ordered tags for this operation, possibly filtered by CLI params
+		if _, overridden := o.Extensions[extensions.GoOperationTag]; !overridden && !a.GenOpts.SkipTagPackages && len(tags) > 0 {
+			op.specTag = tags[0] // analyzeTags names the package after this tag
+		}
 
 		allConsumes := pruneEmpty(op.ConsumesMediaTypes)
 		if bldr.DefaultConsumes != "" {
@@ -507,6 +512,7 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 			Imports:        imports,
 			RootPackage:    a.APIPackage,
 			GenOpts:        a.GenOpts,
+			Extensions:     tagExtensions(sw.Tags, vv),
 		}
 
 		if a.GenOpts.IsClient {
@@ -576,9 +582,26 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		SwaggerJSON:                string(a.flatSpec),
 		ExcludeSpec:                a.GenOpts.ExcludeSpec,
 		GenOpts:                    a.GenOpts,
+		Extensions:                 maps.Clone(sw.Extensions),
 
 		PrincipalIsNullable: pkgnames.PrincipalIsNullable(a.GenOpts.Principal, a.GenOpts.PrincipalCustomIface),
 	}, nil
+}
+
+// tagExtensions returns a copy of the vendor extensions of the spec tag that names a group of operations.
+// When several tags lead to the same package, the first operation of the group decides.
+func tagExtensions(tags []spec.Tag, ops GenOperations) map[string]any {
+	if len(ops) == 0 || ops[0].specTag == "" {
+		return nil
+	}
+
+	for _, tag := range tags {
+		if tag.Name == ops[0].specTag {
+			return maps.Clone(tag.Extensions)
+		}
+	}
+
+	return nil
 }
 
 func trimExternalDoc(in *spec.ExternalDocumentation) *spec.ExternalDocumentation {

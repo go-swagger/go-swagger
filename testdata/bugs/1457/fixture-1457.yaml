@@ -1,0 +1,105 @@
+swagger: "2.0"
+info:
+  title: payload values
+  version: "1.0"
+produces:
+  - application/json
+paths:
+  /object:
+    get:
+      operationId: getObject
+      responses:
+        200:
+          description: a model, rendered as a pointer
+          schema:
+            $ref: '#/definitions/Pet'
+  /array:
+    get:
+      operationId: getArray
+      responses:
+        200:
+          description: an array
+          schema:
+            type: array
+            items:
+              $ref: '#/definitions/Pet'
+  /map:
+    get:
+      operationId: getMap
+      responses:
+        200:
+          description: a map
+          schema:
+            type: object
+            additionalProperties:
+              type: string
+  /string:
+    get:
+      operationId: getString
+      responses:
+        200:
+          description: a primitive
+          schema:
+            type: string
+  /base:
+    get:
+      operationId: getBase
+      responses:
+        200:
+          description: a base type, rendered as an interface
+          schema:
+            $ref: '#/definitions/Animal'
+  /inline:
+    get:
+      operationId: getInline
+      responses:
+        200:
+          description: an inline object, rendered as a pointer
+          schema:
+            type: object
+            properties:
+              count:
+                type: integer
+  /stream:
+    get:
+      operationId: getStream
+      produces:
+        - application/octet-stream
+      responses:
+        200:
+          description: a stream
+          schema:
+            type: string
+            format: binary
+  /conflict:
+    get:
+      operationId: getConflict
+      responses:
+        200:
+          description: a header that takes the name of the new methods
+          headers:
+            payload-value:
+              type: string
+          schema:
+            $ref: '#/definitions/Pet'
+definitions:
+  Pet:
+    type: object
+    properties:
+      name:
+        type: string
+  Animal:
+    type: object
+    discriminator: kind
+    required:
+      - kind
+    properties:
+      kind:
+        type: string
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - type: object
+        properties:
+          bark:
+            type: boolean

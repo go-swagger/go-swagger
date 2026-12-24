@@ -54,7 +54,7 @@ type {{ pascalize .Name }} struct {
        {{- end }}
      {{- end }}
     {{- end }}
-  {{ .ID }} {{ .GoType }}
+  {{ .ID }} {{ if and .IsNullable (not .IsArray) }}*{{ end }}{{ .GoType }}
   {{- end }}
   {{- if .Schema }}
 
@@ -141,14 +141,19 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}) readResponse(response runtime.
 
   // hydrates response header {{ escapeDoubleQuoted .Name }}
   hdr{{ pascalize .Name }} := response.GetHeader({{ printf "%q" .Name }})
+    {{- if and .IsNullable (eq .GoType "string") }}{{/* a nullable string header is set when present, even empty */}}
+
+  if len(response.GetHeaders({{ printf "%q" .Name }})) > 0 {
+    {{- else }}
 
   if hdr{{ pascalize .Name }} != "" {
+    {{- end }}
     {{- if .Converter }}
   val{{ camelize .Name }}, err := {{ .Converter }}(hdr{{ pascalize .Name }})
   if err != nil {
     return errors.InvalidType({{ .Path }}, "header", "{{ .GoType }}", hdr{{ pascalize .Name }})
   }
-  {{ .ReceiverName }}.{{ .ID }} = val{{ camelize .Name }}
+  {{ .ReceiverName }}.{{ .ID }} = {{ if .IsNullable }}&{{ end }}val{{ camelize .Name }}
     {{- else if .Child }}
 
   // binding header items for {{ escapeDoubleQuoted .Name }}
@@ -164,13 +169,15 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}) readResponse(response runtime.
     return errors.InvalidType({{ .Path }}, "header", "{{ .GoType }}", hdr{{ pascalize .Name }})
   }
       {{- if .IsNullable }}
-  v := (val{{ camelize .Name }}.({{ .GoType }}))
-  {{ .ReceiverName }}.{{ .ID }} = &v
+  {{ .ReceiverName }}.{{ .ID }} = val{{ camelize .Name }}.(*{{ .GoType }})
       {{- else }}
   {{ .ReceiverName }}.{{ .ID }} = *(val{{ camelize .Name }}.(*{{ .GoType }}))
       {{- end }}
     {{- else }}
-      {{- if eq .GoType "string" }}
+      {{- if .IsNullable }}
+  val{{ camelize .Name }} := {{ if eq .GoType "string" }}hdr{{ pascalize .Name }}{{ else }}{{ .GoType }}(hdr{{ pascalize .Name }}){{ end }}
+  {{ .ReceiverName }}.{{ .ID }} = &val{{ camelize .Name }}
+      {{- else if eq .GoType "string" }}
   {{ .ReceiverName }}.{{ .ID }} = hdr{{ pascalize .Name }}
       {{- else }}
   {{ .ReceiverName }}.{{ .ID }} = {{ .GoType }}(hdr{{ pascalize .Name }})

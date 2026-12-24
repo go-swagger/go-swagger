@@ -80,11 +80,11 @@ func TestYAMLFlags(t *testing.T) {
 			return run(&DiffCommand{}, append(args, "--dest", out, spec, spec)...)
 		}},
 		{"serve", []string{root, remote}, true, func(_ *testing.T, out, spec string, args ...string) error {
-			return serveTo(out, func(s *ServeCmd) ([]byte, error) { return s.loadSpec(spec, s.DocLoader()) }, args...)
+			return serveTo(out, func(s *ServeCmd) ([]byte, error) { return s.loadSpec(spec, s.DocLoader(), nil) }, args...)
 		}},
 		{"serve with watch", []string{root, remote}, true, func(_ *testing.T, out, spec string, args ...string) error {
 			return serveTo(out, func(s *ServeCmd) ([]byte, error) {
-				return s.loadSpec(spec, newRecordingLoader(s.DocLoader()).Load)
+				return s.loadSpec(spec, newRecordingLoader(s.DocLoader()).Load, nil)
 			}, args...)
 		}},
 		{"generate spec", []string{root}, true, func(_ *testing.T, out, spec string, args ...string) error {

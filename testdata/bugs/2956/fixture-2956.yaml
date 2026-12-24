@@ -1,0 +1,78 @@
+swagger: "2.0"
+info:
+  title: allOf with a single $ref to a type that is not an object
+  description: |
+    Specs wrap a $ref in allOf to put siblings next to it, such as a description or x-nullable.
+    A property, an array item or a map value with this allOf renders as the referenced type, as a plain $ref would.
+  version: "1.0"
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /holder:
+    put:
+      operationId: putHolder
+      parameters:
+        - {name: body, in: body, required: true, schema: {$ref: "#/definitions/holder"}}
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: "#/definitions/holder"
+definitions:
+  enum:
+    type: string
+    enum: [one-two, two-three]
+  bounded:
+    type: integer
+    maximum: 10
+  list:
+    type: array
+    items:
+      type: string
+  dict:
+    type: object
+    additionalProperties:
+      type: integer
+  object:
+    type: object
+    properties:
+      name:
+        type: string
+  holder:
+    type: object
+    required: [required]
+    properties:
+      enum:
+        allOf: [{$ref: "#/definitions/enum"}]
+      described:
+        description: an enum with a description
+        allOf: [{$ref: "#/definitions/enum"}]
+      required:
+        allOf: [{$ref: "#/definitions/enum"}]
+      nullable:
+        x-nullable: true
+        allOf: [{$ref: "#/definitions/enum"}]
+      nullableMember:
+        allOf: [{$ref: "#/definitions/enum"}, {x-nullable: true}]
+      bounded:
+        allOf: [{$ref: "#/definitions/bounded"}]
+      list:
+        allOf: [{$ref: "#/definitions/list"}]
+      dict:
+        allOf: [{$ref: "#/definitions/dict"}]
+      object:
+        allOf: [{$ref: "#/definitions/object"}]
+      items:
+        type: array
+        items:
+          allOf: [{$ref: "#/definitions/enum"}]
+      values:
+        type: object
+        additionalProperties:
+          allOf: [{$ref: "#/definitions/enum"}]
+      nullableValues:
+        type: object
+        additionalProperties:
+          allOf: [{$ref: "#/definitions/enum"}, {x-nullable: true}]
+  alias:
+    allOf: [{$ref: "#/definitions/enum"}]

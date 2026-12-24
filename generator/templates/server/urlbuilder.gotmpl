@@ -33,14 +33,14 @@ for _, {{ .Child.ValueExpression }} := range {{ .ValueExpression }} {
 }
 
 {{ if not .Child.Parent -}}
-{{ varname .ID }} := stringutils.JoinByFormat({{ .Child.ValueExpression }}R, {{ printf "%q" .CollectionFormat }})
+{{ varname .ID }}J := stringutils.JoinByFormat({{ .Child.ValueExpression }}R, {{ printf "%q" .CollectionFormat }})
 {{ if eq .CollectionFormat "multi" }}
-for _, qsv := range {{ varname .ID }} {
+for _, qsv := range {{ varname .ID }}J {
   qs.Add({{ printf "%q" .Name }}, qsv)
 }
 {{ else }}
-if len({{ varname .ID }}) > 0 {
-  qsv := {{ varname .ID }}[0]
+if len({{ varname .ID }}J) > 0 {
+  qsv := {{ varname .ID }}J[0]
   if qsv != "" {
     qs.Set({{ printf "%q" .Name }}, qsv)
   }
@@ -63,9 +63,9 @@ for _, {{ .Child.ValueExpression }} := range {{ .ValueExpression }} {
 }
 
 {{ if not .Child.Parent -}}
-{{ varname .ID }} := stringutils.JoinByFormat({{ .Child.ValueExpression }}R, {{ printf "%q" .CollectionFormat }})
-if len({{ varname .ID }}) > 0 {
-  psv := {{ varname .ID }}[0]
+{{ varname .ID }}J := stringutils.JoinByFormat({{ .Child.ValueExpression }}R, {{ printf "%q" .CollectionFormat }})
+if len({{ varname .ID }}J) > 0 {
+  psv := {{ varname .ID }}J[0]
   if psv != "" {
     _path = strings.ReplaceAll(_path, "{{ printf "{%s}" .Name }}", psv)
   } else {
@@ -143,9 +143,9 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}URL) Build() (*url.URL, error) {
   {{ range .PathParams }}{{ if .IsArray }}
     {{ template "slicepathparambuilder" . -}}
   {{ else }}
-  {{ varname .ID }} := {{ if .Formatter }}{{ .Formatter }}({{ .ReceiverName }}.{{ .ID }}){{ else }}{{ .ReceiverName }}.{{ .ID }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
-  if {{ varname .ID }} != "" {
-    _path = strings.ReplaceAll(_path, "{{ printf "{%s}" .Name }}", {{ varname .ID }})
+  {{ varname .ID }}P := {{ if .Formatter }}{{ .Formatter }}({{ .ReceiverName }}.{{ .ID }}){{ else }}{{ .ReceiverName }}.{{ .ID }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
+  if {{ varname .ID }}P != "" {
+    _path = strings.ReplaceAll(_path, "{{ printf "{%s}" .Name }}", {{ varname .ID }}P)
   } else {
     return nil, errors.New("{{ camelize .ID }} is required on {{ pascalize $.Name }}URL")
   }

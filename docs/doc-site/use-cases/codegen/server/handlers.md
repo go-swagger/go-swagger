@@ -106,6 +106,43 @@ case the PublicListTravelsError will be returned, otherwise the PublicListTravel
 
 The code generator has written the remaining code to render that response with the headers etc.
 
+#### Set the payload of a response
+
+`WithPayload` and `SetPayload` take the type of the `Payload` field: a pointer for a model or an inline object
+(`*models.Pet`), a value for the others (`[]*models.Pet`, `string`, `io.ReadCloser`, the interface of a base type).
+`WithPayloadValue` and `SetPayloadValue` always take a value, and store its address when the field is a pointer:
+
+```go
+pet := models.Pet{Name: "rex"}
+
+return pets.NewGetPetOK().WithPayloadValue(pet) // Payload is a pointer to a copy of pet
+```
+
+The response holds a copy: changing `pet` afterwards does not change it. Only the payload itself is taken by value:
+an array of models is still a `[]*models.Pet`.
+
+#### Read the status code of a response
+
+Every server response has a `Code() int` method, like the client response. It returns the status that `WriteResponse`
+writes, including the code set on a `default` response. Use it to wrap handlers without recording the response:
+
+```go
+type coder interface{ Code() int }
+
+func observe[P any](handle func(P) middleware.Responder) func(P) middleware.Responder {
+	return func(params P) middleware.Responder {
+		resp := handle(params)
+		if c, ok := resp.(coder); ok {
+			requests.WithLabelValues(strconv.Itoa(c.Code())).Inc()
+		}
+
+		return resp
+	}
+}
+
+api.PetGetPetHandler = pet.GetPetHandlerFunc(observe(handlers.GetPet))
+```
+
 ### File uploads from a converted OpenAPI 3 spec: `x-go-file`
 
 OpenAPI 3 has no `type: file`. A spec converted from OpenAPI 3 declares an upload as a `formData` string with
