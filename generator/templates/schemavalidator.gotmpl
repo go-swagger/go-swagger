@@ -1,3 +1,15 @@
+{{ define "enumValuesFunc" }}
+// {{ .Func }} returns the allowed values, in the order of the spec.
+// The slice is a copy: changing it does not change validation.
+func {{ .Func }}() []{{ template "dereffedSchemaType" .Schema }} {
+	values := make([]{{ template "dereffedSchemaType" .Schema }}, len({{ .Var }}))
+	for i, value := range {{ .Var }} {
+		values[i] = value.({{ template "dereffedSchemaType" .Schema }})
+	}
+
+	return values
+}
+{{ end }}
 {{ define "primitivefieldcontextvalidator" }}
   {{- if .ReadOnly }}
     if err := validate.ReadOnly(ctx, {{ .ErrPath }}, {{ printf "%q" .Location }}, {{.ValueExpression }}); err != nil{
@@ -873,6 +885,7 @@ func ({{ .ReceiverName }} {{ if not .IsPrimitive }}*{{ end }}{{ if .IsExported }
   }
   return nil
 }
+{{ template "enumValuesFunc" (dict "Func" (printf "%sEnumValues" .GoName) "Var" (printf "%sEnum" (camelize .Name)) "Schema" .) }}
   {{ end }}
   {{ if .ItemsEnum }}
     {{ if (eq .ItemsEnumSchema.SwaggerType "string") }}
@@ -904,6 +917,7 @@ func ({{ .ReceiverName }} *{{ if $.IsExported }}{{ $.GoName }}{{ else }}{{  $.Na
   }
   return nil
 }
+{{ template "enumValuesFunc" (dict "Func" (printf "%sItemsEnumValues" .GoName) "Var" (printf "%sItemsEnum" (camelize .Name)) "Schema" .ItemsEnumSchema) }}
   {{ end }}
   {{ with .AdditionalProperties }}
     {{ if .Enum }}
@@ -926,6 +940,7 @@ func ({{ .ReceiverName }} *{{ if .IsExported }}{{ .GoName }}{{ else }}{{ .Name }
   }
   return nil
 }
+{{ template "enumValuesFunc" (dict "Func" (printf "%sValueEnumValues" $.GoName) "Var" (printf "%sValueEnum" (camelize .Name)) "Schema" .) }}
     {{- end }}
   {{ end }}
 // Validate validates this {{ humanize .Name }}
@@ -1025,6 +1040,7 @@ func ({{ .ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else 
   }
   return nil
 }
+{{ template "enumValuesFunc" (dict "Func" (printf "%s%sEnumValues" $.GoName .GoName) "Var" (printf "%sType%sPropEnum" (camelize $.Name) .GoName) "Schema" .) }}
       {{ end }}
       {{ if .ItemsEnum }}
         {{ if (eq .ItemsEnumSchema.SwaggerType "string") }}
@@ -1055,6 +1071,7 @@ func ({{ .ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else 
   }
   return nil
 }
+{{ template "enumValuesFunc" (dict "Func" (printf "%s%sItemsEnumValues" $.GoName .GoName) "Var" (printf "%s%sItemsEnum" (camelize $.Name) .GoName) "Schema" .ItemsEnumSchema) }}
       {{ end }}
       {{ if .AdditionalItems }}
         {{ if .AdditionalItems.Enum }}
@@ -1076,6 +1093,7 @@ func ({{ .ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else 
   }
   return nil
 }
+{{ template "enumValuesFunc" (dict "Func" (printf "%s%sAdditionalItemsEnumValues" $.GoName .GoName) "Var" (printf "%sType%sPropEnum" (camelize $.Name) .GoName) "Schema" .AdditionalItems) }}
         {{ end }}
       {{ end }}
       {{ with .AdditionalProperties }}
@@ -1099,6 +1117,7 @@ func ({{ .ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else 
   }
   return nil
 }
+{{ template "enumValuesFunc" (dict "Func" (printf "%s%sValueEnumValues" $.GoName .GoName) "Var" (printf "%s%sValueEnum" (camelize $.Name) .GoName) "Schema" .) }}
         {{ end }}
       {{ end }}
 
@@ -1158,6 +1177,7 @@ func ({{ .ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else 
   }
   return nil
 }
+{{ template "enumValuesFunc" (dict "Func" (printf "%s%sEnumValues" $.GoName .GoName) "Var" (printf "%sType%sPropEnum" (camelize $.Name) .GoName) "Schema" .) }}
         {{ end }}
         {{ if .ItemsEnum }}
           {{ if (eq .ItemsEnumSchema.SwaggerType "string") }}
@@ -1189,6 +1209,7 @@ func ({{ .ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else 
   }
   return nil
 }
+{{ template "enumValuesFunc" (dict "Func" (printf "%s%sItemsEnumValues" $.GoName .GoName) "Var" (printf "%s%sItemsEnum" (camelize $.Name) .GoName) "Schema" .ItemsEnumSchema) }}
         {{ end }}
         {{ if .AdditionalItems }}
           {{ if .AdditionalItems.Enum }}
@@ -1210,6 +1231,7 @@ func ({{ .ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else 
   }
   return nil
 }
+{{ template "enumValuesFunc" (dict "Func" (printf "%s%sAdditionalItemsEnumValues" $.GoName .GoName) "Var" (printf "%sType%sPropEnum" (camelize $.Name) .GoName) "Schema" .AdditionalItems) }}
           {{ end }}
         {{ end }}
         {{ with .AdditionalProperties }}
@@ -1232,6 +1254,7 @@ func ({{ .ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else 
   }
   return nil
 }
+{{ template "enumValuesFunc" (dict "Func" (printf "%s%sValueEnumValues" $.GoName .GoName) "Var" (printf "%s%sValueEnum" (camelize $.Name) .GoName) "Schema" .) }}
           {{ end }}
         {{ end }}
 
@@ -1274,6 +1297,7 @@ func ({{ .ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else 
   }
   return nil
 }
+{{ template "enumValuesFunc" (dict "Func" (printf "%sAdditionalItemsEnumValues" .GoName) "Var" (printf "%sItemsEnum" (camelize .Name)) "Schema" .AdditionalItems) }}
     {{ end }}
 func ({{.ReceiverName }} *{{ .GoName }}) validate{{ .GoName }}Items(formats strfmt.Registry) error {
     {{ if and (or .AdditionalItems.Required .AdditionalItems.HasValidations) (not .AdditionalItems.SkipExternalValidation) }}

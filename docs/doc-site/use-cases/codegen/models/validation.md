@@ -328,6 +328,20 @@ definitions:
 From [#1552](https://github.com/go-swagger/go-swagger/issues/1552) and
 [#1501](https://github.com/go-swagger/go-swagger/issues/1501).
 
+## List the enum values
+
+A generated enum keeps its allowed values in an unexported slice used by `Validate`. Each enum also has a function
+that returns those values, in the order of the spec. The slice is a copy, so changing it does not change validation.
+
+```go
+for _, value := range models.ListEnumValues() {
+  fmt.Println(value)
+}
+```
+
+A string enum also has a constant for each value, such as `models.ListLISTONE`. An integer or boolean enum has the
+function only. A property enum uses the model name and the property name: `models.PetStatusEnumValues()`.
+
 ## Extra properties
 
 To reject properties the schema does not declare, see `--strict-additional-properties` in

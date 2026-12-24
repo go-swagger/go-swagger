@@ -1,0 +1,21 @@
+swagger: "2.0"
+info:
+  version: "1.0.0"
+  title: enum values
+paths: {}
+definitions:
+  list:
+    type: string
+    enum:
+      - LIST_ONE
+      - LIST_TWO
+      - LIST_THREE
+  count:
+    type: integer
+    enum: [1, 2, 3]
+  pet:
+    type: object
+    properties:
+      status:
+        type: string
+        enum: [available, pending, sold]
