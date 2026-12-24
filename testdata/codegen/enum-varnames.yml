@@ -44,3 +44,30 @@ definitions:
           type: string
           enum: [ok, ko]
           x-go-enum-varnames: [NoteOK, NoteKO]
+  # x-go-enum-desc, as codescan writes it: value, Go constant name, doc comment. The constant name is dropped.
+  Status:
+    type: string
+    enum: [available, in stock, sold]
+    x-go-enum-desc: |-
+      available StatusAvailable the pet is for sale
+      in stock StatusInStock
+      sold StatusSold the pet has a new home
+  # x-enum-descriptions, one per value. A multi-line entry stays inside the comment.
+  Level:
+    type: string
+    enum: [low, high, max]
+    x-go-enum-varnames: [LevelLow, LevelHigh, LevelMax]
+    x-enum-descriptions:
+      - the lowest level
+      - |-
+        a high level.
+        go:embed is not a directive here
+      - "*/ still a comment"
+  # x-go-enum-desc lines go by position: "a" is a prefix of "a b". The third line is for another value: skipped.
+  Letter:
+    type: string
+    enum: [a, a b, c]
+    x-go-enum-desc: |-
+      a A first
+      a b AB second
+      d D fourth

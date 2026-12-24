@@ -965,3 +965,53 @@ func TestEnumNameConflicts(t *testing.T) {
 		assert.TrueT(t, errors.Is(err, ErrNameConflict), "got: %v", err)
 	})
 }
+
+func TestEnumDescriptions(t *testing.T) {
+	t.Parallel()
+
+	specDoc, err := loads.Spec("../testdata/codegen/enum-varnames.yml")
+	require.NoError(t, err)
+	definitions := specDoc.Spec().Definitions
+
+	descriptions := func(t *testing.T, name string) []string {
+		t.Helper()
+		genModel, err := makeGenDefinition(name, "models", definitions[name], specDoc, opts(t))
+		require.NoError(t, err)
+		require.NotNil(t, genModel.GenEnum)
+
+		got := make([]string, 0, len(genModel.GenEnum.Consts))
+		for _, c := range genModel.GenEnum.Consts {
+			got = append(got, c.Description)
+		}
+
+		return got
+	}
+
+	t.Run("should read x-go-enum-desc as codescan writes it", func(t *testing.T) {
+		t.Parallel()
+
+		assert.Equal(t, []string{"the pet is for sale", "", "the pet has a new home"}, descriptions(t, "Status"))
+	})
+
+	t.Run("should read x-enum-descriptions", func(t *testing.T) {
+		t.Parallel()
+
+		assert.Equal(t, []string{"the lowest level", "a high level.\ngo:embed is not a directive here", "*/ still a comment"},
+			descriptions(t, "Level"))
+	})
+
+	t.Run("should skip a line of x-go-enum-desc for another value", func(t *testing.T) {
+		t.Parallel()
+
+		modelOpts := opts(t)
+		collector := collectDiagnostics(modelOpts)
+		genModel, err := makeGenDefinition("Letter", "models", definitions["Letter"], specDoc, modelOpts)
+		require.NoError(t, err)
+		require.NotNil(t, genModel.GenEnum)
+		require.Len(t, genModel.GenEnum.Consts, 3)
+		assert.EqualT(t, "first", genModel.GenEnum.Consts[0].Description)
+		assert.EqualT(t, "second", genModel.GenEnum.Consts[1].Description) // "a" is a prefix of "a b": lines go by position
+		assert.Empty(t, genModel.GenEnum.Consts[2].Description)
+		assert.StringContainsT(t, collector.String(), `x-go-enum-desc of Letter: line 3 does not start with the value "c": skipped`)
+	})
+}

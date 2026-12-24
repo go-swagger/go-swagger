@@ -169,6 +169,9 @@ type GenEnumConst struct {
 	Name    string // Name is the Go identifier of the constant.
 	Value   any    // Value is the enum value, as decoded from the spec.
 	Literal string // Literal is the Go literal of the value.
+
+	// Description documents the value, from x-enum-descriptions or x-go-enum-desc. It may be empty.
+	Description string
 }
 
 // PrintTags takes care of rendering tags for a struct field.

@@ -54,5 +54,5 @@ definitions:
     type: string
     enum: [active, archived]
     x-go-enum-desc: |-
-      active the item is in use
-      archived the item is kept for history
+      active StatusActive the item is in use
+      archived StatusArchived the item is kept for history

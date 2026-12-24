@@ -4,6 +4,10 @@ const (
     {{- range .Consts }}
 
   // {{ .Name }} captures enum value {{ .Literal }}
+      {{- with .Description }}
+  //
+{{ lineComment . }}
+      {{- end }}
   {{ .Name }} {{ $.ConstType }} = {{ .Literal }}
     {{- end }}
 )

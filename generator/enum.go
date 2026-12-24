@@ -215,12 +215,15 @@ func (p *enumPlanner) variant(value string) string {
 //
 // When holder sets x-go-enum-varnames or x-enum-varnames, the listed names are used, one per value. Otherwise, when
 // byDefault is set, each value gets a constant named prefix + variant.
+//
+// Each constant gets the description of its value, from x-enum-descriptions or x-go-enum-desc.
 func (p *enumPlanner) consts(holder *GenSchema, owner, location, prefix string, values []any, byDefault bool) []GenEnumConst {
 	names, named := p.varNames(holder, owner, location, len(values))
 	if !named && !byDefault {
 		return nil
 	}
 
+	descriptions := p.descriptions(holder, owner, location, values)
 	consts := make([]GenEnumConst, 0, len(values))
 	for i, value := range values {
 		str, ok := value.(string)
@@ -239,9 +242,10 @@ func (p *enumPlanner) consts(holder *GenSchema, owner, location, prefix string, 
 		}
 
 		consts = append(consts, GenEnumConst{
-			Name:    name,
-			Value:   value,
-			Literal: fmt.Sprintf("%q", str),
+			Name:        name,
+			Value:       value,
+			Literal:     fmt.Sprintf("%q", str),
+			Description: descriptions[i],
 		})
 	}
 
@@ -292,6 +296,89 @@ func (p *enumPlanner) varNames(holder *GenSchema, owner, location string, count 
 	}
 
 	return names, true
+}
+
+// descriptions returns the description of each value of the enum of holder, from x-enum-descriptions, or else from
+// x-go-enum-desc. A value without a description gets an empty string. It reports an extension it cannot read.
+func (p *enumPlanner) descriptions(holder *GenSchema, owner, location string, values []any) []string {
+	descriptions := make([]string, len(values))
+
+	if raw, ok := holder.Extensions[extensions.EnumDescriptions]; ok {
+		list, isList := raw.([]any)
+		if !isList {
+			p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
+				"%s of %s is not a list of descriptions: skipped", extensions.EnumDescriptions, owner)
+
+			return descriptions
+		}
+
+		if len(list) != len(values) {
+			p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
+				"%s of %s lists %d descriptions for %d values", extensions.EnumDescriptions, owner, len(list), len(values))
+		}
+
+		for i, entry := range list {
+			if i >= len(values) {
+				break
+			}
+			description, isString := entry.(string)
+			if !isString {
+				p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
+					"%s of %s: entry %d is not a string: skipped", extensions.EnumDescriptions, owner, i)
+
+				continue
+			}
+			descriptions[i] = strings.TrimSpace(description)
+		}
+
+		return descriptions
+	}
+
+	raw, ok := holder.Extensions[extensions.GoEnumDesc]
+	if !ok {
+		return descriptions
+	}
+
+	desc, isString := raw.(string)
+	if !isString {
+		p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
+			"%s of %s is not a string: skipped", extensions.GoEnumDesc, owner)
+
+		return descriptions
+	}
+
+	for i, line := range strings.Split(desc, "\n") {
+		if i >= len(values) {
+			break
+		}
+		description, matches := goEnumDescLine(line, values[i])
+		if !matches {
+			p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
+				"%s of %s: line %d does not start with the value %s: skipped", extensions.GoEnumDesc, owner, i+1, enumValueString(values[i]))
+
+			continue
+		}
+		descriptions[i] = description
+	}
+
+	return descriptions
+}
+
+// goEnumDescLine returns the description in one line of x-go-enum-desc, for value.
+//
+// codescan writes one line per value, in the order of the enum: the value, the name of its Go constant, then the doc
+// comment of the constant, if any: "available StatusAvailable the pet is for sale". The constant name is dropped:
+// the generated constant may have another name.
+func goEnumDescLine(line string, value any) (string, bool) {
+	text := fmt.Sprint(value)
+	rest, found := strings.CutPrefix(strings.TrimRight(line, " \t\r"), text)
+	if !found || (rest != "" && rest[0] != ' ') {
+		return "", false
+	}
+
+	_, description, _ := strings.Cut(strings.TrimSpace(rest), " ")
+
+	return strings.TrimSpace(description), true
 }
 
 // memberReceiver returns the receiver of the validators declared for the properties of the type.
