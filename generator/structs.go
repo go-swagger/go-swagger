@@ -124,6 +124,9 @@ type GenSchema struct {
 	GenEnum *GenEnum
 	// ItemsGenEnum holds the generated names for ItemsEnum. It is the GenEnum of ItemsEnumSchema.
 	ItemsGenEnum *GenEnum
+
+	// enums lists the enums declared with the rendered type: [planEnums] sets it on the top schema only.
+	enums []*GenEnum
 }
 
 // GenEnum holds the names and constants that templates render for one enum.
@@ -134,6 +137,9 @@ type GenEnum struct {
 	ConstType string
 	// Consts lists the values that get a constant, in the order of the spec. It is empty when the enum
 	// has no constants: today, only string enums have them.
+	//
+	// The names come from x-go-enum-varnames (or x-enum-varnames) when the spec sets it: a value with no name
+	// in the list gets no constant.
 	Consts []GenEnumConst
 	// SliceVar is the unexported variable that holds the values for validation.
 	SliceVar string
@@ -153,6 +159,9 @@ type GenEnum struct {
 	ValuePointer bool
 	// ValueSchema is the schema of one value: templates render its Go type.
 	ValueSchema *GenSchema `json:"-"`
+
+	owner    string // owner names the schema of the enum in diagnostics, e.g. "Pet.status"
+	location string // location is the JSON pointer of the schema of the enum, or empty
 }
 
 // GenEnumConst is one enum value with a constant.

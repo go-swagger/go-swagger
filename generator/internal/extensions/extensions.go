@@ -17,6 +17,8 @@ const (
 	Order              = "x-order"   // sort order for properties (or any schema)
 	GoJSONString       = "x-go-json-string"
 	GoEnumCI           = "x-go-enum-ci"          // make string enumeration case-insensitive
+	GoEnumVarNames     = "x-go-enum-varnames"    // names of the constants of an enum, one per value
+	EnumVarNames       = "x-enum-varnames"       // same as x-go-enum-varnames, which wins when both are set
 	GoServerStreaming  = "x-go-server-streaming" // stream multipart form payloads directly to server handlers
 	GoFile             = "x-go-file"             // turn a formData string parameter into a file parameter
 	GoCookie           = "x-go-cookie"           // read an API key from this cookie

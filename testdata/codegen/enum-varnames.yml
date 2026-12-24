@@ -1,0 +1,46 @@
+swagger: '2.0'
+info:
+  title: enum constant names
+  version: '1.0'
+paths: {}
+definitions:
+  # x-go-enum-varnames names each constant in full: no prefix.
+  Color:
+    type: string
+    enum: [red, green, light-blue]
+    x-go-enum-varnames: [ColorRed, ColorGreen, lovely-blue]
+  # x-enum-varnames is read too; x-go-enum-varnames wins when both are set.
+  Size:
+    type: string
+    enum: [s, m, l]
+    x-enum-varnames: [Small, Medium, Large]
+  Shape:
+    type: string
+    enum: [circle, square]
+    x-enum-varnames: [Round, Boxy]
+    x-go-enum-varnames: [ShapeCircle, ShapeSquare]
+  # A short list: the third value gets no constant.
+  Weight:
+    type: string
+    enum: [light, medium, heavy]
+    x-go-enum-varnames: [WeightLight, WeightMedium]
+  # Properties, items and additionalProperties take names too.
+  Garment:
+    type: object
+    properties:
+      fabric:
+        type: string
+        enum: [wool, cotton]
+        x-go-enum-varnames: [Wool, Cotton]
+      tags:
+        type: array
+        items:
+          type: string
+          enum: [new, sale]
+          x-go-enum-varnames: [TagNew, TagSale]
+      notes:
+        type: object
+        additionalProperties:
+          type: string
+          enum: [ok, ko]
+          x-go-enum-varnames: [NoteOK, NoteKO]

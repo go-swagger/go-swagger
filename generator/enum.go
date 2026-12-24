@@ -152,19 +152,22 @@ func enumValueString(value any) string {
 	return string(b)
 }
 
-// planEnums sets the generated names of every enum declared for the rendered type top.
+// planEnums sets the generated names of every enum declared for the rendered type top, and lists them in top.enums.
 //
 // It follows the declarations in schemavalidator.gotmpl, site by site: the enum of the type itself, of its items, of
 // its additionalProperties and additionalItems, and those of its properties, including the properties of allOf
 // members. Names are built from the type (top) and the schema that holds the enum, as the templates did inline.
-func planEnums(mangler naming.Mangler, top *GenSchema) {
-	p := enumPlanner{mangler: mangler, top: top}
+//
+// location is the JSON pointer of top in the spec, or empty when top has none (an extra schema). The planner reports
+// invalid names extensions at it.
+func planEnums(mangler naming.Mangler, d *diagnostics, location string, top *GenSchema) {
+	p := &enumPlanner{mangler: mangler, diagnostics: d, location: location, top: top}
 	p.planTop()
 
 	for i := range top.Properties {
 		prop := &top.Properties[i]
 		if prop.Required || prop.HasValidations {
-			p.planProperty(prop, true)
+			p.planProperty(prop, p.locate("properties", prop.Name), true)
 		}
 	}
 
@@ -173,32 +176,70 @@ func planEnums(mangler naming.Mangler, top *GenSchema) {
 		for j := range member.Properties {
 			prop := &member.Properties[j]
 			if prop.Name != top.DiscriminatorField && (prop.Required || prop.HasValidations) {
-				p.planProperty(prop, false)
+				p.planProperty(prop, p.locate("allOf", strconv.Itoa(i), "properties", prop.Name), false)
 			}
 		}
 	}
+
+	top.enums = p.enums
 }
 
 type enumPlanner struct {
-	mangler naming.Mangler
-	top     *GenSchema
+	mangler     naming.Mangler
+	diagnostics *diagnostics
+	location    string
+	top         *GenSchema
+	enums       []*GenEnum
+}
+
+// locate returns the JSON pointer of a schema under top, or empty when top has no location.
+func (p *enumPlanner) locate(tokens ...string) string {
+	return locateUnder(p.location, tokens...)
+}
+
+// add records enum as declared for the schema that owner names, and returns it.
+func (p *enumPlanner) add(enum *GenEnum, owner, location string) *GenEnum {
+	enum.owner = owner
+	enum.location = location
+	p.enums = append(p.enums, enum)
+
+	return enum
 }
 
 // variant returns the part of a constant name that comes from an enum value.
-func (p enumPlanner) variant(value string) string {
+func (p *enumPlanner) variant(value string) string {
 	return p.mangler.ExportedName(funcmaps.CleanupEnumVariant(value))
 }
 
-// stringConsts returns a constant for each string value, named prefix + variant.
-func (p enumPlanner) stringConsts(prefix string, values []any) []GenEnumConst {
+// consts returns the constants of the string enum of holder.
+//
+// When holder sets x-go-enum-varnames or x-enum-varnames, the listed names are used, one per value. Otherwise, when
+// byDefault is set, each value gets a constant named prefix + variant.
+func (p *enumPlanner) consts(holder *GenSchema, owner, location, prefix string, values []any, byDefault bool) []GenEnumConst {
+	names, named := p.varNames(holder, owner, location, len(values))
+	if !named && !byDefault {
+		return nil
+	}
+
 	consts := make([]GenEnumConst, 0, len(values))
-	for _, value := range values {
+	for i, value := range values {
 		str, ok := value.(string)
 		if !ok {
 			continue
 		}
+
+		var name string
+		switch {
+		case !named:
+			name = prefix + p.variant(str)
+		case i < len(names) && names[i] != "":
+			name = p.mangler.ExportedName(names[i])
+		default:
+			continue
+		}
+
 		consts = append(consts, GenEnumConst{
-			Name:    prefix + p.variant(str),
+			Name:    name,
 			Value:   value,
 			Literal: fmt.Sprintf("%q", str),
 		})
@@ -207,8 +248,54 @@ func (p enumPlanner) stringConsts(prefix string, values []any) []GenEnumConst {
 	return consts
 }
 
+// varNames returns the constant names that holder lists for its enum of count values, from x-go-enum-varnames, or
+// else from x-enum-varnames. It reports a list that is not a list of strings, or whose length is not count.
+//
+// An entry that is not a string is skipped: its value gets no constant.
+func (p *enumPlanner) varNames(holder *GenSchema, owner, location string, count int) ([]string, bool) {
+	key := extensions.GoEnumVarNames
+	raw, ok := holder.Extensions[key]
+	if !ok {
+		key = extensions.EnumVarNames
+		if raw, ok = holder.Extensions[key]; !ok {
+			return nil, false
+		}
+	}
+
+	list, ok := raw.([]any)
+	if !ok {
+		p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
+			"%s of %s is not a list of names: skipped", key, owner)
+
+		return nil, false
+	}
+
+	names := make([]string, len(list))
+	for i, entry := range list {
+		name, isString := entry.(string)
+		if !isString {
+			p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
+				"%s of %s: entry %d is not a string: the value %s gets no constant", key, owner, i, enumValueString(entry))
+
+			continue
+		}
+		names[i] = name
+	}
+
+	switch {
+	case len(names) < count:
+		p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
+			"%s of %s lists %d names for %d values: the values without a name get no constant", key, owner, len(names), count)
+	case len(names) > count:
+		p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
+			"%s of %s lists %d names for %d values: the extra names are skipped", key, owner, len(names), count)
+	}
+
+	return names, true
+}
+
 // memberReceiver returns the receiver of the validators declared for the properties of the type.
-func (p enumPlanner) memberReceiver(receiverName string) string {
+func (p *enumPlanner) memberReceiver(receiverName string) string {
 	top := p.top
 	if len(top.Discriminates) > 0 {
 		return receiverName + " *" + p.mangler.CamelName(top.Name)
@@ -230,6 +317,11 @@ func takesPointer(schema *GenSchema) bool {
 	return schema.IsTuple || schema.IsComplexObject || schema.IsAdditionalProperties
 }
 
+// isPlainString tells if the values of schema are strings that a Go string literal can hold, as a constant.
+func isPlainString(schema *GenSchema) bool {
+	return schema.SwaggerType == str && !schema.IsCustomFormatter
+}
+
 // newEnum returns the enum of values, whose type is that of valueSchema.
 func newEnum(values []any, valueSchema *GenSchema, isCI bool) *GenEnum {
 	return &GenEnum{
@@ -241,12 +333,13 @@ func newEnum(values []any, valueSchema *GenSchema, isCI bool) *GenEnum {
 	}
 }
 
-func (p enumPlanner) planTop() {
+func (p *enumPlanner) planTop() {
 	top := p.top
 	camel := p.mangler.CamelName(top.Name)
+	owner := top.Name
 
 	if len(top.Enum) > 0 {
-		enum := newEnum(top.Enum, top, top.IsEnumCI)
+		enum := p.add(newEnum(top.Enum, top, top.IsEnumCI), owner, p.location)
 		enum.SliceVar = camel + "Enum"
 		enum.ValidateFunc = "validate" + top.GoName + "Enum"
 		enum.ValuesFunc = top.GoName + "EnumValues"
@@ -256,101 +349,129 @@ func (p enumPlanner) planTop() {
 			enum.Receiver = top.ReceiverName + " *" + exportedOrName(top)
 		}
 		if top.SwaggerType == str && (!top.IsCustomFormatter || strings.Contains(top.Zero(), `("`)) {
-			enum.Consts = p.stringConsts(top.GoType, top.Enum)
+			enum.Consts = p.consts(top, owner, p.location, top.GoType, top.Enum, true)
 		}
 		top.GenEnum = enum
 	}
 
-	if len(top.ItemsEnum) > 0 && top.ItemsEnumSchema != nil {
-		enum := newEnum(top.ItemsEnum, top.ItemsEnumSchema, top.IsEnumCI)
+	if items := top.ItemsEnumSchema; len(top.ItemsEnum) > 0 && items != nil {
+		location := p.locate("items")
+		enum := p.add(newEnum(top.ItemsEnum, items, top.IsEnumCI), owner+".items", location)
 		enum.SliceVar = camel + "ItemsEnum"
 		enum.ValidateFunc = "validate" + top.GoName + "ItemsEnum"
 		enum.ValuesFunc = top.GoName + "ItemsEnumValues"
 		enum.ValuePointer = takesPointer(top)
 		enum.Receiver = top.ReceiverName + " *" + exportedOrName(top)
-		if top.ItemsEnumSchema.SwaggerType == str {
-			enum.Consts = p.stringConsts(top.GoName+"Items", top.ItemsEnum)
+		if items.SwaggerType == str {
+			enum.Consts = p.consts(items, owner+".items", location, top.GoName+"Items", top.ItemsEnum, true)
 		}
 		p.setItemsEnum(top, enum)
 	}
 
 	if ap := top.AdditionalProperties; ap != nil && len(ap.Enum) > 0 {
-		enum := newEnum(ap.Enum, ap, ap.IsEnumCI)
+		location := p.locate("additionalProperties")
+		enum := p.add(newEnum(ap.Enum, ap, ap.IsEnumCI), owner+".additionalProperties", location)
 		enum.SliceVar = p.mangler.CamelName(ap.Name) + "ValueEnum"
 		enum.ValidateFunc = "validate" + ap.GoName + "ValueEnum"
 		enum.ValuesFunc = top.GoName + "ValueEnumValues"
 		enum.ValuePointer = takesPointer(ap)
 		enum.Receiver = ap.ReceiverName + " *" + exportedOrName(ap)
+		if isPlainString(ap) {
+			enum.Consts = p.consts(ap, enum.owner, location, "", ap.Enum, false)
+		}
 		ap.GenEnum = enum
 	}
 
 	if ai := top.AdditionalItems; top.HasAdditionalItems && ai != nil && len(ai.Enum) > 0 {
-		enum := newEnum(ai.Enum, ai, top.IsEnumCI)
+		location := p.locate("additionalItems")
+		enum := p.add(newEnum(ai.Enum, ai, top.IsEnumCI), owner+".additionalItems", location)
 		enum.SliceVar = camel + "ItemsEnum"
 		enum.ValidateFunc = "validate" + top.GoName + "ItemsEnum"
 		enum.ValuesFunc = top.GoName + "AdditionalItemsEnumValues"
 		enum.ValuePointer = takesPointer(ai)
 		enum.Receiver = p.memberReceiver(top.ReceiverName)
+		if isPlainString(ai) {
+			enum.Consts = p.consts(ai, enum.owner, location, "", ai.Enum, false)
+		}
 		ai.GenEnum = enum
 	}
 }
 
-// planProperty sets the enum names of a property of the type. Properties of allOf members get no constants
-// for their own enum (withConsts false), as before.
-func (p enumPlanner) planProperty(prop *GenSchema, withConsts bool) {
+// planProperty sets the enum names of a property of the type, at location in the spec. Properties of allOf members
+// get no constants for their own enum by default (withConsts false), as before: only names from the spec.
+func (p *enumPlanner) planProperty(prop *GenSchema, location string, withConsts bool) {
 	top := p.top
 	camel := p.mangler.CamelName(top.Name)
+	owner := top.Name + "." + prop.Name
 
 	if len(prop.Enum) > 0 {
-		enum := newEnum(prop.Enum, prop, prop.IsEnumCI)
+		enum := p.add(newEnum(prop.Enum, prop, prop.IsEnumCI), owner, location)
 		enum.SliceVar = camel + "Type" + prop.GoName + "PropEnum"
 		enum.ValidateFunc = "validate" + prop.GoName + "Enum"
 		enum.ValuesFunc = top.GoName + prop.GoName + "EnumValues"
 		enum.ValuePointer = takesPointer(prop)
 		enum.Receiver = p.memberReceiver(prop.ReceiverName)
-		if withConsts && prop.SwaggerType == str {
-			enum.Consts = p.stringConsts(top.GoName+p.mangler.ExportedName(prop.Name), prop.Enum)
+		if prop.SwaggerType == str {
+			enum.Consts = p.consts(prop, owner, location, top.GoName+p.mangler.ExportedName(prop.Name), prop.Enum, withConsts)
 		}
 		prop.GenEnum = enum
 	}
 
-	if len(prop.ItemsEnum) > 0 && prop.ItemsEnumSchema != nil {
-		enum := newEnum(prop.ItemsEnum, prop.ItemsEnumSchema, prop.IsEnumCI)
+	if items := prop.ItemsEnumSchema; len(prop.ItemsEnum) > 0 && items != nil {
+		itemsLocation := locateUnder(location, "items")
+		enum := p.add(newEnum(prop.ItemsEnum, items, prop.IsEnumCI), owner+".items", itemsLocation)
 		enum.SliceVar = camel + prop.GoName + "ItemsEnum"
 		enum.ValidateFunc = "validate" + prop.GoName + "ItemsEnum"
 		enum.ValuesFunc = top.GoName + prop.GoName + "ItemsEnumValues"
-		enum.ValuePointer = takesPointer(prop.ItemsEnumSchema)
+		enum.ValuePointer = takesPointer(items)
 		enum.Receiver = p.memberReceiver(prop.ReceiverName)
-		if prop.ItemsEnumSchema.SwaggerType == str {
-			enum.Consts = p.stringConsts(top.GoName+prop.GoName+"Items", prop.ItemsEnum)
+		if items.SwaggerType == str {
+			enum.Consts = p.consts(items, enum.owner, itemsLocation, top.GoName+prop.GoName+"Items", prop.ItemsEnum, true)
 		}
 		p.setItemsEnum(prop, enum)
 	}
 
 	if ai := prop.AdditionalItems; ai != nil && len(ai.Enum) > 0 {
-		enum := newEnum(ai.Enum, ai, prop.IsEnumCI)
+		aiLocation := locateUnder(location, "additionalItems")
+		enum := p.add(newEnum(ai.Enum, ai, prop.IsEnumCI), owner+".additionalItems", aiLocation)
 		enum.SliceVar = camel + "Type" + prop.GoName + "PropEnum"
 		enum.ValidateFunc = "validate" + prop.GoName + "Enum"
 		enum.ValuesFunc = top.GoName + prop.GoName + "AdditionalItemsEnumValues"
 		enum.ValuePointer = takesPointer(ai)
 		enum.Receiver = p.memberReceiver(prop.ReceiverName)
+		if isPlainString(ai) {
+			enum.Consts = p.consts(ai, enum.owner, aiLocation, "", ai.Enum, false)
+		}
 		ai.GenEnum = enum
 	}
 
 	if ap := prop.AdditionalProperties; ap != nil && len(ap.Enum) > 0 {
-		enum := newEnum(ap.Enum, ap, ap.IsEnumCI)
+		apLocation := locateUnder(location, "additionalProperties")
+		enum := p.add(newEnum(ap.Enum, ap, ap.IsEnumCI), owner+".additionalProperties", apLocation)
 		enum.SliceVar = camel + ap.GoName + "ValueEnum"
 		enum.ValidateFunc = "validate" + ap.GoName + "ValueEnum"
 		enum.ValuesFunc = top.GoName + ap.GoName + "ValueEnumValues"
 		enum.ValuePointer = takesPointer(ap)
 		enum.Receiver = p.memberReceiver(ap.ReceiverName)
+		if isPlainString(ap) {
+			enum.Consts = p.consts(ap, enum.owner, apLocation, "", ap.Enum, false)
+		}
 		ap.GenEnum = enum
 	}
 }
 
+// locateUnder returns the JSON pointer of a schema under location, or empty when location is empty.
+func locateUnder(location string, tokens ...string) string {
+	if location == "" {
+		return ""
+	}
+
+	return location + pointerTo(tokens...)
+}
+
 // setItemsEnum sets the items enum on holder, and on the innermost items that carry it: the validators of every
 // depth call the same method.
-func (p enumPlanner) setItemsEnum(holder *GenSchema, enum *GenEnum) {
+func (p *enumPlanner) setItemsEnum(holder *GenSchema, enum *GenEnum) {
 	holder.ItemsGenEnum = enum
 	for items := holder.Items; items != nil; items = items.Items {
 		if len(items.Enum) > 0 {

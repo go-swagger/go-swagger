@@ -106,6 +106,10 @@ func GenerateDefinition(modelNames []string, opts *GenOpts) error {
 		built = append(built, mod)
 	}
 
+	if err := checkModelNames(opts.StopOnNameConflict, opts.diagnostics, opts.ModelPackage, built); err != nil {
+		return err
+	}
+
 	if opts.DumpData || !opts.IncludeModel {
 		return nil
 	}
@@ -428,7 +432,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		}
 	}
 
-	planEnums(opts.LanguageOpts.Mangler, &pg.GenSchema)
+	planEnums(opts.LanguageOpts.Mangler, opts.diagnostics, pointerTo("definitions", name), &pg.GenSchema)
 
 	return &GenDefinition{
 		GenCommon: GenCommon{

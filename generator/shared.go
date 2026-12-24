@@ -500,7 +500,7 @@ func gatherExtraSchemas(diagnostics *diagnostics, mangler naming.Mangler, extraM
 		p := extraMap[k]
 		p.HasValidations = shallowValidationLookup(p)
 		warnEmptyAdditionalProperties(diagnostics, p)
-		planEnums(mangler, &p)
+		planEnums(mangler, diagnostics, "", &p)
 		extras = append(extras, p)
 	}
 	return extras

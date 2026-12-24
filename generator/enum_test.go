@@ -5,6 +5,7 @@ package generator
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +17,8 @@ import (
 
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
+
+	"github.com/go-swagger/go-swagger/generator/internal/gentest"
 )
 
 func TestEnum_CheckValues(t *testing.T) {
@@ -825,5 +828,140 @@ func TestPlanEnums(t *testing.T) {
 		assertNames(t, wolves.GenEnum, "objectThingTypeWolvesPropEnum", "validateWolvesEnum", "ObjectThingWolvesEnumValues")
 		assertNames(t, wolves.AdditionalProperties.GenEnum, "objectThingWolvesValueEnum", "validateWolvesValueEnum",
 			"ObjectThingWolvesValueEnumValues")
+	})
+}
+
+func TestEnumVarNames(t *testing.T) {
+	t.Parallel()
+
+	specDoc, err := loads.Spec("../testdata/codegen/enum-varnames.yml")
+	require.NoError(t, err)
+	definitions := specDoc.Spec().Definitions
+
+	constNames := func(enum *GenEnum) []string {
+		names := make([]string, 0, len(enum.Consts))
+		for _, c := range enum.Consts {
+			names = append(names, c.Name)
+		}
+
+		return names
+	}
+	build := func(t *testing.T, name string) (*GenDefinition, *diagnosticsCollector) {
+		t.Helper()
+		modelOpts := opts(t)
+		collector := collectDiagnostics(modelOpts)
+		genModel, err := makeGenDefinition(name, "models", definitions[name], specDoc, modelOpts)
+		require.NoError(t, err)
+		require.NotNil(t, genModel.GenEnum)
+
+		return genModel, collector
+	}
+
+	t.Run("should use the listed names in full, mangled once", func(t *testing.T) {
+		t.Parallel()
+
+		color, _ := build(t, "Color")
+		assert.Equal(t, []string{"ColorRed", "ColorGreen", "LovelyBlue"}, constNames(color.GenEnum))
+		assert.EqualT(t, `"light-blue"`, color.GenEnum.Consts[2].Literal)
+	})
+
+	t.Run("should read x-enum-varnames", func(t *testing.T) {
+		t.Parallel()
+
+		size, _ := build(t, "Size")
+		assert.Equal(t, []string{"Small", "Medium", "Large"}, constNames(size.GenEnum))
+	})
+
+	t.Run("should prefer x-go-enum-varnames", func(t *testing.T) {
+		t.Parallel()
+
+		shape, _ := build(t, "Shape")
+		assert.Equal(t, []string{"ShapeCircle", "ShapeSquare"}, constNames(shape.GenEnum))
+	})
+
+	t.Run("should give no constant to a value without a name", func(t *testing.T) {
+		t.Parallel()
+
+		weight, collector := build(t, "Weight")
+		assert.Equal(t, []string{"WeightLight", "WeightMedium"}, constNames(weight.GenEnum))
+		assert.Len(t, weight.GenEnum.Values, 3) // validation still checks every value
+		assert.StringContainsT(t, collector.String(),
+			"/definitions/Weight: warning: x-go-enum-varnames of Weight lists 2 names for 3 values")
+	})
+
+	t.Run("should name the constants of properties, items and additionalProperties", func(t *testing.T) {
+		t.Parallel()
+
+		modelOpts := opts(t)
+		garment, err := makeGenDefinition("Garment", "models", definitions["Garment"], specDoc, modelOpts)
+		require.NoError(t, err)
+
+		byName := make(map[string]*GenSchema)
+		for i := range garment.Properties {
+			byName[garment.Properties[i].Name] = &garment.Properties[i]
+		}
+		require.NotNil(t, byName["fabric"].GenEnum)
+		assert.Equal(t, []string{"Wool", "Cotton"}, constNames(byName["fabric"].GenEnum))
+		require.NotNil(t, byName["tags"].ItemsGenEnum)
+		assert.Equal(t, []string{"TagNew", "TagSale"}, constNames(byName["tags"].ItemsGenEnum))
+		require.NotNil(t, byName["notes"].AdditionalProperties)
+		require.NotNil(t, byName["notes"].AdditionalProperties.GenEnum)
+		assert.Equal(t, []string{"NoteOK", "NoteKO"}, constNames(byName["notes"].AdditionalProperties.GenEnum))
+	})
+
+	t.Run("should build", func(t *testing.T) {
+		t.Parallel()
+
+		target := t.TempDir()
+		gentest.GoModInit(target)(t)
+		genOpts := NewGenOpts(ForServer(), WithSpec("../testdata/codegen/enum-varnames.yml"), WithTarget(target))
+		require.NoError(t, GenerateModels(nil, genOpts))
+		gentest.GoModTidy(target)(t)
+		gentest.GoExecInDir(target, "build", "./...")(t)
+	})
+}
+
+func TestEnumNameConflicts(t *testing.T) {
+	t.Parallel()
+
+	const fixture = "../testdata/codegen/enum-name-conflict.yml"
+	target := func(t *testing.T) string {
+		t.Helper()
+		dir := t.TempDir()
+		gentest.GoModInit(dir)(t)
+
+		return dir
+	}
+
+	t.Run("should warn about package-level names that two declarations share", func(t *testing.T) {
+		t.Parallel()
+
+		var got []Diagnostic
+		genOpts := NewGenOpts(ForServer(), WithSpec(fixture), WithTarget(target(t)),
+			WithDiagnostics(func(d Diagnostic) { got = append(got, d) }))
+		require.NoError(t, GenerateModels(nil, genOpts))
+
+		var conflicts []string
+		for _, d := range got {
+			if d.Code == CodeNameConflict {
+				conflicts = append(conflicts, d.String())
+			}
+		}
+		require.Len(t, conflicts, 3)
+		assert.StringContainsT(t, conflicts[0], "enum constant of Mood and type of Pet are both named Pet in package models")
+		assert.StringContainsT(t, conflicts[1],
+			"/definitions/PetStatus: warning: enum constant of Pet.status and enum constant of PetStatus are both named PetStatusAvailable")
+		assert.StringContainsT(t, conflicts[2],
+			"enum values function of Pet.status and enum values function of PetStatus are both named PetStatusEnumValues")
+	})
+
+	t.Run("should fail with StopOnNameConflict", func(t *testing.T) {
+		t.Parallel()
+
+		genOpts := NewGenOpts(ForServer(), WithSpec(fixture), WithTarget(target(t)))
+		genOpts.StopOnNameConflict = true
+		err := GenerateModels(nil, genOpts)
+		require.Error(t, err)
+		assert.TrueT(t, errors.Is(err, ErrNameConflict), "got: %v", err)
 	})
 }
