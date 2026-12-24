@@ -117,6 +117,49 @@ type GenSchema struct {
 	// It shadows resolvedType.Extensions, which the type resolver fills for its own needs.
 	// A $ref schema holds its sibling extensions only, not those of the definition it refers to.
 	Extensions spec.Extensions
+
+	// GenEnum holds the generated names for the Enum of this schema. It is nil when the schema has no enum,
+	// or when no template declares one for it: validators then call the method name they used to build,
+	// which may be undeclared (nested allOf properties of an expanded spec).
+	GenEnum *GenEnum
+	// ItemsGenEnum holds the generated names for ItemsEnum. It is the GenEnum of ItemsEnumSchema.
+	ItemsGenEnum *GenEnum
+}
+
+// GenEnum holds the names and constants that templates render for one enum.
+//
+// Names are set once per rendered type, after its data model is built: see [planEnums].
+type GenEnum struct {
+	// ConstType is the Go type of the constants.
+	ConstType string
+	// Consts lists the values that get a constant, in the order of the spec. It is empty when the enum
+	// has no constants: today, only string enums have them.
+	Consts []GenEnumConst
+	// SliceVar is the unexported variable that holds the values for validation.
+	SliceVar string
+	// ValidateFunc is the method that checks a value against the enum.
+	ValidateFunc string
+	// ValuesFunc is the exported function that returns a copy of the values.
+	ValuesFunc string
+	// IsScalar marks an enum whose values have a string, boolean or numeric underlying type.
+	IsScalar bool
+	// IsCI marks a case-insensitive string enum (x-go-enum-ci).
+	IsCI bool
+	// Values lists every value of the enum, in the order of the spec.
+	Values []any
+	// Receiver is the receiver of ValidateFunc, e.g. "m *Pet".
+	Receiver string
+	// ValuePointer tells if ValidateFunc takes a pointer to the value.
+	ValuePointer bool
+	// ValueSchema is the schema of one value: templates render its Go type.
+	ValueSchema *GenSchema `json:"-"`
+}
+
+// GenEnumConst is one enum value with a constant.
+type GenEnumConst struct {
+	Name    string // Name is the Go identifier of the constant.
+	Value   any    // Value is the enum value, as decoded from the spec.
+	Literal string // Literal is the Go literal of the value.
 }
 
 // PrintTags takes care of rendering tags for a struct field.

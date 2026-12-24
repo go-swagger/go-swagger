@@ -428,6 +428,8 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		}
 	}
 
+	planEnums(opts.LanguageOpts.Mangler, &pg.GenSchema)
+
 	return &GenDefinition{
 		GenCommon: GenCommon{
 			Copyright:        opts.Copyright,
@@ -438,7 +440,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		GenSchema:      pg.GenSchema,
 		DependsOn:      pg.Dependencies,
 		DefaultImports: defaultImports,
-		ExtraSchemas:   gatherExtraSchemas(opts.diagnostics, pg.ExtraSchemas),
+		ExtraSchemas:   gatherExtraSchemas(opts.diagnostics, opts.LanguageOpts.Mangler, pg.ExtraSchemas),
 		Imports:        imports,
 		External:       isExternal(schema),
 	}, nil

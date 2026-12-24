@@ -746,3 +746,84 @@ definitions:
 	assertInCode(t, `json.Unmarshal([]byte(`+"`0`"+`), &intZeroDefaultDefault)`, zeroDefRes)
 	assertInCode(t, "func (m IntZeroDefault) Default() IntZeroDefault {", zeroDefRes)
 }
+
+// TestPlanEnums checks the names that planEnums sets at each declaration site of schemavalidator.gotmpl.
+func TestPlanEnums(t *testing.T) {
+	t.Parallel()
+
+	specDoc, err := loads.Spec("../testdata/codegen/todolist.enums.yml")
+	require.NoError(t, err)
+	definitions := specDoc.Spec().Definitions
+
+	build := func(t *testing.T, name string) *GenDefinition {
+		t.Helper()
+		genModel, err := makeGenDefinition(name, "models", definitions[name], specDoc, opts(t))
+		require.NoError(t, err)
+
+		return genModel
+	}
+	property := func(t *testing.T, schema *GenSchema, name string) *GenSchema {
+		t.Helper()
+		for i := range schema.Properties {
+			if schema.Properties[i].Name == name {
+				return &schema.Properties[i]
+			}
+		}
+		require.Failf(t, "property not found", "%q", name)
+
+		return nil
+	}
+	assertNames := func(t *testing.T, enum *GenEnum, sliceVar, validateFunc, valuesFunc string) {
+		t.Helper()
+		require.NotNil(t, enum)
+		assert.EqualT(t, sliceVar, enum.SliceVar)
+		assert.EqualT(t, validateFunc, enum.ValidateFunc)
+		assert.EqualT(t, valuesFunc, enum.ValuesFunc)
+	}
+
+	t.Run("definition, with constants", func(t *testing.T) {
+		top := build(t, "StringThing").GenSchema
+		assertNames(t, top.GenEnum, "stringThingEnum", "validateStringThingEnum", "StringThingEnumValues")
+		assert.EqualT(t, "StringThing", top.GenEnum.ConstType)
+		assert.True(t, top.GenEnum.IsScalar)
+		require.Len(t, top.GenEnum.Consts, 3)
+		assert.EqualT(t, "StringThingBird", top.GenEnum.Consts[0].Name)
+		assert.EqualT(t, `"bird"`, top.GenEnum.Consts[0].Literal)
+		assert.EqualT(t, "m StringThing", top.GenEnum.Receiver) // a primitive type: value receiver
+		assert.Equal(t, []any{"bird", "fish", "mammal"}, top.GenEnum.Values)
+	})
+
+	t.Run("definition additionalProperties", func(t *testing.T) {
+		top := build(t, "MapThing").GenSchema
+		assertNames(t, top.GenEnum, "mapThingEnum", "validateMapThingEnum", "MapThingEnumValues")
+		assert.False(t, top.GenEnum.IsScalar)
+		assertNames(t, top.AdditionalProperties.GenEnum, "mapThingValueEnum", "validateMapThingValueEnum", "MapThingValueEnumValues")
+		assert.Empty(t, top.AdditionalProperties.GenEnum.Consts)
+	})
+
+	t.Run("properties", func(t *testing.T) {
+		top := build(t, "ObjectThing").GenSchema
+
+		flower := property(t, &top, "flower")
+		assertNames(t, flower.GenEnum, "objectThingTypeFlowerPropEnum", "validateFlowerEnum", "ObjectThingFlowerEnumValues")
+		assert.Empty(t, flower.GenEnum.Consts) // integers have no constants yet
+		assert.EqualT(t, "m *ObjectThing", flower.GenEnum.Receiver)
+		assert.Same(t, flower, flower.GenEnum.ValueSchema)
+
+		cats := property(t, &top, "cats")
+		assertNames(t, cats.ItemsGenEnum, "objectThingCatsItemsEnum", "validateCatsItemsEnum", "ObjectThingCatsItemsEnumValues")
+		require.NotEmpty(t, cats.ItemsGenEnum.Consts)
+		assert.EqualT(t, "ObjectThingCatsItemsFour", cats.ItemsGenEnum.Consts[0].Name)
+		assert.Same(t, cats.ItemsGenEnum, cats.Items.GenEnum) // the items validator calls the same method
+		assert.Same(t, cats.ItemsEnumSchema, cats.ItemsGenEnum.ValueSchema)
+
+		lions := property(t, &top, "lions")
+		assertNames(t, lions.AdditionalItems.GenEnum, "objectThingTypeLionsPropEnum", "validateLionsEnum",
+			"ObjectThingLionsAdditionalItemsEnumValues")
+
+		wolves := property(t, &top, "wolves")
+		assertNames(t, wolves.GenEnum, "objectThingTypeWolvesPropEnum", "validateWolvesEnum", "ObjectThingWolvesEnumValues")
+		assertNames(t, wolves.AdditionalProperties.GenEnum, "objectThingWolvesValueEnum", "validateWolvesValueEnum",
+			"ObjectThingWolvesValueEnumValues")
+	})
+}

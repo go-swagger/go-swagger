@@ -99,7 +99,7 @@ func TestDefaultFuncMap_GoSwagger(t *testing.T) {
 	t.Run("cleanupEnumVariant should spell out symbols", func(t *testing.T) {
 		assert.EqualT(t,
 			"2-Dot-4Ghz-Plus--Dash--Hashtag--Equal--Bang--Tilde--GreaterThan--LessThan--Star--Slash-x",
-			cleanupEnumVariant("2.4Ghz+-#=!~><*/x"))
+			CleanupEnumVariant("2.4Ghz+-#=!~><*/x"))
 		assert.EqualT(t, "Nr2Dot4Ghz", render(t,
 			DefaultFuncMap(namingModes()["legacy"](), false), "{{ pascalize (cleanupEnumVariant .) }}", "2.4Ghz"))
 	})
