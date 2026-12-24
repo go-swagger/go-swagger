@@ -22,7 +22,7 @@ jobs:
     #   Decide whether this run has anything to exercise. Fails open: anything unclear
     #   runs the whole suite.
     name: Changes
-    uses: go-openapi/ci-workflows/.github/workflows/changed-paths.yml@c60ec6eaad77eff054015b7c774bdf6d11d35730 # v0.6.8
+    uses: go-openapi/ci-workflows/.github/workflows/changed-paths.yml@d159366afd38556d8df21908ce26cc557ad71091 # v0.6.9
     with:
       preset: go
       # The docker image ships the built binary, so any go change is already relevant.
@@ -213,7 +213,7 @@ jobs:
     #   flaky and must not gate a merge.
     needs: [codegen-test]
     if: ${{ !cancelled() && needs.codegen-test.result == 'success' }}
-    uses: go-openapi/ci-workflows/.github/workflows/collect-coverage.yml@c60ec6eaad77eff054015b7c774bdf6d11d35730 # v0.6.8
+    uses: go-openapi/ci-workflows/.github/workflows/collect-coverage.yml@d159366afd38556d8df21908ce26cc557ad71091 # v0.6.9
 
   integration-test-complete:
     # description: |

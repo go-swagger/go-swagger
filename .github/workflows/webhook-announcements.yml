@@ -51,7 +51,7 @@ on:
 
 jobs:
   announce:
-    uses: go-openapi/ci-workflows/.github/workflows/webhook-announcements.yml@c60ec6eaad77eff054015b7c774bdf6d11d35730 # v0.6.8
+    uses: go-openapi/ci-workflows/.github/workflows/webhook-announcements.yml@d159366afd38556d8df21908ce26cc557ad71091 # v0.6.9
     with:
       scanned-markdown: README.md
       # On push: normal before..after diff (empty
