@@ -11,6 +11,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: go-openapi/ci-workflows/.github/workflows/auto-merge.yml@c60ec6eaad77eff054015b7c774bdf6d11d35730 # v0.6.8
+    uses: go-openapi/ci-workflows/.github/workflows/auto-merge.yml@d159366afd38556d8df21908ce26cc557ad71091 # v0.6.9
     secrets:
       gh_token: ${{ secrets.GITHUB_TOKEN }}
