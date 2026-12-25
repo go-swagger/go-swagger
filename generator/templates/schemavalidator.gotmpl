@@ -3,7 +3,7 @@
 const (
     {{- range .Consts }}
 
-  // {{ .Name }} captures enum value {{ .Literal }}
+  // {{ .Name }} captures enum value {{ .Literal }}.
       {{- with .Description }}
   //
 {{ lineComment . }}
@@ -37,7 +37,8 @@ func ({{ .Receiver }}) {{ .ValidateFunc }}(path, location string, value {{ if .V
   {{- end }}
 }
 
-// {{ .ValuesFunc }} returns the allowed values.
+// {{ .ValuesFunc }} returns the allowed values for [{{ .ConstType }}].
+//
 // The returned slice is a shallow copy.
 func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
   return slices.Clone({{ .SliceVar }})
@@ -820,7 +821,7 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
 {{ end }}
 
 {{define "schemacontextvalidator" }}
-// ContextValidate this {{ humanize .Name }} based on the context it is used
+// ContextValidate this {{ humanize .Name }} based on the context (e.g. read-only).
 func ({{.ReceiverName }} {{ if or .IsTuple .IsComplexObject .IsAdditionalProperties }}*{{ end }}{{ if .Discriminates }}{{ camelize .Name }}{{ else if .IsExported }}{{ .GoName }}{{ else }}{{ .Name }}{{ end }}) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
   var res []error
   {{ range .AllOf }}
@@ -898,7 +899,7 @@ func ({{.ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else i
   {{ with .AdditionalProperties }}
     {{ with .GenEnum }}{{ template "enumDeclarations" . }}{{ end }}
   {{ end }}
-// Validate this {{ humanize .Name }}
+// Validate this {{ humanize .Name }}.
 func ({{.ReceiverName }} {{ if or .IsTuple .IsComplexObject .IsAdditionalProperties }}*{{ end }}{{ if .Discriminates }}{{ camelize .Name }}{{ else if .IsExported }}{{ .GoName }}{{ else }}{{ .Name }}{{ end }}) Validate(formats strfmt.Registry) error {
   var res []error
   {{ template "minmaxProperties" .}}
