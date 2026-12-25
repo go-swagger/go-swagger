@@ -91,7 +91,7 @@ func GoModInit(pth string, opts ...GoModOption) func(*testing.T) {
 	}
 }
 
-// GoModTidy runs go mod tidy in pth.
+// GoModTidy runs go mod tidy in pth, with [genapp.TidyModule].
 //
 // It first requires the go-openapi modules at the versions this test binary is built with, so the generated code
 // builds against the dependencies go-swagger pins (possibly unreleased pseudo-versions), not the latest releases.
@@ -111,10 +111,7 @@ func GoModTidy(pth string) func(*testing.T) {
 				require.NoError(t, err, string(output))
 			}
 
-			vet := exec.CommandContext(ctx, "go", "mod", "tidy")
-			vet.Dir = pth
-			output, err := vet.CombinedOutput()
-			require.NoError(t, err, string(output))
+			require.NoError(t, genapp.TidyModule(ctx, pth))
 		})
 	}
 }
