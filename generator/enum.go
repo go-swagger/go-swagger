@@ -224,13 +224,18 @@ func (p *enumPlanner) variant(value string) string {
 	return p.mangler.ExportedName(funcmaps.CleanupEnumVariant(value))
 }
 
-// consts returns the constants of the string enum of holder.
+// consts returns the constants of the enum of holder, whose values have the type of valueSchema: see
+// [canHoldConsts].
 //
 // When holder sets x-go-enum-varnames or x-enum-varnames, the listed names are used, one per value. Otherwise, when
 // byDefault is set, each value gets a constant named prefix + variant.
 //
 // Each constant gets the description of its value, from x-enum-descriptions or x-go-enum-desc.
 func (p *enumPlanner) consts(holder *GenSchema, owner, location, prefix string, values []any, byDefault bool) []GenEnumConst {
+	if !canHoldConsts(holder) {
+		return nil
+	}
+
 	names, named := p.varNames(holder, owner, location, len(values))
 	if !named && !byDefault {
 		return nil
@@ -239,7 +244,7 @@ func (p *enumPlanner) consts(holder *GenSchema, owner, location, prefix string, 
 	descriptions := p.descriptions(holder, owner, location, values)
 	consts := make([]GenEnumConst, 0, len(values))
 	for i, value := range values {
-		str, ok := value.(string)
+		literal, text, ok := enumLiteral(holder, value)
 		if !ok {
 			continue
 		}
@@ -247,7 +252,7 @@ func (p *enumPlanner) consts(holder *GenSchema, owner, location, prefix string, 
 		var name string
 		switch {
 		case !named:
-			name = prefix + p.variant(str)
+			name = prefix + p.variant(text)
 		case i < len(names) && names[i] != "":
 			name = p.mangler.ExportedName(names[i])
 		default:
@@ -257,7 +262,7 @@ func (p *enumPlanner) consts(holder *GenSchema, owner, location, prefix string, 
 		consts = append(consts, GenEnumConst{
 			Name:        name,
 			Value:       value,
-			Literal:     fmt.Sprintf("%q", str),
+			Literal:     literal,
 			Description: descriptions[i],
 		})
 	}
@@ -417,9 +422,70 @@ func takesPointer(schema *GenSchema) bool {
 	return schema.IsTuple || schema.IsComplexObject || schema.IsAdditionalProperties
 }
 
-// isPlainString tells if the values of schema are strings that a Go string literal can hold, as a constant.
-func isPlainString(schema *GenSchema) bool {
-	return schema.SwaggerType == str && !schema.IsCustomFormatter
+// canHoldConsts tells if a Go constant can hold the enum values of schema: a string, a strfmt type with a string
+// underlying type such as strfmt.UUID, an integer, a number or a boolean.
+//
+// Formats with another underlying type get no constants: strfmt.Date and strfmt.DateTime (time.Time),
+// strfmt.Duration (an integer written as a string), strfmt.ULID (a struct). Neither does a type from x-go-type.
+func canHoldConsts(schema *GenSchema) bool {
+	if schema.IsExternal {
+		return false
+	}
+
+	goType := schema.GoType
+	if schema.IsAliased && schema.AliasedType != "" {
+		goType = schema.AliasedType
+	}
+
+	switch schema.SwaggerType {
+	case str:
+		return goType == "string" || (goType != "strfmt.Duration" && isScalarGoType(goType))
+	case integer, number, boolean:
+		_, isPrimitive := primitives[goType]
+
+		return isPrimitive
+	default:
+		return false
+	}
+}
+
+// enumLiteral returns the Go literal of an enum value of schema, and the text its constant is named after.
+//
+// A string is quoted. A number or a boolean is written as JSON text: "1000000", not "1e+06" as %v would write it.
+// A value of another JSON type, such as null, gets no literal.
+func enumLiteral(schema *GenSchema, value any) (literal, text string, ok bool) {
+	switch schema.SwaggerType {
+	case str:
+		s, isString := value.(string)
+		if !isString {
+			return "", "", false
+		}
+
+		return fmt.Sprintf("%q", s), s, true
+	case boolean:
+		b, isBool := value.(bool)
+		if !isBool {
+			return "", "", false
+		}
+
+		text = strconv.FormatBool(b)
+
+		return text, text, true
+	case integer, number:
+		if _, isNumber := enumNumber(value); !isNumber {
+			return "", "", false
+		}
+
+		raw, err := json.Marshal(value)
+		if err != nil {
+			return "", "", false
+		}
+		text = string(raw)
+
+		return text, text, true
+	default:
+		return "", "", false
+	}
 }
 
 // newEnum returns the enum of values, whose type is that of valueSchema.
@@ -448,9 +514,7 @@ func (p *enumPlanner) planTop() {
 		if !top.IsPrimitive {
 			enum.Receiver = top.ReceiverName + " *" + exportedOrName(top)
 		}
-		if top.SwaggerType == str && (!top.IsCustomFormatter || strings.Contains(top.Zero(), `("`)) {
-			enum.Consts = p.consts(top, owner, p.location, top.GoType, top.Enum, true)
-		}
+		enum.Consts = p.consts(top, owner, p.location, top.GoType, top.Enum, true)
 		top.GenEnum = enum
 	}
 
@@ -462,9 +526,7 @@ func (p *enumPlanner) planTop() {
 		enum.ValuesFunc = top.GoName + "ItemsEnumValues"
 		enum.ValuePointer = takesPointer(top)
 		enum.Receiver = top.ReceiverName + " *" + exportedOrName(top)
-		if items.SwaggerType == str {
-			enum.Consts = p.consts(items, owner+".items", location, top.GoName+"Items", top.ItemsEnum, true)
-		}
+		enum.Consts = p.consts(items, owner+".items", location, top.GoName+"Items", top.ItemsEnum, true)
 		p.setItemsEnum(top, enum)
 	}
 
@@ -476,9 +538,7 @@ func (p *enumPlanner) planTop() {
 		enum.ValuesFunc = top.GoName + "ValueEnumValues"
 		enum.ValuePointer = takesPointer(ap)
 		enum.Receiver = ap.ReceiverName + " *" + exportedOrName(ap)
-		if isPlainString(ap) {
-			enum.Consts = p.consts(ap, enum.owner, location, "", ap.Enum, false)
-		}
+		enum.Consts = p.consts(ap, enum.owner, location, "", ap.Enum, false)
 		ap.GenEnum = enum
 	}
 
@@ -490,9 +550,7 @@ func (p *enumPlanner) planTop() {
 		enum.ValuesFunc = top.GoName + "AdditionalItemsEnumValues"
 		enum.ValuePointer = takesPointer(ai)
 		enum.Receiver = p.memberReceiver(top.ReceiverName)
-		if isPlainString(ai) {
-			enum.Consts = p.consts(ai, enum.owner, location, "", ai.Enum, false)
-		}
+		enum.Consts = p.consts(ai, enum.owner, location, "", ai.Enum, false)
 		ai.GenEnum = enum
 	}
 }
@@ -511,9 +569,7 @@ func (p *enumPlanner) planProperty(prop *GenSchema, location string, withConsts 
 		enum.ValuesFunc = top.GoName + prop.GoName + "EnumValues"
 		enum.ValuePointer = takesPointer(prop)
 		enum.Receiver = p.memberReceiver(prop.ReceiverName)
-		if prop.SwaggerType == str {
-			enum.Consts = p.consts(prop, owner, location, top.GoName+p.mangler.ExportedName(prop.Name), prop.Enum, withConsts)
-		}
+		enum.Consts = p.consts(prop, owner, location, top.GoName+p.mangler.ExportedName(prop.Name), prop.Enum, withConsts)
 		prop.GenEnum = enum
 	}
 
@@ -525,9 +581,7 @@ func (p *enumPlanner) planProperty(prop *GenSchema, location string, withConsts 
 		enum.ValuesFunc = top.GoName + prop.GoName + "ItemsEnumValues"
 		enum.ValuePointer = takesPointer(items)
 		enum.Receiver = p.memberReceiver(prop.ReceiverName)
-		if items.SwaggerType == str {
-			enum.Consts = p.consts(items, enum.owner, itemsLocation, top.GoName+prop.GoName+"Items", prop.ItemsEnum, true)
-		}
+		enum.Consts = p.consts(items, enum.owner, itemsLocation, top.GoName+prop.GoName+"Items", prop.ItemsEnum, true)
 		p.setItemsEnum(prop, enum)
 	}
 
@@ -539,9 +593,7 @@ func (p *enumPlanner) planProperty(prop *GenSchema, location string, withConsts 
 		enum.ValuesFunc = top.GoName + prop.GoName + "AdditionalItemsEnumValues"
 		enum.ValuePointer = takesPointer(ai)
 		enum.Receiver = p.memberReceiver(prop.ReceiverName)
-		if isPlainString(ai) {
-			enum.Consts = p.consts(ai, enum.owner, aiLocation, "", ai.Enum, false)
-		}
+		enum.Consts = p.consts(ai, enum.owner, aiLocation, "", ai.Enum, false)
 		ai.GenEnum = enum
 	}
 
@@ -553,9 +605,7 @@ func (p *enumPlanner) planProperty(prop *GenSchema, location string, withConsts 
 		enum.ValuesFunc = top.GoName + ap.GoName + "ValueEnumValues"
 		enum.ValuePointer = takesPointer(ap)
 		enum.Receiver = p.memberReceiver(ap.ReceiverName)
-		if isPlainString(ap) {
-			enum.Consts = p.consts(ap, enum.owner, apLocation, "", ap.Enum, false)
-		}
+		enum.Consts = p.consts(ap, enum.owner, apLocation, "", ap.Enum, false)
 		ap.GenEnum = enum
 	}
 }

@@ -809,7 +809,10 @@ func TestPlanEnums(t *testing.T) {
 
 		flower := property(t, &top, "flower")
 		assertNames(t, flower.GenEnum, "objectThingTypeFlowerPropEnum", "validateFlowerEnum", "ObjectThingFlowerEnumValues")
-		assert.Empty(t, flower.GenEnum.Consts) // integers have no constants yet
+		require.Len(t, flower.GenEnum.Consts, 3)
+		assert.EqualT(t, "ObjectThingFlowerOne", flower.GenEnum.Consts[0].Name)
+		assert.EqualT(t, "1", flower.GenEnum.Consts[0].Literal)
+		assert.EqualT(t, "int32", flower.GenEnum.ConstType)
 		assert.EqualT(t, "m *ObjectThing", flower.GenEnum.Receiver)
 		assert.Same(t, flower, flower.GenEnum.ValueSchema)
 
@@ -1013,5 +1016,102 @@ func TestEnumDescriptions(t *testing.T) {
 		assert.EqualT(t, "second", genModel.GenEnum.Consts[1].Description) // "a" is a prefix of "a b": lines go by position
 		assert.Empty(t, genModel.GenEnum.Consts[2].Description)
 		assert.StringContainsT(t, collector.String(), `x-go-enum-desc of Letter: line 3 does not start with the value "c": skipped`)
+	})
+}
+
+func TestEnumConstTypes(t *testing.T) {
+	t.Parallel()
+
+	specDoc, err := loads.Spec("../testdata/codegen/enum-const-types.yml")
+	require.NoError(t, err)
+	definitions := specDoc.Spec().Definitions
+
+	type wantConst struct{ name, literal string }
+	consts := func(enum *GenEnum) []wantConst {
+		if enum == nil {
+			return nil
+		}
+		got := make([]wantConst, 0, len(enum.Consts))
+		for _, c := range enum.Consts {
+			got = append(got, wantConst{c.Name, c.Literal})
+		}
+
+		return got
+	}
+	build := func(t *testing.T, name string) *GenDefinition {
+		t.Helper()
+		genModel, err := makeGenDefinition(name, "models", definitions[name], specDoc, opts(t))
+		require.NoError(t, err)
+
+		return genModel
+	}
+
+	t.Run("should write numbers as JSON text", func(t *testing.T) {
+		t.Parallel()
+
+		assert.Equal(t, []wantConst{
+			{"CodeZero", "0"},
+			{"CodeOne", "1"},
+			{"CodeDash1", "-1"},
+			{"CodeFourHundredAndFour", "404"},
+			{"CodeOneMillion", "1000000"},
+		}, consts(build(t, "Code").GenEnum))
+		assert.Equal(t, []wantConst{
+			{"RatioZeroDot5", "0.5"}, {"RatioTwoDot5", "2.5"}, {"RatioOneEDash7", "1e-7"}, {"RatioThree", "3"},
+		}, consts(build(t, "Ratio").GenEnum))
+	})
+
+	t.Run("should declare boolean and string-backed format constants", func(t *testing.T) {
+		t.Parallel()
+
+		assert.Equal(t, []wantConst{{"FlagTrue", "true"}}, consts(build(t, "Flag").GenEnum))
+		assert.Equal(t, []wantConst{{"IdentFirst", `"a3bb189e-8bf9-3888-9912-ace4e6543002"`}},
+			consts(build(t, "Ident").GenEnum))
+	})
+
+	t.Run("should declare no constant for a type that cannot hold one", func(t *testing.T) {
+		t.Parallel()
+
+		for _, name := range []string{"When", "Lapse", "External"} {
+			assert.Empty(t, consts(build(t, name).GenEnum), name)
+		}
+
+		holder := build(t, "Holder")
+		for i := range holder.Properties {
+			prop := &holder.Properties[i]
+			switch prop.Name {
+			case "when", "day", "lapse":
+				assert.Empty(t, consts(prop.GenEnum), prop.Name)
+			case "codes":
+				assert.Equal(t, []wantConst{{"HolderCodesItemsSeven", "7"}, {"HolderCodesItemsEight", "8"}}, consts(prop.ItemsGenEnum))
+			default:
+				assert.NotEmpty(t, consts(prop.GenEnum), prop.Name)
+			}
+		}
+	})
+
+	t.Run("should plan no enum where no validator is rendered", func(t *testing.T) {
+		t.Parallel()
+
+		animal := build(t, "Animal")
+		require.Len(t, animal.Properties, 1)
+		assert.Nil(t, animal.Properties[0].GenEnum) // a discriminated base type
+
+		noValidator := opts(t)
+		noValidator.IncludeValidator = false
+		code, err := makeGenDefinition("Code", "models", definitions["Code"], specDoc, noValidator)
+		require.NoError(t, err)
+		assert.Nil(t, code.GenEnum)
+	})
+
+	t.Run("should build", func(t *testing.T) {
+		t.Parallel()
+
+		target := t.TempDir()
+		gentest.GoModInit(target)(t)
+		genOpts := NewGenOpts(ForServer(), WithSpec("../testdata/codegen/enum-const-types.yml"), WithTarget(target))
+		require.NoError(t, GenerateModels(nil, genOpts))
+		gentest.GoModTidy(target)(t)
+		gentest.GoExecInDir(target, "vet", "./...")(t)
 	})
 }

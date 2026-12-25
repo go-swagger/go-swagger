@@ -1,0 +1,94 @@
+swagger: '2.0'
+info:
+  title: enum constants of every type
+  version: '1.0'
+paths: {}
+definitions:
+  # Numbers are written as JSON text: 1000000, not 1e+06.
+  Code:
+    type: integer
+    enum: [0, 1, -1, 404, 1000000]
+  Small:
+    type: integer
+    format: int32
+    enum: [1, 2]
+  Ratio:
+    type: number
+    enum: [0.5, 2.5, 1e-7, 3]
+  Flag:
+    type: boolean
+    enum: [true]
+  # A strfmt type with a string underlying type holds a constant.
+  Ident:
+    type: string
+    format: uuid
+    enum: [a3bb189e-8bf9-3888-9912-ace4e6543002]
+    x-go-enum-varnames: [IdentFirst]
+  # No constant: strfmt.DateTime is a time.Time, strfmt.Duration an integer, x-go-type an unknown type.
+  When:
+    type: string
+    format: date-time
+    enum: ['2020-01-01T00:00:00Z']
+  Lapse:
+    type: string
+    format: duration
+    enum: [1h]
+  External:
+    type: string
+    enum: ['{}']
+    x-go-type:
+      type: RawMessage
+      import:
+        package: encoding/json
+      hints:
+        noValidation: true
+  Holder:
+    type: object
+    properties:
+      code:
+        type: integer
+        enum: [1, 2]
+      ratio:
+        type: number
+        format: float
+        enum: [0.25]
+      flag:
+        type: boolean
+        enum: [false]
+      ident:
+        type: string
+        format: uuid
+        enum: [a3bb189e-8bf9-3888-9912-ace4e6543002]
+      when:
+        type: string
+        format: date-time
+        enum: ['2020-01-01T00:00:00Z']
+      day:
+        type: string
+        format: date
+        enum: ['2020-01-01']
+      lapse:
+        type: string
+        format: duration
+        enum: [1h]
+      codes:
+        type: array
+        items:
+          type: integer
+          enum: [7, 8]
+      nullableCode:
+        type: integer
+        x-nullable: true
+        enum: [3]
+  # A discriminated base type gets an empty Validate method: no enum is declared for it.
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind:
+        type: string
+        enum: [Dog]
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Animal'
