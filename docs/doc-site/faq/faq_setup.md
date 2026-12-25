@@ -51,18 +51,15 @@ _Use-Case_: the generated code fails to build, with one of:
 - `can't find $GOPATH/pkg/mod/github.com/go-openapi/spec@v0.21.0/swagger.go: no such file or directory`.
 
 **Answer**: the generated code imports `go-openapi` modules that your module must require. Generation ends with the
-list:
+list of the packages it imports from other modules:
 
 ```
-For this generation to compile you need to have some packages in your go.mod.
-	* github.com/go-openapi/errors
-	* github.com/go-openapi/loads
-	...
-You can get these now with: go mod tidy
+INFO the generated code needs these packages in your go.mod, which you can get with go mod tidy:
+github.com/go-openapi/errors, github.com/go-openapi/loads, ... severity=info diagnostic=cmd.imports
 ```
 
-Run `go mod tidy` in your module after each generation, and before `go build`. In CI, run it (or commit the updated
-`go.mod` and `go.sum`) before the build step.
+Run `go mod tidy` in your module after each generation, and before `go build`, or generate with `--tidy`. In CI, run
+it (or commit the updated `go.mod` and `go.sum`) before the build step.
 
 Older releases removed the imports they could not resolve at generation time: a file then used `strfmt` with no
 import, and failed with `undefined: strfmt`. Current releases keep the imports, and `go build` names the missing

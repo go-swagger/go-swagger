@@ -122,6 +122,9 @@ func TestGenerateModelDiagnostics(t *testing.T) {
 	assert.StringContainsT(t, out, "diagnostic=codegen.incompatible-validation")
 	assert.StringContainsT(t, out, "diagnostic=codegen.summary")
 	assert.StringContainsT(t, out, "diagnostic=cmd.imports")
+	assert.StringContainsT(t, out, "github.com/go-openapi/validate", "the models import validate")
+	assert.StringNotContainsT(t, out, "github.com/go-openapi/loads", "the models do not import loads")
+	assert.StringNotContainsT(t, out, "example.com/diagnostics", "the module needs no requirement on itself")
 }
 
 func TestCommandErrorDiagnostic(t *testing.T) {
