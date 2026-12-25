@@ -19,3 +19,15 @@ import "text/template"
 func LoadFuncMap(pluginPath string) (template.FuncMap, error) {
 	return loadFuncMapPlugin(pluginPath)
 }
+
+// LoadFormats returns the swagger formats a go plugin adds.
+//
+// The plugin may export:
+//
+//	func Formats() map[string]map[string]string
+//
+// Each entry names a format. The inner map uses the keys type, go_type, import, alias and strfmt.
+// A plugin that does not export Formats adds no format.
+func LoadFormats(pluginPath string) (map[string]map[string]string, error) {
+	return loadFormatsPlugin(pluginPath)
+}

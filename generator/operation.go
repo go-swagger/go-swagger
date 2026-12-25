@@ -477,7 +477,7 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 
 // MakeHeader builds the header name of a response. goName is its Go name, or empty to derive it from name.
 func (b *codeGenOpBuilder) MakeHeader(receiver, name, goName string, hdr spec.Header) (GenHeader, error) {
-	tpe := simpleResolvedType(b.GenOpts.diagnostics, hdr.Type, hdr.Format, hdr.Items, &hdr.CommonValidations)
+	tpe := simpleResolvedType(b.GenOpts.diagnostics, hdr.Type, hdr.Format, hdr.Items, &hdr.CommonValidations, b.GenOpts.Formats)
 	if nullable := nullableExtension(hdr.Extensions); nullable != nil && !tpe.IsArray {
 		// x-nullable renders a header as a pointer, to tell an empty header from a missing one.
 		// An array is never a pointer: a nil slice is a missing header.
@@ -488,6 +488,7 @@ func (b *codeGenOpBuilder) MakeHeader(receiver, name, goName string, hdr spec.He
 	if id == "" {
 		id = goident.ExtensionName(hdr.Extensions, name, b.GenOpts.LanguageOpts.Mangler)
 	}
+	addFormatImport(b.Imports, tpe.FormatPkg, tpe.FormatAlias)
 	res := GenHeader{
 		sharedValidations: sharedValidations{
 			Required:          true,
@@ -540,7 +541,7 @@ func itemVarName(mangler naming.Mangler, name string) string {
 
 func (b *codeGenOpBuilder) MakeHeaderItem(receiver, paramName, indexVar, path, valueExpression string, items, _ *spec.Items) (GenItems, error) {
 	var res GenItems
-	res.resolvedType = simpleResolvedType(b.GenOpts.diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations)
+	res.resolvedType = simpleResolvedType(b.GenOpts.diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations, b.GenOpts.Formats)
 	res.sharedValidations = sharedValidations{
 		Required:          false,
 		SchemaValidations: items.Validations(),
@@ -588,7 +589,7 @@ func (b *codeGenOpBuilder) HasValidations(sh spec.CommonValidations, rt resolved
 
 func (b *codeGenOpBuilder) MakeParameterItem(receiver, paramName, indexVar, path, valueExpression, location string, resolver *typeResolver, items, _ *spec.Items) (GenItems, error) {
 	var res GenItems
-	res.resolvedType = simpleResolvedType(b.GenOpts.diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations)
+	res.resolvedType = simpleResolvedType(b.GenOpts.diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations, b.GenOpts.Formats)
 
 	res.sharedValidations = sharedValidations{
 		Required:          false,
@@ -690,7 +691,7 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 		}
 	} else {
 		// Process parameters declared in other inputs: path, query, header (SimpleSchema)
-		res.resolvedType = simpleResolvedType(b.GenOpts.diagnostics, param.Type, param.Format, param.Items, &param.CommonValidations)
+		res.resolvedType = simpleResolvedType(b.GenOpts.diagnostics, param.Type, param.Format, param.Items, &param.CommonValidations, b.GenOpts.Formats)
 		res.sharedValidations = sharedValidations{
 			Required:          param.Required,
 			SchemaValidations: param.Validations(),
@@ -1471,6 +1472,10 @@ func (f *paramFlags) handleParameter(p spec.Parameter) error {
 	}
 
 	f.params = append(f.params, cp)
+	addFormatImport(f.builder.Imports, cp.FormatPkg, cp.FormatAlias)
+	if cp.Child != nil {
+		addFormatImport(f.builder.Imports, cp.Child.FormatPkg, cp.Child.FormatAlias)
+	}
 
 	return nil
 }

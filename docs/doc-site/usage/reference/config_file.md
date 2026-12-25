@@ -12,6 +12,7 @@ sections:
 | `formatting` | format the generated code with gofumpt: see [Formatting generated code](../../use-cases/codegen/customization/templates/template_layout.md#formatting-generated-code) |
 | `naming` | `legacy: true` names things as v0.36 did, as `--legacy-naming` does. `title_case_caps_runs: true` title-cases a word in upper case, as `--title-case-caps-runs` does |
 | `templates` | `sprig: true` adds the sprig functions to the templates, as `--with-sprig` does |
+| `formats` | map a swagger `format` to a Go type: see [Custom formats](../../use-cases/codegen/models/mapping.md#custom-formats) |
 | `layout` | replace the templates a command renders, and where it writes them: see [Custom generation layout](../../use-cases/codegen/customization/templates/template_layout.md) |
 
 Other options are set with command line flags only.

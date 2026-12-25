@@ -22,6 +22,7 @@ type LanguageDefinition struct {
 	Naming     NamingOpts     `mapstructure:"naming"`
 	Templates  TemplatesOpts  `mapstructure:"templates"`
 	Markdown   MarkdownOpts   `mapstructure:"markdown"`
+	Formats    FormatMappings `mapstructure:"formats"`
 }
 
 // MarkdownOpts configures generate markdown.

@@ -19,6 +19,10 @@ func loadFuncMapPlugin(pluginPath string) (template.FuncMap, error) {
 
 	symbol, err := loaded.Lookup("AddFuncs")
 	if err != nil {
+		if _, formatErr := loaded.Lookup("Formats"); formatErr == nil {
+			return template.FuncMap{}, nil
+		}
+
 		return nil, fmt.Errorf("the template plugin %q exports no AddFuncs: %w", pluginPath, err)
 	}
 

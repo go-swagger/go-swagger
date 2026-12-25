@@ -173,6 +173,10 @@ See [Available filters in templates](../../use-cases/codegen/customization/templ
 A `--template-plugin` adds its functions to the same map, and wins over a shipped function of the same name. Go
 plugins do not load on Windows: v0.36 ignored the plugin there, and v0.37 returns an error.
 
+A plugin may also export `Formats()`, which returns the swagger formats it adds. Each format names a Go type, the same
+way the `formats` section of the configuration file does. A format named in the configuration file replaces the one
+from the plugin.
+
 ## Imports
 
 v0.36 formatted the generated code with `goimports`, which added the imports a template had left out. v0.37 does not:

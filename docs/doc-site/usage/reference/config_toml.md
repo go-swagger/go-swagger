@@ -11,4 +11,6 @@ title_case_caps_runs = false
 
 [templates]
 sprig = false
+
+[formats]
 ```

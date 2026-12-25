@@ -62,6 +62,10 @@ func (g *GenOpts) Prepare() error {
 		return err
 	}
 
+	if err := g.loadPluginFormats(); err != nil {
+		return err
+	}
+
 	if err := g.resolveMarkdownAnchors(); err != nil {
 		return err
 	}
@@ -264,6 +268,61 @@ func (g *GenOpts) readConfig() error {
 	g.WithSprig = g.WithSprig || g.config.Templates.Sprig
 	if g.MarkdownAnchors == "" {
 		g.MarkdownAnchors = g.config.Markdown.Anchors
+	}
+
+	if len(g.config.Formats) > 0 {
+		formats, err := normalizeFormats(g.config.Formats)
+		if err != nil {
+			return err
+		}
+		g.Formats = formats
+	}
+
+	return nil
+}
+
+// loadPluginFormats adds the formats a template plugin exports. A format named in the
+// configuration file replaces the one from the plugin.
+func (g *GenOpts) loadPluginFormats() error {
+	if g.TemplatePlugin == "" {
+		return nil
+	}
+
+	raw, err := plugins.LoadFormats(g.TemplatePlugin)
+	if err != nil {
+		return err
+	}
+	if len(raw) == 0 {
+		return nil
+	}
+
+	fromPlugin := make(FormatMappings, len(raw))
+	for name, fields := range raw {
+		mapping := FormatMapping{
+			Type:   fields["type"],
+			GoType: fields["go_type"],
+			Import: fields["import"],
+			Alias:  fields["alias"],
+		}
+		if fields["strfmt"] == "true" {
+			yes := true
+			mapping.Strfmt = &yes
+		}
+		fromPlugin[name] = mapping
+	}
+
+	normalized, err := normalizeFormats(fromPlugin)
+	if err != nil {
+		return err
+	}
+	if g.Formats == nil {
+		g.Formats = FormatMappings{}
+	}
+	for name, mapping := range normalized {
+		if _, taken := g.Formats[name]; taken {
+			continue
+		}
+		g.Formats[name] = mapping
 	}
 
 	return nil

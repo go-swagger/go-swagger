@@ -15,7 +15,7 @@ Try these in order: each step costs more to set up and to maintain than the one 
 | 5. Template overrides | the code of one generated file: put your template in a directory and pass `-T`, `--template-dir` | [Customizing templates](templates/templates.md) |
 | 6. Layout | which files are generated, and where: the `layout` section of the configuration file | [Custom generation layout](templates/template_layout.md) |
 | 7. Contributed templates | a whole other set of templates: `--template stratoscale` | [Templates customization options](../../../usage/reference/codegen_options.md#templates-customization-options) |
-| 8. Template plugin | functions your templates call: a Go plugin that exports `AddFuncs(template.FuncMap)`, passed with `-p`, `--template-plugin`. Not available on Windows | [Template plugins](../../../migrate/v0.37/templates.md#template-plugins) |
+| 8. Template plugin | functions your templates call, and swagger formats: a Go plugin that exports `AddFuncs(template.FuncMap)` or `Formats()`, passed with `-p`, `--template-plugin`. Not available on Windows | [Template plugins](../../../migrate/v0.37/templates.md#template-plugins) |
 
 Steps 5 to 8 depend on the shipped templates and on the data go-swagger passes to them, which change between
 releases. When you upgrade, read the [migration guide](../../../migrate/_index.md).

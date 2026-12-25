@@ -5,9 +5,9 @@
 {{ if .IsNullable -}}
 var {{ varname .ID }}Q string
 if {{ .ReceiverName }}.{{ .ID }} != nil {
-  {{ varname .ID }}Q = {{ if .Formatter }}{{ .Formatter }}(*{{ .ReceiverName }}.{{ .ID }}){{ else }}{{ if not .IsCustomFormatter }}*{{ end }}{{ .ReceiverName }}.{{ .ID }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
+  {{ varname .ID }}Q = {{ if .Formatter }}{{ .Formatter }}(*{{ .ReceiverName }}.{{ .ID }}){{ else }}{{ if not (or .IsCustomFormatter .CustomText) }}*{{ end }}{{ .ReceiverName }}.{{ .ID }}{{ if (or .IsCustomFormatter .CustomText) }}.String(){{end}}{{end}}
 }
-{{ else }}{{ varname .ID }}Q := {{ if .Formatter }}{{ .Formatter }}({{ .ReceiverName }}.{{ .ID }}){{ else }}{{ .ReceiverName }}.{{ .ID }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
+{{ else }}{{ varname .ID }}Q := {{ if .Formatter }}{{ .Formatter }}({{ .ReceiverName }}.{{ .ID }}){{ else }}{{ .ReceiverName }}.{{ .ID }}{{ if (or .IsCustomFormatter .CustomText) }}.String(){{end}}{{end}}
 {{ end -}}
 if {{ varname .ID }}Q != "" {
   qs.Set({{ printf "%q" .Name }}, {{ varname .ID }}Q)
@@ -17,10 +17,10 @@ if {{ varname .ID }}Q != "" {
 {{ if .IsNullable -}}
 var {{ .ValueExpression }}S string
 if {{ .ValueExpression }} != nil {
-  {{ .ValueExpression }}S = {{ if .Formatter }}{{ .Formatter }}(*{{ .ValueExpression }}){{ else }}*{{ .ValueExpression }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
+  {{ .ValueExpression }}S = {{ if .Formatter }}{{ .Formatter }}(*{{ .ValueExpression }}){{ else }}*{{ .ValueExpression }}{{ if (or .IsCustomFormatter .CustomText) }}.String(){{end}}{{end}}
 }
 {{ else -}}
-{{ .ValueExpression }}S := {{ if .Formatter }}{{ .Formatter }}({{ .ValueExpression }}){{ else }}{{ .ValueExpression }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
+{{ .ValueExpression }}S := {{ if .Formatter }}{{ .Formatter }}({{ .ValueExpression }}){{ else }}{{ .ValueExpression }}{{ if (or .IsCustomFormatter .CustomText) }}.String(){{end}}{{end}}
 {{ end -}}
 if {{ .ValueExpression }}S != "" {
   {{ .ValueExpression }}R = append({{ .ValueExpression }}R, {{ .ValueExpression }}S)
@@ -100,6 +100,7 @@ import (
   "github.com/go-openapi/strfmt"
   "github.com/go-openapi/swag/conv"
   "github.com/go-openapi/swag/stringutils"
+  {{ imports .Imports }}
 )
 
 // {{ pascalize .Name }}URL generates an URL for the {{ humanize .Name }} operation
@@ -143,7 +144,7 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}URL) Build() (*url.URL, error) {
   {{ range .PathParams }}{{ if .IsArray }}
     {{ template "slicepathparambuilder" . -}}
   {{ else }}
-  {{ varname .ID }}P := {{ if .Formatter }}{{ .Formatter }}({{ .ReceiverName }}.{{ .ID }}){{ else }}{{ .ReceiverName }}.{{ .ID }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
+  {{ varname .ID }}P := {{ if .Formatter }}{{ .Formatter }}({{ .ReceiverName }}.{{ .ID }}){{ else }}{{ .ReceiverName }}.{{ .ID }}{{ if (or .IsCustomFormatter .CustomText) }}.String(){{end}}{{end}}
   if {{ varname .ID }}P != "" {
     _path = strings.ReplaceAll(_path, "{{ printf "{%s}" .Name }}", {{ varname .ID }}P)
   } else {
