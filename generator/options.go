@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/viper"
 
 	"github.com/go-openapi/analysis"
+	"github.com/go-openapi/codegen/genapp"
 	templatesrepo "github.com/go-openapi/codegen/templates-repo"
 	"github.com/go-swagger/go-swagger/generator/internal/funcmaps"
 	"github.com/go-swagger/go-swagger/generator/internal/language"
@@ -156,6 +157,10 @@ type GenOpts struct {
 	funcMap     template.FuncMap
 	novalidate  bool
 	skipImports bool
+
+	app           *genapp.GoGenApp // renders and writes every file, see buildApp
+	importPath    string           // import path of Target, see resolveImportPath
+	importPathErr error
 }
 
 // NewGenOpts builds a [GenOpts] and applies the given options.

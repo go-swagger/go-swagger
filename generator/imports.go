@@ -23,7 +23,7 @@ func newImportsBuilder(g *GenOpts) *importsBuilder {
 
 // defaultImports produces a default map for imports with models.
 func (g *importsBuilder) defaultImports() (map[string]string, error) {
-	baseImport, err := g.LanguageOpts.BaseImport(g.Target)
+	baseImport, err := g.targetImport()
 	if err != nil {
 		return nil, errTarget(g.Target, err)
 	}
@@ -64,7 +64,7 @@ func (g *importsBuilder) defaultImports() (map[string]string, error) {
 
 // initImports produces a default map for import with the specified root for operations.
 func (g *importsBuilder) initImports(operationsPackage string) (map[string]string, error) {
-	baseImport, err := g.LanguageOpts.BaseImport(g.Target)
+	baseImport, err := g.targetImport()
 	if err != nil {
 		return nil, errTarget(g.Target, err)
 	}

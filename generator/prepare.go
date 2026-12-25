@@ -95,6 +95,10 @@ func (g *GenOpts) Prepare() error {
 		return err
 	}
 
+	if err := g.buildApp(); err != nil {
+		return err
+	}
+
 	g.warnIdleTemplateFiles()
 
 	g.prepared = true

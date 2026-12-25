@@ -422,7 +422,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 	var targetImport string
 	if !opts.skipImports { // for some targets, e.g. markdown, we skip imports
 		var err error
-		targetImport, err = opts.LanguageOpts.BaseImport(opts.Target)
+		targetImport, err = opts.targetImport()
 		if err != nil {
 			return nil, errTarget(opts.Target, err)
 		}

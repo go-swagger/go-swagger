@@ -6,12 +6,13 @@ package language
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+
+	"github.com/go-openapi/codegen/genapp"
 )
 
 // manglers builds the go language options once per mangler, so a test runs the same cases with each of them.
@@ -220,46 +221,6 @@ func TestConfigureGoFumpt(t *testing.T) {
 	})
 }
 
-func TestRelPathToRelGoPath(t *testing.T) {
-	assert.EqualT(t, "", relPathToRelGoPath("/base", "."))
-	assert.EqualT(t, "/sub/pkg", relPathToRelGoPath("/base", "/base/sub/pkg"))
-	assert.EqualT(t, "/pkg", relPathToRelGoPath("/base", "/base/pkg"))
-}
-
-func TestCheckPrefixAndFetchRelativePath(t *testing.T) {
-	ok, rel := CheckPrefixAndFetchRelativePath("/home/user/go/src/mypackage", "/home/user/go/src")
-	assert.TrueT(t, ok)
-	assert.EqualT(t, "mypackage", rel)
-
-	ok, _ = CheckPrefixAndFetchRelativePath("/other/path", "/home/user/go/src")
-	assert.FalseT(t, ok)
-}
-
-func TestEnclosingModule(t *testing.T) {
-	root := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/outer\n\ngo 1.26\n"), 0o600))
-
-	t.Run("should find the go.mod of a parent", func(t *testing.T) {
-		dir := filepath.Join(root, "a", "b")
-		require.NoError(t, os.MkdirAll(dir, 0o700))
-
-		mod, modDir, err := EnclosingModule(dir)
-		require.NoError(t, err)
-		assert.EqualT(t, "example.com/outer", mod)
-		assert.EqualT(t, root, modDir)
-	})
-
-	t.Run("should skip a go.mod that is not a file", func(t *testing.T) {
-		dir := filepath.Join(root, "c")
-		require.NoError(t, os.MkdirAll(filepath.Join(dir, "go.mod"), 0o700))
-
-		mod, modDir, err := EnclosingModule(dir)
-		require.NoError(t, err)
-		assert.EqualT(t, "example.com/outer", mod)
-		assert.EqualT(t, root, modDir)
-	})
-}
-
 func TestDefaultGoBaseImportErr_NoModule(t *testing.T) {
 	t.Setenv("GOPATH", t.TempDir())
 	target := t.TempDir()
@@ -321,14 +282,14 @@ func TestDefaultGoBaseImportErr_ModuleBeforeGoPath(t *testing.T) {
 		assert.EqualT(t, "example.org/project/gen", base)
 	})
 
-	t.Run("should use GOPATH when go.mod declares no module", func(t *testing.T) {
+	t.Run("should fail when go.mod declares no module", func(t *testing.T) {
 		gopath, target := layout(t)
 		writeGoMod(t, target, "go 1.26\n")
 		t.Setenv("GOPATH", gopath)
 
-		base, err := DefaultGoBaseImportErr(target)
-		require.NoError(t, err)
-		assert.EqualT(t, "example.org/project/gen", base)
+		_, err := DefaultGoBaseImportErr(target)
+		require.Error(t, err)
+		assert.StringContainsT(t, err.Error(), "declares no module")
 	})
 
 	t.Run("should use the module when GOPATH is unusable", func(t *testing.T) {
@@ -351,26 +312,19 @@ func TestDefaultGoBaseImportErr_ModuleBeforeGoPath(t *testing.T) {
 		assert.EqualT(t, module+"/gen", base)
 	})
 
-	t.Run("should return the GOPATH error without a go.mod", func(t *testing.T) {
-		if runtime.GOOS == "windows" {
-			t.Skip("windows reports a path below a regular file as not found")
-		}
-
+	t.Run("should fail without a go.mod when GOPATH is unusable", func(t *testing.T) {
 		_, target := layout(t)
-		gopath := notADir(t)
-		t.Setenv("GOPATH", gopath)
+		t.Setenv("GOPATH", notADir(t))
 
 		_, err := DefaultGoBaseImportErr(target)
-		require.Error(t, err)
-		assert.StringContainsT(t, err.Error(), gopath)
+		require.ErrorIs(t, err, genapp.ErrNoModule)
 	})
 
-	t.Run("should return the home directory error without a go.mod", func(t *testing.T) {
+	t.Run("should fail without a go.mod, GOPATH and home directory", func(t *testing.T) {
 		_, target := layout(t)
 		noHome(t)
 
 		_, err := DefaultGoBaseImportErr(target)
-		require.Error(t, err)
-		assert.StringContainsT(t, err.Error(), "home dir")
+		require.ErrorIs(t, err, genapp.ErrNoModule)
 	})
 }

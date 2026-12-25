@@ -196,8 +196,8 @@ func TestTemplates_DefinitionTargetImportPath(t *testing.T) {
 	require.NotNil(t, templ)
 
 	// Non existing target would panic: to be tested too, but in another module
-	opts := opts(t)
-	opts.Target = "../testdata"
+	opts := NewGenOpts(ForServer(), WithTarget("../testdata"))
+	ensureMachinery(t, opts)
 	expected := "github.com/go-swagger/go-swagger/testdata"
 
 	// executes template against model definitions
@@ -433,6 +433,7 @@ func withTemplate(t *testing.T, opts *GenOpts, name, content string) {
 	require.NoError(t, err)
 
 	opts.templates = templates
+	require.NoError(t, opts.buildApp())
 }
 
 // templateError returns the error of adding a template to the repository of a run.
