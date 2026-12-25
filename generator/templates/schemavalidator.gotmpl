@@ -1,4 +1,4 @@
-{{ define "enumDeclarations" }}{{/* the constants, values and validator of one enum: . is a GenEnum */}}
+{{ define "enumConstants" }}{{/* the constants of one enum: . is a GenEnum */}}
   {{- if .Consts }}
 const (
     {{- range .Consts }}
@@ -12,6 +12,9 @@ const (
     {{- end }}
 )
   {{- end }}
+{{- end }}
+{{ define "enumDeclarations" }}{{/* the constants, values and validator of one enum: . is a GenEnum */}}
+  {{- template "enumConstants" . }}
 
 var {{ .SliceVar }} []{{ template "dereffedSchemaType" .ValueSchema }}
 

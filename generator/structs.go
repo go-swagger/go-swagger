@@ -149,6 +149,9 @@ type GenEnum struct {
 	Cases []string
 	// SliceVar is the unexported variable that holds the values, typed as the values are.
 	SliceVar string
+	// Elements lists the Go expressions of Values, for a slice literal: the name of the constant of each value, or
+	// else its literal. It is empty when a value has no literal. Operations declare SliceVar with it.
+	Elements []string
 	// ValidateFunc is the method that checks a value against the enum.
 	ValidateFunc string
 	// ValuesFunc is the exported function that returns a copy of the values.
@@ -549,7 +552,27 @@ type GenParameter struct {
 	HasSimpleBodyMap    bool
 	HasModelBodyMap     bool
 
+	// GenEnum holds the constants and the slice variable of the enum of this parameter, when its values can be
+	// constants: see [canHoldConsts]. It is nil otherwise, and for a body parameter.
+	GenEnum *GenEnum
+
 	Extensions map[string]any
+}
+
+// DeclaredEnums returns the enums of this parameter and of its nested array items, which the parameters file
+// declares.
+func (g *GenParameter) DeclaredEnums() []*GenEnum {
+	var out []*GenEnum
+	if g.GenEnum != nil {
+		out = append(out, g.GenEnum)
+	}
+	for child := g.Child; child != nil; child = child.Child {
+		if child.GenEnum != nil {
+			out = append(out, child.GenEnum)
+		}
+	}
+
+	return out
 }
 
 // IsQueryParam returns true when this parameter is a query param.
@@ -660,6 +683,10 @@ type GenItems struct {
 	SkipParse bool
 	// instructs generator that some nested structure needs an higher level loop index
 	NeedsIndex bool
+
+	// GenEnum holds the constants and the slice variable of the enum of these items, in a parameter: see
+	// [GenParameter.GenEnum].
+	GenEnum *GenEnum
 
 	// Extensions holds the vendor extensions of these items, as written in the spec.
 	Extensions spec.Extensions

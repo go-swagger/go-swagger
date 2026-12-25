@@ -736,6 +736,11 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 		res.HasValidations, res.HasSliceValidations = b.HasValidations(param.CommonValidations, res.resolvedType)
 		res.HasValidations = res.HasValidations || hasChildValidations
 		res.IsEnumCI = b.GenOpts.AllowEnumCI || hasEnumCI(param.Extensions)
+
+		if b.GenOpts.LanguageOpts != nil && b.GenOpts.LanguageOpts.Mangler != nil {
+			planParameterEnums(b.GenOpts.LanguageOpts.Mangler, b.GenOpts.diagnostics, b.Name,
+				pointerTo("paths", b.Path, strings.ToLower(b.Method)), &res)
+		}
 	}
 
 	// Select codegen strategy for body param validation

@@ -1203,6 +1203,7 @@ func TestSwitchCases(t *testing.T) {
 				Values:    []any{"A", "a", "Bé"},
 				Consts:    []GenEnumConst{{Name: "BrandA", Literal: `"A"`}},
 				IsCI:      true,
+				ConstType: "string",
 				valueType: valueType(str, "string"),
 			},
 			wantExpr: "strings.ToLower(value)",
@@ -1210,7 +1211,7 @@ func TestSwitchCases(t *testing.T) {
 		},
 		{
 			name: "case-insensitive named type",
-			enum: GenEnum{Values: []any{"A"}, IsCI: true, valueType: func() *resolvedType {
+			enum: GenEnum{Values: []any{"A"}, IsCI: true, ConstType: "Brand", valueType: func() *resolvedType {
 				s := valueType(str, "Brand")
 				s.IsAliased = true
 				s.AliasedType = "string"
@@ -1300,4 +1301,124 @@ func TestGoEnumDescLine(t *testing.T) {
 			assert.Equal(t, tc.want, got)
 		})
 	}
+}
+
+func TestPlanParameterEnums(t *testing.T) {
+	t.Parallel()
+
+	b, err := opBuilder(t, "listPets", "../testdata/codegen/enum-parameters.yml")
+	require.NoError(t, err)
+	op, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	param := func(t *testing.T, name string) GenParameter {
+		t.Helper()
+		for _, p := range op.Params {
+			if p.Name == name {
+				return p
+			}
+		}
+		require.Failf(t, "missing parameter", "%s", name)
+
+		return GenParameter{}
+	}
+	names := func(enum *GenEnum) []string {
+		out := make([]string, 0, len(enum.Consts))
+		for _, c := range enum.Consts {
+			out = append(out, c.Name)
+		}
+
+		return out
+	}
+
+	t.Run("should name constants after the Params type and the field", func(t *testing.T) {
+		t.Parallel()
+
+		enum := param(t, "size").GenEnum
+		require.NotNil(t, enum)
+		assert.Equal(t, []string{"ListPetsParamsSizeOne", "ListPetsParamsSizeOneMillion"}, names(enum))
+		assert.EqualT(t, "int64", enum.ConstType)
+		assert.EqualT(t, "listPetsParamsSizeEnum", enum.SliceVar)
+		assert.Equal(t, []string{"ListPetsParamsSizeOne", "ListPetsParamsSizeOneMillion"}, enum.Elements)
+		assert.Equal(t, enum.Elements, enum.Cases)
+		assert.EqualT(t, "o.Size", enum.SwitchOn("o.Size"))
+	})
+
+	t.Run("should switch on lower case for a case-insensitive enum", func(t *testing.T) {
+		t.Parallel()
+
+		enum := param(t, "kind").GenEnum
+		require.NotNil(t, enum)
+		assert.TrueT(t, enum.IsCI)
+		assert.Equal(t, []string{`"cat"`, `"dog"`}, enum.Cases)
+		assert.Equal(t, []string{"ListPetsParamsKindCat", "ListPetsParamsKindDog"}, enum.Elements)
+		assert.EqualT(t, "strings.ToLower(o.Kind)", enum.SwitchOn("o.Kind"))
+	})
+
+	t.Run("should read names and descriptions from the spec", func(t *testing.T) {
+		t.Parallel()
+
+		enum := param(t, "X-Mode").GenEnum
+		require.NotNil(t, enum)
+		assert.Equal(t, []string{"ModeFast", "ModeSlow"}, names(enum))
+		assert.EqualT(t, "Skips the cache", enum.Consts[0].Description)
+	})
+
+	t.Run("should plan each level of items", func(t *testing.T) {
+		t.Parallel()
+
+		tags := param(t, "tags")
+		assert.Nil(t, tags.GenEnum)
+		require.NotNil(t, tags.Child)
+		assert.Nil(t, tags.Child.GenEnum)
+		require.NotNil(t, tags.Child.Child)
+		enum := tags.Child.Child.GenEnum
+		require.NotNil(t, enum)
+		assert.Equal(t, []string{"ListPetsParamsTagsItemsItemsRed", "ListPetsParamsTagsItemsItemsBlue"}, names(enum))
+		assert.EqualT(t, "listPetsParamsTagsItemsItemsEnum", enum.SliceVar)
+		assert.Len(t, tags.DeclaredEnums(), 1)
+	})
+
+	t.Run("should plan nothing when values cannot be constants", func(t *testing.T) {
+		t.Parallel()
+
+		assert.Nil(t, param(t, "since").GenEnum)
+		assert.Nil(t, param(t, "pair").GenEnum)
+	})
+
+	t.Run("should render the server parameters", func(t *testing.T) {
+		t.Parallel()
+
+		buf := bytes.NewBuffer(nil)
+		opts := opts(t)
+		require.NoError(t, opts.templates.MustGet("serverParameter").Execute(buf, op))
+		ff, err := opts.LanguageOpts.FormatContent("list_pets_parameters.go", buf.Bytes())
+		require.NoErrorf(t, err, "format error: %v\n%s", err, buf.String())
+		res := string(ff)
+
+		assertInCode(t, `ListPetsParamsKindCat string = "Cat"`, res)
+		assertInCode(t, "// Skips the cache\n\tModeFast string = \"fast\"", res)
+		assertInCode(t, "var listPetsParamsSizeEnum = []int64{ListPetsParamsSizeOne, ListPetsParamsSizeOneMillion}", res)
+		assertInCode(t, "switch strings.ToLower(*o.Kind) {\n\tcase \"cat\", \"dog\":\n\tdefault:\n"+
+			"\t\treturn errors.EnumFailT(\"kind\", \"query\", *o.Kind, listPetsParamsKindEnum)", res)
+		assertInCode(t, "switch *o.Owner {", res)
+		assertInCode(t, `return errors.EnumFailT("owner", "query", *o.Owner, listPetsParamsOwnerEnum)`, res)
+		assertInCode(t, "switch tagsII {", res)
+		assertInCode(t, `validate.EnumCase("since", "query", `, res)
+	})
+
+	t.Run("should render the client constants", func(t *testing.T) {
+		t.Parallel()
+
+		buf := bytes.NewBuffer(nil)
+		opts := testClientGenOpts(t)
+		require.NoError(t, opts.templates.MustGet("clientParameter").Execute(buf, op))
+		ff, err := opts.LanguageOpts.FormatContent("list_pets_parameters.go", buf.Bytes())
+		require.NoErrorf(t, err, "format error: %v\n%s", err, buf.String())
+		res := string(ff)
+
+		assertInCode(t, `ListPetsParamsKindCat string = "Cat"`, res)
+		assertInCode(t, `ListPetsParamsTagsItemsItemsRed string = "red"`, res)
+		assertNotInCode(t, "listPetsParamsKindEnum", res)
+	})
 }

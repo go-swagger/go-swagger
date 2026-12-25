@@ -22,7 +22,17 @@ if err := validate.Pattern({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ToSt
 {{if .MultipleOf}}
   {{ template "validationMultipleOf" . }}
 {{end}}
-{{if .Enum}}
+{{if and .Enum .GenEnum .GenEnum.Cases }}
+  {{- $value := .ValueExpression }}
+  {{- if and (not .IsArray) (not .HasDiscriminator) (not .IsInterface) .IsNullable }}
+    {{- $value = print "*" .ValueExpression }}
+  {{- end }}
+switch {{ .GenEnum.SwitchOn $value }} {
+case {{ range $i, $c := .GenEnum.Cases }}{{ if $i }}, {{ end }}{{ $c }}{{ end }}:
+default:
+  return errors.EnumFailT({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ $value }}, {{ .GenEnum.SliceVar }})
+}
+{{- else if .Enum }}
 if err := validate.EnumCase({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ if and (not .IsArray) (not .HasDiscriminator) (not .IsInterface) .IsNullable }}*{{ end }}{{.ValueExpression}}{{ if .IsCustomFormatter }}.String(){{ end }}, {{ printGoLiteral .Enum}}, {{ if .IsEnumCI }}false{{ else }}true{{ end }}); err != nil {
   return err
 }

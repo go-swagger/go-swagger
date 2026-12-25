@@ -442,6 +442,14 @@ const (
 {{- end }}
 )
 {{- end }}
+{{- range .DeclaredEnums }}{{/* the constants of the enums of this parameter, and the values for validation errors */}}
+
+{{ template "enumConstants" . }}
+  {{- if .Cases }}
+
+var {{ .SliceVar }} = []{{ .ConstType }}{ {{- range $i, $e := .Elements }}{{ if $i }}, {{ end }}{{ $e }}{{ end -}} }
+  {{- end }}
+{{- end }}
 {{- end }}
 {{- if .WantsGetters }}
   {{- range .ServerParams }}

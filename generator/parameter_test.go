@@ -421,11 +421,18 @@ func TestGenParameter_Issue248(t *testing.T) {
 func TestGenParameter_Issue303(t *testing.T) {
 	services := map[string][]string{
 		"giveFruit": {
-			`	if err := validate.EnumCase("fruit", "query", o.Fruit, []any{"Apple", "Pear", "Plum"}, false); err != nil {`,
+			`	GiveFruitParamsFruitApple string = "Apple"`,
+			`var giveFruitParamsFruitEnum = []string{GiveFruitParamsFruitApple, GiveFruitParamsFruitPear, GiveFruitParamsFruitPlum}`,
+			`	switch strings.ToLower(o.Fruit) {`,
+			`	case "apple", "pear", "plum":`,
+			`		return errors.EnumFailT("fruit", "query", o.Fruit, giveFruitParamsFruitEnum)`,
 		},
 		"giveFruitBasket": {
 			`		if err := validate.EnumCase(fmt.Sprintf("%s.%v", "fruit", i), "query", fruitIIC, []any{[]any{"Strawberry", "Raspberry"}, []any{"Blueberry", "Cranberry"}}, false); err != nil {`,
-			`				if err := validate.EnumCase(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "fruit", i), ii), "query", fruitII, []any{"Peach", "Apricot"}, false); err != nil {`,
+			`var giveFruitBasketParamsFruitItemsItemsEnum = []string{GiveFruitBasketParamsFruitItemsItemsPeach, GiveFruitBasketParamsFruitItemsItemsApricot}`,
+			`				switch strings.ToLower(fruitII) {`,
+			`				case "peach", "apricot":`,
+			`					return errors.EnumFailT(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "fruit", i), ii), "query", fruitII, giveFruitBasketParamsFruitItemsItemsEnum)`,
 			`	if err := validate.EnumCase("fruit", "query", o.Fruit, []any{[]any{[]any{"Banana", "Pineapple"}}, []any{[]any{"Orange", "Grapefruit"}, []any{"Lemon", "Lime"}}}, false); err != nil {`,
 		},
 	}
@@ -1094,7 +1101,9 @@ func TestGenParameter_Issue909(t *testing.T) {
 				`for iii, isAnOption4IIIV := range isAnOption4IIIC {`,
 				`value, err := formats.Parse("uuid", isAnOption4IIIV)`,
 				`isAnOption4III := *(value.(*strfmt.UUID))`,
-				`if err := validate.EnumCase(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "isAnOption4", i), ii), iii), "query", isAnOption4III.String(), []any{"a", "b", "c"}, true); err != nil {`,
+				`switch isAnOption4III {`,
+				`case GetOptionalParamsIsAnOption4ItemsItemsItemsA, GetOptionalParamsIsAnOption4ItemsItemsItemsB, GetOptionalParamsIsAnOption4ItemsItemsItemsC:`,
+				`return errors.EnumFailT(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "isAnOption4", i), ii), iii), "query", isAnOption4III, getOptionalParamsIsAnOption4ItemsItemsItemsEnum)`,
 				`if err := validate.FormatOf(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "isAnOption4", i), ii), iii), "query", "uuid", isAnOption4III.String(), formats); err != nil {`,
 				`isAnOption4IIIR = append(isAnOption4IIIR, isAnOption4III)`,
 				`isAnOption4IIR = append(isAnOption4IIR, isAnOption4IIIR)`,
@@ -1171,7 +1180,9 @@ func TestGenParameter_Issue909(t *testing.T) {
 				`for iii, isAnOption4IIIV := range isAnOption4IIIC {`,
 				`value, err := formats.Parse("uuid", isAnOption4IIIV)`,
 				`isAnOption4III := *(value.(*strfmt.UUID))`,
-				`if err := validate.EnumCase(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "isAnOption4", i), ii), iii), "query", isAnOption4III.String(), []any{"a", "b", "c"}, true); err != nil {`,
+				`switch isAnOption4III {`,
+				`case GetOptionalParamsIsAnOption4ItemsItemsItemsA, GetOptionalParamsIsAnOption4ItemsItemsItemsB, GetOptionalParamsIsAnOption4ItemsItemsItemsC:`,
+				`return errors.EnumFailT(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "isAnOption4", i), ii), iii), "query", isAnOption4III, getOptionalParamsIsAnOption4ItemsItemsItemsEnum)`,
 				`if err := validate.FormatOf(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "isAnOption4", i), ii), iii), "query", "uuid", isAnOption4III.String(), formats); err != nil {`,
 				`isAnOption4IIIR = append(isAnOption4IIIR, isAnOption4III)`,
 				`isAnOption4IIR = append(isAnOption4IIR, isAnOption4IIIR)`,

@@ -109,6 +109,12 @@ type {{ pascalize .Name }}Params struct {
 
   inner innerParams
 }
+{{- range .Params }}
+  {{- range .DeclaredEnums }}{{/* the constants of the enums of this parameter */}}
+
+{{ template "enumConstants" . }}
+  {{- end }}
+{{- end }}
 
 // WithDefaults hydrates default values in the {{ humanize .Name }} params (not the query body).
 //

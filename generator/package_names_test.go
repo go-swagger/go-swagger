@@ -138,6 +138,24 @@ func TestCheckOperationNames(t *testing.T) {
 		assert.StringContainsT(t, got[0].Message, "parameters type of listPets and type of listPetsParams")
 	})
 
+	t.Run("should report a parameter constant that an extra schema declares too", func(t *testing.T) {
+		t.Parallel()
+
+		op := operation("listPets", "/pets", extraSchema("ListPetsBody", "ListPetsBody", "ListPetsParamsKindCat"))
+		op.Params = GenParameters{{Name: "kind", GenEnum: &GenEnum{
+			owner:    "listPets parameter kind",
+			location: "/paths/~1pets/get",
+			Consts:   []GenEnumConst{{Name: "ListPetsParamsKindCat"}},
+			SliceVar: "listPetsParamsKindEnum",
+		}}}
+
+		got := check(t, op)
+		require.Len(t, got, 1)
+		assert.StringContainsT(t, got[0].Message,
+			"enum constant of listPets parameter kind and enum constant of ListPetsBody.status are both named ListPetsParamsKindCat")
+		assert.EqualT(t, "/paths/~1pets/get", got[0].Location)
+	})
+
 	t.Run("should stop on a clash with --stop-on-name-conflict", func(t *testing.T) {
 		t.Parallel()
 

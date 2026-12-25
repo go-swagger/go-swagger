@@ -67,8 +67,8 @@ func checkModelNames(stop bool, d *diagnostics, pkg string, models []*GenDefinit
 	return nil
 }
 
-// checkOperationNames indexes the package-level names of ops, which share package pkg: the Params type and the
-// response types of each operation, and its extra schemas with their enums. It reports clashes as
+// checkOperationNames indexes the package-level names of ops, which share package pkg: the Params type, the
+// parameter enums and the response types of each operation, and its extra schemas with their enums. It reports clashes as
 // [checkModelNames] does.
 //
 // Extra schemas with the same name are declared once in the package: only the first one is indexed.
@@ -87,6 +87,14 @@ func checkOperationNames(stop bool, d *diagnostics, mangler naming.Mangler, pkg 
 
 		if err := index.add(mangler.ExportedName(op.Name)+"Params", operation(kindParametersType, op.Name, location)); err != nil {
 			return err
+		}
+
+		for j := range op.Params {
+			for _, enum := range op.Params[j].DeclaredEnums() {
+				if err := index.addEnum(enum, ""); err != nil {
+					return err
+				}
+			}
 		}
 
 		responses := make([]*GenResponse, 0, len(op.Responses)+1)
@@ -155,20 +163,34 @@ func (x *packageNames) addSchema(schema *GenSchema, location string) error {
 	}
 
 	for _, enum := range schema.enums {
-		member := func(kind string) packageName {
-			return packageName{kind: kind, owner: enum.owner, location: enum.location, typeName: typeName}
+		if err := x.addEnum(enum, typeName); err != nil {
+			return err
 		}
+	}
 
-		for _, c := range enum.Consts {
-			if err := x.add(c.Name, member(kindEnumConst)); err != nil {
-				return err
-			}
+	return nil
+}
+
+// addEnum indexes the constants, the slice variable and the values function of enum, declared with the type
+// typeName, if any.
+func (x *packageNames) addEnum(enum *GenEnum, typeName string) error {
+	member := func(kind string) packageName {
+		return packageName{kind: kind, owner: enum.owner, location: enum.location, typeName: typeName}
+	}
+
+	for _, c := range enum.Consts {
+		if err := x.add(c.Name, member(kindEnumConst)); err != nil {
+			return err
 		}
+	}
 
+	if enum.SliceVar != "" {
 		if err := x.add(enum.SliceVar, member("enum variable")); err != nil {
 			return err
 		}
+	}
 
+	if enum.ValuesFunc != "" {
 		if err := x.add(enum.ValuesFunc, member("enum values function")); err != nil {
 			return err
 		}

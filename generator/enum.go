@@ -610,13 +610,7 @@ func switchCases(enum *GenEnum) (expr string, cases []string) {
 		return "", nil
 	}
 
-	expr = "value"
-	if enum.IsCI {
-		expr = "strings.ToLower(value)"
-		if enum.valueType.GoType != "string" {
-			expr = "strings.ToLower(string(value))"
-		}
-	}
+	expr = enum.SwitchOn("value")
 
 	named := make(map[string]string, len(enum.Consts))
 	if !enum.IsCI {
@@ -651,6 +645,46 @@ func switchCases(enum *GenEnum) (expr string, cases []string) {
 	return expr, cases
 }
 
+// SwitchOn returns the expression that a switch on value checks against the cases: value, or value in lower case
+// when IsCI is set.
+func (e *GenEnum) SwitchOn(value string) string {
+	switch {
+	case !e.IsCI:
+		return value
+	case e.ConstType != "string":
+		return "strings.ToLower(string(" + value + "))"
+	default:
+		return "strings.ToLower(" + value + ")"
+	}
+}
+
+// elements returns the Go expressions of the values of enum, for a slice literal: the name of the constant of each
+// value, or else its literal. It returns nil when a value has no literal.
+func elements(enum *GenEnum) []string {
+	if enum.valueType == nil || !canHoldConsts(enum.valueType) {
+		return nil
+	}
+
+	named := make(map[string]string, len(enum.Consts))
+	for _, c := range enum.Consts {
+		named[c.Literal] = c.Name
+	}
+
+	out := make([]string, 0, len(enum.Values))
+	for _, value := range enum.Values {
+		literal, _, ok := enumLiteral(enum.valueType, value)
+		if !ok {
+			return nil
+		}
+		if name, isNamed := named[literal]; isNamed {
+			literal = name
+		}
+		out = append(out, literal)
+	}
+
+	return out
+}
+
 // uniqueValues returns values without the values listed again: two values are the same when their JSON text is.
 func uniqueValues(values []any) []any {
 	unique := make([]any, 0, len(values))
@@ -673,13 +707,21 @@ func uniqueValues(values []any) []any {
 //
 // Only a string enum can be case-insensitive: isCI is ignored for other types.
 func newEnum(values []any, valueSchema *GenSchema, isCI bool) *GenEnum {
+	enum := newValueEnum(values, &valueSchema.resolvedType, isCI)
+	enum.ValueSchema = valueSchema
+
+	return enum
+}
+
+// newValueEnum returns the enum of values, whose type is valueType, with no schema: the enum of a parameter or a
+// header.
+func newValueEnum(values []any, valueType *resolvedType, isCI bool) *GenEnum {
 	return &GenEnum{
-		ConstType:   valueSchema.GoType,
-		Values:      uniqueValues(values),
-		ValueSchema: valueSchema,
-		IsScalar:    valueSchema.IsScalar,
-		IsCI:        isCI && isStringKind(&valueSchema.resolvedType),
-		valueType:   &valueSchema.resolvedType,
+		ConstType: valueType.GoType,
+		Values:    uniqueValues(values),
+		IsScalar:  valueType.IsScalar,
+		IsCI:      isCI && isStringKind(valueType),
+		valueType: valueType,
 	}
 }
 
@@ -812,4 +854,42 @@ func (p *enumPlanner) setItemsEnum(holder *GenSchema, enum *GenEnum) {
 			items.GenEnum = enum
 		}
 	}
+}
+
+// planParameterEnums sets the enums of param, a parameter other than a body parameter, and of its nested array items.
+// opName is the name of the operation, location the JSON pointer of the operation in the spec.
+//
+// Constants are named <Op>Params<Param><Variant>, with one more "Items" per level of items: the Params type of the
+// operation, then the field of the parameter. The slice variable is <op>Params<Param>Enum, likewise.
+func planParameterEnums(mangler naming.Mangler, d *diagnostics, opName, location string, param *GenParameter) {
+	p := &enumPlanner{mangler: mangler, diagnostics: d, location: location}
+	owner := opName + " parameter " + param.Name
+	prefix := mangler.ExportedName(opName) + "Params" + param.GoName
+	varPrefix := mangler.CamelName(opName) + "Params" + param.GoName
+
+	param.GenEnum = p.valueEnum(param.Enum, &param.resolvedType, param.Extensions, param.IsEnumCI, owner, prefix, varPrefix)
+
+	for child := param.Child; child != nil; child = child.Child {
+		owner += ".items"
+		prefix += "Items"
+		varPrefix += "Items"
+		child.GenEnum = p.valueEnum(child.Enum, &child.resolvedType, child.Extensions, child.IsEnumCI, owner, prefix, varPrefix)
+	}
+}
+
+// valueEnum returns the enum of values of type t, held by an object with the vendor extensions ext, or nil when
+// there are no values or they cannot be constants: see [canHoldConsts]. Each value gets a constant named prefix +
+// variant, unless ext names the constants.
+func (p *enumPlanner) valueEnum(values []any, t *resolvedType, ext spec.Extensions, isCI bool, owner, prefix, varPrefix string) *GenEnum {
+	if len(values) == 0 || !canHoldConsts(t) {
+		return nil
+	}
+
+	enum := p.add(newValueEnum(values, t, isCI), owner, p.location)
+	enum.SliceVar = varPrefix + "Enum"
+	enum.Consts = p.consts(enumHolder{valueType: t, extensions: ext}, owner, p.location, prefix, values, true)
+	enum.SwitchExpr, enum.Cases = switchCases(enum)
+	enum.Elements = elements(enum)
+
+	return enum
 }
