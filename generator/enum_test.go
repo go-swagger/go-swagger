@@ -5,6 +5,7 @@ package generator
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -36,6 +37,14 @@ func TestEnum_CheckValues(t *testing.T) {
 		{name: "int8 in range", schema: enumSchema("integer", "int8", -128.0, 127.0)},
 		{name: "int8 out of range", schema: enumSchema("integer", "int8", 300.0), wantErr: `enum value 300 at index 0: overflows format "int8"`},
 		{name: "uint32 negative", schema: enumSchema("integer", "uint32", -1.0), wantErr: `overflows format "uint32"`},
+		{name: "int64 in range", schema: enumSchema("integer", "int64", -0x1p63, 0x1p63-1024)},
+		// 9223372036854775807 reads as 2^63
+		{name: "int64 at 2^63", schema: enumSchema("integer", "int64", 0x1p63), wantErr: `overflows format "int64"`},
+		{name: "integer at 2^63", schema: enumSchema("integer", "", 0x1p63), wantErr: `enum value 9223372036854775808 at index 0: overflows int64`},
+		{name: "integer at 1e21", schema: enumSchema("integer", "", 1e21), wantErr: `overflows int64`},
+		{name: "uint64 in range", schema: enumSchema("integer", "uint64", 0.0, 0x1p64-2048)},
+		{name: "uint64 at 2^64", schema: enumSchema("integer", "uint64", 0x1p64), wantErr: `overflows format "uint64"`},
+		{name: "uint64 negative", schema: enumSchema("integer", "uint64", -1.0), wantErr: `overflows format "uint64"`},
 		{name: "number", schema: enumSchema("number", "", 1.5, 2.0)},
 		{name: "float overflow", schema: enumSchema("number", "float", 1e39), wantErr: `overflows format "float"`},
 		{name: "number with a bool", schema: enumSchema("number", "", true), wantErr: `does not match type "number"`},
@@ -688,7 +697,8 @@ definitions:
   IntZeroDefault:
     type: "integer"
     format: "int64"
-    enum: [-9223372036854775808, 0, 9223372036854775807]
+    # 9223372036854775807 would read as 2^63, which overflows int64: 2^63-1024 is the largest float64 below it
+    enum: [-9223372036854775808, 0, 9223372036854774784]
     default: 0
 `
 	specPath := filepath.Join(t.TempDir(), "enum_torture.yaml")
@@ -749,6 +759,9 @@ definitions:
 
 	zeroDefRes := render("IntZeroDefault")
 	assertInCode(t, `json.Unmarshal([]byte(`+"`0`"+`), &intZeroDefaultDefault)`, zeroDefRes)
+	// integers are written in full: json.Marshal would write -2^63 as -9223372036854776000, which overflows int64
+	assertInCode(t, "= -9223372036854775808", zeroDefRes)
+	assertInCode(t, "`[-9223372036854775808,0,9223372036854774784]`", zeroDefRes)
 	assertInCode(t, "func (m IntZeroDefault) Default() IntZeroDefault {", zeroDefRes)
 }
 
@@ -1516,5 +1529,132 @@ func TestPlanHeaderEnums(t *testing.T) {
 		assertInCode(t, `ListPetsOKXRateLimitHigh string = "high"`, res)
 		assertInCode(t, `LevelA string = "a"`, res)
 		assertInCode(t, `ListPetsDefaultXErrorRetry string = "retry"`, res)
+	})
+}
+
+func TestEnumLiteral_Numbers(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name        string
+		swaggerType string
+		goType      string
+		value       any
+		want        string // empty: no literal
+	}{
+		{name: "int64 at -2^63", swaggerType: integer, goType: "int64", value: -0x1p63, want: "-9223372036854775808"},
+		{name: "int64 at 2^63", swaggerType: integer, goType: "int64", value: 0x1p63},
+		{name: "int64 at 1e21", swaggerType: integer, goType: "int64", value: 1e21},
+		{name: "int64 million", swaggerType: integer, goType: "int64", value: 1e6, want: "1000000"},
+		{name: "int64 fraction", swaggerType: integer, goType: "int64", value: 1.5},
+		{name: "int32 above range", swaggerType: integer, goType: "int32", value: 3e9},
+		{name: "uint64 below 2^64", swaggerType: integer, goType: "uint64", value: 0x1p64 - 2048, want: "18446744073709549568"},
+		{name: "uint64 at 2^64", swaggerType: integer, goType: "uint64", value: 0x1p64},
+		{name: "uint64 negative", swaggerType: integer, goType: "uint64", value: -1.0},
+		{name: "int64 json.Number", swaggerType: integer, goType: "int64", value: json.Number("-9223372036854775808"), want: "-9223372036854775808"},
+		{name: "float above range", swaggerType: number, goType: "float32", value: 1e39},
+		{name: "float rounded to 0", swaggerType: number, goType: "float32", value: 1e-46},
+		{name: "float zero", swaggerType: number, goType: "float32", value: 0.0, want: "0"},
+		{name: "double", swaggerType: number, goType: "float64", value: 1e308, want: "1e+308"},
+		{name: "double tenth", swaggerType: number, goType: "float64", value: 0.1, want: "0.1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			literal, text, ok := enumLiteral(&resolvedType{SwaggerType: tc.swaggerType, GoType: tc.goType}, tc.value)
+			if tc.want == "" {
+				assert.FalseT(t, ok, "got literal %s", literal)
+
+				return
+			}
+			require.TrueT(t, ok)
+			assert.EqualT(t, tc.want, literal)
+			assert.EqualT(t, tc.want, text)
+		})
+	}
+}
+
+func TestPlanParameterEnums_Numbers(t *testing.T) {
+	t.Parallel()
+
+	const fixture = "../testdata/codegen/enum-numbers.yml"
+	o := opBuildGetOpts(t, fixture, true, true)
+	o.ValidateSpec = false
+	diagnostics := collectDiagnostics(o)
+	b, err := opBuilderWithOpts("getNumbers", fixture, o)
+	require.NoError(t, err)
+	op, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	param := func(t *testing.T, name string) *GenEnum {
+		t.Helper()
+		for _, p := range op.Params {
+			if p.Name == name {
+				return p.GenEnum
+			}
+		}
+		require.Failf(t, "missing parameter", "%s", name)
+
+		return nil
+	}
+
+	t.Run("should write -2^63 in full", func(t *testing.T) {
+		t.Parallel()
+
+		enum := param(t, "min")
+		require.NotNil(t, enum)
+		require.Len(t, enum.Consts, 1)
+		assert.EqualT(t, "-9223372036854775808", enum.Consts[0].Literal)
+		assert.Equal(t, []any{json.Number("-9223372036854775808")}, enum.Values)
+		assert.NotEmpty(t, enum.Cases)
+	})
+
+	t.Run("should declare no constant for a value beyond the Go type", func(t *testing.T) {
+		t.Parallel()
+
+		enum := param(t, "max")
+		require.NotNil(t, enum)
+		require.Len(t, enum.Consts, 1)
+		assert.EqualT(t, "1", enum.Consts[0].Literal)
+		assert.Empty(t, enum.Cases, "validate.EnumCase checks the values")
+
+		enum = param(t, "tiny")
+		require.NotNil(t, enum)
+		require.Len(t, enum.Consts, 1)
+		assert.EqualT(t, "1.5", enum.Consts[0].Literal)
+		assert.Empty(t, enum.Cases)
+	})
+
+	t.Run("should warn of an integer of 2^53 or more", func(t *testing.T) {
+		t.Parallel()
+
+		var warnings []string
+		for line := range strings.SplitSeq(diagnostics.Since(0), "\n") {
+			if strings.Contains(line, string(CodeInexactInteger)) {
+				warnings = append(warnings, line)
+			}
+		}
+		// -2^63 is exact, but -2^63+1 would read the same
+		require.Len(t, warnings, 3)
+		joined := strings.Join(warnings, "\n")
+		assert.StringContainsT(t, joined, "enum value -9223372036854775808 of getNumbers parameter min is 2^53 or more")
+		assert.StringContainsT(t, joined, "enum value 9223372036854775808 of getNumbers parameter max is 2^53 or more")
+		assert.StringContainsT(t, joined,
+			"/paths/~1numbers/get: warning: enum value 9007199254740992 of getNumbers parameter inexact is 2^53 or more")
+	})
+
+	t.Run("should render the server parameters", func(t *testing.T) {
+		t.Parallel()
+
+		buf := bytes.NewBuffer(nil)
+		opts := opts(t)
+		require.NoError(t, opts.templates.MustGet("serverParameter").Execute(buf, op))
+		ff, err := opts.LanguageOpts.FormatContent("get_numbers_parameters.go", buf.Bytes())
+		require.NoErrorf(t, err, "format error: %v\n%s", err, buf.String())
+		res := string(ff)
+
+		assertInCode(t, "GetNumbersParamsMinDash9223372036854775808 int64 = -9223372036854775808", res)
+		assertInCode(t, `validate.EnumCase("max", "query", *o.Max,`, res)
+		assertNotInCode(t, "9223372036854776000 int64", res)
 	})
 }

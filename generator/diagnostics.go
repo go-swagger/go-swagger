@@ -84,6 +84,9 @@ const (
 	CodeNameConflict Code = "codegen.name-conflict"
 	// CodeUndecodableMedia marks a body or response schema that no media type of the operation can decode.
 	CodeUndecodableMedia Code = "codegen.undecodable-media"
+	// CodeInexactInteger marks an integer enum value of 2^53 or more: the spec is read with float64 numbers, which may
+	// have rounded it.
+	CodeInexactInteger Code = "codegen.inexact-integer"
 )
 
 // Diagnostic is an observation of the generator about the spec or the run.

@@ -77,7 +77,11 @@ func checkEnumValue(tpe, format string, value any) error {
 		if f != math.Trunc(f) {
 			return errors.New("is not an integer")
 		}
-		if lo, hi, bounded := integerRange(format); bounded && (f < lo || f > hi) {
+		if _, inRange := integerLiteral(f, integerGoType(format)); !inRange {
+			if format == "" {
+				return fmt.Errorf("overflows %s", integerGoType(format))
+			}
+
 			return fmt.Errorf("overflows format %q", format)
 		}
 	case number:
@@ -114,34 +118,77 @@ func enumNumber(value any) (float64, bool) {
 	}
 }
 
-// integerRange returns the bounds of the Go integer type picked by format.
-//
-// Without a format, or with int64 or uint64, an integer is not bounded here: values beyond 64 bits
-// arrive as float64 and cannot be told apart.
-func integerRange(format string) (lo, hi float64, bounded bool) {
-	switch format {
+// integerGoType returns the Go type picked by the format of an integer: int64 without a format.
+func integerGoType(format string) string {
+	if goType, ok := formatMapping[integer][format]; ok {
+		return goType
+	}
+
+	return typeMapping[integer]
+}
+
+// The ranges of int64 and uint64 as float64: math.MaxInt64 and math.MaxUint64 round up to these powers of 2.
+const (
+	twoPow63 = 0x1p63
+	twoPow64 = 0x1p64
+)
+
+// largestExactInteger is 2^53: a float64 holds every integer below it exactly. From 2^53 on, two integers can read
+// as the same float64: 2^53+1 reads as 2^53.
+const largestExactInteger = 1 << 53
+
+// integerRange returns the range [lo, hi) of the Go integer type goType. ok is false when goType is not an integer
+// type.
+func integerRange(goType string) (lo, hi float64, ok bool) {
+	switch goType {
 	case "int8":
-		return math.MinInt8, math.MaxInt8, true
+		return math.MinInt8, math.MaxInt8 + 1, true
 	case "int16":
-		return math.MinInt16, math.MaxInt16, true
+		return math.MinInt16, math.MaxInt16 + 1, true
 	case "int32":
-		return math.MinInt32, math.MaxInt32, true
+		return math.MinInt32, math.MaxInt32 + 1, true
+	case "int", "int64":
+		return -twoPow63, twoPow63, true
 	case "uint8":
-		return 0, math.MaxUint8, true
+		return 0, math.MaxUint8 + 1, true
 	case "uint16":
-		return 0, math.MaxUint16, true
+		return 0, math.MaxUint16 + 1, true
 	case "uint32":
-		return 0, math.MaxUint32, true
+		return 0, math.MaxUint32 + 1, true
 	case "uint", "uint64":
-		return 0, math.MaxFloat64, true
+		return 0, twoPow64, true
 	default:
 		return 0, 0, false
 	}
 }
 
+// integerLiteral returns f as a Go integer literal of type goType. ok is false when f is not an integer, or falls
+// outside the range of goType.
+//
+// The literal is exact: strconv.FormatFloat would print the shortest decimal that parses back to f, padded with
+// zeros, and -2^63 would print as -9223372036854776000, which overflows int64.
+func integerLiteral(f float64, goType string) (literal string, ok bool) {
+	lo, hi, isInteger := integerRange(goType)
+	if !isInteger || math.Trunc(f) != f || f < lo || f >= hi {
+		return "", false
+	}
+
+	if lo < 0 {
+		return strconv.FormatInt(int64(f), 10), true
+	}
+
+	return strconv.FormatUint(uint64(f), 10), true
+}
+
+// enumValueString returns value for an error message: a string quoted, a whole number in full, anything else as JSON.
 func enumValueString(value any) string {
 	if s, ok := value.(string); ok {
 		return strconv.Quote(s)
+	}
+
+	// json.Marshal writes 2^63 as 9223372036854776000
+	if f, ok := value.(float64); ok && math.Trunc(f) == f && math.Abs(f) < 1e21 {
+		return strconv.FormatFloat(f, 'f', 0, 64)
 	}
 
 	b, err := json.Marshal(value)
@@ -219,8 +266,25 @@ func (p *enumPlanner) add(enum *GenEnum, owner, location string) *GenEnum {
 	enum.owner = owner
 	enum.location = location
 	p.enums = append(p.enums, enum)
+	p.warnInexactIntegers(enum)
 
 	return enum
+}
+
+// warnInexactIntegers reports the integer values of enum from 2^53 on. The spec loader reads numbers as float64,
+// which holds every integer below 2^53 only: such a value may differ from the spec.
+func (p *enumPlanner) warnInexactIntegers(enum *GenEnum) {
+	if enum.valueType == nil || enum.valueType.SwaggerType != integer {
+		return
+	}
+
+	for _, value := range enum.Values {
+		if f, isNumber := enumNumber(value); isNumber && math.Abs(f) >= largestExactInteger {
+			p.diagnostics.reportf(SeverityWarning, CodeInexactInteger, enum.location,
+				"enum value %s of %s is 2^53 or more: the spec is read with float64 numbers, so the value may be rounded",
+				enumValueString(value), enum.owner)
+		}
+	}
 }
 
 // variant returns the part of a constant name that comes from an enum value.
@@ -559,8 +623,9 @@ func underlyingGoType(t *resolvedType) string {
 
 // enumLiteral returns the Go literal of an enum value of type t, and the text its constant is named after.
 //
-// A string is quoted. A number or a boolean is written as JSON text: "1000000", not "1e+06" as %v would write it.
-// A value of another JSON type, such as null, gets no literal.
+// A string is quoted. An integer is written in full: "1000000", not "1e+06" as %v would write it. A number or a
+// boolean is written as JSON text. A value of another JSON type, such as null, gets no literal, nor does a number
+// that the Go type cannot hold: see [integerLiteral] and [fitsFloatType].
 func enumLiteral(t *resolvedType, value any) (literal, text string, ok bool) {
 	switch t.SwaggerType {
 	case str:
@@ -579,8 +644,18 @@ func enumLiteral(t *resolvedType, value any) (literal, text string, ok bool) {
 		text = strconv.FormatBool(b)
 
 		return text, text, true
-	case integer, number:
-		if _, isNumber := enumNumber(value); !isNumber {
+	case integer:
+		f, isNumber := enumNumber(value)
+		if !isNumber {
+			return "", "", false
+		}
+
+		text, ok = integerLiteral(f, underlyingGoType(t))
+
+		return text, text, ok
+	case number:
+		f, isNumber := enumNumber(value)
+		if !isNumber || !fitsFloatType(f, underlyingGoType(t)) {
 			return "", "", false
 		}
 
@@ -594,6 +669,16 @@ func enumLiteral(t *resolvedType, value any) (literal, text string, ok bool) {
 	default:
 		return "", "", false
 	}
+}
+
+// fitsFloatType tells if a constant of type goType holds f: a float32 constant cannot exceed math.MaxFloat32, and
+// Go would round a value too small for it to 0.
+func fitsFloatType(f float64, goType string) bool {
+	if goType != "float32" {
+		return true
+	}
+
+	return math.Abs(f) <= math.MaxFloat32 && (f == 0 || float32(f) != 0)
 }
 
 // switchCases returns the expression and the cases of a switch that checks a value of enum. It returns no cases
@@ -703,6 +788,28 @@ func uniqueValues(values []any) []any {
 	return unique
 }
 
+// exactIntegers returns values with each integer as a json.Number written in full, when valueType is an integer
+// type: the init function of a model decodes the JSON text of the values into the Go type, and json.Marshal writes
+// -2^63 as -9223372036854776000, which overflows int64.
+func exactIntegers(values []any, valueType *resolvedType) []any {
+	if valueType.SwaggerType != integer {
+		return values
+	}
+
+	goType := underlyingGoType(valueType)
+	for i, value := range values {
+		f, isNumber := enumNumber(value)
+		if !isNumber {
+			continue
+		}
+		if literal, ok := integerLiteral(f, goType); ok {
+			values[i] = json.Number(literal)
+		}
+	}
+
+	return values
+}
+
 // newEnum returns the enum of values, whose type is that of valueSchema. A value listed twice is kept once.
 //
 // Only a string enum can be case-insensitive: isCI is ignored for other types.
@@ -718,7 +825,7 @@ func newEnum(values []any, valueSchema *GenSchema, isCI bool) *GenEnum {
 func newValueEnum(values []any, valueType *resolvedType, isCI bool) *GenEnum {
 	return &GenEnum{
 		ConstType: valueType.GoType,
-		Values:    uniqueValues(values),
+		Values:    exactIntegers(uniqueValues(values), valueType),
 		IsScalar:  valueType.IsScalar,
 		IsCI:      isCI && isStringKind(valueType),
 		valueType: valueType,
