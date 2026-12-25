@@ -6,15 +6,14 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -123,8 +122,27 @@ type runT struct {
 	GenModel  bool
 }
 
-func (r runT) Opts() []string {
-	return append(r.GenOpts, "--target", r.Target)
+// lastGeneration returns the last generation of the run: the client (or cli), else the server, else the model.
+func (r runT) lastGeneration() string {
+	switch {
+	case r.GenClient:
+		return "client"
+	case r.GenServer:
+		return "server"
+	default:
+		return "model"
+	}
+}
+
+// OptsFor returns the options of the generation kind: the last generation of the run also tidies the module, with
+// --tidy, once all the code of the run is there.
+func (r runT) OptsFor(kind string) []string {
+	opts := slices.Concat(r.GenOpts, []string{"--target", r.Target})
+	if kind == r.lastGeneration() {
+		opts = append(opts, "--tidy")
+	}
+
+	return opts
 }
 
 func getRepoPath(t *testing.T) string {
@@ -518,31 +536,26 @@ func TestCodegen(t *testing.T) {
 
 					if run.GenModel {
 						t.Run("swagger generate model", func(t *testing.T) {
-							generateModel(t, spec, cmdOpts, run.Opts()...)
+							generateModel(t, spec, cmdOpts, run.OptsFor("model")...)
 						})
 					}
 
 					if run.GenServer {
 						t.Run("swagger generate server", func(t *testing.T) {
-							generateServer(t, spec, cmdOpts, run.Opts()...)
+							generateServer(t, spec, cmdOpts, run.OptsFor("server")...)
 						})
 					}
 
 					if run.GenClient {
 						if skip.IncludeCLI {
 							t.Run("swagger generate cli", func(t *testing.T) {
-								generateCLI(t, spec, cmdOpts, run.Opts()...)
+								generateCLI(t, spec, cmdOpts, run.OptsFor("client")...)
 							})
 						} else {
 							t.Run("swagger generate client", func(t *testing.T) {
-								generateClient(t, spec, cmdOpts, run.Opts()...)
+								generateClient(t, spec, cmdOpts, run.OptsFor("client")...)
 							})
 						}
-					}
-
-					if run.GenModel || run.GenServer || run.GenClient {
-						info(t, "tidy module in %s", run.Target)
-						GoModTidy(run.Target)(t)
 					}
 
 					if run.GenModel {
@@ -592,8 +605,6 @@ func SanitizeGoModPath(pth string) string {
 	return path.Clean(sanitizer.Replace(filepath.Base(pth)))
 }
 
-const minute = 60 * time.Second
-
 func GoModInit(pth string, opts ...GoModOption) func(*testing.T) {
 	var o goModOptions
 	for _, apply := range opts {
@@ -609,22 +620,6 @@ func GoModInit(pth string, opts ...GoModOption) func(*testing.T) {
 
 		t.Run(fmt.Sprintf("should initialize go.mod for %q", o.moduleName), func(t *testing.T) {
 			require.NoError(t, genapp.InitModule(pth, genapp.WithModulePath(o.moduleName)))
-		})
-	}
-}
-
-func GoModTidy(pth string) func(*testing.T) {
-	return func(t *testing.T) {
-		t.Helper()
-
-		t.Run("should tidy go.mod", func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), minute)
-			defer cancel()
-
-			vet := exec.CommandContext(ctx, "go", "mod", "tidy")
-			vet.Dir = pth
-			output, err := vet.CombinedOutput()
-			require.NoError(t, err, string(output))
 		})
 	}
 }
