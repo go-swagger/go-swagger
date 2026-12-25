@@ -66,6 +66,7 @@ var notInPanel = map[string]string{
 	"ensure-target":           "the output directory always exists",
 	"regenerate-configureapi": "the output directory is always empty",
 	"parallel":                "wasm runs on one thread",
+	"tidy":                    "runs the go command, which wasm can't do",
 	"colorized":               "formats stderr, which the playground does not show",
 	"quiet":                   "formats stderr, which the playground does not show",
 	"min-severity":            "filters stderr, which the playground does not show",

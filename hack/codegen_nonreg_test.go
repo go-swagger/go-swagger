@@ -331,6 +331,8 @@ func makeBuildDir(t *testing.T, spec string) string {
 func buildRuns(t *testing.T, spec string, skip, globalOpts skipT) []runT {
 	runs := make([]runT, 0, 10)
 
+	// each run copies template.GenOpts to add its flatten flag: appending to the shared array would give every run
+	// the flag of the last one.
 	template := runT{
 		GenOpts:   make([]string, 0, 10),
 		GenClient: !globalOpts.SkipClient,
@@ -370,7 +372,7 @@ func buildRuns(t *testing.T, spec string, skip, globalOpts skipT) []runT {
 		if err == nil && !strings.Contains(string(doc), "discriminator") {
 			expandRun := template
 			expandRun.Name = "expand spec run"
-			expandRun.GenOpts = append(expandRun.GenOpts, Expand)
+			expandRun.GenOpts = slices.Concat(template.GenOpts, []string{Expand})
 			expandRun.Target = makeBuildDir(t, spec)
 			runs = append(runs, expandRun)
 		} else if err == nil {
@@ -383,7 +385,7 @@ func buildRuns(t *testing.T, spec string, skip, globalOpts skipT) []runT {
 	if !skip.KnownFlattenMinimalFailure {
 		flattenMinimalRun := template
 		flattenMinimalRun.Name = "minimal flatten spec run"
-		flattenMinimalRun.GenOpts = append(flattenMinimalRun.GenOpts, MinimalFlatten)
+		flattenMinimalRun.GenOpts = slices.Concat(template.GenOpts, []string{MinimalFlatten})
 		flattenMinimalRun.Target = makeBuildDir(t, spec)
 		runs = append(runs, flattenMinimalRun)
 	} else {
@@ -393,7 +395,7 @@ func buildRuns(t *testing.T, spec string, skip, globalOpts skipT) []runT {
 	if !globalOpts.SkipFullFlatten || skip.KnownFlattenMinimalFailure {
 		flattenFulllRun := template
 		flattenFulllRun.Name = "full flatten spec run"
-		flattenFulllRun.GenOpts = append(flattenFulllRun.GenOpts, FullFlatten)
+		flattenFulllRun.GenOpts = slices.Concat(template.GenOpts, []string{FullFlatten})
 		flattenFulllRun.Target = makeBuildDir(t, spec)
 		runs = append(runs, flattenFulllRun)
 	}
