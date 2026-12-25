@@ -47,7 +47,7 @@ type Code string
 const (
 	// CodeSummary marks the summary of a run, at the info level.
 	CodeSummary Code = "codegen.summary"
-	// CodeModule marks a note about the go.mod of the target, with --init-module.
+	// CodeModule marks a note about the go.mod of the target, with --init-module or --tidy.
 	CodeModule Code = "codegen.module"
 	// CodeSkippedFile marks a file the renderer did not write, at the info level: the template writes it once
 	// (skip_exists), and it exists.

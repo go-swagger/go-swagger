@@ -62,7 +62,7 @@ func GenerateClient(name string, modelNames, operationIDs []string, opts *GenOpt
 		mangler:           mangler,
 	}
 	generator.Receiver = "o"
-	return opts.summarize((&clientGenerator{generator}).Generate())
+	return opts.finish((&clientGenerator{generator}).Generate())
 }
 
 type clientGenerator struct {

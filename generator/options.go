@@ -114,7 +114,12 @@ type GenOpts struct {
 
 	// ModulePath names the module that [GenOpts.InitModule] declares (--module-path).
 	// It defaults to the name of the target directory.
-	ModulePath     string
+	ModulePath string
+
+	// Tidy runs "go mod tidy" in the module of the target once the files are written (--tidy). It
+	// needs a Go toolchain, and the network for any module missing from the module cache.
+	Tidy bool
+
 	MarkdownOutput string
 
 	// MarkdownAnchors sets how generate markdown declares link targets (--markdown-anchors, or

@@ -58,7 +58,7 @@ func GenerateModels(modelNames []string, opts *GenOpts) error {
 		return err
 	}
 
-	return opts.summarize(generator.Generate())
+	return opts.finish(generator.Generate())
 }
 
 // GenerateDefinition generates a single model file for some schema definitions.
@@ -124,7 +124,7 @@ func GenerateDefinition(modelNames []string, opts *GenOpts) error {
 		})
 	}
 
-	return opts.summarize(genGroup.Wait())
+	return opts.finish(genGroup.Wait())
 }
 
 func dumpDefinition(mod *GenDefinition) error {
