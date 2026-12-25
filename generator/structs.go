@@ -144,7 +144,8 @@ type GenEnum struct {
 	// SwitchExpr is the expression ValidateFunc switches on: the value, or the value in lower case when IsCI is set.
 	SwitchExpr string
 	// Cases lists the cases of the switch in ValidateFunc: one per distinct value, the name of its constant or else
-	// its literal. It is empty when ValidateFunc calls validate.EnumCase instead.
+	// its literal. ValidateFunc returns errors.EnumFailT for any other value. It is empty when ValidateFunc calls
+	// validate.EnumCase instead.
 	Cases []string
 	// SliceVar is the unexported variable that holds the values, typed as the values are.
 	SliceVar string

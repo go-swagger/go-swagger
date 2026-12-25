@@ -531,7 +531,7 @@ func TestGenerateModel_Issue303(t *testing.T) {
 		res := string(ff)
 		assertInCode(t, `switch strings.ToLower(string(value)) {`, res)
 		assertInCode(t, `case "tomato", "cucumber", "pepper":`, res)
-		assertInCode(t, `return validate.EnumCase(path, location, value, vegetableEnum, false)`, res)
+		assertInCode(t, `return errors.EnumFailT(path, location, value, vegetableEnum)`, res)
 	}
 }
 
@@ -560,7 +560,7 @@ func TestEnum_Issue325(t *testing.T) {
 			t.Run("code should define enum slice", func(t *testing.T) {
 				res := string(ff)
 				assertInCode(t, "var sodaBrandEnum []SodaBrand", res)
-				assertInCode(t, "return validate.EnumCase(path, location, value, sodaBrandEnum, true)", res)
+				assertInCode(t, "return errors.EnumFailT(path, location, value, sodaBrandEnum)", res)
 				assert.EqualT(t, 1, strings.Count(res, "m.validateSodaBrandEnum"))
 			})
 		})
@@ -584,7 +584,7 @@ func TestEnum_Issue325(t *testing.T) {
 			t.Run("code should define enum slice", func(t *testing.T) {
 				res := string(ff)
 				assertInCode(t, "var sodaTypeBrandPropEnum []string", res)
-				assertInCode(t, "return validate.EnumCase(path, location, value, sodaTypeBrandPropEnum, true)", res)
+				assertInCode(t, "return errors.EnumFailT(path, location, value, sodaTypeBrandPropEnum)", res)
 				assert.EqualT(t, 1, strings.Count(res, "m.validateBrandEnum"))
 			})
 		})

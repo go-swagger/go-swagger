@@ -27,7 +27,7 @@ func ({{ .Receiver }}) {{ .ValidateFunc }}(path, location string, value {{ if .V
   case {{ range $i, $c := .Cases }}{{ if $i }}, {{ end }}{{ $c }}{{ end }}:
     return nil
   default:
-    return validate.EnumCase(path, location, value, {{ .SliceVar }}, {{ if .IsCI }}false{{ else }}true{{ end }})
+    return errors.EnumFailT(path, location, value, {{ .SliceVar }})
   }
   {{- else }}
   if err := validate.EnumCase(path, location, value, {{ .SliceVar }}, {{ if .IsCI }}false{{ else }}true{{ end }}); err != nil {
