@@ -70,7 +70,7 @@ jobs:
         run: upx --version
       -
         name: Install git-cliff
-        uses: taiki-e/install-action@v2.91.5
+        uses: taiki-e/install-action@v2.91.6
         with:
           tool: git-cliff
       -

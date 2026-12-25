@@ -46,7 +46,7 @@ workflows:
         - 'crazy-max/ghaction-import-gpg@v7.1.0'
         - 'crazy-max/ghaction-upx@v4.1.0'
         - 'goreleaser/goreleaser-action@v7.3.0'
-        - 'taiki-e/install-action@v2.91.5'
+        - 'taiki-e/install-action@v2.91.6'
     '.github/workflows/report-docker-vuln.yml':
         - 'actions/download-artifact@v8.0.2'
         - 'github/codeql-action@v4.39.7'
@@ -239,9 +239,9 @@ dependencies:
         commit: 'sha1-197560e40247a4a511e4a792e6dbcfbcabd37b03'
         owner_id: 18365890
         repo_id: 197176365
-    'taiki-e/install-action@v2.91.5':
-        ref: 'v2.91.5'
-        commit: 'sha1-8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112'
+    'taiki-e/install-action@v2.91.6':
+        ref: 'v2.91.6'
+        commit: 'sha1-cb21635faa06ceaf680d847699fdb2eecaf38b39'
         owner_id: 43724913
         repo_id: 442947557
     'tj-actions/changed-files@v47.0.6':
