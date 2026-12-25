@@ -64,6 +64,8 @@ type typeResolver struct {
 
 	// diagnostics receives the observations of the resolver, see [GenOpts.OnDiagnostic].
 	diagnostics *diagnostics
+
+	formats FormatMappings
 }
 
 func newTypeResolver(pkg string, doc *loads.Document, opts *GenOpts) *typeResolver {
@@ -76,6 +78,7 @@ func newTypeResolver(pkg string, doc *loads.Document, opts *GenOpts) *typeResolv
 		noDefaultOmitEmpty: opts.NoDefaultOmitEmpty,
 		objectAsMap:        opts.WantsObjectAsMap,
 		diagnostics:        opts.diagnostics,
+		formats:            opts.Formats,
 	}
 
 	resolver.setDefs()
@@ -91,6 +94,7 @@ func (t *typeResolver) NewWithModelName(name string) *typeResolver {
 		KnownDefs:     make(map[string]struct{}, len(t.Doc.Spec().Definitions)),
 		mangler:       t.mangler,
 		pkgMangler:    t.pkgMangler,
+		formats:       t.formats,
 	}
 
 	tt.setDefs()
@@ -487,6 +491,9 @@ func (t *typeResolver) resolveFormat(schema *spec.Schema, isAnonymous bool, isRe
 				result.GoType = tpe
 				_, result.IsCustomFormatter = customFormatters[tpe]
 			}
+		}
+		if !returns {
+			returns = applyCustomFormat(&result, result.SwaggerType, schema.Format, t.formats)
 		}
 
 		if tpe, ok := typeMapping[schFmt]; !returns && ok {
@@ -1022,8 +1029,11 @@ type resolvedType struct {
 	IsInterface       bool
 	IsPrimitive       bool
 	IsCustomFormatter bool
-	IsAliased         bool
-	IsNullable        bool
+	// CustomText marks a configured format whose Go type is read and written as text,
+	// with UnmarshalText and String, and is not a strfmt format.
+	CustomText bool
+	IsAliased  bool
+	IsNullable bool
 	// IsNullableSet reports whether nullability was explicitly set by an extension.
 	IsNullableSet  bool
 	IsStream       bool
@@ -1034,6 +1044,10 @@ type resolvedType struct {
 	// IsBinary marks "format": "binary" resolved as strfmt.Binary: like IsBase64, it gets no format validation.
 	IsBinary   bool
 	IsExternal bool
+	// FormatPkg and FormatAlias are the import of a configured format type.
+	// They stay set when a named definition aliases that type.
+	FormatPkg   string
+	FormatAlias string
 	// IsScalar marks a Go type with a string, boolean or numeric underlying type: it satisfies validate.Scalar.
 	// An external type (x-go-type) is never a scalar, since its underlying type is unknown.
 	IsScalar bool
@@ -1076,7 +1090,7 @@ type resolvedType struct {
 	SkipExternalValidation bool
 }
 
-func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.Items, v *spec.CommonValidations) (result resolvedType) {
+func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.Items, v *spec.CommonValidations, formats FormatMappings) (result resolvedType) {
 	result.SwaggerType = tn
 	result.SwaggerFormat = fmt
 
@@ -1110,6 +1124,9 @@ func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.It
 				return result
 			}
 		}
+		if applyCustomFormat(&result, tn, fmt, formats) {
+			return result
+		}
 	}
 
 	if tpe, ok := typeMapping[tn]; ok {
@@ -1129,7 +1146,7 @@ func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.It
 			result.GoType = "[]" + iface
 			return result
 		}
-		res := simpleResolvedType(diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations)
+		res := simpleResolvedType(diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations, formats)
 		result.GoType = "[]" + res.GoType
 		result.ElemType = &res
 		return result

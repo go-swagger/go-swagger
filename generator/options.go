@@ -76,6 +76,7 @@ type GenOpts struct {
 	TemplateDir            string
 	Template               string // use registered contrib template
 	TemplatePlugin         string // TemplatePlugin names an optional Go plugin contributing template functions (not available on windows).
+	Formats                FormatMappings
 	RegenerateConfigureAPI bool
 	Operations             []string
 	Models                 []string

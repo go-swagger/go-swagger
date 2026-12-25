@@ -13,6 +13,7 @@
   },
   "templates": {
     "sprig": false
-  }
+  },
+  "formats": {}
 }
 ```

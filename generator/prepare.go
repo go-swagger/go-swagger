@@ -266,6 +266,14 @@ func (g *GenOpts) readConfig() error {
 		g.MarkdownAnchors = g.config.Markdown.Anchors
 	}
 
+	if len(g.config.Formats) > 0 {
+		formats, err := normalizeFormats(g.config.Formats)
+		if err != nil {
+			return err
+		}
+		g.Formats = formats
+	}
+
 	return nil
 }
 
