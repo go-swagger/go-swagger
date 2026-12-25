@@ -447,7 +447,11 @@ const (
 {{ template "enumConstants" . }}
   {{- if .Cases }}
 
-var {{ .SliceVar }} = []{{ .ConstType }}{ {{- range $i, $e := .Elements }}{{ if $i }}, {{ end }}{{ $e }}{{ end -}} }
+var {{ .SliceVar }} = []{{ .ConstType }}{
+    {{- range .Elements }}
+  {{ . }},
+    {{- end }}
+}
   {{- end }}
 {{- end }}
 {{- end }}

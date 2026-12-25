@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/token"
+	"go/types"
 	"math"
 	"strconv"
 	"strings"
@@ -20,8 +22,8 @@ import (
 
 // checkEnum returns an error if a value of the enum of schema cannot be decoded into the Go type of schema.
 //
-// Generated models decode their enum with json.Unmarshal in an init function, and panic on failure:
-// a package with such an enum crashes every program that imports it.
+// Generated models declare the values of a scalar enum as Go literals, which fail to build when out of range, and
+// decode other enums with json.Unmarshal in an init function, which panics on failure.
 //
 // The check covers the JSON type of each value, integral values for integers, and the range of the
 // Go type picked by the format, such as int8 or float. A null value is accepted: it decodes to the
@@ -236,6 +238,7 @@ func planEnums(mangler naming.Mangler, d *diagnostics, location string, top *Gen
 
 	for _, enum := range p.enums {
 		enum.SwitchExpr, enum.Cases = switchCases(enum)
+		enum.Elements = elements(enum)
 	}
 
 	top.enums = p.enums
@@ -824,12 +827,24 @@ func newEnum(values []any, valueSchema *GenSchema, isCI bool) *GenEnum {
 // header.
 func newValueEnum(values []any, valueType *resolvedType, isCI bool) *GenEnum {
 	return &GenEnum{
-		ConstType: valueType.GoType,
-		Values:    exactIntegers(uniqueValues(values), valueType),
-		IsScalar:  valueType.IsScalar,
-		IsCI:      isCI && isStringKind(valueType),
-		valueType: valueType,
+		ConstType:   valueType.GoType,
+		IsNamedType: isNamedType(valueType.GoType),
+		Values:      exactIntegers(uniqueValues(values), valueType),
+		IsScalar:    valueType.IsScalar,
+		IsCI:        isCI && isStringKind(valueType),
+		valueType:   valueType,
 	}
+}
+
+// isNamedType tells if goType is a defined type that a doc link can point to: an identifier, maybe qualified by a
+// package, that is not predeclared. It is false for string, []int64 or map[string]any.
+func isNamedType(goType string) bool {
+	pkg, name, qualified := strings.Cut(goType, ".")
+	if !qualified {
+		return token.IsIdentifier(goType) && types.Universe.Lookup(goType) == nil
+	}
+
+	return token.IsIdentifier(pkg) && token.IsIdentifier(name)
 }
 
 func (p *enumPlanner) planTop() {

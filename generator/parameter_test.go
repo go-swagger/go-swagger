@@ -422,14 +422,14 @@ func TestGenParameter_Issue303(t *testing.T) {
 	services := map[string][]string{
 		"giveFruit": {
 			`	GiveFruitParamsFruitApple string = "Apple"`,
-			`var giveFruitParamsFruitEnum = []string{GiveFruitParamsFruitApple, GiveFruitParamsFruitPear, GiveFruitParamsFruitPlum}`,
+			"var giveFruitParamsFruitEnum = []string{\n\tGiveFruitParamsFruitApple,\n\tGiveFruitParamsFruitPear,\n\tGiveFruitParamsFruitPlum,\n}",
 			`	switch strings.ToLower(o.Fruit) {`,
 			`	case "apple", "pear", "plum":`,
 			`		return errors.EnumFailT("fruit", "query", o.Fruit, giveFruitParamsFruitEnum)`,
 		},
 		"giveFruitBasket": {
 			`		if err := validate.EnumCase(fmt.Sprintf("%s.%v", "fruit", i), "query", fruitIIC, []any{[]any{"Strawberry", "Raspberry"}, []any{"Blueberry", "Cranberry"}}, false); err != nil {`,
-			`var giveFruitBasketParamsFruitItemsItemsEnum = []string{GiveFruitBasketParamsFruitItemsItemsPeach, GiveFruitBasketParamsFruitItemsItemsApricot}`,
+			"var giveFruitBasketParamsFruitItemsItemsEnum = []string{\n\tGiveFruitBasketParamsFruitItemsItemsPeach,\n\tGiveFruitBasketParamsFruitItemsItemsApricot,\n}",
 			`				switch strings.ToLower(fruitII) {`,
 			`				case "peach", "apricot":`,
 			`					return errors.EnumFailT(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "fruit", i), ii), "query", fruitII, giveFruitBasketParamsFruitItemsItemsEnum)`,

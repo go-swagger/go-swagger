@@ -16,6 +16,15 @@ const (
 {{ define "enumDeclarations" }}{{/* the constants, values and validator of one enum: . is a GenEnum */}}
   {{- template "enumConstants" . }}
 
+  {{- if .Elements }}
+
+var {{ .SliceVar }} = []{{ template "dereffedSchemaType" .ValueSchema }}{
+    {{- range .Elements }}
+  {{ . }},
+    {{- end }}
+}
+  {{- else }}
+
 var {{ .SliceVar }} []{{ template "dereffedSchemaType" .ValueSchema }}
 
 func init() {
@@ -23,6 +32,7 @@ func init() {
     panic(err)
   }
 }
+  {{- end }}
 
 func ({{ .Receiver }}) {{ .ValidateFunc }}(path, location string, value {{ if .ValuePointer }}*{{ end }}{{ template "dereffedSchemaType" .ValueSchema }}) error {
   {{- if .Cases }}
@@ -40,7 +50,7 @@ func ({{ .Receiver }}) {{ .ValidateFunc }}(path, location string, value {{ if .V
   {{- end }}
 }
 
-// {{ .ValuesFunc }} returns the allowed values for [{{ .ConstType }}].
+// {{ .ValuesFunc }} returns the allowed values{{ if .IsNamedType }} for [{{ .ConstType }}]{{ end }}.
 //
 // The returned slice is a shallow copy.
 func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {

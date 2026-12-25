@@ -135,6 +135,8 @@ type GenSchema struct {
 type GenEnum struct {
 	// ConstType is the Go type of the constants.
 	ConstType string
+	// IsNamedType tells if ConstType is a defined type, which doc comments link to.
+	IsNamedType bool
 	// Consts lists the values that get a constant, in the order of the spec. It is empty when the enum
 	// has no constants.
 	//
@@ -150,7 +152,7 @@ type GenEnum struct {
 	// SliceVar is the unexported variable that holds the values, typed as the values are.
 	SliceVar string
 	// Elements lists the Go expressions of Values, for a slice literal: the name of the constant of each value, or
-	// else its literal. It is empty when a value has no literal. Operations declare SliceVar with it.
+	// else its literal. It is empty when a value has no literal: SliceVar is then decoded from the JSON of Values.
 	Elements []string
 	// ValidateFunc is the method that checks a value against the enum.
 	ValidateFunc string
