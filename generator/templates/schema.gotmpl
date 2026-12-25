@@ -1,11 +1,3 @@
-{{- if .DeclaredValidationConstants }}
-const (
-{{- range .DeclaredValidationConstants }}
-	{{ .Name }} = {{ .Value }}
-{{- end }}
-)
-
-{{- end }}
 {{- if and .IsBaseType .IsExported (not .IsSuperAlias) }}
   {{- template "schemaPolymorphic" . }}
 {{- else if .IsSuperAlias }}
@@ -82,7 +74,6 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}
     {{- end }}
   {{- end }}
   {{- if .IsSubType }}
-// New{{ .GoName }} yields a pointer to a fresh value of [{{ .GoType }}].
     {{ template "mapOrSliceGetter" . }}
   {{- end }}
   {{- template "serializersSchema" . }}
@@ -91,6 +82,7 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}
   {{- if and (not (or .IsInterface .IsStream)) (or .Required .HasValidations .HasBaseType) }}
     {{- if and .Enum .IsPrimitive }}{{/* Enum factory: build a value of an enum type, or a pointer to it */}}
 
+// New{{ .GoName }} yields a pointer to a fresh value of [{{ .GoType }}].
 func New{{ .GoName }}(value {{ .GoType }}) *{{ .GoType }} {
   return &value
 }
@@ -172,5 +164,14 @@ func ({{ $.ReceiverName }} *{{ $.GoName }}) Get{{ .GoName }}() {{ template "sche
   {{- else }}
   // AdditionalProperties in base type shoud be handled just like regular properties{{/* TODO(fred): add full support for AdditionalProperties in base type */}}
   // At this moment, the base type property is pushed down to the subtype
+  {{- end }}
+{{- end }}
+{{- define "validationConstants" }}{{/* declared before the docstring, so the doc comment stays on the type */}}
+  {{- if .DeclaredValidationConstants }}
+const (
+    {{- range .DeclaredValidationConstants }}
+	{{ .Name }} = {{ .Value }}
+    {{- end }}
+)
   {{- end }}
 {{- end }}

@@ -3137,6 +3137,14 @@ func TestValidationConstants(t *testing.T) {
 		assertRegexpInCode(t, "ownerScoreMultipleOf\\s+= 1", owner)
 	})
 
+	t.Run("extra schemas declare their constants", func(t *testing.T) {
+		owner := render(t, "Owner", true)
+
+		assertRegexpInCode(t, "ownerAddressCityMinLength\\s+= 3", owner)
+		assertInCode(t, "// swagger:model Owner\ntype Owner struct", owner)
+		assertInCode(t, "// swagger:model OwnerAddress\ntype OwnerAddress struct", owner)
+	})
+
 	t.Run("default keeps literals", func(t *testing.T) {
 		res := render(t, "NamedString", false)
 
