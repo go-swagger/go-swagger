@@ -127,6 +127,10 @@ func GenerateServerOperation(operationNames []string, opts *GenOpts) error {
 		return nil
 	}
 
+	if err := checkOperationPackages(opts, built); err != nil {
+		return err
+	}
+
 	limit := max(opts.Parallel, 1)
 
 	var genGroup errgroup.Group
@@ -139,6 +143,22 @@ func GenerateServerOperation(operationNames []string, opts *GenOpts) error {
 	}
 
 	return opts.finish(genGroup.Wait())
+}
+
+// checkOperationPackages runs [checkOperationNames] on built, one package at a time, in the order of package names.
+func checkOperationPackages(opts *GenOpts, built []GenOperation) error {
+	byPackage := make(map[string][]GenOperation)
+	for _, op := range built {
+		byPackage[op.Package] = append(byPackage[op.Package], op)
+	}
+
+	for _, pkg := range slices.Sorted(maps.Keys(byPackage)) {
+		if err := checkOperationNames(opts.StopOnNameConflict, opts.diagnostics, opts.LanguageOpts.Mangler, pkg, byPackage[pkg]); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 type operationGenerator struct {

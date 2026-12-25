@@ -60,3 +60,93 @@ func TestCheckModelNames(t *testing.T) {
 		assert.StringContainsT(t, got[0], "Set x-go-enum-varnames")
 	})
 }
+
+func TestCheckOperationNames(t *testing.T) {
+	t.Parallel()
+
+	// operation returns the operation name at GET /path, with a 200 response and the extra schemas.
+	operation := func(name, path string, extraSchemas ...GenSchema) GenOperation {
+		return GenOperation{
+			Name:         name,
+			Path:         path,
+			Method:       "GET",
+			Responses:    GenStatusCodeResponses{{Name: name + "OK", Code: 200}},
+			ExtraSchemas: extraSchemas,
+		}
+	}
+	// extraSchema returns a schema of type goName, with an enum constant constName.
+	extraSchema := func(name, goName, constName string) GenSchema {
+		var schema GenSchema
+		schema.Name = name
+		schema.GoName = goName
+		schema.IsExported = true
+		schema.enums = []*GenEnum{{
+			owner:      name + ".status",
+			Consts:     []GenEnumConst{{Name: constName}},
+			SliceVar:   "statusEnum" + goName,
+			ValuesFunc: goName + "StatusEnumValues",
+		}}
+
+		return schema
+	}
+	check := func(t *testing.T, ops ...GenOperation) []Diagnostic {
+		t.Helper()
+		var got []Diagnostic
+		d := newDiagnostics(func(diag Diagnostic) { got = append(got, diag) })
+		require.NoError(t, checkOperationNames(false, d, opts(t).LanguageOpts.Mangler, "pets", ops))
+
+		return got
+	}
+
+	t.Run("should accept distinct names", func(t *testing.T) {
+		t.Parallel()
+
+		assert.Empty(t, check(t,
+			operation("getPet", "/pets/{id}", extraSchema("GetPetOKBody", "GetPetOKBody", "GetPetOKBodyStatusA")),
+			operation("listPets", "/pets"),
+		))
+	})
+
+	t.Run("should index an extra schema shared by two operations once", func(t *testing.T) {
+		t.Parallel()
+
+		shared := extraSchema("PetTag", "PetTag", "PetTagStatusA")
+		assert.Empty(t, check(t, operation("getPet", "/pets/{id}", shared), operation("listPets", "/pets", shared)))
+	})
+
+	t.Run("should report a response type and an extra schema with the same name", func(t *testing.T) {
+		t.Parallel()
+
+		got := check(t,
+			operation("getPet", "/pets/{id}"),
+			operation("listPets", "/pets", extraSchema("getPetOK", "GetPetOK", "GetPetOKStatusA")),
+		)
+		require.Len(t, got, 1)
+		assert.Equal(t, CodeNameConflict, got[0].Code)
+		assert.StringContainsT(t, got[0].Message,
+			"response type of getPet response 200 and type of getPetOK are both named GetPetOK in package pets")
+		assert.StringContainsT(t, got[0].Message, "Change the operationId")
+	})
+
+	t.Run("should report a parameters type at the operation", func(t *testing.T) {
+		t.Parallel()
+
+		got := check(t,
+			operation("listPets", "/pets", extraSchema("listPetsParams", "ListPetsParams", "ListPetsParamsStatusA")),
+		)
+		require.Len(t, got, 1)
+		assert.StringContainsT(t, got[0].Message, "parameters type of listPets and type of listPetsParams")
+	})
+
+	t.Run("should stop on a clash with --stop-on-name-conflict", func(t *testing.T) {
+		t.Parallel()
+
+		d := newDiagnostics(func(Diagnostic) {})
+		err := checkOperationNames(true, d, opts(t).LanguageOpts.Mangler, "pets", []GenOperation{
+			operation("getPet", "/pets/{id}"),
+			operation("listPets", "/pets", extraSchema("getPetOK", "GetPetOK", "GetPetOKStatusA")),
+		})
+		require.ErrorIs(t, err, ErrNameConflict)
+		assert.StringContainsT(t, err.Error(), "/paths/~1pets~1{id}/get/responses/200")
+	})
+}

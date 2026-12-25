@@ -537,6 +537,13 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 	}
 	sort.Sort(opGroups)
 
+	for _, opGroup := range opGroups {
+		if err := checkOperationNames(a.GenOpts.StopOnNameConflict, a.GenOpts.diagnostics, a.GenOpts.LanguageOpts.Mangler,
+			opGroup.Name, opGroup.Operations); err != nil {
+			return GenApp{}, err
+		}
+	}
+
 	var collectedSchemes, extraSchemes []string
 	for _, op := range genOps {
 		collectedSchemes = append(collectedSchemes, op.Schemes...)

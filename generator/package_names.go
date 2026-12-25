@@ -5,10 +5,14 @@ package generator
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
-// packageNames indexes the package-level names of one target package: the types and the enum declarations of the
-// models the data model holds. Names that only templates build, such as New{{ .GoName }}, are not indexed.
+// packageNames indexes the package-level names of one target package: the types and the enum declarations that the
+// data model holds. Names that only templates build, such as New{{ .GoName }}, are not indexed.
 //
 // The index detects two declarations with the same name. It never renames: the spec author picks other names with
 // x-go-name or x-go-enum-varnames.
@@ -19,7 +23,11 @@ type packageNames struct {
 	report  func(location, message string) error
 }
 
-const kindEnumConst = "enum constant"
+const (
+	kindEnumConst      = "enum constant"
+	kindParametersType = "parameters type"
+	kindResponseType   = "response type"
+)
 
 // packageName is a declaration in the index.
 type packageName struct {
@@ -38,24 +46,7 @@ func (n packageName) String() string {
 //
 // models must be in a stable order, so the diagnostics are.
 func checkModelNames(stop bool, d *diagnostics, pkg string, models []*GenDefinition) error {
-	index := &packageNames{
-		pkg:     pkg,
-		byName:  make(map[string]packageName),
-		clashed: make(map[string]bool),
-		report: func(location, message string) error {
-			if stop {
-				if location != "" {
-					return fmt.Errorf("%s: %s: %w", location, message, ErrNameConflict)
-				}
-
-				return fmt.Errorf("%s: %w", message, ErrNameConflict)
-			}
-
-			d.reportf(SeverityWarning, CodeNameConflict, location, "%s", message)
-
-			return nil
-		},
-	}
+	index := newPackageNames(stop, d, pkg)
 
 	for _, model := range models {
 		if model.External {
@@ -74,6 +65,84 @@ func checkModelNames(stop bool, d *diagnostics, pkg string, models []*GenDefinit
 	}
 
 	return nil
+}
+
+// checkOperationNames indexes the package-level names of ops, which share package pkg: the Params type and the
+// response types of each operation, and its extra schemas with their enums. It reports clashes as
+// [checkModelNames] does.
+//
+// Extra schemas with the same name are declared once in the package: only the first one is indexed.
+//
+// ops must be in a stable order, so the diagnostics are.
+func checkOperationNames(stop bool, d *diagnostics, mangler naming.Mangler, pkg string, ops []GenOperation) error {
+	index := newPackageNames(stop, d, pkg)
+	extraSchemas := make(map[string]bool)
+
+	for i := range ops {
+		op := &ops[i]
+		location := pointerTo("paths", op.Path, strings.ToLower(op.Method))
+		operation := func(kind, owner, location string) packageName {
+			return packageName{kind: kind, owner: owner, location: location}
+		}
+
+		if err := index.add(mangler.ExportedName(op.Name)+"Params", operation(kindParametersType, op.Name, location)); err != nil {
+			return err
+		}
+
+		responses := make([]*GenResponse, 0, len(op.Responses)+1)
+		for j := range op.Responses {
+			responses = append(responses, &op.Responses[j])
+		}
+		if op.DefaultResponse != nil {
+			responses = append(responses, op.DefaultResponse)
+		}
+		for _, response := range responses {
+			code := "default"
+			if response.Code > 0 {
+				code = strconv.Itoa(response.Code)
+			}
+			owner := op.Name + " response " + code
+			decl := operation(kindResponseType, owner, locateUnder(location, "responses", code))
+			if err := index.add(mangler.ExportedName(response.Name), decl); err != nil {
+				return err
+			}
+		}
+
+		for j := range op.ExtraSchemas {
+			schema := &op.ExtraSchemas[j]
+			if extraSchemas[schema.Name] {
+				continue
+			}
+			extraSchemas[schema.Name] = true
+
+			if err := index.addSchema(schema, ""); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func newPackageNames(stop bool, d *diagnostics, pkg string) *packageNames {
+	return &packageNames{
+		pkg:     pkg,
+		byName:  make(map[string]packageName),
+		clashed: make(map[string]bool),
+		report: func(location, message string) error {
+			if stop {
+				if location != "" {
+					return fmt.Errorf("%s: %s: %w", location, message, ErrNameConflict)
+				}
+
+				return fmt.Errorf("%s: %w", message, ErrNameConflict)
+			}
+
+			d.reportf(SeverityWarning, CodeNameConflict, location, "%s", message)
+
+			return nil
+		},
+	}
 }
 
 // addSchema indexes the type of a rendered schema, and its enums.
@@ -108,7 +177,8 @@ func (x *packageNames) addSchema(schema *GenSchema, location string) error {
 	return nil
 }
 
-// add indexes one name, and reports it if another declaration has it already.
+// add indexes one name, and reports it if another declaration has it already, at the location of decl, or else at
+// that of the first declaration: an extra schema has no location.
 //
 // When two types share a name, their members share names too: add reports the types only.
 func (x *packageNames) add(name string, decl packageName) error {
@@ -126,10 +196,23 @@ func (x *packageNames) add(name string, decl packageName) error {
 	}
 
 	hint := "Set x-go-name to choose another name"
-	if first.kind == kindEnumConst || decl.kind == kindEnumConst {
+	switch {
+	case first.kind == kindEnumConst || decl.kind == kindEnumConst:
 		hint = "Set x-go-enum-varnames to choose the names of the constants"
+	case isOperationKind(first.kind) || isOperationKind(decl.kind):
+		hint = "Change the operationId, or set x-go-name on the schema"
 	}
 
-	return x.report(decl.location, fmt.Sprintf("%s and %s are both named %s in package %s: the code does not compile. %s",
+	location := decl.location
+	if location == "" {
+		location = first.location
+	}
+
+	return x.report(location, fmt.Sprintf("%s and %s are both named %s in package %s: the code does not compile. %s",
 		first, decl, name, x.pkg, hint))
+}
+
+// isOperationKind tells if kind is the kind of a type named after an operation.
+func isOperationKind(kind string) bool {
+	return kind == kindParametersType || kind == kindResponseType
 }
