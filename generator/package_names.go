@@ -5,7 +5,6 @@ package generator
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
@@ -68,8 +67,8 @@ func checkModelNames(stop bool, d *diagnostics, pkg string, models []*GenDefinit
 }
 
 // checkOperationNames indexes the package-level names of ops, which share package pkg: the Params type, the
-// parameter enums and the response types of each operation, and its extra schemas with their enums. It reports clashes as
-// [checkModelNames] does.
+// parameter enums, the response types and their header enums of each operation, and its extra schemas with their
+// enums. It reports clashes as [checkModelNames] does.
 //
 // Extra schemas with the same name are declared once in the package: only the first one is indexed.
 //
@@ -81,11 +80,8 @@ func checkOperationNames(stop bool, d *diagnostics, mangler naming.Mangler, pkg 
 	for i := range ops {
 		op := &ops[i]
 		location := pointerTo("paths", op.Path, strings.ToLower(op.Method))
-		operation := func(kind, owner, location string) packageName {
-			return packageName{kind: kind, owner: owner, location: location}
-		}
-
-		if err := index.add(mangler.ExportedName(op.Name)+"Params", operation(kindParametersType, op.Name, location)); err != nil {
+		decl := packageName{kind: kindParametersType, owner: op.Name, location: location}
+		if err := index.add(mangler.ExportedName(op.Name)+"Params", decl); err != nil {
 			return err
 		}
 
@@ -97,23 +93,8 @@ func checkOperationNames(stop bool, d *diagnostics, mangler naming.Mangler, pkg 
 			}
 		}
 
-		responses := make([]*GenResponse, 0, len(op.Responses)+1)
-		for j := range op.Responses {
-			responses = append(responses, &op.Responses[j])
-		}
-		if op.DefaultResponse != nil {
-			responses = append(responses, op.DefaultResponse)
-		}
-		for _, response := range responses {
-			code := "default"
-			if response.Code > 0 {
-				code = strconv.Itoa(response.Code)
-			}
-			owner := op.Name + " response " + code
-			decl := operation(kindResponseType, owner, locateUnder(location, "responses", code))
-			if err := index.add(mangler.ExportedName(response.Name), decl); err != nil {
-				return err
-			}
+		if err := index.addResponses(mangler, op, location); err != nil {
+			return err
 		}
 
 		for j := range op.ExtraSchemas {
@@ -124,6 +105,37 @@ func checkOperationNames(stop bool, d *diagnostics, mangler naming.Mangler, pkg 
 			extraSchemas[schema.Name] = true
 
 			if err := index.addSchema(schema, ""); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// addResponses indexes the response types of op, declared at location, and the enums of their headers.
+func (x *packageNames) addResponses(mangler naming.Mangler, op *GenOperation, location string) error {
+	responses := make([]*GenResponse, 0, len(op.Responses)+1)
+	for j := range op.Responses {
+		responses = append(responses, &op.Responses[j])
+	}
+	if op.DefaultResponse != nil {
+		responses = append(responses, op.DefaultResponse)
+	}
+
+	for _, response := range responses {
+		code := responseCode(response.Code)
+		decl := packageName{
+			kind:     kindResponseType,
+			owner:    op.Name + " response " + code,
+			location: locateUnder(location, "responses", code),
+		}
+		if err := x.add(mangler.ExportedName(response.Name), decl); err != nil {
+			return err
+		}
+
+		for _, enum := range response.DeclaredEnums() {
+			if err := x.addEnum(enum, ""); err != nil {
 				return err
 			}
 		}

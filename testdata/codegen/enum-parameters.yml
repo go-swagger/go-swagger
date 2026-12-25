@@ -1,6 +1,6 @@
 swagger: '2.0'
 info:
-  title: enum constants for operation parameters
+  title: enum constants for operation parameters and response headers
   version: '1.0'
 paths:
   /pets:
@@ -35,4 +35,16 @@ paths:
           enum: [[a, b]]
           items: {type: string}
       responses:
-        200: {description: ok}
+        200:
+          description: ok
+          headers:
+            X-Rate-Limit: {type: string, enum: [high, low]}
+            # items: one more Items per level
+            X-Codes: {type: array, items: {type: integer, enum: [1, 2]}}
+            X-Level: {type: string, enum: [a, b], x-go-enum-varnames: [LevelA, LevelB]}
+            # no constants for a date
+            X-Since: {type: string, format: date, enum: ['2026-12-25']}
+        default:
+          description: error
+          headers:
+            X-Error: {type: string, enum: [retry, fatal]}

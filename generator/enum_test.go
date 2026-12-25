@@ -1423,3 +1423,98 @@ func TestPlanParameterEnums(t *testing.T) {
 		assertNotInCode(t, "listPetsParamsKindEnum", res)
 	})
 }
+
+func TestPlanHeaderEnums(t *testing.T) {
+	t.Parallel()
+
+	b, err := opBuilder(t, "listPets", "../testdata/codegen/enum-parameters.yml")
+	require.NoError(t, err)
+	op, err := b.MakeOperation()
+	require.NoError(t, err)
+	require.Len(t, op.Responses, 1)
+	require.NotNil(t, op.DefaultResponse)
+
+	header := func(t *testing.T, response GenResponse, name string) GenHeader {
+		t.Helper()
+		for _, h := range response.Headers {
+			if h.Name == name {
+				return h
+			}
+		}
+		require.Failf(t, "missing header", "%s", name)
+
+		return GenHeader{}
+	}
+	names := func(enum *GenEnum) []string {
+		out := make([]string, 0, len(enum.Consts))
+		for _, c := range enum.Consts {
+			out = append(out, c.Name)
+		}
+
+		return out
+	}
+	ok := op.Responses[0]
+
+	t.Run("should name constants after the response type and the header", func(t *testing.T) {
+		t.Parallel()
+
+		enum := header(t, ok, "X-Rate-Limit").GenEnum
+		require.NotNil(t, enum)
+		assert.Equal(t, []string{"ListPetsOKXRateLimitHigh", "ListPetsOKXRateLimitLow"}, names(enum))
+		assert.EqualT(t, "string", enum.ConstType)
+		assert.EqualT(t, "", enum.SliceVar, "response headers are not validated")
+		assert.EqualT(t, "/paths/~1pets/get/responses/200/headers/X-Rate-Limit", enum.location)
+
+		enum = header(t, *op.DefaultResponse, "X-Error").GenEnum
+		require.NotNil(t, enum)
+		assert.Equal(t, []string{"ListPetsDefaultXErrorRetry", "ListPetsDefaultXErrorFatal"}, names(enum))
+		assert.EqualT(t, "/paths/~1pets/get/responses/default/headers/X-Error", enum.location)
+	})
+
+	t.Run("should plan items and read names from the spec", func(t *testing.T) {
+		t.Parallel()
+
+		codes := header(t, ok, "X-Codes")
+		assert.Nil(t, codes.GenEnum)
+		require.NotNil(t, codes.Child)
+		require.NotNil(t, codes.Child.GenEnum)
+		assert.Equal(t, []string{"ListPetsOKXCodesItemsOne", "ListPetsOKXCodesItemsTwo"}, names(codes.Child.GenEnum))
+		assert.EqualT(t, "int64", codes.Child.GenEnum.ConstType)
+
+		level := header(t, ok, "X-Level").GenEnum
+		require.NotNil(t, level)
+		assert.Equal(t, []string{"LevelA", "LevelB"}, names(level))
+
+		assert.Nil(t, header(t, ok, "X-Since").GenEnum)
+		assert.Len(t, ok.DeclaredEnums(), 3)
+	})
+
+	render := func(t *testing.T, opts *GenOpts, template string) string {
+		t.Helper()
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, opts.templates.MustGet(template).Execute(buf, op))
+		ff, err := opts.LanguageOpts.FormatContent("list_pets_responses.go", buf.Bytes())
+		require.NoErrorf(t, err, "format error: %v\n%s", err, buf.String())
+
+		return string(ff)
+	}
+
+	t.Run("should render the server constants", func(t *testing.T) {
+		t.Parallel()
+
+		res := render(t, opts(t), "serverResponses")
+		assertInCode(t, `ListPetsOKXRateLimitHigh string = "high"`, res)
+		assertInCode(t, "ListPetsOKXCodesItemsOne int64 = 1", res)
+		assertInCode(t, `ListPetsDefaultXErrorRetry string = "retry"`, res)
+		assertNotInCode(t, "EnumFailT", res)
+	})
+
+	t.Run("should render the client constants", func(t *testing.T) {
+		t.Parallel()
+
+		res := render(t, testClientGenOpts(t), "clientResponse")
+		assertInCode(t, `ListPetsOKXRateLimitHigh string = "high"`, res)
+		assertInCode(t, `LevelA string = "a"`, res)
+		assertInCode(t, `ListPetsDefaultXErrorRetry string = "retry"`, res)
+	})
+}

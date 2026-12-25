@@ -877,16 +877,35 @@ func planParameterEnums(mangler naming.Mangler, d *diagnostics, opName, location
 	}
 }
 
+// planHeaderEnums plans the constants of the enums of a response header and of its nested array items, declared at
+// location. They are named after the response type and the header, for example ListPetsOKXRateLimitHigh, with one
+// "Items" per level of items. Response headers are not validated: the enums have no slice variable.
+func planHeaderEnums(mangler naming.Mangler, d *diagnostics, responseName, location string, header *GenHeader) {
+	p := &enumPlanner{mangler: mangler, diagnostics: d, location: location}
+	owner := responseName + " header " + header.Name
+	prefix := mangler.ExportedName(responseName) + header.GoName
+
+	header.GenEnum = p.valueEnum(header.Enum, &header.resolvedType, header.Extensions, header.IsEnumCI, owner, prefix, "")
+
+	for child := header.Child; child != nil; child = child.Child {
+		owner += ".items"
+		prefix += "Items"
+		child.GenEnum = p.valueEnum(child.Enum, &child.resolvedType, child.Extensions, child.IsEnumCI, owner, prefix, "")
+	}
+}
+
 // valueEnum returns the enum of values of type t, held by an object with the vendor extensions ext, or nil when
 // there are no values or they cannot be constants: see [canHoldConsts]. Each value gets a constant named prefix +
-// variant, unless ext names the constants.
+// variant, unless ext names the constants. The slice variable is varPrefix + "Enum", or none when varPrefix is empty.
 func (p *enumPlanner) valueEnum(values []any, t *resolvedType, ext spec.Extensions, isCI bool, owner, prefix, varPrefix string) *GenEnum {
 	if len(values) == 0 || !canHoldConsts(t) {
 		return nil
 	}
 
 	enum := p.add(newValueEnum(values, t, isCI), owner, p.location)
-	enum.SliceVar = varPrefix + "Enum"
+	if varPrefix != "" {
+		enum.SliceVar = varPrefix + "Enum"
+	}
 	enum.Consts = p.consts(enumHolder{valueType: t, extensions: ext}, owner, p.location, prefix, values, true)
 	enum.SwitchExpr, enum.Cases = switchCases(enum)
 	enum.Elements = elements(enum)

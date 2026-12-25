@@ -94,6 +94,10 @@ type {{ pascalize .Name }} struct {
   Payload {{ if and (not .Schema.IsBaseType) .Schema.IsComplexObject }}*{{ end }}{{ .Schema.GoType }} `json:"body,omitempty"`
   {{ end }}
 }
+{{- range .DeclaredEnums }}{{/* the constants of the enums of the headers of this response */}}
+
+{{ template "enumConstants" . }}
+{{- end }}
 
 // New{{ pascalize .Name }} creates {{ pascalize .Name }} with default headers values
 func New{{ pascalize .Name }}({{ if eq .Code -1 }}code int{{ end }}) *{{ pascalize .Name }} { {{ if eq .Code -1 }}

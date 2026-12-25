@@ -156,6 +156,28 @@ func TestCheckOperationNames(t *testing.T) {
 		assert.EqualT(t, "/paths/~1pets/get", got[0].Location)
 	})
 
+	t.Run("should report a response header constant that a parameter declares too", func(t *testing.T) {
+		t.Parallel()
+
+		op := operation("listPets", "/pets")
+		op.Params = GenParameters{{Name: "mode", GenEnum: &GenEnum{
+			owner:    "listPets parameter mode",
+			location: "/paths/~1pets/get",
+			Consts:   []GenEnumConst{{Name: "ModeFast"}},
+		}}}
+		op.Responses[0].Headers = GenHeaders{{Name: "X-Mode", GenEnum: &GenEnum{
+			owner:    "listPetsOK header X-Mode",
+			location: "/paths/~1pets/get/responses/200/headers/X-Mode",
+			Consts:   []GenEnumConst{{Name: "ModeFast"}},
+		}}}
+
+		got := check(t, op)
+		require.Len(t, got, 1)
+		assert.StringContainsT(t, got[0].Message,
+			"enum constant of listPets parameter mode and enum constant of listPetsOK header X-Mode are both named ModeFast")
+		assert.EqualT(t, "/paths/~1pets/get/responses/200/headers/X-Mode", got[0].Location)
+	})
+
 	t.Run("should stop on a clash with --stop-on-name-conflict", func(t *testing.T) {
 		t.Parallel()
 

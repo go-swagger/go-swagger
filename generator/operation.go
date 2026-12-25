@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"golang.org/x/sync/errgroup"
@@ -467,6 +468,10 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 		if err != nil {
 			return GenResponse{}, err
 		}
+		if mangler := b.GenOpts.LanguageOpts.Mangler; mangler != nil {
+			planHeaderEnums(mangler, b.GenOpts.diagnostics, name,
+				pointerTo("paths", b.Path, strings.ToLower(b.Method), "responses", responseCode(code), "headers", hName), &hdr)
+		}
 		res.Headers = append(res.Headers, hdr)
 	}
 	sort.Sort(res.Headers)
@@ -493,6 +498,16 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 	}
 
 	return res, nil
+}
+
+// responseCode returns the key of a response in the responses of an operation: its status code, or "default" when code
+// is -1.
+func responseCode(code int) string {
+	if code < 0 {
+		return "default"
+	}
+
+	return strconv.Itoa(code)
 }
 
 // MakeHeader builds the header name of a response. goName is its Go name, or empty to derive it from name.

@@ -404,6 +404,16 @@ type GenResponse struct {
 	ReturnErrors     bool
 }
 
+// DeclaredEnums returns the enums of the headers of this response, which the responses file declares.
+func (g GenResponse) DeclaredEnums() []*GenEnum {
+	var out []*GenEnum
+	for i := range g.Headers {
+		out = append(out, g.Headers[i].DeclaredEnums()...)
+	}
+
+	return out
+}
+
 // ErrPath returns a quoted error location.
 func (g GenResponse) ErrPath() string {
 	if g.Path == "" {
@@ -458,6 +468,24 @@ type GenHeader struct {
 
 	// Extensions holds the vendor extensions of this header, as written in the spec.
 	Extensions spec.Extensions
+
+	// GenEnum holds the constants of the enum of this header, or is nil. Copies of the header share it.
+	GenEnum *GenEnum
+}
+
+// DeclaredEnums returns the enums of this header and of its nested array items, which the responses file declares.
+func (h *GenHeader) DeclaredEnums() []*GenEnum {
+	var out []*GenEnum
+	if h.GenEnum != nil {
+		out = append(out, h.GenEnum)
+	}
+	for child := h.Child; child != nil; child = child.Child {
+		if child.GenEnum != nil {
+			out = append(out, child.GenEnum)
+		}
+	}
+
+	return out
 }
 
 // ItemsDepth returns a string "items.items..." with as many items as the level of nesting of the array.
