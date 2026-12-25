@@ -1244,6 +1244,8 @@ func (b *codeGenOpBuilder) buildOperationSchema(schemaPath, containerName, schem
 		IncludeModel:               true,
 		IncludeValidator:           b.GenOpts.IncludeValidator,
 		ValidationConstants:        b.GenOpts.ValidationConstants,
+		WantsEnumTypes:             b.GenOpts.WantsEnumTypes,
+		typeName:                   schemaName,
 		StrictAdditionalProperties: b.GenOpts.StrictAdditionalProperties,
 		ExtraSchemas:               make(map[string]GenSchema),
 		StructTags:                 b.GenOpts.StructTags,

@@ -127,6 +127,9 @@ type GenSchema struct {
 
 	// enums lists the enums declared with the rendered type: [planEnums] sets it on the top schema only.
 	enums []*GenEnum
+	// enumConstPrefix is the prefix of the constants of the enum of a type hoisted from an inline enum, when the type
+	// has another name (x-go-enum-type): the constants keep the names of the inline enum. Empty means GoType.
+	enumConstPrefix string
 }
 
 // GenEnum holds the names and constants that templates render for one enum.

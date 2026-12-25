@@ -12,6 +12,7 @@
         { "flag": "with-stringer", "kind": "bool", "label": "Stringer", "help": "Add a String() method on models, rendering the value as JSON.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "with-deep-copy", "kind": "bool", "label": "Deep copy", "help": "Add DeepCopy and DeepCopyInto methods on models.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "with-model-enum-ci", "kind": "bool", "label": "Case-insensitive enums", "help": "Accept enum values in any case.", "actions": ["model", "server", "client", "cli"] },
+        { "flag": "with-enum-types", "kind": "bool", "label": "Enum types", "help": "Give every inline enum a defined type, as if it were a $ref.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "with-object-as-map", "kind": "bool", "label": "Objects as maps", "help": "Render an object without properties as map[string]any instead of any.", "actions": ["model", "server", "client", "cli"] },
         { "flag": "legacy-naming", "kind": "bool", "label": "Legacy naming", "help": "Name things as go-swagger did up to v0.36.", "actions": ["model", "server", "client", "cli", "markdown"] },
         { "flag": "title-case-caps-runs", "kind": "bool", "label": "Title-case caps runs", "help": "Title-case words in upper case that are not known initialisms: AcmeType, not ACMEType. No effect with legacy naming.", "actions": ["model", "server", "client", "cli", "markdown"] },

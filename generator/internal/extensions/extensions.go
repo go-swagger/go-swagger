@@ -21,6 +21,7 @@ const (
 	EnumVarNames       = "x-enum-varnames"       // same as x-go-enum-varnames, which wins when both are set
 	EnumDescriptions   = "x-enum-descriptions"   // descriptions of the values of an enum, one per value
 	GoEnumDesc         = "x-go-enum-desc"        // descriptions of the values of an enum, as written by codescan
+	GoEnumType         = "x-go-enum-type"        // give an inline enum a defined type: a type name, or true
 	GoServerStreaming  = "x-go-server-streaming" // stream multipart form payloads directly to server handlers
 	GoFile             = "x-go-file"             // turn a formData string parameter into a file parameter
 	GoCookie           = "x-go-cookie"           // read an API key from this cookie

@@ -1,0 +1,114 @@
+swagger: "2.0"
+info:
+  title: defined types for inline enums
+  version: "1.0"
+  description: |
+    Inline enums get a defined type with --with-enum-types, or with x-go-enum-type on the schema.
+paths:
+  /items:
+    post:
+      operationId: createItem
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              color:
+                type: string
+                enum: [red, green]
+      responses:
+        200:
+          description: ok
+          schema:
+            type: object
+            properties:
+              state:
+                type: string
+                enum: [done, failed]
+definitions:
+  Pet:
+    type: object
+    required: [status]
+    properties:
+      status:
+        description: the pet status
+        type: string
+        enum: [available, sold]
+      mood:
+        type: string
+        enum: [happy, grumpy]
+        x-go-name: Humor
+      level:
+        type: integer
+        x-nullable: true
+        enum: [1, 2]
+      tags:
+        type: array
+        items:
+          type: string
+          enum: [red, blue]
+      kind:
+        type: string
+        enum: [cat, dog]
+        x-go-enum-type: Species
+      plain:
+        type: string
+        enum: [a, b]
+        x-go-enum-type: false
+      day:
+        type: string
+        format: date
+        enum: ["2026-01-01"]
+        x-go-enum-type: true
+      external:
+        type: string
+        enum: [x, y]
+        x-go-enum-type: true
+        x-go-type:
+          type: Mode
+          import:
+            package: example.com/ext
+      clash:
+        type: string
+        enum: [u, v]
+        x-go-enum-type: Owner
+      odd:
+        type: string
+        enum: [p, q]
+        x-go-enum-type: 12
+  Owner:
+    type: object
+    properties:
+      name:
+        type: string
+  Tagged:
+    type: object
+    properties:
+      tag:
+        type: string
+        enum: [new, old]
+        x-go-enum-type: true
+  Tags:
+    type: array
+    items:
+      type: string
+      enum: [x, y]
+  CreateItem:
+    type: object
+    properties:
+      included:
+        type: array
+        items:
+          type: object
+          required: [ida]
+          properties:
+            ida: { type: string, enum: ["1"] }
+  Composed:
+    allOf:
+      - $ref: "#/definitions/Owner"
+      - type: object
+        properties:
+          role:
+            type: string
+            enum: [admin, user]

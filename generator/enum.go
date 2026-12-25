@@ -862,7 +862,11 @@ func (p *enumPlanner) planTop() {
 		if !top.IsPrimitive {
 			enum.Receiver = top.ReceiverName + " *" + exportedOrName(top)
 		}
-		enum.Consts = p.consts(schemaHolder(top), owner, p.location, top.GoType, top.Enum, true)
+		prefix := top.GoType
+		if top.enumConstPrefix != "" {
+			prefix = top.enumConstPrefix
+		}
+		enum.Consts = p.consts(schemaHolder(top), owner, p.location, prefix, top.Enum, true)
 		top.GenEnum = enum
 	}
 

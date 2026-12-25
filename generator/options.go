@@ -91,6 +91,7 @@ type GenOpts struct {
 	MainPackage            string
 	IgnoreOperations       bool
 	AllowEnumCI            bool
+	WantsEnumTypes         bool // give every inline enum a defined type (--with-enum-types)
 	StrictResponders       bool
 	AcceptDefinitionsOnly  bool
 	WantsRootedErrorPath   bool

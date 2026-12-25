@@ -298,6 +298,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		WantsDeepCopy:              opts.WantsDeepCopy,
 		ValidationConstants:        opts.ValidationConstants,
 		WantsEnumCI:                opts.AllowEnumCI,
+		WantsEnumTypes:             opts.WantsEnumTypes,
 		stopOnNameConflict:         opts.StopOnNameConflict,
 		mangler:                    opts.LanguageOpts.Mangler,
 		pascalize:                  pascalize,
@@ -518,6 +519,9 @@ type schemaGenContext struct {
 	constPlace                 string // "", "value", or "additional items"
 	WithXML                    bool
 	WantsEnumCI                bool
+	WantsEnumTypes             bool   // give inline enums a defined type: see [schemaGenContext.enumTypeName]
+	typeName                   string // Go name of the type the properties go into, when Name does not give it
+	enumItemsPrefix            string // prefix of the constants of the enum of items, set by the property
 	Index                      int
 
 	Path         string
@@ -647,6 +651,7 @@ func (sg *schemaGenContext) NewStructBranch(name string, schema spec.Schema) *sc
 		pg.Path = pg.Path + "+\".\"+" + fmt.Sprintf("%q", name)
 	}
 	pg.Name = name
+	pg.typeName, pg.enumItemsPrefix = "", ""
 	pg.goName = goident.SchemaName(&schema, name, sg.mangler)
 	if renamed, ok := sg.propertyGoNames[name]; ok {
 		pg.goName = renamed
@@ -668,6 +673,7 @@ func (sg *schemaGenContext) NewCompositionBranch(schema spec.Schema, index int) 
 	if sg.Name != sg.TypeResolver.ModelName {
 		pg.Name = sg.Name + pg.Name
 	}
+	pg.typeName = sg.ownerTypeName() // the properties of a member go into the composed type
 	pg.Index = index
 	return pg
 }
@@ -793,7 +799,22 @@ func (sg *schemaGenContext) buildProperties() error {
 		}
 
 		var hasValidation bool
-		if tpe.IsComplexObject && tpe.IsAnonymous && len(v.Properties) > 0 {
+		inferred := sg.ownerTypeName() + sg.mangler.ExportedName(k) // the prefix of the constants of an inline enum
+		enumType, isEnumType, err := sg.enumTypeName(&vv, &tpe, sg.Name+"."+k, inferred)
+		if err != nil {
+			return err
+		}
+
+		switch {
+		case isEnumType:
+			// an inline enum with a defined type: hoist it as a new type, and refer to it
+			field, err := sg.makeNewEnumType(enumType, inferred, v)
+			if err != nil {
+				return err
+			}
+			vv = *field
+			hasValidation = true
+		case tpe.IsComplexObject && tpe.IsAnonymous && len(v.Properties) > 0:
 			// this is an anonymous complex construct: build a new type for it
 			pg := sg.makeNewStruct(sg.makeRefName()+sg.mangler.GoName(k), v)
 			pg.IsTuple = sg.IsTuple
@@ -820,6 +841,7 @@ func (sg *schemaGenContext) buildProperties() error {
 
 		emprop := sg.NewStructBranch(k, vv)
 		emprop.IsTuple = sg.IsTuple
+		emprop.enumItemsPrefix = sg.ownerTypeName() + emprop.goName + "Items"
 
 		if err := emprop.makeGenSchema(); err != nil {
 			return err
@@ -1248,11 +1270,24 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 }
 
 func (sg *schemaGenContext) makeNewStruct(name string, schema spec.Schema) *schemaGenContext {
-	sp := sg.TypeResolver.Doc.Spec()
+	return sg.makeNewType(sg.newTypeName(name), schema)
+}
+
+// newTypeName returns the Go name of a type hoisted from an anonymous schema of sg: name, prefixed with the model
+// when sg is nested in it.
+func (sg *schemaGenContext) newTypeName(name string) string {
 	name = sg.mangler.GoName(name)
 	if sg.TypeResolver.ModelName != sg.Name {
 		name = sg.mangler.GoName(sg.TypeResolver.ModelName + " " + name)
 	}
+
+	return name
+}
+
+// makeNewType adds schema to the definitions of the spec under name, and returns the context that builds it as a
+// named type, rendered with sg.
+func (sg *schemaGenContext) makeNewType(name string, schema spec.Schema) *schemaGenContext {
+	sp := sg.TypeResolver.Doc.Spec()
 	if sp.Definitions == nil {
 		sp.Definitions = make(spec.Definitions)
 	}
@@ -1274,6 +1309,7 @@ func (sg *schemaGenContext) makeNewStruct(name string, schema spec.Schema) *sche
 		IncludeModel:               sg.IncludeModel,
 		StrictAdditionalProperties: sg.StrictAdditionalProperties,
 		ValidationConstants:        sg.ValidationConstants,
+		WantsEnumTypes:             sg.WantsEnumTypes,
 		WantsDeepCopy:              sg.WantsDeepCopy, // the enclosing type calls the DeepCopy method of this one
 		StructTags:                 sg.StructTags,
 		stopOnNameConflict:         sg.stopOnNameConflict,
@@ -1294,6 +1330,25 @@ func (sg *schemaGenContext) buildArray() error {
 	tpe, err := sg.TypeResolver.ResolveSchema(sg.Schema.Items.Schema, true, false)
 	if err != nil {
 		return err
+	}
+
+	// an inline enum of items with a defined type: hoist it as a new type, and refer to it
+	inferred := sg.enumItemsPrefix // the prefix of the constants of an inline enum of items
+	if inferred == "" {
+		inferred = sg.ownerTypeName() + "Items"
+	}
+	enumType, isEnumType, err := sg.enumTypeName(sg.Schema.Items.Schema, &tpe, sg.Name+".items", inferred)
+	if err != nil {
+		return err
+	}
+	if isEnumType {
+		field, err := sg.makeNewEnumType(enumType, inferred, *sg.Schema.Items.Schema)
+		if err != nil {
+			return err
+		}
+		sg.Schema.Items.Schema = field
+
+		return sg.makeGenSchema()
 	}
 
 	// check if the element is a complex object, if so generate a new type for it
@@ -1927,6 +1982,16 @@ func (sg *schemaGenContext) buildAliased() error {
 		sg.GenSchema.IsAliased = !strings.HasPrefix(sg.GenSchema.GoType, "[]")
 	}
 	return nil
+}
+
+// ownerTypeName returns the Go name of the type that the properties of sg go into: the type of sg, or the type an
+// allOf member or an operation body is merged into.
+func (sg *schemaGenContext) ownerTypeName() string {
+	if sg.typeName != "" {
+		return sg.typeName
+	}
+
+	return sg.newTypeName(sg.makeRefName())
 }
 
 func (sg schemaGenContext) makeRefName() string {
