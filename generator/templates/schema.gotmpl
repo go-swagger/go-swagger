@@ -116,7 +116,7 @@ func ({{ .ReceiverName }} {{ .GoType }}) Pointer() *{{ .GoType }} {
     {{- end }}
     {{ template "schemavalidator" . }}
   {{- else if not (or .IsInterface .IsStream) }}
-// Validate validates this {{ humanize .Name }}{{/* this schema implements the runtime.Validatable interface but has no validations to check */}}
+// Validate this {{ humanize .Name }}{{/* this schema implements the runtime.Validatable interface but has no validations to check */}}
 func ({{.ReceiverName}} {{ if or .IsTuple .IsComplexObject .IsAdditionalProperties }}*{{ end }}{{ if or (not .IsExported) .Discriminates }}{{ camelize .Name }}{{ else }}{{ .GoName }}{{ end }}) Validate(_ strfmt.Registry) error {
   return nil
 }
@@ -125,7 +125,7 @@ func ({{.ReceiverName}} {{ if or .IsTuple .IsComplexObject .IsAdditionalProperti
   {{- if and (not (or .IsInterface .IsStream)) (or .HasContextValidations) }}
     {{ template "schemacontextvalidator" . }}
   {{- else if not (or .IsInterface .IsStream) }}
-// ContextValidate validates this {{ humanize .Name }} based on context it is used {{/* this schema implements the runtime.ContextValidatable interface but has no validations to check */}}
+// ContextValidate this {{ humanize .Name }} based on the context it is used{{/* this schema implements the runtime.ContextValidatable interface but has no validations to check */}}
 func ({{.ReceiverName}} {{ if or .IsTuple .IsComplexObject .IsAdditionalProperties }}*{{ end }}{{ if or (not .IsExported) .Discriminates }}{{ camelize .Name }}{{ else }}{{ .GoName }}{{ end }}) ContextValidate(_ context.Context, _ strfmt.Registry) error {
   return nil
 }

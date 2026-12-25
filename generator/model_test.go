@@ -278,7 +278,7 @@ func TestGenerateModel_Primitives(t *testing.T) {
 			tt.assertRender(&val, "type TheType "+exp+"\n\n")
 			continue
 		}
-		tt.assertRender(&val, "type TheType "+exp+"\n\n// Validate validates this the type\nfunc (o theType) Validate(_ strfmt.Registry) error {\n  return nil\n}\n// ContextValidate validates this the type based on context it is used \nfunc (o theType) ContextValidate(_ context.Context, _ strfmt.Registry) error {\n  return nil\n}\n")
+		tt.assertRender(&val, "type TheType "+exp+"\n\n// Validate this the type\nfunc (o theType) Validate(_ strfmt.Registry) error {\n  return nil\n}\n// ContextValidate this the type based on the context it is used\nfunc (o theType) ContextValidate(_ context.Context, _ strfmt.Registry) error {\n  return nil\n}\n")
 	}
 }
 

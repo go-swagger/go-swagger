@@ -342,7 +342,7 @@ func ({{.ReceiverName}} *{{ pascalize .Name }}API) RegisterFormat(name string, f
   {{.ReceiverName}}.formats.Add(name, format, validator)
 }
 
-// Validate validates the registrations in the {{ pascalize .Name }}API
+// Validate the registrations in the {{ pascalize .Name }}API
 func ({{.ReceiverName}} *{{ pascalize .Name }}API) Validate() error {
   var unregistered []string
   {{ range .Consumes }}

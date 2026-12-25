@@ -820,7 +820,7 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
 {{ end }}
 
 {{define "schemacontextvalidator" }}
-// ContextValidate validate this {{ humanize .Name }} based on the context it is used
+// ContextValidate this {{ humanize .Name }} based on the context it is used
 func ({{.ReceiverName }} {{ if or .IsTuple .IsComplexObject .IsAdditionalProperties }}*{{ end }}{{ if .Discriminates }}{{ camelize .Name }}{{ else if .IsExported }}{{ .GoName }}{{ else }}{{ .Name }}{{ end }}) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
   var res []error
   {{ range .AllOf }}
@@ -898,7 +898,7 @@ func ({{.ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else i
   {{ with .AdditionalProperties }}
     {{ with .GenEnum }}{{ template "enumDeclarations" . }}{{ end }}
   {{ end }}
-// Validate validates this {{ humanize .Name }}
+// Validate this {{ humanize .Name }}
 func ({{.ReceiverName }} {{ if or .IsTuple .IsComplexObject .IsAdditionalProperties }}*{{ end }}{{ if .Discriminates }}{{ camelize .Name }}{{ else if .IsExported }}{{ .GoName }}{{ else }}{{ .Name }}{{ end }}) Validate(formats strfmt.Registry) error {
   var res []error
   {{ template "minmaxProperties" .}}
