@@ -52,6 +52,7 @@ Help Options:
           --with-custom-formatter                                                            use faster custom contributed go import processing (deprecated)
           --init-module                                                                      write a go.mod in the target when it is in no module
           --module-path=                                                                     module path for --init-module (default: target dir name)
+          --tidy                                                                             run go mod tidy in the module of the target after generation (needs go)
           --stop-on-name-conflict                                                            fail on a name that takes a generated method or field, instead of renaming it
       -p, --template-plugin=                                                                 the template plugin to use
 

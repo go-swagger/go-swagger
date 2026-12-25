@@ -36,7 +36,7 @@ func GenerateServer(name string, modelNames, operationIDs []string, opts *GenOpt
 	if err := generator.checkServerRoutes(operationIDs); err != nil {
 		return err
 	}
-	return opts.summarize(generator.Generate())
+	return opts.finish(generator.Generate())
 }
 
 // GenerateSupport generates the supporting files for an API.
@@ -50,7 +50,7 @@ func GenerateSupport(name string, modelNames, operationIDs []string, opts *GenOp
 	if err := generator.checkServerRoutes(operationIDs); err != nil {
 		return err
 	}
-	return opts.summarize(generator.GenerateSupport(nil))
+	return opts.finish(generator.GenerateSupport(nil))
 }
 
 type appGenerator struct {

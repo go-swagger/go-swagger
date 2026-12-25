@@ -221,6 +221,7 @@ type goCodegenOptions struct {
 	WithCustomFormatter bool           `description:"use faster custom contributed go import processing (deprecated)"               group:"shared"                           long:"with-custom-formatter"`
 	InitModule          bool           `description:"write a go.mod in the target when it is in no module"                          group:"shared"                           long:"init-module"`
 	ModulePath          string         `description:"module path for --init-module (default: target dir name)"                      group:"shared"                           long:"module-path"`
+	Tidy                bool           `description:"run go mod tidy in the module of the target after generation (needs go)"       group:"shared"                           long:"tidy"`
 	StopOnNameConflict  bool           `description:"fail on a name that takes a generated method or field, instead of renaming it" group:"shared"                           long:"stop-on-name-conflict"`
 }
 
@@ -231,6 +232,7 @@ func (g goCodegenOptions) apply(opts *generator.GenOpts) {
 	opts.ReturnErrors = g.ReturnErrors
 	opts.InitModule = g.InitModule || g.ModulePath != ""
 	opts.ModulePath = g.ModulePath
+	opts.Tidy = g.Tidy
 	opts.StopOnNameConflict = g.StopOnNameConflict
 
 	if g.WithCustomFormatter {
@@ -403,8 +405,10 @@ func importedPackages(extras ...string) []string {
 }
 
 // noticeImports lists the packages the generated code imports, which the go.mod of the target needs.
+//
+// With --tidy, go mod tidy has added them already, and noticeImports reports nothing.
 func noticeImports(opts *generator.GenOpts, extras ...string) {
-	if opts.DumpData {
+	if opts.DumpData || opts.Tidy {
 		return
 	}
 

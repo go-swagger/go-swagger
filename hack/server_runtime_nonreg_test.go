@@ -77,7 +77,6 @@ func TestServerRuntimeTLS(t *testing.T) {
 
 	// 1. generate into a new module, then build the server binary.
 	generateServer(t, spec, target)
-	run(t, target, "go", "mod", "tidy")
 	bin := buildServer(t, workdir, target)
 
 	// 2. mint a self-signed CA plus a server certificate/key, and broken variants of each.
@@ -141,10 +140,11 @@ func TestServerRuntimeSpecPath(t *testing.T) {
 		"--target", target,
 		"--init-module",
 		"--module-path", "specpath",
+		"--tidy",
 		"--quiet",
 	)
+	// the test imports nothing the generated server does not import already: the go.mod needs no tidy again.
 	writeFile(t, filepath.Join(target, "restapi"), "spec_path_test.go", []byte(specPathInnerTest))
-	run(t, target, "go", "mod", "tidy")
 
 	t.Run("spec at /swagger.json by default", func(t *testing.T) {
 		out := runEnv(t, target, []string{"EXPECT_SPEC_AT=/swagger.json", "EXPECT_NO_SPEC_AT=/v1/swagger.json"},
@@ -232,7 +232,7 @@ func TestSpecPath(t *testing.T) {
 }
 `
 
-// generateServer runs `swagger generate server` for the given spec into target.
+// generateServer runs `swagger generate server` for the given spec into a new module in target, and tidies it.
 func generateServer(t *testing.T, spec, target string) {
 	t.Helper()
 	run(t, "", "swagger", "generate", "server",
@@ -241,6 +241,7 @@ func generateServer(t *testing.T, spec, target string) {
 		"--target", target,
 		"--init-module",
 		"--module-path", "todoruntime",
+		"--tidy",
 		"--skip-validation",
 		"--quiet",
 	)

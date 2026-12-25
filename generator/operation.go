@@ -138,7 +138,7 @@ func GenerateServerOperation(operationNames []string, opts *GenOpts) error {
 		})
 	}
 
-	return opts.summarize(genGroup.Wait())
+	return opts.finish(genGroup.Wait())
 }
 
 type operationGenerator struct {

@@ -4,7 +4,9 @@
 package generator
 
 import (
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -105,6 +107,121 @@ func TestInitModule(t *testing.T) {
 		require.NoError(t, err)
 		assert.EqualT(t, "example.com/search", base)
 	})
+}
+
+func TestTidyModule(t *testing.T) {
+	// tidyFixture writes a module example.com/app in a new directory, with a package in gen. go.mod requires
+	// example.com/dep, which no file imports, from a local replace: go mod tidy drops the requirement, and needs no
+	// network to do so.
+	tidyFixture := func(t *testing.T) (root, gen string) {
+		t.Helper()
+
+		parent := t.TempDir()
+		root = filepath.Join(parent, "app")
+		gen = filepath.Join(root, "gen")
+		dep := filepath.Join(parent, "dep")
+		require.NoError(t, os.MkdirAll(gen, 0o700))
+		require.NoError(t, os.MkdirAll(dep, 0o700))
+
+		require.NoError(t, os.WriteFile(filepath.Join(dep, "go.mod"), []byte("module example.com/dep\n\ngo 1.25\n"), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte(
+			"module example.com/app\n\ngo 1.25\n\nrequire example.com/dep v0.0.0\n\nreplace example.com/dep => ../dep\n",
+		), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(gen, "gen.go"), []byte("package gen\n\nimport _ \"strings\"\n"), 0o600))
+
+		return root, gen
+	}
+
+	requires := func(t *testing.T, root string) []string {
+		t.Helper()
+
+		content, err := os.ReadFile(filepath.Join(root, "go.mod"))
+		require.NoError(t, err)
+		mod, err := modfile.Parse("go.mod", content, nil)
+		require.NoError(t, err)
+
+		paths := make([]string, 0, len(mod.Require))
+		for _, r := range mod.Require {
+			paths = append(paths, r.Mod.Path)
+		}
+
+		return paths
+	}
+
+	needsGo := func(t *testing.T) {
+		t.Helper()
+
+		if _, err := exec.LookPath("go"); err != nil {
+			t.Skip("go mod tidy needs the go command")
+		}
+		t.Setenv("GOPROXY", "off")
+		t.Setenv("GOFLAGS", "")
+	}
+
+	t.Run("should tidy the module enclosing the target", func(t *testing.T) {
+		needsGo(t)
+		root, gen := tidyFixture(t)
+
+		var reported []Diagnostic
+		g := NewGenOpts(WithTarget(gen), WithTidy())
+		g.diagnostics = newDiagnostics(func(d Diagnostic) { reported = append(reported, d) })
+
+		require.NoError(t, g.tidyModule())
+		assert.Empty(t, requires(t, root), "go mod tidy drops the requirement no file imports")
+
+		require.Len(t, reported, 1)
+		assert.EqualT(t, CodeModule, reported[0].Code)
+		assert.StringContainsT(t, reported[0].Message, "example.com/app")
+	})
+
+	t.Run("should tidy under a go.work that does not list the module", func(t *testing.T) {
+		needsGo(t)
+		root, gen := tidyFixture(t)
+		other := filepath.Join(filepath.Dir(root), "other")
+		require.NoError(t, os.MkdirAll(other, 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(other, "go.mod"), []byte("module example.com/other\n\ngo 1.25\n"), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(filepath.Dir(root), "go.work"), []byte("go 1.25\n\nuse ./other\n"), 0o600))
+
+		require.NoError(t, NewGenOpts(WithTarget(gen), WithTidy()).tidyModule())
+		assert.Empty(t, requires(t, root))
+	})
+
+	t.Run("should do nothing when not asked or when nothing is written", func(t *testing.T) {
+		noModule := t.TempDir()
+
+		for name, g := range map[string]*GenOpts{
+			"no --tidy":   NewGenOpts(WithTarget(noModule)),
+			"--dump-data": NewGenOpts(WithTarget(noModule), WithTidy(), func(g *GenOpts) { g.DumpData = true }),
+			"verify":      NewGenOpts(WithTarget(noModule), WithTidy(), func(g *GenOpts) { g.VerifyFile = func(string, []byte) {} }),
+			"markdown":    NewGenOpts(WithTarget(noModule), WithTidy(), func(g *GenOpts) { g.skipImports = true }),
+		} {
+			require.NoErrorf(t, g.tidyModule(), "%s", name)
+		}
+	})
+
+	t.Run("should fail when no module encloses the target", func(t *testing.T) {
+		err := NewGenOpts(WithTarget(t.TempDir()), WithTidy()).tidyModule()
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "cannot tidy the module")
+	})
+
+	t.Run("should not tidy after a failed run", func(t *testing.T) {
+		g := NewGenOpts(WithTarget(t.TempDir()), WithTidy())
+		g.diagnostics = newDiagnostics(nil)
+
+		runErr := errors.New("run failed")
+		assert.ErrorIs(t, g.finish(runErr), runErr, "finish returns the error of the run, not a tidy error")
+	})
+}
+
+func TestDisplayPath(t *testing.T) {
+	wd := t.TempDir()
+	t.Chdir(wd)
+	outside := t.TempDir()
+
+	assert.EqualT(t, "./", displayPath(wd))
+	assert.EqualT(t, filepath.Join("gen", "models"), displayPath(filepath.Join(wd, "gen", "models")))
+	assert.EqualT(t, outside, displayPath(outside))
 }
 
 func TestDefaultModulePath(t *testing.T) {
