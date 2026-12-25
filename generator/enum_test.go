@@ -1005,7 +1005,22 @@ func TestEnumDescriptions(t *testing.T) {
 			descriptions(t, "Level"))
 	})
 
-	t.Run("should skip a line of x-go-enum-desc for another value", func(t *testing.T) {
+	t.Run("should read x-go-enum-desc as a list by position", func(t *testing.T) {
+		t.Parallel()
+
+		modelOpts := opts(t)
+		collector := collectDiagnostics(modelOpts)
+		genModel, err := makeGenDefinition("Drink", "models", definitions["Drink"], specDoc, modelOpts)
+		require.NoError(t, err)
+		require.NotNil(t, genModel.GenEnum)
+		require.Len(t, genModel.GenEnum.Consts, 3)
+		assert.EqualT(t, "Refreshing", genModel.GenEnum.Consts[0].Description)
+		assert.EqualT(t, "Energizing", genModel.GenEnum.Consts[1].Description)
+		assert.Empty(t, genModel.GenEnum.Consts[2].Description)
+		assert.StringContainsT(t, collector.String(), "x-go-enum-desc of Drink lists 2 descriptions for 3 values")
+	})
+
+	t.Run("should match x-go-enum-desc lines by value, in any order", func(t *testing.T) {
 		t.Parallel()
 
 		modelOpts := opts(t)
@@ -1015,9 +1030,9 @@ func TestEnumDescriptions(t *testing.T) {
 		require.NotNil(t, genModel.GenEnum)
 		require.Len(t, genModel.GenEnum.Consts, 3)
 		assert.EqualT(t, "first", genModel.GenEnum.Consts[0].Description)
-		assert.EqualT(t, "second", genModel.GenEnum.Consts[1].Description) // "a" is a prefix of "a b": lines go by position
+		assert.EqualT(t, "second", genModel.GenEnum.Consts[1].Description) // "a" is a prefix of "a b": the longest value wins
 		assert.Empty(t, genModel.GenEnum.Consts[2].Description)
-		assert.StringContainsT(t, collector.String(), `x-go-enum-desc of Letter: line 3 does not start with the value "c": skipped`)
+		assert.StringContainsT(t, collector.String(), `x-go-enum-desc of Letter: line 2 does not start with a value of the enum: skipped`)
 	})
 }
 
@@ -1255,4 +1270,34 @@ func TestNewEnum(t *testing.T) {
 		assert.False(t, newEnum([]any{1.0}, schema(integer, "int64"), true).IsCI)
 		assert.False(t, newEnum([]any{"2026-12-25"}, schema(str, "strfmt.Date"), true).IsCI)
 	})
+}
+
+func TestGoEnumDescLine(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name  string
+		line  string
+		value any
+		want  string
+		ok    bool
+	}{
+		{name: "string", line: "available StatusAvailable the pet is for sale", value: "available", want: "the pet is for sale", ok: true},
+		{name: "string with a space", line: "in stock StatusInStock", value: "in stock", ok: true},
+		{name: "integer as codescan writes it", line: "1000000 BigMillion a million", value: 1e6, want: "a million", ok: true},
+		{name: "integer as %v of a float64", line: "1e+06 BigMillion a million", value: 1e6, want: "a million", ok: true},
+		{name: "float as codescan writes it", line: "1e-07 RatioTiny tiny", value: 1e-7, want: "tiny", ok: true},
+		{name: "float as JSON text", line: "1e-7 RatioTiny tiny", value: 1e-7, want: "tiny", ok: true},
+		{name: "boolean", line: "true FlagOn on", value: true, want: "on", ok: true},
+		{name: "a prefix of the value is not the value", line: "10 SizeTen ten", value: 1.0},
+		{name: "another value", line: "b LetterB", value: "a"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, got, ok := goEnumDescLine(tc.line, tc.value)
+			assert.Equal(t, tc.ok, ok)
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }

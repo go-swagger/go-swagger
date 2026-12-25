@@ -324,85 +324,131 @@ func (p *enumPlanner) varNames(holder *GenSchema, owner, location string, count 
 
 // descriptions returns the description of each value of the enum of holder, from x-enum-descriptions, or else from
 // x-go-enum-desc. A value without a description gets an empty string. It reports an extension it cannot read.
+//
+// x-enum-descriptions is a list with one description per value, by position. x-go-enum-desc is either such a list, or
+// the string codescan writes: see [goEnumDescLines].
 func (p *enumPlanner) descriptions(holder *GenSchema, owner, location string, values []any) []string {
-	descriptions := make([]string, len(values))
-
 	if raw, ok := holder.Extensions[extensions.EnumDescriptions]; ok {
-		list, isList := raw.([]any)
-		if !isList {
-			p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
-				"%s of %s is not a list of descriptions: skipped", extensions.EnumDescriptions, owner)
-
-			return descriptions
-		}
-
-		if len(list) != len(values) {
-			p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
-				"%s of %s lists %d descriptions for %d values", extensions.EnumDescriptions, owner, len(list), len(values))
-		}
-
-		for i, entry := range list {
-			if i >= len(values) {
-				break
-			}
-			description, isString := entry.(string)
-			if !isString {
-				p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
-					"%s of %s: entry %d is not a string: skipped", extensions.EnumDescriptions, owner, i)
-
-				continue
-			}
-			descriptions[i] = strings.TrimSpace(description)
-		}
-
-		return descriptions
+		return p.descriptionList(extensions.EnumDescriptions, raw, owner, location, values)
 	}
 
 	raw, ok := holder.Extensions[extensions.GoEnumDesc]
 	if !ok {
-		return descriptions
+		return make([]string, len(values))
 	}
 
-	desc, isString := raw.(string)
-	if !isString {
+	if desc, isString := raw.(string); isString {
+		return p.goEnumDescLines(desc, owner, location, values)
+	}
+
+	return p.descriptionList(extensions.GoEnumDesc, raw, owner, location, values)
+}
+
+// descriptionList returns the descriptions that the extension key lists, one per value, by position.
+func (p *enumPlanner) descriptionList(key string, raw any, owner, location string, values []any) []string {
+	descriptions := make([]string, len(values))
+
+	list, isList := raw.([]any)
+	if !isList {
 		p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
-			"%s of %s is not a string: skipped", extensions.GoEnumDesc, owner)
+			"%s of %s is not a list of descriptions: skipped", key, owner)
 
 		return descriptions
 	}
 
-	for i, line := range strings.Split(desc, "\n") {
+	if len(list) != len(values) {
+		p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
+			"%s of %s lists %d descriptions for %d values", key, owner, len(list), len(values))
+	}
+
+	for i, entry := range list {
 		if i >= len(values) {
 			break
 		}
-		description, matches := goEnumDescLine(line, values[i])
-		if !matches {
+		description, isString := entry.(string)
+		if !isString {
 			p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
-				"%s of %s: line %d does not start with the value %s: skipped", extensions.GoEnumDesc, owner, i+1, enumValueString(values[i]))
+				"%s of %s: entry %d is not a string: skipped", key, owner, i)
 
 			continue
 		}
-		descriptions[i] = description
+		descriptions[i] = strings.TrimSpace(description)
 	}
 
 	return descriptions
 }
 
-// goEnumDescLine returns the description in one line of x-go-enum-desc, for value.
+// goEnumDescLines returns the descriptions in desc, an x-go-enum-desc string as codescan writes it.
 //
-// codescan writes one line per value, in the order of the enum: the value, the name of its Go constant, then the doc
-// comment of the constant, if any: "available StatusAvailable the pet is for sale". The constant name is dropped:
-// the generated constant may have another name.
-func goEnumDescLine(line string, value any) (string, bool) {
-	text := fmt.Sprint(value)
-	rest, found := strings.CutPrefix(strings.TrimRight(line, " \t\r"), text)
-	if !found || (rest != "" && rest[0] != ' ') {
-		return "", false
+// codescan writes one line per constant, and cannot tell the order of the values: each line starts with its value,
+// and goes to the value it starts with, wherever it sits. When several values start a line ("a" and "a b"), the
+// longest one wins. A line that starts with no value is reported and skipped.
+func (p *enumPlanner) goEnumDescLines(desc, owner, location string, values []any) []string {
+	descriptions := make([]string, len(values))
+
+	for n, line := range strings.Split(desc, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+
+		match, matchLen := -1, -1
+		var description string
+		for i, value := range values {
+			text, found, ok := goEnumDescLine(line, value)
+			if ok && len(text) > matchLen {
+				match, matchLen, description = i, len(text), found
+			}
+		}
+
+		if match < 0 {
+			p.diagnostics.reportf(SeverityWarning, CodeInvalidExtension, location,
+				"%s of %s: line %d does not start with a value of the enum: skipped", extensions.GoEnumDesc, owner, n+1)
+
+			continue
+		}
+		descriptions[match] = description
 	}
 
-	_, description, _ := strings.Cut(strings.TrimSpace(rest), " ")
+	return descriptions
+}
 
-	return strings.TrimSpace(description), true
+// goEnumDescLine returns the description in one line of x-go-enum-desc, when the line starts with value, and the text
+// of value it starts with.
+//
+// codescan writes the value, the name of its Go constant, then the doc comment of the constant, if any:
+// "available StatusAvailable the pet is for sale". The constant name is dropped: the generated constant may have
+// another name.
+//
+// codescan writes the value with %v of its Go value: an integer constant as 1000000, a float as 1e-07. The spec
+// decodes every number as a float64, whose %v is 1e+06 for that integer: a number also matches its JSON text.
+func goEnumDescLine(line string, value any) (text, description string, ok bool) {
+	line = strings.TrimRight(line, " \t\r")
+	for _, text := range enumDescTexts(value) {
+		rest, found := strings.CutPrefix(line, text)
+		if !found || (rest != "" && rest[0] != ' ') {
+			continue
+		}
+
+		_, description, _ := strings.Cut(strings.TrimSpace(rest), " ")
+
+		return text, strings.TrimSpace(description), true
+	}
+
+	return "", "", false
+}
+
+// enumDescTexts returns the texts that stand for value at the start of an x-go-enum-desc line.
+func enumDescTexts(value any) []string {
+	texts := []string{fmt.Sprint(value)}
+	if _, isNumber := enumNumber(value); !isNumber {
+		return texts
+	}
+
+	if raw, err := json.Marshal(value); err == nil && string(raw) != texts[0] {
+		texts = append(texts, string(raw))
+	}
+
+	return texts
 }
 
 // memberReceiver returns the receiver of the validators declared for the properties of the type.

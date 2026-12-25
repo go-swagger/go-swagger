@@ -63,11 +63,18 @@ definitions:
         a high level.
         go:embed is not a directive here
       - "*/ still a comment"
-  # x-go-enum-desc lines go by position: "a" is a prefix of "a b". The third line is for another value: skipped.
+  # x-go-enum-desc lines go to the value they start with, in any order: "a b" wins over its prefix "a". The line for "d" matches no value: skipped.
   Letter:
     type: string
     enum: [a, a b, c]
     x-go-enum-desc: |-
-      a A first
       a b AB second
       d D fourth
+      a A first
+  # x-go-enum-desc as a list: one description per value, by position, as x-enum-descriptions.
+  Drink:
+    type: string
+    enum: [tea, coffee, water]
+    x-go-enum-desc:
+      - Refreshing
+      - Energizing
