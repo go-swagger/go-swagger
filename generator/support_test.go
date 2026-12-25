@@ -11,33 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
-
-	"github.com/go-swagger/go-swagger/generator/internal/language"
 )
-
-type relativePathTest struct {
-	childpath  string
-	parentpath string
-	ok         bool
-	path       string
-}
-
-func prefixAndFetchRelativePathFixtures() []relativePathTest {
-	return []relativePathTest{
-		// Positive
-		{"/", "/", true, "."},
-		{"/User/Gopher", "/", true, "User/Gopher"},
-		{"/User/Gopher/Go", "/User/Gopher/Go", true, "."},
-		{"/User/../User/Gopher", "/", true, "User/Gopher"},
-		// Negative cases
-		{"/", "/var", false, ""},
-		{"/User/Gopher", "/User/SomethingElse", false, ""},
-		{"/var", "/etc", false, ""},
-		{"/mnt/dev3", "/mnt/dev3/dir", false, ""},
-	}
-}
 
 type baseImportTest struct {
 	title        string
@@ -84,10 +59,10 @@ func baseImportTestFixtures(tempdir string) []baseImportTest {
 			title:        "Symlink points inside GOPATH",
 			path:         []string{filepath.Join(tmpPathParts...)},
 			gopath:       filepath.Join(tmpGoParts...),
-			targetpath:   filepath.Join(tmpSymLinkParts...),
+			targetpath:   filepath.Join(filepath.Join(tmpSymLinkParts...), filepath.Join(suffixParts...)),
 			symlinksrc:   filepath.Join(tmpSymLinkParts...),
 			symlinkdest:  filepath.Join(tmpSrcParts...),
-			expectedpath: ".",
+			expectedpath: path.Join(suffixParts...),
 		},
 		{
 			title:        "Symlink points inside GOPATH (2)",
@@ -110,17 +85,6 @@ func baseImportTestFixtures(tempdir string) []baseImportTest {
 			symlinkdest:  filepath.Join(tempdir, "root", "gopher", "go"),
 			expectedpath: path.Join("github.com", "gopher"), // with a "/", on every platform
 		},
-	}
-}
-
-func TestCheckPrefixFetchRelPath(t *testing.T) {
-	for _, item := range prefixAndFetchRelativePathFixtures() {
-		actualok, actualpath := language.CheckPrefixAndFetchRelativePath(item.childpath, item.parentpath)
-
-		item.path = filepath.FromSlash(item.path)
-
-		assert.EqualTf(t, item.ok, actualok, "language.CheckPrefixAndFetchRelativePath(%s, %s): expected %v, actual %v", item.childpath, item.parentpath, item.ok, actualok)
-		assert.EqualT(t, item.path, actualpath, "language.CheckPrefixAndFetchRelativePath(%s, %s): expected %s, actual %s", item.childpath, item.parentpath, item.path, actualpath)
 	}
 }
 

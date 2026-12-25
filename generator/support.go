@@ -231,7 +231,7 @@ func (a *appGenerator) GenerateSupport(ap *GenApp) error {
 		app = &ca
 	}
 
-	baseImport, err := a.GenOpts.LanguageOpts.BaseImport(a.Target)
+	baseImport, err := a.GenOpts.targetImport()
 	if err != nil {
 		return errTarget(a.Target, err)
 	}
@@ -294,7 +294,7 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		// on non-go target, we skip this check on imports
 		var err error
 
-		baseImport, err = a.GenOpts.LanguageOpts.BaseImport(a.Target)
+		baseImport, err = a.GenOpts.targetImport()
 		if err != nil {
 			return GenApp{}, errTarget(a.Target, err)
 		}

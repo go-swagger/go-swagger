@@ -84,6 +84,12 @@ by mirroring that file: a `filepaths/model.gotmpl` declaring only `{{ define "ta
 > Older configurations prefixed a built-in template with `asset:`, as in `source: asset:model`. The prefix no longer
 > means anything and is no longer accepted: write `source: model`.
 
+## Where a file may land
+
+Every file a layout places must land under `--target`. A `target` that leads outside it, such as
+`{{ joinFilePath .Target ".." "shared" }}` or an absolute path to another folder, fails the run with an error naming
+the file. `generate markdown --output` writes the file at the path you give, wherever it is.
+
 ## Formatting generated code
 
 go-swagger formats every go file it writes with

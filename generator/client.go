@@ -71,7 +71,7 @@ type clientGenerator struct {
 
 //nolint:gocognit // maintainers: indeed, may have to be refactored
 func (c *clientGenerator) Generate() error {
-	importTarget, err := c.GenOpts.LanguageOpts.BaseImport(c.Target)
+	importTarget, err := c.GenOpts.targetImport()
 	if err != nil {
 		return errTarget(c.Target, err)
 	}

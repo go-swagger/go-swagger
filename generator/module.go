@@ -4,14 +4,13 @@
 package generator
 
 import (
+	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
 	"strings"
 
 	"github.com/go-openapi/codegen/genapp"
-
-	"github.com/go-swagger/go-swagger/generator/internal/language"
 )
 
 // moduleNameReplacer turns the characters a directory name may hold, but a module path may not, into dashes.
@@ -61,8 +60,10 @@ func (g *GenOpts) initModule() error {
 		return nil
 	}
 
-	modulePath, moduleDir, err := language.EnclosingModule(g.Target)
+	modulePath, moduleDir, err := genapp.EnclosingModule(g.Target)
 	switch {
+	case errors.Is(err, genapp.ErrNoModule):
+		// no module yet: write one below
 	case err != nil:
 		return fmt.Errorf("cannot look for a module enclosing %q: %w", g.Target, err)
 	case modulePath != "" && g.ModulePath != "":

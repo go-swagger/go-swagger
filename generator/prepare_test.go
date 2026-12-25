@@ -180,11 +180,16 @@ formatting:
 			g, err := prepared(t, tc.config)
 			require.NoError(t, err)
 
-			r := newRenderer(g)
-			r.skipImports = true
+			dir := t.TempDir()
+			g.Target = dir
+			g.skipImports = true
+			tplOpts := TemplateOpts{Name: "fumpt", Source: "fumpt"}
+			withTemplate(t, g, tplOpts.templateName(), src)
 
-			formatted, err := r.format(t.TempDir(), "f.go", "f", []byte(src))
-			require.NoError(t, err)
+			var formatted []byte
+			g.VerifyFile = func(_ string, content []byte) { formatted = content }
+
+			require.NoError(t, newRenderer(g).writeTo(&tplOpts, nil, dir, "f.go"))
 			assert.StringContainsT(t, string(formatted), tc.want)
 		}
 	})

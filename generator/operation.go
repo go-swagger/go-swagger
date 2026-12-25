@@ -331,7 +331,7 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 
 	var importTarget string
 	if !b.GenOpts.skipImports {
-		importTarget, err = b.GenOpts.LanguageOpts.BaseImport(b.GenOpts.Target)
+		importTarget, err = b.GenOpts.targetImport()
 		if err != nil {
 			return GenOperation{}, errTarget(b.GenOpts.Target, err)
 		}

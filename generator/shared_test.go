@@ -405,6 +405,8 @@ func TestShared_BadFormatTemplate(t *testing.T) {
 
 	t.Run("should add template producing bad formatted go", func(t *testing.T) {
 		opts := testGenOpts(t)
+		opts.Target = tmp
+		require.NoError(t, os.WriteFile(filepath.Join(tmp, "go.mod"), []byte("module example.com/badformat\n"), 0o600))
 		badFormat := "func x {;;; garbled"
 
 		t.Run("with Not skipping format option", func(t *testing.T) {
@@ -430,10 +432,11 @@ func TestShared_BadFormatTemplate(t *testing.T) {
 				require.Errorf(t, err, "with formatting, write should error on bad formatting but got: %v", err)
 				t.Logf("got error: %v", err)
 
-				require.FileExistsf(t, filepath.Join(tmp, tplOpts.FileName),
+				require.FileExistsf(t, filepath.Join(tmp, tplOpts.FileName+".unformatted"),
 					"the badly formatted file should have been dumped for debugging purposes, but couldn't find it",
 				)
-				assert.StringContainsT(t, err.Error(), "source formatting failed on")
+				assert.FileNotExists(t, filepath.Join(tmp, tplOpts.FileName), "the target is not written")
+				assert.StringContainsT(t, err.Error(), "does not format")
 			})
 		})
 

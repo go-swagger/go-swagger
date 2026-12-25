@@ -49,6 +49,9 @@ const (
 	CodeSummary Code = "codegen.summary"
 	// CodeModule marks a note about the go.mod of the target, with --init-module.
 	CodeModule Code = "codegen.module"
+	// CodeSkippedFile marks a file the renderer did not write, at the info level: the template writes it once
+	// (skip_exists), and it exists.
+	CodeSkippedFile Code = "codegen.skipped-file"
 	// CodeTemplateOverride marks a template in --template-dir that replaces no built-in template.
 	CodeTemplateOverride Code = "codegen.template-override"
 	// CodeInvalidExtension marks a vendor extension (x-go-name, x-go-type, x-go-custom-tag, x-go-file) that the
