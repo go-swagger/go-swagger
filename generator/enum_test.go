@@ -1161,8 +1161,8 @@ func TestEnumConstTypes(t *testing.T) {
 func TestSwitchCases(t *testing.T) {
 	t.Parallel()
 
-	schema := func(swaggerType, goType string) *GenSchema {
-		s := &GenSchema{}
+	valueType := func(swaggerType, goType string) *resolvedType {
+		s := &resolvedType{}
 		s.SwaggerType = swaggerType
 		s.GoType = goType
 
@@ -1178,40 +1178,40 @@ func TestSwitchCases(t *testing.T) {
 		{
 			name: "constants by name, other values by literal, duplicates once",
 			enum: GenEnum{
-				Values:      []any{"a", "b", "a", "c"},
-				Consts:      []GenEnumConst{{Name: "BrandA", Literal: `"a"`}, {Name: "BrandC", Literal: `"c"`}},
-				ValueSchema: schema(str, "string"),
+				Values:    []any{"a", "b", "a", "c"},
+				Consts:    []GenEnumConst{{Name: "BrandA", Literal: `"a"`}, {Name: "BrandC", Literal: `"c"`}},
+				valueType: valueType(str, "string"),
 			},
 			wantExpr: "value",
 			want:     []string{"BrandA", `"b"`, "BrandC"},
 		},
 		{
 			name:     "numbers as JSON text",
-			enum:     GenEnum{Values: []any{1.0, 1e6, 1.0}, ValueSchema: schema(integer, "int64")},
+			enum:     GenEnum{Values: []any{1.0, 1e6, 1.0}, valueType: valueType(integer, "int64")},
 			wantExpr: "value",
 			want:     []string{"1", "1000000"},
 		},
 		{
 			name:     "booleans",
-			enum:     GenEnum{Values: []any{true, false}, ValueSchema: schema(boolean, "bool")},
+			enum:     GenEnum{Values: []any{true, false}, valueType: valueType(boolean, "bool")},
 			wantExpr: "value",
 			want:     []string{"true", "false"},
 		},
 		{
 			name: "case-insensitive string, by lower-case literal",
 			enum: GenEnum{
-				Values:      []any{"A", "a", "Bé"},
-				Consts:      []GenEnumConst{{Name: "BrandA", Literal: `"A"`}},
-				IsCI:        true,
-				ValueSchema: schema(str, "string"),
+				Values:    []any{"A", "a", "Bé"},
+				Consts:    []GenEnumConst{{Name: "BrandA", Literal: `"A"`}},
+				IsCI:      true,
+				valueType: valueType(str, "string"),
 			},
 			wantExpr: "strings.ToLower(value)",
 			want:     []string{`"a"`, `"bé"`},
 		},
 		{
 			name: "case-insensitive named type",
-			enum: GenEnum{Values: []any{"A"}, IsCI: true, ValueSchema: func() *GenSchema {
-				s := schema(str, "Brand")
+			enum: GenEnum{Values: []any{"A"}, IsCI: true, valueType: func() *resolvedType {
+				s := valueType(str, "Brand")
 				s.IsAliased = true
 				s.AliasedType = "string"
 
@@ -1222,15 +1222,15 @@ func TestSwitchCases(t *testing.T) {
 		},
 		{
 			name: "by pointer",
-			enum: GenEnum{Values: []any{"a"}, ValuePointer: true, ValueSchema: schema(str, "string")},
+			enum: GenEnum{Values: []any{"a"}, ValuePointer: true, valueType: valueType(str, "string")},
 		},
 		{
 			name: "null value",
-			enum: GenEnum{Values: []any{"a", nil}, ValueSchema: schema(str, "string")},
+			enum: GenEnum{Values: []any{"a", nil}, valueType: valueType(str, "string")},
 		},
 		{
 			name: "date",
-			enum: GenEnum{Values: []any{"2026-12-25"}, ValueSchema: schema(str, "strfmt.Date")},
+			enum: GenEnum{Values: []any{"2026-12-25"}, valueType: valueType(str, "strfmt.Date")},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

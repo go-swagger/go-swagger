@@ -163,11 +163,13 @@ type GenEnum struct {
 	Receiver string
 	// ValuePointer tells if ValidateFunc takes a pointer to the value.
 	ValuePointer bool
-	// ValueSchema is the schema of one value: templates render its Go type.
+	// ValueSchema is the schema of one value: templates render its Go type. It is nil for the enum of a parameter
+	// or a header.
 	ValueSchema *GenSchema `json:"-"`
 
-	owner    string // owner names the schema of the enum in diagnostics, e.g. "Pet.status"
-	location string // location is the JSON pointer of the schema of the enum, or empty
+	valueType *resolvedType // valueType is the type of one value, for any holder of the enum
+	owner     string        // owner names the schema of the enum in diagnostics, e.g. "Pet.status"
+	location  string        // location is the JSON pointer of the schema of the enum, or empty
 }
 
 // GenEnumConst is one enum value with a constant.
