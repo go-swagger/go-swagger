@@ -1404,7 +1404,8 @@ func TestPlanParameterEnums(t *testing.T) {
 		assertInCode(t, "switch *o.Owner {", res)
 		assertInCode(t, `return errors.EnumFailT("owner", "query", *o.Owner, listPetsParamsOwnerEnum)`, res)
 		assertInCode(t, "switch tagsII {", res)
-		assertInCode(t, `validate.EnumCase("since", "query", `, res)
+		// an optional date is a pointer: String is called on it, not on a dereferenced value
+		assertInCode(t, `validate.EnumCase("since", "query", o.Since.String(), []any{"2026-12-25"}, true)`, res)
 	})
 
 	t.Run("should render the client constants", func(t *testing.T) {
