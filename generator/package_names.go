@@ -13,9 +13,10 @@ import (
 // The index detects two declarations with the same name. It never renames: the spec author picks other names with
 // x-go-name or x-go-enum-varnames.
 type packageNames struct {
-	pkg    string
-	byName map[string]packageName
-	report func(location, message string) error
+	pkg     string
+	byName  map[string]packageName
+	clashed map[string]bool // clashed holds the type names already reported: their members are not reported again
+	report  func(location, message string) error
 }
 
 const kindEnumConst = "enum constant"
@@ -25,6 +26,7 @@ type packageName struct {
 	kind     string // kind is the kind of declaration, e.g. "type" or "enum constant"
 	owner    string // owner names the schema that declares it
 	location string // location is the JSON pointer of the schema, or empty
+	typeName string // typeName is the Go name of the type that declares it
 }
 
 func (n packageName) String() string {
@@ -37,8 +39,9 @@ func (n packageName) String() string {
 // models must be in a stable order, so the diagnostics are.
 func checkModelNames(stop bool, d *diagnostics, pkg string, models []*GenDefinition) error {
 	index := &packageNames{
-		pkg:    pkg,
-		byName: make(map[string]packageName),
+		pkg:     pkg,
+		byName:  make(map[string]packageName),
+		clashed: make(map[string]bool),
 		report: func(location, message string) error {
 			if stop {
 				if location != "" {
@@ -75,24 +78,29 @@ func checkModelNames(stop bool, d *diagnostics, pkg string, models []*GenDefinit
 
 // addSchema indexes the type of a rendered schema, and its enums.
 func (x *packageNames) addSchema(schema *GenSchema, location string) error {
-	if schema.IsExported && schema.GoName != "" {
-		if err := x.add(schema.GoName, packageName{kind: "type", owner: schema.Name, location: location}); err != nil {
+	typeName := schema.GoName
+	if schema.IsExported && typeName != "" {
+		if err := x.add(typeName, packageName{kind: "type", owner: schema.Name, location: location, typeName: typeName}); err != nil {
 			return err
 		}
 	}
 
 	for _, enum := range schema.enums {
+		member := func(kind string) packageName {
+			return packageName{kind: kind, owner: enum.owner, location: enum.location, typeName: typeName}
+		}
+
 		for _, c := range enum.Consts {
-			if err := x.add(c.Name, packageName{kind: kindEnumConst, owner: enum.owner, location: enum.location}); err != nil {
+			if err := x.add(c.Name, member(kindEnumConst)); err != nil {
 				return err
 			}
 		}
 
-		if err := x.add(enum.SliceVar, packageName{kind: "enum variable", owner: enum.owner, location: enum.location}); err != nil {
+		if err := x.add(enum.SliceVar, member("enum variable")); err != nil {
 			return err
 		}
 
-		if err := x.add(enum.ValuesFunc, packageName{kind: "enum values function", owner: enum.owner, location: enum.location}); err != nil {
+		if err := x.add(enum.ValuesFunc, member("enum values function")); err != nil {
 			return err
 		}
 	}
@@ -101,11 +109,19 @@ func (x *packageNames) addSchema(schema *GenSchema, location string) error {
 }
 
 // add indexes one name, and reports it if another declaration has it already.
+//
+// When two types share a name, their members share names too: add reports the types only.
 func (x *packageNames) add(name string, decl packageName) error {
 	first, taken := x.byName[name]
 	if !taken {
 		x.byName[name] = decl
 
+		return nil
+	}
+
+	if decl.kind == "type" && first.kind == "type" {
+		x.clashed[name] = true
+	} else if decl.typeName != "" && decl.typeName == first.typeName && x.clashed[decl.typeName] {
 		return nil
 	}
 

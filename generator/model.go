@@ -178,6 +178,7 @@ func makeGenDefinitionWithAnalysis(name, pkg string, schema spec.Schema, specDoc
 		// are referring to them. This results in correct but inelegant code with empty validations.
 		gd.HasValidations = shallowValidationLookup(gd.GenSchema)
 		warnEmptyAdditionalProperties(opts.diagnostics, gd.GenSchema)
+		planEnums(opts.LanguageOpts.Mangler, opts.diagnostics, pointerTo("definitions", name), &gd.GenSchema)
 	}
 	return gd, err
 }
@@ -431,8 +432,6 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 			return nil, errTarget(opts.Target, err)
 		}
 	}
-
-	planEnums(opts.LanguageOpts.Mangler, opts.diagnostics, pointerTo("definitions", name), &pg.GenSchema)
 
 	return &GenDefinition{
 		GenCommon: GenCommon{

@@ -160,7 +160,13 @@ func enumValueString(value any) string {
 //
 // location is the JSON pointer of top in the spec, or empty when top has none (an extra schema). The planner reports
 // invalid names extensions at it.
+//
+// Nothing is planned when schema.gotmpl renders no validators for top: see [rendersValidators].
 func planEnums(mangler naming.Mangler, d *diagnostics, location string, top *GenSchema) {
+	if !rendersValidators(top) {
+		return
+	}
+
 	p := &enumPlanner{mangler: mangler, diagnostics: d, location: location, top: top}
 	p.planTop()
 
@@ -182,6 +188,13 @@ func planEnums(mangler naming.Mangler, d *diagnostics, location string, top *Gen
 	}
 
 	top.enums = p.enums
+}
+
+// rendersValidators tells if schema.gotmpl renders the validators of top, which declare its enums. A discriminated
+// base type, for instance, gets an empty Validate method and no enum declarations.
+func rendersValidators(top *GenSchema) bool {
+	return top.IncludeValidator && !top.IsSuperAlias && !top.IsEmbedded && !top.IsInterface && !top.IsStream &&
+		(top.Required || top.HasValidations || top.HasBaseType)
 }
 
 type enumPlanner struct {
