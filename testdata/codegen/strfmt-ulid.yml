@@ -1,0 +1,18 @@
+swagger: '2.0'
+info:
+  title: strfmt.ULID in parameters and headers
+  version: '1.0'
+paths:
+  /things:
+    get:
+      operationId: getThing
+      parameters:
+        - {name: one, in: query, type: string, format: ulid}
+        - {name: req, in: query, required: true, type: string, format: ulid}
+        - {name: many, in: query, type: array, items: {type: string, format: ulid}}
+        - {name: X-Val, in: header, type: string, format: ulid}
+      responses:
+        200:
+          description: ok
+          headers:
+            X-Out: {type: string, format: ulid}

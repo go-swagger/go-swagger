@@ -46,7 +46,7 @@ var zeroes = map[string]string{ //nolint:gosec // G101 false positive: not crede
 	"strfmt.UUID3":      "strfmt.UUID3(\"\")",
 	"strfmt.UUID4":      "strfmt.UUID4(\"\")",
 	"strfmt.UUID5":      "strfmt.UUID5(\"\")",
-	"strfmt.ULID":       "strfmt.ULID(\"\")",
+	"strfmt.ULID":       "strfmt.ULID{}",
 	// "file":       "runtime.File",
 }
 
@@ -209,6 +209,7 @@ var nonScalarFormatters = map[string]struct{}{
 	"strfmt.Date":     {}, // time.Time
 	"strfmt.DateTime": {}, // time.Time
 	"strfmt.ObjectId": {}, // [12]byte
+	"strfmt.ULID":     {}, // struct
 	"io.ReadCloser":   {},
 	"io.Writer":       {},
 }
@@ -257,6 +258,7 @@ var customFormatters = map[string]struct{}{
 	"strfmt.UUID3":      {},
 	"strfmt.UUID4":      {},
 	"strfmt.UUID5":      {},
+	"strfmt.ULID":       {},
 	// the following interfaces do not generate validations
 	"strfmt.Binary": {},
 	"io.ReadCloser": {}, // for a streamed body or response, or "type": "file" (server side)

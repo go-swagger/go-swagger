@@ -4467,3 +4467,54 @@ func TestMergedPathParameter(t *testing.T) {
 	assert.EqualT(t, "X-Request-ID", op.Params[0].Name)
 	assert.EqualT(t, "header", op.Params[0].Location)
 }
+
+// TestGenParameter_ULID covers strfmt.ULID, a struct: parameters and headers parse it with the format registry, and
+// format it with String.
+func TestGenParameter_ULID(t *testing.T) {
+	t.Parallel()
+
+	b, err := opBuilder(t, "getThing", "../testdata/codegen/strfmt-ulid.yml")
+	require.NoError(t, err)
+	op, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	render := func(t *testing.T, opts *GenOpts, template, file string, data any) string {
+		t.Helper()
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, opts.templates.MustGet(template).Execute(buf, data))
+		ff, err := opts.LanguageOpts.FormatContent(file, buf.Bytes())
+		require.NoErrorf(t, err, "format error: %v\n%s", err, buf.String())
+
+		return string(ff)
+	}
+
+	t.Run("should parse server parameters", func(t *testing.T) {
+		t.Parallel()
+
+		res := render(t, opts(t), "serverParameter", "get_thing_parameters.go", op)
+		assertInCode(t, `value, err := formats.Parse("ulid", raw)`, res)
+		assertInCode(t, "o.One = (value.(*strfmt.ULID))", res)
+		assertInCode(t, "o.Req = *(value.(*strfmt.ULID))", res)
+		assertInCode(t, "manyI := *(value.(*strfmt.ULID))", res)
+		assertNotInCode(t, "o.One = &raw", res)
+	})
+
+	t.Run("should format client parameters", func(t *testing.T) {
+		t.Parallel()
+
+		res := render(t, testClientGenOpts(t), "clientParameter", "get_thing_parameters.go", op)
+		assertInCode(t, `r.SetHeaderParam("X-Val", o.XVal.String())`, res)
+		assertInCode(t, "qOne := qrOne.String()", res)
+	})
+
+	t.Run("should format server response headers and parse client ones", func(t *testing.T) {
+		t.Parallel()
+
+		require.NotNil(t, op.SuccessResponse)
+		res := render(t, opts(t), "serverResponses", "get_thing_responses.go", op)
+		assertInCode(t, "xOutH := o.XOut.String()", res)
+
+		res = render(t, testClientGenOpts(t), "clientResponse", "get_thing_responses.go", op)
+		assertInCode(t, `formats.Parse("ulid", hdrXOut)`, res)
+	})
+}
