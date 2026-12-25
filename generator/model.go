@@ -450,6 +450,9 @@ func findImports(sch *GenSchema) map[string]string {
 	if t.Pkg != "" && t.PkgAlias != "" {
 		imp[t.PkgAlias] = t.Pkg
 	}
+	if t.FormatPkg != "" && t.FormatAlias != "" {
+		imp[t.FormatAlias] = t.FormatPkg
+	}
 	if t.IsEmbedded && t.ElemType != nil {
 		if t.ElemType.Pkg != "" && t.ElemType.PkgAlias != "" {
 			imp[t.ElemType.PkgAlias] = t.ElemType.Pkg

@@ -1,0 +1,15 @@
+swagger: "2.0"
+info:
+  version: "1.0.0"
+  title: custom formats
+paths: {}
+definitions:
+  Money:
+    type: object
+    properties:
+      amount:
+        type: number
+        format: decimal
+      currency:
+        type: string
+        format: currency

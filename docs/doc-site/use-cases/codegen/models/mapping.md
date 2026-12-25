@@ -278,6 +278,28 @@ value with `validate.FormatOf`:
 
 `cidr` is in the strfmt list, but the generator does not map it: `block` is a `string`, and nothing checks it.
 
+### Custom formats
+
+A configuration file can map a format the generator does not know to a Go type:
+
+```yaml
+formats:
+  decimal:
+    type: number
+    go_type: Decimal
+    import: github.com/shopspring/decimal
+  currency:
+    type: string
+    go_type: strfmt.Currency
+```
+
+`type` is the swagger type the format applies to: `string`, `number` or `integer`. `go_type` is the name in the imported
+package. `import` is omitted for a type in `strfmt`, and for a builtin type. A `strfmt` type is parsed and checked by
+the format registry. Any other type is used as written: its JSON methods decide how the value is read and written.
+A parameter of that format is read with `UnmarshalText` and written with `String`.
+
+Pass the file with `-C`, `--config-file`.
+
 ### How do I validate dates and times?
 
 Use `format: date` for an RFC 3339 full date (`2006-01-02`), and `format: date-time` for an RFC 3339 timestamp.

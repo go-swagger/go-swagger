@@ -52,6 +52,10 @@ func configKeys(typ reflect.Type, prefix string) []string {
 
 			continue
 		}
+		if field.Type.Kind() == reflect.Map {
+			// an empty map writes no key, and a configuration file may still set one
+			continue
+		}
 
 		keys = append(keys, key)
 	}
