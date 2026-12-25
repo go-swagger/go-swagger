@@ -92,3 +92,32 @@ definitions:
   Dog:
     allOf:
       - $ref: '#/definitions/Animal'
+  # Case-insensitive: the switch compares the value in lower case with lower-case literals.
+  Fruit:
+    type: string
+    enum: [Apple, banana, CHERRY]
+    x-go-enum-ci: true
+  # x-go-enum-ci has no effect on an integer enum.
+  Rank:
+    type: integer
+    enum: [1, 2]
+    x-go-enum-ci: true
+  # A value listed twice is kept once: one constant, one case.
+  Twice:
+    type: string
+    enum: [x, y, x]
+  Basket:
+    type: object
+    properties:
+      fruit:
+        type: string
+        enum: [Apple, Pear]
+        x-go-enum-ci: true
+      mail:
+        type: string
+        format: email
+        enum: [A@example.com]
+        x-go-enum-ci: true
+      twice:
+        type: integer
+        enum: [3, 4, 3]

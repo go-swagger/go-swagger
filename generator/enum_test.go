@@ -119,7 +119,7 @@ func TestEnum_StringThing(t *testing.T) {
 	require.NoErrorf(t, err, buf.String())
 
 	res := string(ff)
-	assertInCode(t, "var stringThingEnum []any", res)
+	assertInCode(t, "var stringThingEnum []StringThing", res)
 	assertInCode(t, k+") validateStringThingEnum(path, location string, value StringThing)", res)
 	assertInCode(t, "m.validateStringThingEnum(\"\", \"body\", m)", res)
 }
@@ -143,7 +143,7 @@ func TestEnum_ComposedThing(t *testing.T) {
 
 	res := string(ff)
 	assertInCode(t, "m.StringThing.Validate(formats)", res)
-	assertInCode(t, "var composedThingTypeNamePropEnum []any", res)
+	assertInCode(t, "var composedThingTypeNamePropEnum []string", res)
 	assertInCode(t, "m.validateNameEnum(\"name\", \"body\", *m.Name)", res)
 	assertInCode(t, k+") validateNameEnum(path, location string, value string)", res)
 }
@@ -166,7 +166,7 @@ func TestEnum_IntThing(t *testing.T) {
 	require.NoErrorf(t, err, buf.String())
 
 	res := string(ff)
-	assertInCode(t, "var intThingEnum []any", res)
+	assertInCode(t, "var intThingEnum []IntThing", res)
 	assertInCode(t, k+") validateIntThingEnum(path, location string, value IntThing)", res)
 	assertInCode(t, "m.validateIntThingEnum(\"\", \"body\", m)", res)
 
@@ -193,7 +193,7 @@ func TestEnum_FloatThing(t *testing.T) {
 	require.NoErrorf(t, err, buf.String())
 
 	res := string(ff)
-	assertInCode(t, "var floatThingEnum []any", res)
+	assertInCode(t, "var floatThingEnum []FloatThing", res)
 	assertInCode(t, k+") validateFloatThingEnum(path, location string, value FloatThing)", res)
 	assertInCode(t, "m.validateFloatThingEnum(\"\", \"body\", m)", res)
 }
@@ -216,7 +216,7 @@ func TestEnum_SliceThing(t *testing.T) {
 	require.NoErrorf(t, err, buf.String())
 
 	res := string(ff)
-	assertInCode(t, "var sliceThingEnum []any", res)
+	assertInCode(t, "var sliceThingEnum [][]string", res)
 	assertInCode(t, k+") validateSliceThingEnum(path, location string, value []string)", res)
 	assertInCode(t, "m.validateSliceThingEnum(\"\", \"body\", m)", res)
 }
@@ -239,10 +239,10 @@ func TestEnum_SliceAndItemsThing(t *testing.T) {
 	require.NoErrorf(t, err, buf.String())
 
 	res := string(ff)
-	assertInCode(t, "var sliceAndItemsThingEnum []any", res)
+	assertInCode(t, "var sliceAndItemsThingEnum [][]string", res)
 	assertInCode(t, k+") validateSliceAndItemsThingEnum(path, location string, value []string)", res)
 	assertInCode(t, "m.validateSliceAndItemsThingEnum(\"\", \"body\", m)", res)
-	assertInCode(t, "var sliceAndItemsThingItemsEnum []any", res)
+	assertInCode(t, "var sliceAndItemsThingItemsEnum []string", res)
 	assertInCode(t, k+") validateSliceAndItemsThingItemsEnum(path, location string, value string)", res)
 	assertInCode(t, "m.validateSliceAndItemsThingItemsEnum(strconv.Itoa(i), \"body\", m[i])", res)
 }
@@ -265,12 +265,12 @@ func TestEnum_SliceAndAdditionalItemsThing(t *testing.T) {
 	require.NoErrorf(t, err, buf.String())
 
 	res := string(ff)
-	assertInCode(t, "var sliceAndAdditionalItemsThingEnum []any", res)
+	assertInCode(t, "var sliceAndAdditionalItemsThingEnum []SliceAndAdditionalItemsThing", res)
 	assertInCode(t, k+") validateSliceAndAdditionalItemsThingEnum(path, location string, value *SliceAndAdditionalItemsThing)", res)
-	assertInCode(t, "var sliceAndAdditionalItemsThingTypeP0PropEnum []any", res)
+	assertInCode(t, "var sliceAndAdditionalItemsThingTypeP0PropEnum []string", res)
 	assertInCode(t, k+") validateP0Enum(path, location string, value string)", res)
 	assertInCode(t, "m.validateP0Enum(\"0\", \"body\", *m.P0)", res)
-	assertInCode(t, "var sliceAndAdditionalItemsThingItemsEnum []any", res)
+	assertInCode(t, "var sliceAndAdditionalItemsThingItemsEnum []float32", res)
 	assertInCode(t, k+") validateSliceAndAdditionalItemsThingItemsEnum(path, location string, value float32)", res)
 	assertInCode(t, "m.validateSliceAndAdditionalItemsThingItemsEnum(strconv.Itoa(i+1), \"body\", m.SliceAndAdditionalItemsThingItems[i])", res)
 }
@@ -293,10 +293,10 @@ func TestEnum_MapThing(t *testing.T) {
 	require.NoErrorf(t, err, buf.String())
 
 	res := string(ff)
-	assertInCode(t, "var mapThingEnum []any", res)
+	assertInCode(t, "var mapThingEnum []MapThing", res)
 	assertInCode(t, k+") validateMapThingEnum(path, location string, value MapThing)", res)
 	assertInCode(t, "m.validateMapThingEnum(\"\", \"body\", m)", res)
-	assertInCode(t, "var mapThingValueEnum []any", res)
+	assertInCode(t, "var mapThingValueEnum []string", res)
 	assertInCode(t, k+") validateMapThingValueEnum(path, location string, value string)", res)
 	assertInCode(t, "m.validateMapThingValueEnum(k, \"body\", m[k])", res)
 }
@@ -331,12 +331,12 @@ func TestEnum_ObjectThing(t *testing.T) {
 
 			res := string(ff)
 			// all these remain unaffected
-			assertInCode(t, "var objectThingTypeNamePropEnum []any", res)
-			assertInCode(t, "var objectThingTypeFlowerPropEnum []any", res)
-			assertInCode(t, "var objectThingTypeFlourPropEnum []any", res)
-			assertInCode(t, "var objectThingTypeWolvesPropEnum []any", res)
-			assertInCode(t, "var objectThingWolvesValueEnum []any", res)
-			assertInCode(t, "var objectThingCatsItemsEnum []any", res)
+			assertInCode(t, "var objectThingTypeNamePropEnum []string", res)
+			assertInCode(t, "var objectThingTypeFlowerPropEnum []int32", res)
+			assertInCode(t, "var objectThingTypeFlourPropEnum []float32", res)
+			assertInCode(t, "var objectThingTypeWolvesPropEnum []map[string]string", res)
+			assertInCode(t, "var objectThingWolvesValueEnum []string", res)
+			assertInCode(t, "var objectThingCatsItemsEnum []string", res)
 			assertInCode(t, k+") validateNameEnum(path, location string, value string)", res)
 			assertInCode(t, k+") validateFlowerEnum(path, location string, value int32)", res)
 			assertInCode(t, k+") validateFlourEnum(path, location string, value float32)", res)
@@ -371,20 +371,20 @@ func TestEnum_ObjectThing(t *testing.T) {
 				pathDifference = ""
 			}
 			// now common check resumes
-			assertInCode(t, "var objectThingLions"+namingDifference+"TypeP0PropEnum []any", res)
-			assertInCode(t, "var objectThingLions"+namingDifference+"TypeP1PropEnum []any", res)
-			assertInCode(t, "var objectThingLions"+namingDifference+"ItemsEnum []any", res)
+			assertInCode(t, "var objectThingLions"+namingDifference+"TypeP0PropEnum []string", res)
+			assertInCode(t, "var objectThingLions"+namingDifference+"TypeP1PropEnum []int64", res)
+			assertInCode(t, "var objectThingLions"+namingDifference+"ItemsEnum []float64", res)
 			assertInCode(t, "m.validateP1Enum(\""+pathDifference+"1\", \"body\", *m.P1)", res)
 			assertInCode(t, "m.validateP0Enum(\""+pathDifference+"0\", \"body\", *m.P0)", res)
 			assertInCode(t, k+"Lions"+namingDifference+") validateObjectThingLions"+namingDifference+"ItemsEnum(path, location string, value float64)", res)
 
 			if namingDifference != "" {
 				assertInCode(t, "m.validateObjectThingLions"+namingDifference+"ItemsEnum(strconv.Itoa(i), \"body\", m.ObjectThingLions"+namingDifference+"Items[i])", res)
-				assertInCode(t, "var objectThingTypeLionsPropEnum []any", res)
+				assertInCode(t, "var objectThingTypeLionsPropEnum []float64", res)
 				assertInCode(t, k+") validateLionsEnum(path, location string, value float64)", res)
 			} else {
 				assertInCode(t, "m.validateObjectThingLions"+namingDifference+"ItemsEnum(strconv.Itoa(i+2), \"body\", m.ObjectThingLions"+namingDifference+"Items[i])", res)
-				assertInCode(t, "var objectThingLionsItemsEnum []any", res)
+				assertInCode(t, "var objectThingLionsItemsEnum []float64", res)
 				assertInCode(t, k+"Lions) validateObjectThingLionsItemsEnum(path, location string, value float64)", res)
 			}
 		})
@@ -413,7 +413,7 @@ func TestEnum_ComputeInstance(t *testing.T) {
 
 	res := string(ff)
 	assertInCode(t, "Region *string `json:\"region\"`", res)
-	assertInCode(t, "var computeInstanceTypeRegionPropEnum []any", res)
+	assertInCode(t, "var computeInstanceTypeRegionPropEnum []string", res)
 	assertInCode(t, "m.validateRegionEnum(\"region\", \"body\", *m.Region)", res)
 }
 
@@ -470,8 +470,8 @@ func TestEnum_NewPrototype(t *testing.T) {
 	assertInCode(t, "ActivatingUser *NewPrototypeActivatingUser `json:\"activating_user,omitempty\"`", res)
 	assertInCode(t, "Delegate *NewPrototypeDelegate `json:\"delegate\"`", res)
 	assertInCode(t, "Role *string `json:\"role\"`", res)
-	assertInCode(t, "var newPrototypeTypeRolePropEnum []any", res)
-	assertInCode(t, "var newPrototypeDelegateTypeKindPropEnum []any", res)
+	assertInCode(t, "var newPrototypeTypeRolePropEnum []string", res)
+	assertInCode(t, "var newPrototypeDelegateTypeKindPropEnum []string", res)
 	assertInCode(t, "m.validateDelegate(formats)", res)
 	assertInCode(t, "m.validateRole(formats)", res)
 	assertInCode(t, "m.validateActivatingUser(formats)", res)
@@ -529,7 +529,9 @@ func TestGenerateModel_Issue303(t *testing.T) {
 		require.NoErrorf(t, err, buf.String())
 
 		res := string(ff)
-		assertInCode(t, `if err := validate.EnumCase(path, location, value, vegetableEnum, false); err != nil {`, res)
+		assertInCode(t, `switch strings.ToLower(string(value)) {`, res)
+		assertInCode(t, `case "tomato", "cucumber", "pepper":`, res)
+		assertInCode(t, `return validate.EnumCase(path, location, value, vegetableEnum, false)`, res)
 	}
 }
 
@@ -557,8 +559,8 @@ func TestEnum_Issue325(t *testing.T) {
 
 			t.Run("code should define enum slice", func(t *testing.T) {
 				res := string(ff)
-				assertInCode(t, "var sodaBrandEnum []any", res)
-				assertInCode(t, "err := validate.EnumCase(path, location, value, sodaBrandEnum, true)", res)
+				assertInCode(t, "var sodaBrandEnum []SodaBrand", res)
+				assertInCode(t, "return validate.EnumCase(path, location, value, sodaBrandEnum, true)", res)
 				assert.EqualT(t, 1, strings.Count(res, "m.validateSodaBrandEnum"))
 			})
 		})
@@ -581,8 +583,8 @@ func TestEnum_Issue325(t *testing.T) {
 
 			t.Run("code should define enum slice", func(t *testing.T) {
 				res := string(ff)
-				assertInCode(t, "var sodaTypeBrandPropEnum []any", res)
-				assertInCode(t, "err := validate.EnumCase(path, location, value, sodaTypeBrandPropEnum, true)", res)
+				assertInCode(t, "var sodaTypeBrandPropEnum []string", res)
+				assertInCode(t, "return validate.EnumCase(path, location, value, sodaTypeBrandPropEnum, true)", res)
 				assert.EqualT(t, 1, strings.Count(res, "m.validateBrandEnum"))
 			})
 		})
@@ -1069,6 +1071,31 @@ func TestEnumConstTypes(t *testing.T) {
 			consts(build(t, "Ident").GenEnum))
 	})
 
+	t.Run("should keep a value listed twice once", func(t *testing.T) {
+		t.Parallel()
+
+		twice := build(t, "Twice").GenEnum
+		require.NotNil(t, twice)
+		assert.Equal(t, []any{"x", "y"}, twice.Values)
+		assert.Equal(t, []wantConst{{"TwiceX", `"x"`}, {"TwiceY", `"y"`}}, consts(twice))
+		assert.Equal(t, []string{"TwiceX", "TwiceY"}, twice.Cases)
+	})
+
+	t.Run("should switch on the lower-case value of a case-insensitive string enum", func(t *testing.T) {
+		t.Parallel()
+
+		fruit := build(t, "Fruit").GenEnum
+		require.NotNil(t, fruit)
+		assert.True(t, fruit.IsCI)
+		assert.Equal(t, "strings.ToLower(string(value))", fruit.SwitchExpr)
+		assert.Equal(t, []string{`"apple"`, `"banana"`, `"cherry"`}, fruit.Cases)
+
+		rank := build(t, "Rank").GenEnum
+		require.NotNil(t, rank)
+		assert.False(t, rank.IsCI, "x-go-enum-ci applies to strings only")
+		assert.Equal(t, "value", rank.SwitchExpr)
+	})
+
 	t.Run("should declare no constant for a type that cannot hold one", func(t *testing.T) {
 		t.Parallel()
 
@@ -1113,5 +1140,119 @@ func TestEnumConstTypes(t *testing.T) {
 		require.NoError(t, GenerateModels(nil, genOpts))
 		gentest.GoModTidy(target)(t)
 		gentest.GoExecInDir(target, "vet", "./...")(t)
+	})
+}
+
+func TestSwitchCases(t *testing.T) {
+	t.Parallel()
+
+	schema := func(swaggerType, goType string) *GenSchema {
+		s := &GenSchema{}
+		s.SwaggerType = swaggerType
+		s.GoType = goType
+
+		return s
+	}
+
+	for _, tc := range []struct {
+		name     string
+		enum     GenEnum
+		wantExpr string
+		want     []string
+	}{
+		{
+			name: "constants by name, other values by literal, duplicates once",
+			enum: GenEnum{
+				Values:      []any{"a", "b", "a", "c"},
+				Consts:      []GenEnumConst{{Name: "BrandA", Literal: `"a"`}, {Name: "BrandC", Literal: `"c"`}},
+				ValueSchema: schema(str, "string"),
+			},
+			wantExpr: "value",
+			want:     []string{"BrandA", `"b"`, "BrandC"},
+		},
+		{
+			name:     "numbers as JSON text",
+			enum:     GenEnum{Values: []any{1.0, 1e6, 1.0}, ValueSchema: schema(integer, "int64")},
+			wantExpr: "value",
+			want:     []string{"1", "1000000"},
+		},
+		{
+			name:     "booleans",
+			enum:     GenEnum{Values: []any{true, false}, ValueSchema: schema(boolean, "bool")},
+			wantExpr: "value",
+			want:     []string{"true", "false"},
+		},
+		{
+			name: "case-insensitive string, by lower-case literal",
+			enum: GenEnum{
+				Values:      []any{"A", "a", "Bé"},
+				Consts:      []GenEnumConst{{Name: "BrandA", Literal: `"A"`}},
+				IsCI:        true,
+				ValueSchema: schema(str, "string"),
+			},
+			wantExpr: "strings.ToLower(value)",
+			want:     []string{`"a"`, `"bé"`},
+		},
+		{
+			name: "case-insensitive named type",
+			enum: GenEnum{Values: []any{"A"}, IsCI: true, ValueSchema: func() *GenSchema {
+				s := schema(str, "Brand")
+				s.IsAliased = true
+				s.AliasedType = "string"
+
+				return s
+			}()},
+			wantExpr: "strings.ToLower(string(value))",
+			want:     []string{`"a"`},
+		},
+		{
+			name: "by pointer",
+			enum: GenEnum{Values: []any{"a"}, ValuePointer: true, ValueSchema: schema(str, "string")},
+		},
+		{
+			name: "null value",
+			enum: GenEnum{Values: []any{"a", nil}, ValueSchema: schema(str, "string")},
+		},
+		{
+			name: "date",
+			enum: GenEnum{Values: []any{"2026-12-25"}, ValueSchema: schema(str, "strfmt.Date")},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			enum := tc.enum
+			expr, cases := switchCases(&enum)
+			assert.Equal(t, tc.wantExpr, expr)
+			assert.Equal(t, tc.want, cases)
+		})
+	}
+}
+
+func TestNewEnum(t *testing.T) {
+	t.Parallel()
+
+	schema := func(swaggerType, goType string) *GenSchema {
+		s := &GenSchema{}
+		s.SwaggerType = swaggerType
+		s.GoType = goType
+
+		return s
+	}
+
+	t.Run("should keep a value listed twice once", func(t *testing.T) {
+		t.Parallel()
+
+		enum := newEnum([]any{"a", "b", "a", map[string]any{"x": 1.0}, map[string]any{"x": 1.0}}, schema(str, "string"), false)
+		assert.Equal(t, []any{"a", "b", map[string]any{"x": 1.0}}, enum.Values)
+	})
+
+	t.Run("should make only string enums case-insensitive", func(t *testing.T) {
+		t.Parallel()
+
+		assert.True(t, newEnum([]any{"a"}, schema(str, "string"), true).IsCI)
+		assert.True(t, newEnum([]any{"a"}, schema(str, "strfmt.Email"), true).IsCI)
+		assert.False(t, newEnum([]any{1.0}, schema(integer, "int64"), true).IsCI)
+		assert.False(t, newEnum([]any{"2026-12-25"}, schema(str, "strfmt.Date"), true).IsCI)
 	})
 }

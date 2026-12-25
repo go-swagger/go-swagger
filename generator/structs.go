@@ -136,12 +136,17 @@ type GenEnum struct {
 	// ConstType is the Go type of the constants.
 	ConstType string
 	// Consts lists the values that get a constant, in the order of the spec. It is empty when the enum
-	// has no constants: today, only string enums have them.
+	// has no constants.
 	//
 	// The names come from x-go-enum-varnames (or x-enum-varnames) when the spec sets it: a value with no name
 	// in the list gets no constant.
 	Consts []GenEnumConst
-	// SliceVar is the unexported variable that holds the values for validation.
+	// SwitchExpr is the expression ValidateFunc switches on: the value, or the value in lower case when IsCI is set.
+	SwitchExpr string
+	// Cases lists the cases of the switch in ValidateFunc: one per distinct value, the name of its constant or else
+	// its literal. It is empty when ValidateFunc calls validate.EnumCase instead.
+	Cases []string
+	// SliceVar is the unexported variable that holds the values, typed as the values are.
 	SliceVar string
 	// ValidateFunc is the method that checks a value against the enum.
 	ValidateFunc string
@@ -149,9 +154,9 @@ type GenEnum struct {
 	ValuesFunc string
 	// IsScalar marks an enum whose values have a string, boolean or numeric underlying type.
 	IsScalar bool
-	// IsCI marks a case-insensitive string enum (x-go-enum-ci).
+	// IsCI marks a case-insensitive string enum (x-go-enum-ci). Enums of other types are never case-insensitive.
 	IsCI bool
-	// Values lists every value of the enum, in the order of the spec.
+	// Values lists every value of the enum, in the order of the spec. A value listed twice is kept once.
 	Values []any
 	// Receiver is the receiver of ValidateFunc, e.g. "m *Pet".
 	Receiver string

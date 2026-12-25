@@ -13,36 +13,34 @@ const (
 )
   {{- end }}
 
-var {{ .SliceVar }} []any
+var {{ .SliceVar }} []{{ template "dereffedSchemaType" .ValueSchema }}
 
 func init() {
-  var res []{{ template "dereffedSchemaType" .ValueSchema }}
-  if err := json.Unmarshal([]byte(`{{ escapeBackticks (json .Values) }}`), &res); err != nil {
+  if err := json.Unmarshal([]byte(`{{ escapeBackticks (json .Values) }}`), &{{ .SliceVar }}); err != nil {
     panic(err)
-  }
-  for _, v := range res {
-    {{ .SliceVar }} = append({{ .SliceVar }}, v)
   }
 }
 
 func ({{ .Receiver }}) {{ .ValidateFunc }}(path, location string, value {{ if .ValuePointer }}*{{ end }}{{ template "dereffedSchemaType" .ValueSchema }}) error {
+  {{- if .Cases }}
+  switch {{ .SwitchExpr }} {
+  case {{ range $i, $c := .Cases }}{{ if $i }}, {{ end }}{{ $c }}{{ end }}:
+    return nil
+  default:
+    return validate.EnumCase(path, location, value, {{ .SliceVar }}, {{ if .IsCI }}false{{ else }}true{{ end }})
+  }
+  {{- else }}
   if err := validate.EnumCase(path, location, value, {{ .SliceVar }}, {{ if .IsCI }}false{{ else }}true{{ end }}); err != nil {
     return err
   }
   return nil
+  {{- end }}
 }
-{{ template "enumValuesFunc" (dict "Func" .ValuesFunc "Var" .SliceVar "Schema" .ValueSchema) }}
-{{ end }}
-{{ define "enumValuesFunc" }}
-// {{ .Func }} returns the allowed values, in the order of the spec.
-// The slice is a copy: changing it does not change validation.
-func {{ .Func }}() []{{ template "dereffedSchemaType" .Schema }} {
-	values := make([]{{ template "dereffedSchemaType" .Schema }}, len({{ .Var }}))
-	for i, value := range {{ .Var }} {
-		values[i] = value.({{ template "dereffedSchemaType" .Schema }})
-	}
 
-	return values
+// {{ .ValuesFunc }} returns the allowed values.
+// The returned slice is a shallow copy.
+func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
+  return slices.Clone({{ .SliceVar }})
 }
 {{ end }}
 {{ define "primitivefieldcontextvalidator" }}

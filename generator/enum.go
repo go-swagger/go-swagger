@@ -187,6 +187,10 @@ func planEnums(mangler naming.Mangler, d *diagnostics, location string, top *Gen
 		}
 	}
 
+	for _, enum := range p.enums {
+		enum.SwitchExpr, enum.Cases = switchCases(enum)
+	}
+
 	top.enums = p.enums
 }
 
@@ -243,11 +247,13 @@ func (p *enumPlanner) consts(holder *GenSchema, owner, location, prefix string, 
 
 	descriptions := p.descriptions(holder, owner, location, values)
 	consts := make([]GenEnumConst, 0, len(values))
+	seen := make(map[string]bool, len(values))
 	for i, value := range values {
 		literal, text, ok := enumLiteral(holder, value)
-		if !ok {
+		if !ok || seen[literal] {
 			continue
 		}
+		seen[literal] = true
 
 		var name string
 		switch {
@@ -432,21 +438,65 @@ func canHoldConsts(schema *GenSchema) bool {
 		return false
 	}
 
-	goType := schema.GoType
-	if schema.IsAliased && schema.AliasedType != "" {
-		goType = schema.AliasedType
-	}
-
 	switch schema.SwaggerType {
 	case str:
-		return goType == "string" || (goType != "strfmt.Duration" && isScalarGoType(goType))
+		return isStringKind(schema)
 	case integer, number, boolean:
-		_, isPrimitive := primitives[goType]
+		_, isPrimitive := primitives[underlyingGoType(schema)]
 
 		return isPrimitive
 	default:
 		return false
 	}
+}
+
+// stringFormats lists the strfmt types whose underlying type is string.
+var stringFormats = map[string]struct{}{
+	"strfmt.CIDR":       {},
+	"strfmt.CreditCard": {},
+	"strfmt.Email":      {},
+	"strfmt.HexColor":   {},
+	"strfmt.Hostname":   {},
+	"strfmt.IPv4":       {},
+	"strfmt.IPv6":       {},
+	"strfmt.ISBN":       {},
+	"strfmt.ISBN10":     {},
+	"strfmt.ISBN13":     {},
+	"strfmt.MAC":        {},
+	"strfmt.Password":   {},
+	"strfmt.RGBColor":   {},
+	"strfmt.SSN":        {},
+	"strfmt.URI":        {},
+	"strfmt.UUID":       {},
+	"strfmt.UUID3":      {},
+	"strfmt.UUID4":      {},
+	"strfmt.UUID5":      {},
+	"strfmt.UUID7":      {},
+}
+
+// isStringKind tells if the enum values of schema have a Go type whose underlying type is string: string, or one of
+// [stringFormats]. A type from x-go-type is not one.
+func isStringKind(schema *GenSchema) bool {
+	if schema.IsExternal || schema.SwaggerType != str {
+		return false
+	}
+
+	goType := underlyingGoType(schema)
+	if goType == "string" {
+		return true
+	}
+	_, isStringFormat := stringFormats[goType]
+
+	return isStringFormat
+}
+
+// underlyingGoType returns the Go type of the values of schema, or the type it aliases.
+func underlyingGoType(schema *GenSchema) string {
+	if schema.IsAliased && schema.AliasedType != "" {
+		return schema.AliasedType
+	}
+
+	return schema.GoType
 }
 
 // enumLiteral returns the Go literal of an enum value of schema, and the text its constant is named after.
@@ -488,14 +538,89 @@ func enumLiteral(schema *GenSchema, value any) (literal, text string, ok bool) {
 	}
 }
 
-// newEnum returns the enum of values, whose type is that of valueSchema.
+// switchCases returns the expression and the cases of a switch that checks a value of enum. It returns no cases
+// when a switch cannot do the check: ValidateFunc then calls validate.EnumCase.
+//
+// A switch needs a Go literal for every value, so it applies to the types of [canHoldConsts]. A value passed by
+// pointer and a null value keep validate.EnumCase. Each case is the name of the constant of the value, or else its
+// literal.
+//
+// A case-insensitive enum switches on the value in lower case: its cases are the values in lower case, computed
+// here so they stay constant. Values that differ only by case get one case, since Go rejects duplicate cases.
+func switchCases(enum *GenEnum) (expr string, cases []string) {
+	if enum.ValuePointer || !canHoldConsts(enum.ValueSchema) {
+		return "", nil
+	}
+
+	expr = "value"
+	if enum.IsCI {
+		expr = "strings.ToLower(value)"
+		if enum.ValueSchema.GoType != "string" {
+			expr = "strings.ToLower(string(value))"
+		}
+	}
+
+	named := make(map[string]string, len(enum.Consts))
+	if !enum.IsCI {
+		for _, c := range enum.Consts {
+			named[c.Literal] = c.Name
+		}
+	}
+
+	cases = make([]string, 0, len(enum.Values))
+	seen := make(map[string]bool, len(enum.Values))
+	for _, value := range enum.Values {
+		literal, text, ok := enumLiteral(enum.ValueSchema, value)
+		if !ok {
+			return "", nil
+		}
+		if enum.IsCI {
+			literal = fmt.Sprintf("%q", strings.ToLower(text))
+		}
+		if seen[literal] {
+			continue
+		}
+		seen[literal] = true
+
+		if name, isNamed := named[literal]; isNamed {
+			cases = append(cases, name)
+
+			continue
+		}
+		cases = append(cases, literal)
+	}
+
+	return expr, cases
+}
+
+// uniqueValues returns values without the values listed again: two values are the same when their JSON text is.
+func uniqueValues(values []any) []any {
+	unique := make([]any, 0, len(values))
+	seen := make(map[string]bool, len(values))
+	for _, value := range values {
+		raw, err := json.Marshal(value)
+		if err == nil {
+			if seen[string(raw)] {
+				continue
+			}
+			seen[string(raw)] = true
+		}
+		unique = append(unique, value)
+	}
+
+	return unique
+}
+
+// newEnum returns the enum of values, whose type is that of valueSchema. A value listed twice is kept once.
+//
+// Only a string enum can be case-insensitive: isCI is ignored for other types.
 func newEnum(values []any, valueSchema *GenSchema, isCI bool) *GenEnum {
 	return &GenEnum{
 		ConstType:   valueSchema.GoType,
-		Values:      values,
+		Values:      uniqueValues(values),
 		ValueSchema: valueSchema,
 		IsScalar:    valueSchema.IsScalar,
-		IsCI:        isCI,
+		IsCI:        isCI && isStringKind(valueSchema),
 	}
 }
 
