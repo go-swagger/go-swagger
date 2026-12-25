@@ -1,0 +1,32 @@
+swagger: "2.0"
+info:
+  title: defined types for the enums of parameters and headers
+  version: "1.0"
+  description: |
+    Enums of parameters, headers and their items get a defined type with --with-enum-types, or with x-go-enum-type.
+paths:
+  /pets/{id}:
+    post:
+      operationId: updatePet
+      consumes: [application/x-www-form-urlencoded]
+      parameters:
+        - {name: id, in: path, type: string, required: true, enum: [a1, b2]}
+        - {name: ref, in: query, type: string, format: uuid, enum: ["a8098c1a-f86e-11da-bd1a-00112444be1e"]}
+        - {name: site, in: query, type: string, format: uri, required: true, enum: ["https://example.com"]}
+        - {name: ratio, in: query, type: number, enum: [0.5, 1.5]}
+        - {name: on, in: query, type: boolean, enum: [true]}
+        - name: levels
+          in: query
+          type: array
+          collectionFormat: pipes
+          items: {type: integer, format: int32, enum: [1, 2]}
+        - {name: color, in: formData, type: string, enum: [red, green], x-go-enum-type: Color}
+        - {name: plain, in: formData, type: string, enum: [x, y], x-go-enum-type: false}
+        - {name: X-Trace, in: header, type: string, format: uuid, enum: ["a8098c1a-f86e-11da-bd1a-00112444be1e"]}
+      responses:
+        200:
+          description: ok
+          headers:
+            X-Ref: {type: string, format: uuid, enum: ["a8098c1a-f86e-11da-bd1a-00112444be1e"]}
+            X-Ratio: {type: number, enum: [0.5, 1.5]}
+            X-Levels: {type: array, collectionFormat: pipes, items: {type: integer, enum: [1, 2]}}

@@ -178,6 +178,27 @@ func TestCheckOperationNames(t *testing.T) {
 		assert.EqualT(t, "/paths/~1pets/get/responses/200/headers/X-Mode", got[0].Location)
 	})
 
+	t.Run("should report two parameter enum types with the same name", func(t *testing.T) {
+		t.Parallel()
+
+		color := func(op string) GenParameters {
+			return GenParameters{{Name: "color", GenEnum: &GenEnum{
+				owner:        op + " parameter color",
+				location:     "/paths/~1" + op + "/get",
+				ConstType:    "Color",
+				DeclaredType: "string",
+			}}}
+		}
+		getPet, listPets := operation("getPet", "/pets/{id}"), operation("listPets", "/pets")
+		getPet.Params, listPets.Params = color("getPet"), color("listPets")
+
+		got := check(t, getPet, listPets)
+		require.Len(t, got, 1)
+		assert.StringContainsT(t, got[0].Message,
+			"enum type of getPet parameter color and enum type of listPets parameter color are both named Color")
+		assert.StringContainsT(t, got[0].Message, "Set x-go-enum-type to choose the name of the type")
+	})
+
 	t.Run("should stop on a clash with --stop-on-name-conflict", func(t *testing.T) {
 		t.Parallel()
 

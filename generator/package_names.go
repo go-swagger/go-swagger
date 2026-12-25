@@ -24,6 +24,7 @@ type packageNames struct {
 
 const (
 	kindEnumConst      = "enum constant"
+	kindEnumType       = "enum type"
 	kindParametersType = "parameters type"
 	kindResponseType   = "response type"
 )
@@ -190,6 +191,12 @@ func (x *packageNames) addEnum(enum *GenEnum, typeName string) error {
 		return packageName{kind: kind, owner: enum.owner, location: enum.location, typeName: typeName}
 	}
 
+	if enum.DeclaredType != "" {
+		if err := x.add(enum.ConstType, member(kindEnumType)); err != nil {
+			return err
+		}
+	}
+
 	for _, c := range enum.Consts {
 		if err := x.add(c.Name, member(kindEnumConst)); err != nil {
 			return err
@@ -231,6 +238,8 @@ func (x *packageNames) add(name string, decl packageName) error {
 
 	hint := "Set x-go-name to choose another name"
 	switch {
+	case first.kind == kindEnumType || decl.kind == kindEnumType:
+		hint = "Set x-go-enum-type to choose the name of the type"
 	case first.kind == kindEnumConst || decl.kind == kindEnumConst:
 		hint = "Set x-go-enum-varnames to choose the names of the constants"
 	case isOperationKind(first.kind) || isOperationKind(decl.kind):

@@ -181,3 +181,172 @@ func TestEnumTypes_Operation(t *testing.T) {
 	assert.Contains(t, names, "CreateItemBodyColor")
 	assert.Contains(t, names, "CreateItemOKBodyState")
 }
+
+const fixtureEnumTypesOperations = "../testdata/codegen/enum-types-operations.yml"
+
+func makeEnumTypesOperation(t *testing.T, withEnumTypes bool) GenOperation {
+	t.Helper()
+
+	o := opBuildGetOpts(t, fixtureEnumTypesOperations, true, true)
+	o.ValidateSpec = false
+	o.WantsEnumTypes = withEnumTypes
+	b, err := opBuilderWithOpts("updatePet", fixtureEnumTypesOperations, o)
+	require.NoError(t, err)
+	op, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	return op
+}
+
+func TestEnumTypes_Parameters(t *testing.T) {
+	t.Parallel()
+
+	param := func(t *testing.T, op GenOperation, name string) GenParameter {
+		t.Helper()
+		for _, p := range op.Params {
+			if p.Name == name {
+				return p
+			}
+		}
+		require.Failf(t, "missing parameter", "%s", name)
+
+		return GenParameter{}
+	}
+
+	t.Run("without the flag, parameters keep their types", func(t *testing.T) {
+		t.Parallel()
+
+		op := makeEnumTypesOperation(t, false)
+		ref := param(t, op, "ref")
+		assert.EqualT(t, "strfmt.UUID", ref.GoType)
+		assert.False(t, ref.IsEnumType())
+		assert.EqualT(t, "strfmt.UUID", ref.GenEnum.ConstType)
+		assert.Empty(t, ref.GenEnum.DeclaredType)
+		// x-go-enum-type still applies to its own parameter
+		assert.EqualT(t, "Color", param(t, op, "color").GoType)
+	})
+
+	t.Run("with the flag, parameters get a defined type", func(t *testing.T) {
+		t.Parallel()
+
+		op := makeEnumTypesOperation(t, true)
+		for name, want := range map[string][2]string{
+			"id":      {"UpdatePetParamsID", "string"},
+			"ref":     {"UpdatePetParamsRef", "strfmt.UUID"},
+			"site":    {"UpdatePetParamsSite", "strfmt.URI"},
+			"ratio":   {"UpdatePetParamsRatio", "float64"},
+			"on":      {"UpdatePetParamsOn", "bool"},
+			"X-Trace": {"UpdatePetParamsXTrace", "strfmt.UUID"},
+			"color":   {"Color", "string"},
+		} {
+			p := param(t, op, name)
+			assert.Truef(t, p.IsEnumType(), "%s", name)
+			assert.EqualTf(t, want[0], p.GoType, "%s", name)
+			assert.EqualTf(t, want[1], p.BaseGoType(), "%s", name)
+			// the converters and formatters stay those of the type of the values
+			require.NotNilf(t, p.GenEnum, "%s", name)
+			assert.EqualTf(t, want[0], p.GenEnum.ConstType, "%s", name)
+			assert.EqualTf(t, want[1], p.GenEnum.DeclaredType, "%s", name)
+		}
+
+		ratio := param(t, op, "ratio")
+		assert.EqualT(t, "conv.ConvertFloat64", ratio.Converter)
+		assert.EqualT(t, "UpdatePetParamsRatio(value)", ratio.Typed("value"))
+		assert.EqualT(t, "(*UpdatePetParamsRatio)(&value)", ratio.TypedRef("value"))
+		assert.EqualT(t, "float64(o.Ratio)", ratio.Untyped("o.Ratio"))
+		assert.EqualT(t, "float64(*o.Ratio)", ratio.UntypedValue("o.Ratio"))
+
+		// the constants of an explicit name keep their prefix
+		color := param(t, op, "color")
+		require.NotEmpty(t, color.GenEnum.Consts)
+		assert.EqualT(t, "UpdatePetParamsColorRed", color.GenEnum.Consts[0].Name)
+
+		// items get a type, and the array a slice of it
+		levels := param(t, op, "levels")
+		assert.EqualT(t, "[]UpdatePetParamsLevelsItems", levels.GoType)
+		assert.False(t, levels.IsEnumType())
+		require.NotNil(t, levels.Child)
+		assert.EqualT(t, "UpdatePetParamsLevelsItems", levels.Child.GoType)
+		assert.EqualT(t, "int32", levels.Child.BaseGoType())
+
+		// x-go-enum-type: false opts out
+		plain := param(t, op, "plain")
+		assert.EqualT(t, "string", plain.GoType)
+		assert.False(t, plain.IsEnumType())
+	})
+
+	t.Run("with the flag, response headers get a defined type", func(t *testing.T) {
+		t.Parallel()
+
+		op := makeEnumTypesOperation(t, true)
+		require.NotEmpty(t, op.Responses)
+		headers := map[string]GenHeader{}
+		for _, h := range op.Responses[0].Headers {
+			headers[h.Name] = h
+		}
+
+		assert.EqualT(t, "UpdatePetOKXRef", headers["X-Ref"].GoType)
+		assert.EqualT(t, "strfmt.UUID", headers["X-Ref"].BaseGoType())
+		assert.EqualT(t, "UpdatePetOKXRatio", headers["X-Ratio"].GoType)
+		levels := headers["X-Levels"]
+		assert.EqualT(t, "[]UpdatePetOKXLevelsItems", levels.GoType)
+		require.NotNil(t, levels.Child)
+		assert.EqualT(t, "UpdatePetOKXLevelsItems", levels.Child.GoType)
+		assert.EqualT(t, "int64", levels.Child.BaseGoType())
+	})
+}
+
+func TestEnumTypes_ParametersRendered(t *testing.T) {
+	t.Parallel()
+
+	o := opBuildGetOpts(t, fixtureEnumTypesOperations, true, true)
+	o.ValidateSpec = false
+	o.WantsEnumTypes = true
+	b, err := opBuilderWithOpts("updatePet", fixtureEnumTypesOperations, o)
+	require.NoError(t, err)
+	op, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	render := func(t *testing.T, opts *GenOpts, template, name string) string {
+		t.Helper()
+
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, opts.templates.MustGet(template).Execute(buf, op))
+		code, err := opts.LanguageOpts.FormatContent(name, buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+
+		return string(code)
+	}
+
+	t.Run("the server binds the values into the types", func(t *testing.T) {
+		t.Parallel()
+
+		code := render(t, o, "serverParameter", "update_pet_parameters.go")
+		assertInCode(t, "// UpdatePetParamsRatio is the type of the values of the updatePet parameter ratio.", code)
+		assertInCode(t, "type UpdatePetParamsRatio float64", code)
+		assertInCode(t, "UpdatePetParamsRatioZeroDot5 UpdatePetParamsRatio = 0.5", code)
+		assertInCode(t, "Ratio *UpdatePetParamsRatio", code)
+		assertInCode(t, "o.Ratio = (*UpdatePetParamsRatio)(&value)", code)
+		assertInCode(t, "o.ID = UpdatePetParamsID(raw)", code)
+		assertInCode(t, "o.Site = UpdatePetParamsSite(*(value.(*strfmt.URI)))", code)
+		assertInCode(t, "o.Ref = (*UpdatePetParamsRef)((value.(*strfmt.UUID)))", code)
+		// errors name the type of the values on the wire
+		assertInCode(t, `errors.InvalidType("ratio", "query", "float64", raw)`, code)
+		// items are converted as they are bound, before their validation
+		assertInCode(t, "levelsI := UpdatePetParamsLevelsItems(levelsIB)", code)
+		assertInCode(t, `validate.FormatOf("ref", "query", "uuid", strfmt.UUID(*o.Ref).String(), formats)`, code)
+	})
+
+	t.Run("the client writes the values of the types", func(t *testing.T) {
+		t.Parallel()
+
+		code := render(t, testClientGenOpts(t), "clientParameter", "update_pet_parameters.go")
+		assertInCode(t, "Ratio *UpdatePetParamsRatio", code)
+		assertInCode(t, "qRatio := conv.FormatFloat(float64(qrRatio))", code)
+		assertInCode(t, "fColor := string(frColor)", code)
+		// x-go-enum-type: false keeps the plain string
+		assertInCode(t, "fPlain := frPlain", code)
+		assertInCode(t, "r.SetPathParam(\"id\", string(o.ID))", code)
+		assertInCode(t, "r.SetHeaderParam(\"X-Trace\", strfmt.UUID(*o.XTrace).String())", code)
+	})
+}

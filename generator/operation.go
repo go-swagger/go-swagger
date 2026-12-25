@@ -469,7 +469,7 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 			return GenResponse{}, err
 		}
 		if mangler := b.GenOpts.LanguageOpts.Mangler; mangler != nil {
-			planHeaderEnums(mangler, b.GenOpts.diagnostics, name,
+			planHeaderEnums(mangler, b.GenOpts.diagnostics, b.GenOpts.WantsEnumTypes, name,
 				pointerTo("paths", b.Path, strings.ToLower(b.Method), "responses", responseCode(code), "headers", hName), &hdr)
 		}
 		res.Headers = append(res.Headers, hdr)
@@ -751,17 +751,18 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 		res.HasValidations, res.HasSliceValidations = b.HasValidations(param.CommonValidations, res.resolvedType)
 		res.HasValidations = res.HasValidations || hasChildValidations
 		res.IsEnumCI = b.GenOpts.AllowEnumCI || hasEnumCI(param.Extensions)
-
-		if b.GenOpts.LanguageOpts != nil && b.GenOpts.LanguageOpts.Mangler != nil {
-			planParameterEnums(b.GenOpts.LanguageOpts.Mangler, b.GenOpts.diagnostics, b.Name,
-				pointerTo("paths", b.Path, strings.ToLower(b.Method)), &res)
-		}
 	}
 
 	// Select codegen strategy for body param validation
 	res.Converter = stringConverters[res.GoType]
 	res.Formatter = stringFormatters[res.GoType]
 	b.setBodyParamValidation(&res)
+
+	// after the converters, which an enum type does not have: planning may give the parameter one
+	if param.In != "body" && b.GenOpts.LanguageOpts != nil && b.GenOpts.LanguageOpts.Mangler != nil {
+		planParameterEnums(b.GenOpts.LanguageOpts.Mangler, b.GenOpts.diagnostics, b.GenOpts.WantsEnumTypes, b.Name,
+			pointerTo("paths", b.Path, strings.ToLower(b.Method)), &res)
+	}
 
 	return res, nil
 }

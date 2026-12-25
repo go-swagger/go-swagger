@@ -836,6 +836,12 @@ func newValueEnum(values []any, valueType *resolvedType, isCI bool) *GenEnum {
 	}
 }
 
+// Holder names the parameter or header that holds the enum, with its operation or response, as in doc comments: for
+// example "listPets parameter size".
+func (e *GenEnum) Holder() string {
+	return e.owner
+}
+
 // isNamedType tells if goType is a defined type that a doc link can point to: an identifier, maybe qualified by a
 // package, that is not predeclared. It is false for string, []int64 or map[string]any.
 func isNamedType(goType string) bool {
@@ -987,36 +993,85 @@ func (p *enumPlanner) setItemsEnum(holder *GenSchema, enum *GenEnum) {
 //
 // Constants are named <Op>Params<Param><Variant>, with one more "Items" per level of items: the Params type of the
 // operation, then the field of the parameter. The slice variable is <op>Params<Param>Enum, likewise.
-func planParameterEnums(mangler naming.Mangler, d *diagnostics, opName, location string, param *GenParameter) {
+func planParameterEnums(mangler naming.Mangler, d *diagnostics, wantsTypes bool, opName, location string, param *GenParameter) {
 	p := &enumPlanner{mangler: mangler, diagnostics: d, location: location}
 	owner := opName + " parameter " + param.Name
 	prefix := mangler.ExportedName(opName) + "Params" + param.GoName
 	varPrefix := mangler.CamelName(opName) + "Params" + param.GoName
 
 	param.GenEnum = p.valueEnum(param.Enum, &param.resolvedType, param.Extensions, param.IsEnumCI, owner, prefix, varPrefix)
+	p.typeEnum(wantsTypes, param.Enum, param.GenEnum, &param.resolvedType, param.Extensions, owner, prefix)
+	levels := []*resolvedType{&param.resolvedType}
 
 	for child := param.Child; child != nil; child = child.Child {
 		owner += ".items"
 		prefix += "Items"
 		varPrefix += "Items"
 		child.GenEnum = p.valueEnum(child.Enum, &child.resolvedType, child.Extensions, child.IsEnumCI, owner, prefix, varPrefix)
+		p.typeEnum(wantsTypes, child.Enum, child.GenEnum, &child.resolvedType, child.Extensions, owner, prefix)
+		levels = append(levels, &child.resolvedType)
 	}
+
+	retypeArrays(levels)
 }
 
 // planHeaderEnums plans the constants of the enums of a response header and of its nested array items, declared at
 // location. They are named after the response type and the header, for example ListPetsOKXRateLimitHigh, with one
 // "Items" per level of items. Response headers are not validated: the enums have no slice variable.
-func planHeaderEnums(mangler naming.Mangler, d *diagnostics, responseName, location string, header *GenHeader) {
+func planHeaderEnums(mangler naming.Mangler, d *diagnostics, wantsTypes bool, responseName, location string, header *GenHeader) {
 	p := &enumPlanner{mangler: mangler, diagnostics: d, location: location}
 	owner := responseName + " header " + header.Name
 	prefix := mangler.ExportedName(responseName) + header.GoName
 
 	header.GenEnum = p.valueEnum(header.Enum, &header.resolvedType, header.Extensions, header.IsEnumCI, owner, prefix, "")
+	p.typeEnum(wantsTypes, header.Enum, header.GenEnum, &header.resolvedType, header.Extensions, owner, prefix)
+	levels := []*resolvedType{&header.resolvedType}
 
 	for child := header.Child; child != nil; child = child.Child {
 		owner += ".items"
 		prefix += "Items"
 		child.GenEnum = p.valueEnum(child.Enum, &child.resolvedType, child.Extensions, child.IsEnumCI, owner, prefix, "")
+		p.typeEnum(wantsTypes, child.Enum, child.GenEnum, &child.resolvedType, child.Extensions, owner, prefix)
+		levels = append(levels, &child.resolvedType)
+	}
+
+	retypeArrays(levels)
+}
+
+// typeEnum gives enum, of the values of type t, the defined type that the spec or the option wants ask for: see
+// [requestedEnumType]. The constants then have that type, and t becomes it, with the type of the values as
+// AliasedType. prefix is the prefix of the constants, and the name inferred.
+func (p *enumPlanner) typeEnum(wants bool, values []any, enum *GenEnum, t *resolvedType, ext spec.Extensions, owner, prefix string) {
+	if len(values) == 0 {
+		return
+	}
+
+	name, ok := requestedEnumType(p.diagnostics, p.mangler, wants, ext, t, owner, prefix)
+	if !ok || enum == nil {
+		return
+	}
+
+	enum.DeclaredType = t.GoType
+	enum.ConstType = name
+	enum.IsNamedType = true
+
+	t.AliasedType = t.GoType
+	t.GoType = name
+	t.IsAliased = true
+	t.isEnumType = true
+}
+
+// retypeArrays sets the Go type of each array in levels, a parameter or a header and its nested items, from the type
+// of its items, which may have become an enum type: []string becomes []ListPetsParamsTagsItems.
+//
+// Arrays above no enum type keep their type.
+func retypeArrays(levels []*resolvedType) {
+	typed := false
+	for i := len(levels) - 1; i > 0; i-- {
+		typed = typed || levels[i].isEnumType
+		if typed && levels[i-1].IsArray {
+			levels[i-1].GoType = "[]" + levels[i].GoType
+		}
 	}
 }
 

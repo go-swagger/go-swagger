@@ -140,6 +140,9 @@ type GenEnum struct {
 	ConstType string
 	// IsNamedType tells if ConstType is a defined type, which doc comments link to.
 	IsNamedType bool
+	// DeclaredType is the underlying type of ConstType, when the enum declares ConstType: the enum of a parameter or
+	// a header with a defined type (--with-enum-types). Empty otherwise.
+	DeclaredType string
 	// Consts lists the values that get a constant, in the order of the spec. It is empty when the enum
 	// has no constants.
 	//

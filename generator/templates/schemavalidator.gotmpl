@@ -1,4 +1,9 @@
 {{ define "enumConstants" }}{{/* the constants of one enum: . is a GenEnum */}}
+  {{- with .DeclaredType }}
+
+// {{ $.ConstType }} is the type of the values of the {{ $.Holder }}.
+type {{ $.ConstType }} {{ . }}
+  {{- end }}
   {{- if .Consts }}
 const (
     {{- range .Consts }}
@@ -12,6 +17,15 @@ const (
     {{- end }}
 )
   {{- end }}
+{{- end }}
+{{ define "valueString" }}{{/* the string of a primitive value for the wire: .T is a GenParameter, GenHeader or GenItems, .Value the Go expression of the value, .Pointer tells that .Value is a pointer */}}
+  {{- $t := .T }}
+  {{- $value := .Value }}
+  {{- if and .Pointer (or $t.Formatter (not $t.IsCustomFormatter) $t.IsEnumType) }}
+    {{- $value = print "*" $value }}
+  {{- end }}
+  {{- $value = $t.Untyped $value }}
+  {{- if $t.Formatter }}{{ $t.Formatter }}({{ $value }}){{ else }}{{ $value }}{{ if $t.IsCustomFormatter }}.String(){{ end }}{{ end }}
 {{- end }}
 {{ define "enumDeclarations" }}{{/* the constants, values and validator of one enum: . is a GenEnum */}}
   {{- template "enumConstants" . }}

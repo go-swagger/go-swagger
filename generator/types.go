@@ -1037,6 +1037,9 @@ type resolvedType struct {
 	// IsScalar marks a Go type with a string, boolean or numeric underlying type: it satisfies validate.Scalar.
 	// An external type (x-go-type) is never a scalar, since its underlying type is unknown.
 	IsScalar bool
+	// isEnumType marks the enum of a parameter, a header or their items with a defined type (--with-enum-types):
+	// GoType is the defined type, and AliasedType the Go type of the values that binders parse and formatters take.
+	isEnumType bool
 
 	// A tuple gets rendered as an anonymous struct with P{index} as property name
 	IsTuple            bool
@@ -1170,6 +1173,67 @@ func (rt resolvedType) Zero() string {
 	}
 
 	return ""
+}
+
+// IsEnumType tells if the value is an enum with a defined type, declared with a parameter or a header.
+func (rt resolvedType) IsEnumType() bool {
+	return rt.isEnumType
+}
+
+// BaseGoType returns the Go type that binders parse a value into, and that formatters take: the type of the values
+// of an enum type, or else GoType.
+func (rt resolvedType) BaseGoType() string {
+	if rt.isEnumType {
+		return rt.AliasedType
+	}
+
+	return rt.GoType
+}
+
+// Typed returns value, of type BaseGoType, converted to GoType.
+func (rt resolvedType) Typed(value string) string {
+	if rt.isEnumType {
+		return rt.GoType + "(" + value + ")"
+	}
+
+	return value
+}
+
+// TypedRef returns a pointer to value, of type BaseGoType, converted to a pointer to GoType.
+func (rt resolvedType) TypedRef(value string) string {
+	if rt.isEnumType {
+		return "(*" + rt.GoType + ")(&" + value + ")"
+	}
+
+	return "&" + value
+}
+
+// TypedPtr returns pointer, a pointer to a value of type BaseGoType, converted to a pointer to GoType.
+func (rt resolvedType) TypedPtr(pointer string) string {
+	if rt.isEnumType {
+		return "(*" + rt.GoType + ")(" + pointer + ")"
+	}
+
+	return pointer
+}
+
+// Untyped returns value, of type GoType, converted to BaseGoType.
+func (rt resolvedType) Untyped(value string) string {
+	if rt.isEnumType {
+		return rt.AliasedType + "(" + value + ")"
+	}
+
+	return value
+}
+
+// UntypedValue returns the value of expr converted to BaseGoType, like [resolvedType.Untyped], and dereferences expr
+// when it is a pointer to an enum type.
+func (rt resolvedType) UntypedValue(expr string) string {
+	if rt.isEnumType && rt.IsNullable && !rt.IsArray {
+		return rt.AliasedType + "(*" + expr + ")"
+	}
+
+	return rt.Untyped(expr)
 }
 
 // ToString returns a string conversion for a type akin to a string.

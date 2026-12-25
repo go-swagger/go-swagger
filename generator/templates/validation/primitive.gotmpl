@@ -34,7 +34,7 @@ default:
 }
 {{- else if .Enum }}
 {{- /* String has a value receiver: a pointer to a custom format calls it as is */}}
-if err := validate.EnumCase({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ if and (not .IsArray) (not .HasDiscriminator) (not .IsInterface) .IsNullable (not .IsCustomFormatter) }}*{{ end }}{{.ValueExpression}}{{ if .IsCustomFormatter }}.String(){{ end }}, {{ printGoLiteral .Enum}}, {{ if .IsEnumCI }}false{{ else }}true{{ end }}); err != nil {
+if err := validate.EnumCase({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ if .IsCustomFormatter }}{{ .UntypedValue .ValueExpression }}.String(){{ else }}{{ if and (not .IsArray) (not .HasDiscriminator) (not .IsInterface) .IsNullable }}*{{ end }}{{ .ValueExpression }}{{ end }}, {{ printGoLiteral .Enum}}, {{ if .IsEnumCI }}false{{ else }}true{{ end }}); err != nil {
   return err
 }
 {{end}}
