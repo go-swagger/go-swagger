@@ -1,0 +1,86 @@
+swagger: "2.0"
+info:
+  title: Enums
+  version: "1.0"
+  description: |
+    The examples of the "Enums" page. Run it as a model, then as a server or a client for the
+    parameters and headers. Add --with-enum-types to give the inline enums a type.
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      parameters:
+        - name: status
+          in: query
+          type: string
+          enum: [available, sold]
+        - name: X-Mode
+          in: header
+          type: string
+          enum: [fast, slow]
+          x-go-enum-varnames: [ModeFast, ModeSlow]
+      responses:
+        200:
+          description: the pets
+          headers:
+            X-Rate-Limit:
+              type: integer
+              enum: [100, 1000]
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Pet"
+definitions:
+  # What an enum becomes
+  Status:
+    type: string
+    enum: [available, pending, sold]
+
+  Priority:
+    type: integer
+    enum: [1, 2, 3]
+
+  Day:          # a date has no constants
+    type: string
+    format: date
+    enum: ["2026-12-25", "2027-01-01"]
+
+  # Name the constants
+  Level:
+    type: integer
+    enum: [1, 2, 3]
+    x-go-enum-varnames: [LevelLow, LevelMedium, LevelHigh]
+
+  # Document the values
+  Size:
+    type: string
+    enum: [S, M, L]
+    x-enum-descriptions:
+      - Fits a cat
+      - Fits a dog
+      - Fits a horse
+
+  # Case-insensitive enums
+  Soda:
+    type: string
+    enum: [cola, lemon]
+    x-go-enum-ci: true
+
+  # A type for inline enums
+  Pet:
+    type: object
+    required: [name]
+    properties:
+      name:
+        type: string
+      mood:         # a defined type with --with-enum-types
+        type: string
+        enum: [happy, grumpy]
+      kind:         # always a defined type, named Species
+        type: string
+        enum: [cat, dog]
+        x-go-enum-type: Species
+      tag:          # never a defined type
+        type: string
+        enum: [red, blue]
+        x-go-enum-type: false

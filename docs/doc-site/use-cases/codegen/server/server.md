@@ -12,7 +12,8 @@ You can configure it through environment variables that are commonly used on Paa
 
 <!--more-->
 
-The generated server uses _no reflection_ except for an enum validation and the required validation.
+The generated server uses _no reflection_ except for the required validation, and for enums whose values cannot be Go
+constants, such as dates.
 The server builds all the necessary plans and execution paths at startup time so that at runtime
 there is only the absolute minimum processing required to respond to requests.
 
@@ -133,6 +134,10 @@ the operation has security. It returns a responder, which writes the response.
 
 These steps run in `go-openapi/runtime`. See [the request pipeline](https://go-openapi.github.io/runtime/usage/server/pipeline/)
 in the runtime documentation.
+
+A parameter with an `enum` is checked as it is bound. Its values are exported as constants in the package of the
+operation, such as `ListPetsParamsStatusSold`, with a function that lists them. `--with-enum-types` gives such a
+parameter its own Go type. See [Parameters and headers](../models/enums.md#parameters-and-headers).
 
 ### Consumers and producers
 

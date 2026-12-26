@@ -42,7 +42,10 @@ The model generator reads these vendor extensions:
 | `x-go-json-string` | Adds the `,string` option to the JSON tag. | [Struct tags and field order](tags.md#numbers-as-strings-x-go-json-string) |
 | `x-order` | Sets the order of fields in the struct. | [Struct tags and field order](tags.md#order-of-fields) |
 | `x-class` | Sets the discriminator value of a subtype. | [Base types and subtypes](polymorphism.md#change-the-discriminator-value-x-class) |
-| `x-go-enum-ci` | Validates an enum without regard to case. | [Validating models](validation.md#accept-any-case-in-an-enum) |
+| `x-go-enum-ci` | Validates an enum without regard to case. | [Enums](enums.md#accept-any-case-x-go-enum-ci) |
+| `x-go-enum-varnames`, `x-enum-varnames` | Sets the names of the enum constants. | [Enums](enums.md#name-the-constants-x-go-enum-varnames) |
+| `x-enum-descriptions`, `x-go-enum-desc` | Sets the doc comments of the enum constants. | [Enums](enums.md#document-the-values-x-enum-descriptions) |
+| `x-go-enum-type` | Gives an inline enum its own Go type, or keeps it from having one. | [Enums](enums.md#enum-types) |
 | `x-go-map` | Makes an object without properties a `map[string]any`, or keeps it `any`. | [Which Go type does a schema become?](mapping.md#object-as-map) |
 
 ## Topics
