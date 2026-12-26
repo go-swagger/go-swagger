@@ -1,0 +1,31 @@
+swagger: "2.0"
+info:
+  title: map property of a base type
+  version: "1"
+  description: |
+    Shelter.pets is a map of a base type. On v0.39 Shelter gets no UnmarshalJSON:
+    a payload with pets fails with "cannot unmarshal object into Go struct field".
+paths: {}
+definitions:
+  Pet:
+    type: object
+    discriminator: petType
+    required: [petType]
+    properties:
+      petType: {type: string}
+      name: {type: string}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - type: object
+        properties:
+          bark: {type: string}
+  Shelter:
+    type: object
+    properties:
+      pets:
+        type: object
+        additionalProperties: {$ref: '#/definitions/Pet'}
+      line:
+        type: array
+        items: {$ref: '#/definitions/Pet'}

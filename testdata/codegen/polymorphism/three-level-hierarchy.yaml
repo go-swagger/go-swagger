@@ -1,0 +1,40 @@
+swagger: "2.0"
+info:
+  title: three-level polymorphic hierarchy
+  version: "1"
+  description: |
+    Animal (root) <- Mammal (intermediate: repeats the discriminator) <- Dog (leaf).
+    On v0.39 the models do not compile: Mammal renders as a root, Dog gets no accessors.
+paths: {}
+definitions:
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+      name: {type: string}
+      friend: {$ref: '#/definitions/Animal'}
+  Mammal:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - type: object
+        properties:
+          legs: {type: integer}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+      - type: object
+        properties:
+          bark: {type: string}
+  Zoo:
+    type: object
+    properties:
+      star: {$ref: '#/definitions/Animal'}
+      dog: {$ref: '#/definitions/Dog'}
+      pens:
+        type: object
+        additionalProperties:
+          type: array
+          items: {$ref: '#/definitions/Mammal'}
