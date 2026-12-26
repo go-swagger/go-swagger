@@ -105,10 +105,7 @@ func GoModTidy(pth string) func(*testing.T) {
 			defer cancel()
 
 			if requires := pinnedRequires(); len(requires) > 0 {
-				edit := exec.CommandContext(ctx, "go", append([]string{"mod", "edit"}, requires...)...) //nolint:gosec // G204: is okay for tests
-				edit.Dir = pth
-				output, err := edit.CombinedOutput()
-				require.NoError(t, err, string(output))
+				require.NoError(t, genapp.EditModule(pth, requires...))
 			}
 
 			require.NoError(t, genapp.TidyModule(ctx, pth))
@@ -116,18 +113,13 @@ func GoModTidy(pth string) func(*testing.T) {
 	}
 }
 
+// GoModReplace points the module src at the directory dst, in the go.mod in pth.
 func GoModReplace(pth, src, dst string) func(*testing.T) {
 	return func(t *testing.T) {
 		t.Helper()
 
 		t.Run("should replace in go.mod", func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), execTimeout)
-			defer cancel()
-
-			vet := exec.CommandContext(ctx, "go", "mod", "edit", fmt.Sprintf("-replace=%s=%s", src, dst)) //nolint:gosec // G204: is okay for tests
-			vet.Dir = pth
-			output, err := vet.CombinedOutput()
-			require.NoError(t, err, string(output))
+			require.NoError(t, genapp.EditModule(pth, genapp.WithReplace(src, dst, "")))
 		})
 	}
 }
@@ -148,20 +140,20 @@ func GoBuild(pth string) func(*testing.T) {
 	}
 }
 
-// pinnedRequires returns a "-require=module@version" argument for each go-openapi module this test binary depends
-// on, at the version it is built with.
-func pinnedRequires() []string {
+// pinnedRequires returns a [genapp.WithRequire] option for each go-openapi module this test binary depends on, at
+// the version it is built with. It skips a module replaced in go.mod, or built from a workspace at "(devel)".
+func pinnedRequires() []genapp.ModOption {
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
 		return nil
 	}
 
-	var requires []string
+	var requires []genapp.ModOption
 	for _, dep := range info.Deps {
 		if !strings.HasPrefix(dep.Path, "github.com/go-openapi/") || dep.Replace != nil || dep.Version == "(devel)" {
 			continue
 		}
-		requires = append(requires, "-require="+dep.Path+"@"+dep.Version)
+		requires = append(requires, genapp.WithRequire(dep.Path, dep.Version, false))
 	}
 
 	return requires

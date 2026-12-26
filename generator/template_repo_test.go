@@ -434,6 +434,7 @@ func withTemplate(t *testing.T, opts *GenOpts, name, content string) {
 
 	opts.templates = templates
 	require.NoError(t, opts.buildApp())
+	opts.resolveImportPath()
 }
 
 // templateError returns the error of adding a template to the repository of a run.

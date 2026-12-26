@@ -5,7 +5,6 @@ package generator
 
 import (
 	"bytes"
-	"fmt"
 	"io"
 	"os"
 	"path"
@@ -2026,14 +2025,9 @@ func generateExternalModel(opts *GenOpts, modelSpecPath string, modelsPackage st
 		// generate the external models package in package "external/models"
 		require.NoError(t, GenerateModels(nil, &modelOpts))
 
+		// in the module of the target server, replace the reference to the external module by its actual generated location
 		t.Run("should replace external package by test module",
-			// in the module of the target server, replace the reference to the external module by its actual generated location
-			gentest.GoExecInDir(
-				opts.Target,
-				"mod", "edit",
-				"-replace", fmt.Sprintf("%s=%s", modelsPackage, targetPackageLocation),
-			),
-		)
+			gentest.GoModReplace(opts.Target, modelsPackage, targetPackageLocation))
 	}
 }
 

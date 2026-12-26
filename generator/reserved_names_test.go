@@ -147,7 +147,7 @@ func fixtureNameConflicts1857(defaults optionsBuilder, configure func(*GenOpts),
 					assert.StringContainsT(t, collector.String(), " is named "+name+" instead of ")
 				}
 
-				t.Run("should go mod tidy", gentest.GoExecInDir(target, "mod", "tidy"))
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
 			}
 		},

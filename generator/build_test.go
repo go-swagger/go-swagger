@@ -85,8 +85,7 @@ func TestGenerateAndBuild(t *testing.T) {
 						require.NoError(t, newTestClient(specPath, generatedLocation).Execute(nil))
 					})
 
-					t.Run("should go get imports", gentest.GoExecInDir(generatedLocation, "get", "./..."))
-					t.Run("should go mod tidy", gentest.GoExecInDir(generatedLocation, "mod", "tidy"))
+					t.Run("should tidy go mod", gentest.GoModTidy(generatedLocation))
 					t.Run("should build client", gentest.GoExecInDir(generatedLocation, "build", "./..."))
 				})
 			})
@@ -155,8 +154,7 @@ func TestGenerateAndBuildPackageOptions(t *testing.T) {
 			module := gentest.SanitizeGoModPath(generatedLocation)
 			t.Run("should initialize module", gentest.GoModInit(generatedLocation, gentest.WithGoModuleName(module)))
 			t.Run("should generate", generateIn(specPath, generatedLocation))
-			t.Run("should go get imports", gentest.GoExecInDir(generatedLocation, "get", "./..."))
-			t.Run("should go mod tidy", gentest.GoExecInDir(generatedLocation, "mod", "tidy"))
+			t.Run("should tidy go mod", gentest.GoModTidy(generatedLocation))
 			t.Run("should build", gentest.GoExecInDir(generatedLocation, "build", "./..."))
 		})
 	}

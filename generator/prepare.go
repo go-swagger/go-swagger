@@ -86,11 +86,6 @@ func (g *GenOpts) Prepare() error {
 		return err
 	}
 
-	// the go.mod must be there before any import path is computed from the target.
-	if err := g.initModule(); err != nil {
-		return err
-	}
-
 	if err := g.buildTemplates(g.scope()...); err != nil {
 		return err
 	}
@@ -98,6 +93,13 @@ func (g *GenOpts) Prepare() error {
 	if err := g.buildApp(); err != nil {
 		return err
 	}
+
+	// the go.mod must be there before the import path is computed from the target.
+	if err := g.initModule(); err != nil {
+		return err
+	}
+
+	g.resolveImportPath()
 
 	g.warnIdleTemplateFiles()
 
