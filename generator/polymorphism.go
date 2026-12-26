@@ -72,7 +72,7 @@ type polyMember struct {
 	Hierarchy *polyHierarchy `json:"-"`
 }
 
-// polyKind is the way a schema uses a type, as a property, an element, an allOf member.
+// polyKind tells what a schema holds: a plain value, a polymorphic value, or a container of polymorphic values.
 type polyKind uint8
 
 const (
@@ -82,15 +82,6 @@ const (
 	kindPolymorphicValue
 	// kindContainer marks an array or a map whose elements, at any depth, are polymorphic values.
 	kindContainer
-	// kindInheritedMember marks the allOf member of a subtype that refers to its parent.
-	kindInheritedMember
-	// kindInheritedProperty marks a property of an inherited member: a private field behind an accessor.
-	kindInheritedProperty
-	// kindDiscriminator marks the discriminator property of a hierarchy: no field, the accessor returns a constant.
-	kindDiscriminator
-	// kindComposedMember marks an allOf member that refers to a member of a hierarchy without inheriting from it: the
-	// target declares no discriminator, e.g. a definition composed of a leaf.
-	kindComposedMember
 )
 
 func (k polyKind) String() string {
@@ -99,14 +90,6 @@ func (k polyKind) String() string {
 		return "polymorphic-value"
 	case kindContainer:
 		return "container"
-	case kindInheritedMember:
-		return "inherited-member"
-	case kindInheritedProperty:
-		return "inherited-property"
-	case kindDiscriminator:
-		return "discriminator"
-	case kindComposedMember:
-		return "composed-member"
 	default:
 		return "plain"
 	}
@@ -115,6 +98,45 @@ func (k polyKind) String() string {
 // MarshalText prints the kind by name in the data dump.
 func (k polyKind) MarshalText() ([]byte, error) {
 	return []byte(k.String()), nil
+}
+
+// polyOrigin tells how a schema relates to its owner in a hierarchy. It does not depend on the [polyKind]: an
+// inherited property may hold a polymorphic value.
+type polyOrigin uint8
+
+const (
+	// originOwn marks a schema the owner declares itself.
+	originOwn polyOrigin = iota
+	// originInheritedMember marks the allOf member of a subtype that refers to its parent.
+	originInheritedMember
+	// originComposedMember marks an allOf member that refers to a member of a hierarchy without inheriting from it:
+	// the target declares no discriminator, e.g. a definition composed of a leaf.
+	originComposedMember
+	// originInherited marks a property, additional properties or additional items of an inherited member: a private
+	// field behind an accessor.
+	originInherited
+	// originDiscriminator marks the discriminator property of a hierarchy: no field, the accessor returns a constant.
+	originDiscriminator
+)
+
+func (o polyOrigin) String() string {
+	switch o {
+	case originInheritedMember:
+		return "inherited-member"
+	case originComposedMember:
+		return "composed-member"
+	case originInherited:
+		return "inherited"
+	case originDiscriminator:
+		return "discriminator"
+	default:
+		return "own"
+	}
+}
+
+// MarshalText prints the origin by name in the data dump.
+func (o polyOrigin) MarshalText() ([]byte, error) {
+	return []byte(o.String()), nil
 }
 
 // holdsPolymorphic tells if a value of this kind needs a factory to decode.
@@ -444,7 +466,7 @@ func (sg *schemaGenContext) childrenOwner() GenOwner {
 	}
 }
 
-// setOwnerAndKind records the owner and the kind of the schema that sg built. outer is the owner of sg.
+// setOwnerAndKind records the owner, the kind and the origin of the schema that sg built. outer is the owner of sg.
 func (sg *schemaGenContext) setOwnerAndKind(outer GenOwner) {
 	gs := &sg.GenSchema
 	if sg.Named {
@@ -454,12 +476,6 @@ func (sg *schemaGenContext) setOwnerAndKind(outer GenOwner) {
 	}
 
 	switch {
-	case sg.Named:
-		gs.PolyKind = kindPlain
-	case sg.isComposition && sg.Schema.Ref.String() != "" && sg.polymorphism.RoleOfRef(sg.Schema.Ref) != rolePlain:
-		gs.PolyKind = kindComposedMember // a subtype replaces the member of its parent: see [markInheritedMember]
-	case sg.IsProperty && !sg.IsElem && outer.Hierarchy != nil && sg.Name == outer.Hierarchy.DiscriminatorField:
-		gs.PolyKind = kindDiscriminator
 	case sg.Schema.Ref.String() != "" && sg.polymorphism.RoleOfRef(sg.Schema.Ref).IsPolymorphic():
 		gs.PolyKind = kindPolymorphicValue
 	case gs.IsArray && gs.Items != nil && gs.Items.PolyKind.holdsPolymorphic():
@@ -468,6 +484,17 @@ func (sg *schemaGenContext) setOwnerAndKind(outer GenOwner) {
 		gs.PolyKind = kindContainer
 	default:
 		gs.PolyKind = kindPlain
+	}
+
+	switch {
+	case sg.Named:
+		gs.PolyOrigin = originOwn
+	case sg.isComposition && sg.Schema.Ref.String() != "" && sg.polymorphism.RoleOfRef(sg.Schema.Ref) != rolePlain:
+		gs.PolyOrigin = originComposedMember // a subtype replaces the member of its parent: see [markInheritedMember]
+	case sg.IsProperty && !sg.IsElem && outer.Hierarchy != nil && sg.Name == outer.Hierarchy.DiscriminatorField:
+		gs.PolyOrigin = originDiscriminator
+	default:
+		gs.PolyOrigin = originOwn
 	}
 }
 
@@ -483,7 +510,7 @@ func isTupleSchema(sch *spec.Schema) bool {
 	return sch.Items != nil && len(sch.Items.Schemas) > 0
 }
 
-// markInheritedMember sets the kinds of the allOf member gs of a subtype, when it refers to the parent of member.
+// markInheritedMember sets the origins of the allOf member gs of a subtype, when it refers to the parent of member.
 // owner is the subtype.
 //
 // The member keeps the properties of the parent only: the properties of the parent's own allOf members are not
@@ -496,15 +523,21 @@ func markInheritedMember(gs *GenSchema, owner GenOwner, member *polyMember, ref 
 		return
 	}
 
-	gs.PolyKind = kindInheritedMember
+	gs.PolyOrigin = originInheritedMember
 	gs.Owner = owner
 	field := member.Hierarchy.DiscriminatorField
 	for j := range gs.Properties {
 		if gs.Properties[j].Name == field {
-			gs.Properties[j].PolyKind = kindDiscriminator
+			gs.Properties[j].PolyOrigin = originDiscriminator
 
 			continue
 		}
-		gs.Properties[j].PolyKind = kindInheritedProperty
+		gs.Properties[j].PolyOrigin = originInherited
+	}
+	if gs.AdditionalProperties != nil {
+		gs.AdditionalProperties.PolyOrigin = originInherited
+	}
+	if gs.AdditionalItems != nil {
+		gs.AdditionalItems.PolyOrigin = originInherited
 	}
 }

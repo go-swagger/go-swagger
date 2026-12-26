@@ -281,7 +281,7 @@ func polyTree(b *strings.Builder, label string, gs *GenSchema, depth int) {
 	if gs.Owner.Role != rolePlain {
 		owner += "/" + gs.Owner.Role.String()
 	}
-	b.WriteString(strings.Repeat("  ", depth) + label + ": " + gs.PolyKind.String() + " owner=" + owner + "\n")
+	b.WriteString(strings.Repeat("  ", depth) + label + ": " + gs.PolyKind.String() + "/" + gs.PolyOrigin.String() + " owner=" + owner + "\n")
 	for i := range gs.AllOf {
 		polyTree(b, "allOf["+strconv.Itoa(i)+"]", &gs.AllOf[i], depth+1)
 	}
@@ -296,7 +296,7 @@ func polyTree(b *strings.Builder, label string, gs *GenSchema, depth int) {
 	}
 }
 
-func TestOwnerAndKind(t *testing.T) {
+func TestOwnerKindAndOrigin(t *testing.T) {
 	t.Parallel()
 
 	threeLevels := `
@@ -307,6 +307,7 @@ func TestOwnerAndKind(t *testing.T) {
     properties:
       kind: {type: string}
       name: {type: string}
+      friend: {$ref: '#/definitions/Animal'}
   Mammal:
     discriminator: kind
     allOf:
@@ -348,52 +349,54 @@ func TestOwnerAndKind(t *testing.T) {
 				return doc
 			},
 			defs: []string{"Pet", "Dog", "Kennel", "WithPet"},
-			want: `Pet: plain owner=Pet/root
-  name: plain owner=Pet/root
-  petType: discriminator owner=Pet/root
-Dog: plain owner=Dog/leaf
-  allOf[0]: inherited-member owner=Dog/leaf
-    name: inherited-property owner=Pet/root
-    petType: discriminator owner=Pet/root
-  allOf[1]: plain owner=Dog/leaf
-    packSize: plain owner=Dog/leaf
-Kennel: plain owner=Kennel
-  id: plain owner=Kennel
-  pets: container owner=Kennel
-    items: polymorphic-value owner=Kennel
-WithPet: plain owner=WithPet
-  id: plain owner=WithPet
-  pet: polymorphic-value owner=WithPet
+			want: `Pet: plain/own owner=Pet/root
+  name: plain/own owner=Pet/root
+  petType: plain/discriminator owner=Pet/root
+Dog: plain/own owner=Dog/leaf
+  allOf[0]: plain/inherited-member owner=Dog/leaf
+    name: plain/inherited owner=Pet/root
+    petType: plain/discriminator owner=Pet/root
+  allOf[1]: plain/own owner=Dog/leaf
+    packSize: plain/own owner=Dog/leaf
+Kennel: plain/own owner=Kennel
+  id: plain/own owner=Kennel
+  pets: container/own owner=Kennel
+    items: polymorphic-value/own owner=Kennel
+WithPet: plain/own owner=WithPet
+  id: plain/own owner=WithPet
+  pet: polymorphic-value/own owner=WithPet
 `,
 		},
 		{
 			name: "three levels",
 			doc:  func(t *testing.T) *loads.Document { t.Helper(); return loadPolySpec(t, threeLevels) },
 			defs: []string{"Mammal", "Dog", "Zoo"},
-			want: `Mammal: plain owner=Mammal/intermediate
-  allOf[0]: inherited-member owner=Mammal/intermediate
-    kind: discriminator owner=Animal/root
-    name: inherited-property owner=Animal/root
-  allOf[1]: plain owner=Mammal/intermediate
-    legs: plain owner=Mammal/intermediate
-Dog: plain owner=Dog/leaf
-  allOf[0]: inherited-member owner=Dog/leaf
-    allOf[0]: inherited-member owner=Mammal/intermediate
-      kind: discriminator owner=Animal/root
-      name: inherited-property owner=Animal/root
-    allOf[1]: plain owner=Mammal/intermediate
-      legs: plain owner=Mammal/intermediate
-  allOf[1]: plain owner=Dog/leaf
-    bark: plain owner=Dog/leaf
-Zoo: plain owner=Zoo
-  dog: plain owner=Zoo
-  keeper: plain owner=Zoo
-  pens: container owner=Zoo
-    additionalProperties: container owner=Zoo
-      items: polymorphic-value owner=Zoo
-  star: polymorphic-value owner=Zoo
-extra ZooKeeper: plain owner=ZooKeeper
-  pet: polymorphic-value owner=ZooKeeper
+			want: `Mammal: plain/own owner=Mammal/intermediate
+  allOf[0]: plain/inherited-member owner=Mammal/intermediate
+    friend: polymorphic-value/inherited owner=Animal/root
+    kind: plain/discriminator owner=Animal/root
+    name: plain/inherited owner=Animal/root
+  allOf[1]: plain/own owner=Mammal/intermediate
+    legs: plain/own owner=Mammal/intermediate
+Dog: plain/own owner=Dog/leaf
+  allOf[0]: plain/inherited-member owner=Dog/leaf
+    allOf[0]: plain/inherited-member owner=Mammal/intermediate
+      friend: polymorphic-value/inherited owner=Animal/root
+      kind: plain/discriminator owner=Animal/root
+      name: plain/inherited owner=Animal/root
+    allOf[1]: plain/own owner=Mammal/intermediate
+      legs: plain/own owner=Mammal/intermediate
+  allOf[1]: plain/own owner=Dog/leaf
+    bark: plain/own owner=Dog/leaf
+Zoo: plain/own owner=Zoo
+  dog: plain/own owner=Zoo
+  keeper: plain/own owner=Zoo
+  pens: container/own owner=Zoo
+    additionalProperties: container/own owner=Zoo
+      items: polymorphic-value/own owner=Zoo
+  star: polymorphic-value/own owner=Zoo
+extra ZooKeeper: plain/own owner=ZooKeeper
+  pet: polymorphic-value/own owner=ZooKeeper
 `,
 		},
 		{
@@ -406,14 +409,14 @@ extra ZooKeeper: plain owner=ZooKeeper
 				return doc
 			},
 			defs: []string{"Cat", "Lion"},
-			want: `Cat: plain owner=Cat/leaf
-  allOf[0]: inherited-member owner=Cat/leaf
-    name: inherited-property owner=Pet/root
-    petType: discriminator owner=Pet/root
-  allOf[1]: plain owner=Cat/leaf
-    huntingSkill: plain owner=Cat/leaf
-Lion: plain owner=Lion
-  allOf[0]: composed-member owner=Lion
+			want: `Cat: plain/own owner=Cat/leaf
+  allOf[0]: plain/inherited-member owner=Cat/leaf
+    name: plain/inherited owner=Pet/root
+    petType: plain/discriminator owner=Pet/root
+  allOf[1]: plain/own owner=Cat/leaf
+    huntingSkill: plain/own owner=Cat/leaf
+Lion: plain/own owner=Lion
+  allOf[0]: plain/composed-member owner=Lion
 `,
 		},
 	} {

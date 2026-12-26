@@ -138,8 +138,10 @@ type GenSchema struct {
 	// Owner is the Go type the schema belongs to. Lab: set alongside IsBaseType, IsSubType and HasBaseType, read by no
 	// template yet.
 	Owner GenOwner
-	// PolyKind tells how the schema uses a polymorphic type. Lab: read by no template yet.
+	// PolyKind tells if the schema holds a polymorphic value. Lab: read by no template yet.
 	PolyKind polyKind
+	// PolyOrigin tells how the schema relates to its owner: own, inherited, discriminator. Lab: read by no template yet.
+	PolyOrigin polyOrigin
 }
 
 // GenEnum holds the names and constants that templates render for one enum.
