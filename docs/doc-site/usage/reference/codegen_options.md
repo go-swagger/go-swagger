@@ -140,7 +140,10 @@ operation goes in `{api-package}`.
 
 The generator writes diagnostics on the standard error: warnings about the parts of the spec it skipped or worked
 around, then one line with the number of files, models, operations and operation packages written, and one with the
-packages from other modules that the generated code imports, which your `go.mod` needs (not with `--tidy`). An error that stops the generation is an `error` diagnostic, with the code `cmd.failed`.
+packages from other modules that the generated code imports, which your `go.mod` needs (not with `--tidy`). An error
+that stops the generation is an `error` diagnostic, with the code `cmd.failed`. A file that a template writes only
+once (`skip_exists`, such as `configure_{name}.go`) and that exists already gets an `info` diagnostic,
+`codegen.skipped-file`.
 Each diagnostic has a severity, a code such as `codegen.undecodable-media` and, when it is about an operation, the JSON
 pointer of that operation in the spec.
 
