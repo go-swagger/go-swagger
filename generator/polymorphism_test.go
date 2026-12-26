@@ -76,7 +76,7 @@ func TestPolymorphismOf(t *testing.T) {
 `,
 		},
 		{
-			name: "the intermediate need not repeat the discriminator",
+			name: "a $ref to a subtype without a discriminator composes it",
 			definitions: `
   Animal:
     type: object
@@ -95,10 +95,9 @@ func TestPolymorphismOf(t *testing.T) {
       - $ref: '#/definitions/Animal'
 `,
 			want: `Animal [kind]
-  Animal: root value="Animal" descendants=Cat,Fish,Mammal
-  Cat: leaf value="Cat" ancestors=Animal,Mammal implicit
+  Animal: root value="Animal" descendants=Fish,Mammal
   Fish: leaf value="Fish" ancestors=Animal
-  Mammal: intermediate value="Mammal" ancestors=Animal descendants=Cat
+  Mammal: leaf value="Mammal" ancestors=Animal
 `,
 		},
 		{
@@ -186,6 +185,7 @@ B [kind]
       - $ref: '#/definitions/B'
       - properties: {kind: {type: string}}
   B:
+    discriminator: kind
     allOf:
       - $ref: '#/definitions/A'
 `,
@@ -394,6 +394,26 @@ Zoo: plain owner=Zoo
   star: polymorphic-value owner=Zoo
 extra ZooKeeper: plain owner=ZooKeeper
   pet: polymorphic-value owner=ZooKeeper
+`,
+		},
+		{
+			name: "a definition composed of a subtype (#541)",
+			doc: func(t *testing.T) *loads.Document {
+				t.Helper()
+				doc, err := loads.Spec("../testdata/bugs/541/swagger.json")
+				require.NoError(t, err)
+
+				return doc
+			},
+			defs: []string{"Cat", "Lion"},
+			want: `Cat: plain owner=Cat/leaf
+  allOf[0]: inherited-member owner=Cat/leaf
+    name: inherited-property owner=Pet/root
+    petType: discriminator owner=Pet/root
+  allOf[1]: plain owner=Cat/leaf
+    huntingSkill: plain owner=Cat/leaf
+Lion: plain owner=Lion
+  allOf[0]: composed-member owner=Lion
 `,
 		},
 	} {

@@ -69,10 +69,6 @@ type polyMember struct {
 	Children           []string // direct children, sorted
 	Descendants        []string // all children at any depth, sorted
 
-	// Implicit marks a child whose parent declares no discriminator: the parent inherits it from its own ancestors.
-	// discriminatorInfo leaves such children out, and the generator renders them as plain structs.
-	Implicit bool
-
 	Hierarchy *polyHierarchy `json:"-"`
 }
 
@@ -92,6 +88,9 @@ const (
 	kindInheritedProperty
 	// kindDiscriminator marks the discriminator property of a hierarchy: no field, the accessor returns a constant.
 	kindDiscriminator
+	// kindComposedMember marks an allOf member that refers to a member of a hierarchy without inheriting from it: the
+	// target declares no discriminator, e.g. a definition composed of a leaf.
+	kindComposedMember
 )
 
 func (k polyKind) String() string {
@@ -106,6 +105,8 @@ func (k polyKind) String() string {
 		return "inherited-property"
 	case kindDiscriminator:
 		return "discriminator"
+	case kindComposedMember:
+		return "composed-member"
 	default:
 		return "plain"
 	}
@@ -170,8 +171,8 @@ func (p *polyAnalysis) RoleOfRef(ref spec.Ref) polyRole {
 // polymorphismOf builds the hierarchies of the definitions of sp.
 //
 // A definition is a root when it declares a discriminator and has no parent. A definition is a child of the
-// definition that one of its allOf members refers to, when that definition is a root or a child itself: a child
-// need not repeat the discriminator.
+// definition that one of its allOf members refers to, when that definition declares a discriminator. An intermediate
+// repeats the discriminator of its root.
 //
 // The analysis reports the shapes it cannot place, and leaves the definition out of the hierarchy:
 // two parents, a discriminator that differs from the root's, a cycle.
@@ -207,51 +208,22 @@ func polymorphismOf(sp *spec.Swagger, opts *GenOpts) *polyAnalysis {
 	return result
 }
 
-// polyParents returns the candidate parent of each definition: the target of its allOf $ref members that may be
-// polymorphic, i.e. that declare a discriminator or have such a candidate parent themselves.
+// polyParents returns the parent of each definition: the target of its allOf $ref member that declares a
+// discriminator.
+//
+// A $ref to a definition without a discriminator composes that definition, even when it belongs to a hierarchy:
+// it does not inherit from it.
 func polyParents(sp *spec.Swagger, names []string, opts *GenOpts) map[string]string {
-	refs := make(map[string][]string, len(names))
+	parents := make(map[string]string, len(names))
 	for _, name := range names {
 		sch := sp.Definitions[name]
+		var candidates []string
 		for _, member := range sch.AllOf {
 			target, ok := localDefinitionName(member.Ref)
 			if !ok {
 				continue
 			}
-			if _, known := sp.Definitions[target]; known {
-				refs[name] = append(refs[name], target)
-			}
-		}
-	}
-
-	// a target may be polymorphic when it declares a discriminator, or refers to one through allOf, at any depth
-	maybe := make(map[string]bool, len(names))
-	var visit func(string, map[string]bool) bool
-	visit = func(name string, seen map[string]bool) bool {
-		if v, ok := maybe[name]; ok {
-			return v
-		}
-		if seen[name] {
-			return false
-		}
-		seen[name] = true
-		sch := sp.Definitions[name]
-		v := sch.Discriminator != ""
-		for _, target := range refs[name] {
-			if visit(target, seen) {
-				v = true
-			}
-		}
-		maybe[name] = v
-
-		return v
-	}
-
-	parents := make(map[string]string, len(names))
-	for _, name := range names {
-		var candidates []string
-		for _, target := range refs[name] {
-			if visit(target, make(map[string]bool)) {
+			if t, known := sp.Definitions[target]; known && t.Discriminator != "" {
 				candidates = append(candidates, target)
 			}
 		}
@@ -331,7 +303,6 @@ func (p *polyAnalysis) place(sp *spec.Swagger, name string, parents map[string]s
 
 	m := newPolyMember(name, sch, roleLeaf, h, opts)
 	m.Parent = parent
-	m.Implicit = sp.Definitions[parent].Discriminator == ""
 	m.Ancestors = append(slices.Clone(pm.Ancestors), parent)
 	h.Members[name] = m
 	p.Members[name] = m
@@ -364,9 +335,6 @@ func (h *polyHierarchy) String() string {
 		b.WriteString("  " + name + ": " + m.Role.String() + " value=" + strconv.Quote(m.DiscriminatorValue))
 		if m.Parent != "" {
 			b.WriteString(" ancestors=" + strings.Join(m.Ancestors, ","))
-		}
-		if m.Implicit {
-			b.WriteString(" implicit")
 		}
 		if len(m.Descendants) > 0 {
 			b.WriteString(" descendants=" + strings.Join(m.Descendants, ","))
@@ -488,6 +456,8 @@ func (sg *schemaGenContext) setOwnerAndKind(outer GenOwner) {
 	switch {
 	case sg.Named:
 		gs.PolyKind = kindPlain
+	case sg.isComposition && sg.Schema.Ref.String() != "" && sg.polymorphism.RoleOfRef(sg.Schema.Ref) != rolePlain:
+		gs.PolyKind = kindComposedMember // a subtype replaces the member of its parent: see [markInheritedMember]
 	case sg.IsProperty && !sg.IsElem && outer.Hierarchy != nil && sg.Name == outer.Hierarchy.DiscriminatorField:
 		gs.PolyKind = kindDiscriminator
 	case sg.Schema.Ref.String() != "" && sg.polymorphism.RoleOfRef(sg.Schema.Ref).IsPolymorphic():
