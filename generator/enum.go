@@ -1017,7 +1017,8 @@ func planParameterEnums(mangler naming.Mangler, d *diagnostics, wantsTypes bool,
 
 // planHeaderEnums plans the constants of the enums of a response header and of its nested array items, declared at
 // location. They are named after the response type and the header, for example ListPetsOKXRateLimitHigh, with one
-// "Items" per level of items. Response headers are not validated: the enums have no slice variable.
+// "Items" per level of items. Response headers are not validated: the enums have no slice variable, and the function
+// that returns the values builds a new slice.
 func planHeaderEnums(mangler naming.Mangler, d *diagnostics, wantsTypes bool, responseName, location string, header *GenHeader) {
 	p := &enumPlanner{mangler: mangler, diagnostics: d, location: location}
 	owner := responseName + " header " + header.Name
@@ -1078,6 +1079,7 @@ func retypeArrays(levels []*resolvedType) {
 // valueEnum returns the enum of values of type t, held by an object with the vendor extensions ext, or nil when
 // there are no values or they cannot be constants: see [canHoldConsts]. Each value gets a constant named prefix +
 // variant, unless ext names the constants. The slice variable is varPrefix + "Enum", or none when varPrefix is empty.
+// The function that returns the values is prefix + "EnumValues".
 func (p *enumPlanner) valueEnum(values []any, t *resolvedType, ext spec.Extensions, isCI bool, owner, prefix, varPrefix string) *GenEnum {
 	if len(values) == 0 || !canHoldConsts(t) {
 		return nil
@@ -1087,6 +1089,7 @@ func (p *enumPlanner) valueEnum(values []any, t *resolvedType, ext spec.Extensio
 	if varPrefix != "" {
 		enum.SliceVar = varPrefix + "Enum"
 	}
+	enum.ValuesFunc = prefix + "EnumValues"
 	enum.Consts = p.consts(enumHolder{valueType: t, extensions: ext}, owner, p.location, prefix, values, true)
 	enum.SwitchExpr, enum.Cases = switchCases(enum)
 	enum.Elements = elements(enum)

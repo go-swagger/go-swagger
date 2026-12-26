@@ -335,6 +335,10 @@ func TestEnumTypes_ParametersRendered(t *testing.T) {
 		// items are converted as they are bound, before their validation
 		assertInCode(t, "levelsI := UpdatePetParamsLevelsItems(levelsIB)", code)
 		assertInCode(t, `validate.FormatOf("ref", "query", "uuid", strfmt.UUID(*o.Ref).String(), formats)`, code)
+		// the values function returns the type
+		assertInCode(t, "func UpdatePetParamsRatioEnumValues() []UpdatePetParamsRatio {", code)
+		assertInCode(t, "func UpdatePetParamsColorEnumValues() []Color {", code)
+		assertInCode(t, "func UpdatePetParamsPlainEnumValues() []string {", code)
 	})
 
 	t.Run("the client writes the values of the types", func(t *testing.T) {

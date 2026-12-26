@@ -456,6 +456,7 @@ var {{ .SliceVar }} = []{{ .ConstType }}{
     {{- end }}
 }
   {{- end }}
+{{ template "enumValuesFunc" (dict "Enum" . "Clone" (gt (len .Cases) 0)) }}
 {{- end }}
 {{- end }}
 {{- if .WantsGetters }}

@@ -1,7 +1,7 @@
 {{ define "enumConstants" }}{{/* the constants of one enum: . is a GenEnum */}}
   {{- with .DeclaredType }}
 
-// {{ $.ConstType }} is the type of the values of the {{ $.Holder }}.
+{{ lineComment $.ConstType " is the type of the values of the " $.Holder "." }}
 type {{ $.ConstType }} {{ . }}
   {{- end }}
   {{- if .Consts }}
@@ -16,6 +16,29 @@ const (
   {{ .Name }} {{ $.ConstType }} = {{ .Literal }}
     {{- end }}
 )
+  {{- end }}
+{{- end }}
+{{ define "enumValuesFunc" }}{{/* the function that returns the values of an enum of a parameter or header: .Enum is a GenEnum, .Clone tells that the slice variable of the enum is declared */}}
+  {{- with .Enum }}
+    {{- if .ValuesFunc }}
+
+{{ lineComment .ValuesFunc " returns the allowed values of the " .Holder "." }}
+      {{- if $.Clone }}
+//
+// The returned slice is a shallow copy.
+func {{ .ValuesFunc }}() []{{ .ConstType }} {
+  return slices.Clone({{ .SliceVar }})
+}
+      {{- else }}
+func {{ .ValuesFunc }}() []{{ .ConstType }} {
+  return []{{ .ConstType }}{
+        {{- range .Elements }}
+    {{ . }},
+        {{- end }}
+  }
+}
+      {{- end }}
+    {{- end }}
   {{- end }}
 {{- end }}
 {{ define "valueString" }}{{/* the string of a primitive value for the wire: .T is a GenParameter, GenHeader or GenItems, .Value the Go expression of the value, .Pointer tells that .Value is a pointer */}}

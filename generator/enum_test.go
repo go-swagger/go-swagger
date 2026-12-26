@@ -1428,6 +1428,14 @@ func TestPlanParameterEnums(t *testing.T) {
 		assertInCode(t, "switch tagsII {", res)
 		// an optional date is a pointer: String is called on it, not on a dereferenced value
 		assertInCode(t, `validate.EnumCase("since", "query", o.Since.String(), []any{"2026-12-25"}, true)`, res)
+		// the values function copies the slice of the validation errors
+		assertInCode(t, "// ListPetsParamsSizeEnumValues returns the allowed values of the listPets parameter size.\n//\n"+
+			"// The returned slice is a shallow copy.\nfunc ListPetsParamsSizeEnumValues() []int64 {\n"+
+			"\treturn slices.Clone(listPetsParamsSizeEnum)\n}", res)
+		assertInCode(t, "func ListPetsParamsTagsItemsItemsEnumValues() []string {", res)
+		// no constants, no values function
+		assertNotInCode(t, "ListPetsParamsSinceEnumValues", res)
+		assertNotInCode(t, "ListPetsParamsPairEnumValues", res)
 	})
 
 	t.Run("should render the client constants", func(t *testing.T) {
@@ -1443,6 +1451,9 @@ func TestPlanParameterEnums(t *testing.T) {
 		assertInCode(t, `ListPetsParamsKindCat string = "Cat"`, res)
 		assertInCode(t, `ListPetsParamsTagsItemsItemsRed string = "red"`, res)
 		assertNotInCode(t, "listPetsParamsKindEnum", res)
+		// without a slice variable, the values function builds a new slice
+		assertInCode(t, "func ListPetsParamsKindEnumValues() []string {\n"+
+			"\treturn []string{\n\t\tListPetsParamsKindCat,\n\t\tListPetsParamsKindDog,\n\t}\n}", res)
 	})
 }
 
@@ -1485,6 +1496,7 @@ func TestPlanHeaderEnums(t *testing.T) {
 		assert.Equal(t, []string{"ListPetsOKXRateLimitHigh", "ListPetsOKXRateLimitLow"}, names(enum))
 		assert.EqualT(t, "string", enum.ConstType)
 		assert.EqualT(t, "", enum.SliceVar, "response headers are not validated")
+		assert.EqualT(t, "ListPetsOKXRateLimitEnumValues", enum.ValuesFunc)
 		assert.EqualT(t, "/paths/~1pets/get/responses/200/headers/X-Rate-Limit", enum.location)
 
 		enum = header(t, *op.DefaultResponse, "X-Error").GenEnum
@@ -1529,6 +1541,10 @@ func TestPlanHeaderEnums(t *testing.T) {
 		assertInCode(t, "ListPetsOKXCodesItemsOne int64 = 1", res)
 		assertInCode(t, `ListPetsDefaultXErrorRetry string = "retry"`, res)
 		assertNotInCode(t, "EnumFailT", res)
+		assertInCode(t, "// ListPetsOKXCodesItemsEnumValues returns the allowed values of the listPetsOK header X-Codes.items.\n"+
+			"func ListPetsOKXCodesItemsEnumValues() []int64 {\n"+
+			"\treturn []int64{\n\t\tListPetsOKXCodesItemsOne,\n\t\tListPetsOKXCodesItemsTwo,\n\t}\n}", res)
+		assertNotInCode(t, "ListPetsOKXSinceEnumValues", res)
 	})
 
 	t.Run("should render the client constants", func(t *testing.T) {
@@ -1538,6 +1554,8 @@ func TestPlanHeaderEnums(t *testing.T) {
 		assertInCode(t, `ListPetsOKXRateLimitHigh string = "high"`, res)
 		assertInCode(t, `LevelA string = "a"`, res)
 		assertInCode(t, `ListPetsDefaultXErrorRetry string = "retry"`, res)
+		assertInCode(t, "func ListPetsOKXLevelEnumValues() []string {\n\treturn []string{\n\t\tLevelA,\n\t\tLevelB,\n\t}\n}", res)
+		assertInCode(t, "func ListPetsDefaultXErrorEnumValues() []string {", res)
 	})
 }
 

@@ -97,6 +97,7 @@ type {{ pascalize .Name }} struct {
 {{- range .DeclaredEnums }}{{/* the constants of the enums of the headers of this response */}}
 
 {{ template "enumConstants" . }}
+{{ template "enumValuesFunc" (dict "Enum" . "Clone" false) }}
 {{- end }}
 
 // New{{ pascalize .Name }} creates {{ pascalize .Name }} with default headers values
