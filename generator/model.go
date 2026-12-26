@@ -293,6 +293,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		Named:                      true,
 		ExtraSchemas:               make(map[string]GenSchema),
 		Discrimination:             di,
+		polymorphism:               sharedAnalysis.polymorphism,
 		Container:                  container,
 		IncludeValidator:           opts.IncludeValidator,
 		IncludeModel:               opts.IncludeModel,
@@ -390,6 +391,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 						schPtr.Properties[j].IsBaseType = true
 						knownProperties[schPtr.Properties[j].Name] = struct{}{}
 					}
+					markInheritedMember(schPtr, pg.GenSchema.Owner, pg.polymorphismMember(name), ss.Ref)
 				}
 			}
 		}
@@ -551,6 +553,10 @@ type schemaGenContext struct {
 	Discriminated  *discee
 	Discrimination *discInfo
 
+	polymorphism  *polyAnalysis // roles of the definitions, shared by the run
+	owner         GenOwner      // owner of the schemas built from this context
+	isComposition bool          // the context builds an allOf member: its properties go to the owner
+
 	// force to use container in inlined definitions (for deconflicting)
 	UseContainerInName bool
 	// indicates is the schema is part of a slice or a map
@@ -682,6 +688,7 @@ func (sg *schemaGenContext) NewCompositionBranch(schema spec.Schema, index int) 
 	}
 	pg.typeName = sg.ownerTypeName() // the properties of a member go into the composed type
 	pg.Index = index
+	pg.isComposition = true
 	return pg
 }
 
@@ -752,6 +759,7 @@ func (sg *schemaGenContext) shallowClone() *schemaGenContext {
 	pg.ownerReserved = nil
 	pg.Dependencies = nil
 	pg.Named = false
+	pg.isComposition = false
 	pg.Index = 0
 	pg.IsTuple = false
 	pg.IncludeValidator = sg.IncludeValidator
@@ -1319,6 +1327,7 @@ func (sg *schemaGenContext) makeNewType(name string, schema spec.Schema) *schema
 		Named:                      true,
 		ExtraSchemas:               make(map[string]GenSchema),
 		Discrimination:             sg.Discrimination,
+		polymorphism:               sg.polymorphism,
 		Container:                  sg.Container,
 		IncludeValidator:           sg.IncludeValidator,
 		IncludeModel:               sg.IncludeModel,
@@ -2140,6 +2149,10 @@ func (sg *schemaGenContext) makeGenSchema() error {
 		sg.GenSchema.GoName = sg.goName
 	}
 	sg.GenSchema.ValueExpression = sg.ValueExpr
+
+	outer := sg.owner
+	sg.owner = sg.childrenOwner()
+	defer sg.setOwnerAndKind(outer)
 
 	if err := sg.liftSingleRefAllOfChildren(); err != nil {
 		return err

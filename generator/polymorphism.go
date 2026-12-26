@@ -41,6 +41,11 @@ func (r polyRole) String() string {
 	}
 }
 
+// MarshalText prints the role by name in the data dump.
+func (r polyRole) MarshalText() ([]byte, error) {
+	return []byte(r.String()), nil
+}
+
 // IsPolymorphic tells if a value of this role is decoded by a factory into an interface.
 func (r polyRole) IsPolymorphic() bool {
 	return r == roleRoot || r == roleIntermediate
@@ -68,7 +73,67 @@ type polyMember struct {
 	// discriminatorInfo leaves such children out, and the generator renders them as plain structs.
 	Implicit bool
 
-	Hierarchy *polyHierarchy
+	Hierarchy *polyHierarchy `json:"-"`
+}
+
+// polyKind is the way a schema uses a type, as a property, an element, an allOf member.
+type polyKind uint8
+
+const (
+	// kindPlain marks any use that needs no polymorphic handling, including a $ref to a leaf.
+	kindPlain polyKind = iota
+	// kindPolymorphicValue marks a $ref to a root or an intermediate: an interface, decoded by a factory.
+	kindPolymorphicValue
+	// kindContainer marks an array or a map whose elements, at any depth, are polymorphic values.
+	kindContainer
+	// kindInheritedMember marks the allOf member of a subtype that refers to its parent.
+	kindInheritedMember
+	// kindInheritedProperty marks a property of an inherited member: a private field behind an accessor.
+	kindInheritedProperty
+	// kindDiscriminator marks the discriminator property of a hierarchy: no field, the accessor returns a constant.
+	kindDiscriminator
+)
+
+func (k polyKind) String() string {
+	switch k {
+	case kindPolymorphicValue:
+		return "polymorphic-value"
+	case kindContainer:
+		return "container"
+	case kindInheritedMember:
+		return "inherited-member"
+	case kindInheritedProperty:
+		return "inherited-property"
+	case kindDiscriminator:
+		return "discriminator"
+	default:
+		return "plain"
+	}
+}
+
+// MarshalText prints the kind by name in the data dump.
+func (k polyKind) MarshalText() ([]byte, error) {
+	return []byte(k.String()), nil
+}
+
+// holdsPolymorphic tells if a value of this kind needs a factory to decode.
+func (k polyKind) holdsPolymorphic() bool {
+	return k == kindPolymorphicValue || k == kindContainer
+}
+
+// GenOwner describes the Go type that a schema belongs to: the type that declares a property, an element, an allOf
+// member. A definition owns itself. An inline struct owns its properties.
+type GenOwner struct {
+	// Name is the definition name, empty for an inline struct.
+	Name string
+	// GoType is the Go name of the type, empty for an inline struct.
+	GoType       string
+	ReceiverName string
+	IsAnonymous  bool
+	IsTuple      bool
+	Role         polyRole
+	// Hierarchy holds the members of the owner's hierarchy, nil outside any.
+	Hierarchy *polyHierarchy `json:"-"`
 }
 
 // polyAnalysis holds the hierarchies of a spec, keyed by definition name.
@@ -379,4 +444,97 @@ func unescapePointerToken(token string) string {
 	}
 
 	return strings.NewReplacer("~1", "/", "~0", "~").Replace(token)
+}
+
+// childrenOwner returns the owner of the schemas that sg builds: sg itself when it builds a named type or an inline
+// struct, else the owner of sg.
+func (sg *schemaGenContext) childrenOwner() GenOwner {
+	switch {
+	case sg.Named:
+		owner := GenOwner{
+			Name:         sg.Name,
+			GoType:       sg.GenSchema.GoName,
+			ReceiverName: sg.Receiver,
+			IsTuple:      isTupleSchema(&sg.Schema),
+			Role:         sg.polymorphism.Role(sg.Name),
+		}
+		if m := sg.polymorphismMember(sg.Name); m != nil {
+			owner.Hierarchy = m.Hierarchy
+		}
+
+		return owner
+	case sg.isComposition || sg.Schema.Ref.String() != "":
+		return sg.owner
+	case len(sg.Schema.Properties) > 0 || len(sg.Schema.AllOf) > 0 || isTupleSchema(&sg.Schema):
+		return GenOwner{
+			ReceiverName: sg.Receiver,
+			IsAnonymous:  true,
+			IsTuple:      isTupleSchema(&sg.Schema),
+		}
+	default:
+		return sg.owner
+	}
+}
+
+// setOwnerAndKind records the owner and the kind of the schema that sg built. outer is the owner of sg.
+func (sg *schemaGenContext) setOwnerAndKind(outer GenOwner) {
+	gs := &sg.GenSchema
+	if sg.Named {
+		gs.Owner = sg.owner
+	} else {
+		gs.Owner = outer
+	}
+
+	switch {
+	case sg.Named:
+		gs.PolyKind = kindPlain
+	case sg.IsProperty && !sg.IsElem && outer.Hierarchy != nil && sg.Name == outer.Hierarchy.DiscriminatorField:
+		gs.PolyKind = kindDiscriminator
+	case sg.Schema.Ref.String() != "" && sg.polymorphism.RoleOfRef(sg.Schema.Ref).IsPolymorphic():
+		gs.PolyKind = kindPolymorphicValue
+	case gs.IsArray && gs.Items != nil && gs.Items.PolyKind.holdsPolymorphic():
+		gs.PolyKind = kindContainer
+	case gs.IsMap && gs.AdditionalProperties != nil && gs.AdditionalProperties.PolyKind.holdsPolymorphic():
+		gs.PolyKind = kindContainer
+	default:
+		gs.PolyKind = kindPlain
+	}
+}
+
+func (sg *schemaGenContext) polymorphismMember(name string) *polyMember {
+	if sg.polymorphism == nil {
+		return nil
+	}
+
+	return sg.polymorphism.Members[name]
+}
+
+func isTupleSchema(sch *spec.Schema) bool {
+	return sch.Items != nil && len(sch.Items.Schemas) > 0
+}
+
+// markInheritedMember sets the kinds of the allOf member gs of a subtype, when it refers to the parent of member.
+// owner is the subtype.
+//
+// The member keeps the properties of the parent only: the properties of the parent's own allOf members are not
+// marked, the templates do not render them either (three-level hierarchies).
+func markInheritedMember(gs *GenSchema, owner GenOwner, member *polyMember, ref spec.Ref) {
+	if member == nil {
+		return
+	}
+	if name, ok := localDefinitionName(ref); !ok || name != member.Parent {
+		return
+	}
+
+	gs.PolyKind = kindInheritedMember
+	gs.Owner = owner
+	field := member.Hierarchy.DiscriminatorField
+	for j := range gs.Properties {
+		if gs.Properties[j].Name == field {
+			gs.Properties[j].PolyKind = kindDiscriminator
+
+			continue
+		}
+		gs.Properties[j].PolyKind = kindInheritedProperty
+	}
 }

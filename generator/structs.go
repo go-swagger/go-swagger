@@ -134,6 +134,12 @@ type GenSchema struct {
 	// enumConstPrefix is the prefix of the constants of the enum of a type hoisted from an inline enum, when the type
 	// has another name (x-go-enum-type): the constants keep the names of the inline enum. Empty means GoType.
 	enumConstPrefix string
+
+	// Owner is the Go type the schema belongs to. Lab: set alongside IsBaseType, IsSubType and HasBaseType, read by no
+	// template yet.
+	Owner GenOwner
+	// PolyKind tells how the schema uses a polymorphic type. Lab: read by no template yet.
+	PolyKind polyKind
 }
 
 // GenEnum holds the names and constants that templates render for one enum.

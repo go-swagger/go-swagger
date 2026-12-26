@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -267,6 +268,150 @@ func TestPolymorphismOf_AgreesWithDiscriminatorInfo(t *testing.T) {
 				assert.EqualT(t, dse.FieldValue, m.DiscriminatorValue)
 				assert.EqualT(t, dse.GoType, m.GoType)
 			}
+		})
+	}
+}
+
+// polyTree prints the owner and the kind of each schema of gs, one per line, indented by depth.
+func polyTree(b *strings.Builder, label string, gs *GenSchema, depth int) {
+	owner := gs.Owner.GoType
+	if gs.Owner.IsAnonymous {
+		owner = "(inline)"
+	}
+	if gs.Owner.Role != rolePlain {
+		owner += "/" + gs.Owner.Role.String()
+	}
+	b.WriteString(strings.Repeat("  ", depth) + label + ": " + gs.PolyKind.String() + " owner=" + owner + "\n")
+	for i := range gs.AllOf {
+		polyTree(b, "allOf["+strconv.Itoa(i)+"]", &gs.AllOf[i], depth+1)
+	}
+	for i := range gs.Properties {
+		polyTree(b, gs.Properties[i].Name, &gs.Properties[i], depth+1)
+	}
+	if gs.Items != nil {
+		polyTree(b, "items", gs.Items, depth+1)
+	}
+	if gs.AdditionalProperties != nil {
+		polyTree(b, "additionalProperties", gs.AdditionalProperties, depth+1)
+	}
+}
+
+func TestOwnerAndKind(t *testing.T) {
+	t.Parallel()
+
+	threeLevels := `
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+      name: {type: string}
+  Mammal:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - properties: {legs: {type: integer}}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+      - properties: {bark: {type: string}}
+  Zoo:
+    type: object
+    properties:
+      star: {$ref: '#/definitions/Animal'}
+      dog: {$ref: '#/definitions/Dog'}
+      pens:
+        type: object
+        additionalProperties:
+          type: array
+          items: {$ref: '#/definitions/Mammal'}
+      keeper:
+        type: object
+        properties:
+          pet: {$ref: '#/definitions/Animal'}
+`
+
+	for _, tc := range []struct {
+		name string
+		doc  func(*testing.T) *loads.Document
+		defs []string
+		want string
+	}{
+		{
+			name: "todolist.discriminators",
+			doc: func(t *testing.T) *loads.Document {
+				t.Helper()
+				doc, err := loads.Spec("../testdata/codegen/todolist.discriminators.yml")
+				require.NoError(t, err)
+
+				return doc
+			},
+			defs: []string{"Pet", "Dog", "Kennel", "WithPet"},
+			want: `Pet: plain owner=Pet/root
+  name: plain owner=Pet/root
+  petType: discriminator owner=Pet/root
+Dog: plain owner=Dog/leaf
+  allOf[0]: inherited-member owner=Dog/leaf
+    name: inherited-property owner=Pet/root
+    petType: discriminator owner=Pet/root
+  allOf[1]: plain owner=Dog/leaf
+    packSize: plain owner=Dog/leaf
+Kennel: plain owner=Kennel
+  id: plain owner=Kennel
+  pets: container owner=Kennel
+    items: polymorphic-value owner=Kennel
+WithPet: plain owner=WithPet
+  id: plain owner=WithPet
+  pet: polymorphic-value owner=WithPet
+`,
+		},
+		{
+			name: "three levels",
+			doc:  func(t *testing.T) *loads.Document { t.Helper(); return loadPolySpec(t, threeLevels) },
+			defs: []string{"Mammal", "Dog", "Zoo"},
+			want: `Mammal: plain owner=Mammal/intermediate
+  allOf[0]: inherited-member owner=Mammal/intermediate
+    kind: discriminator owner=Animal/root
+    name: inherited-property owner=Animal/root
+  allOf[1]: plain owner=Mammal/intermediate
+    legs: plain owner=Mammal/intermediate
+Dog: plain owner=Dog/leaf
+  allOf[0]: inherited-member owner=Dog/leaf
+    allOf[0]: inherited-member owner=Mammal/intermediate
+      kind: discriminator owner=Animal/root
+      name: inherited-property owner=Animal/root
+    allOf[1]: plain owner=Mammal/intermediate
+      legs: plain owner=Mammal/intermediate
+  allOf[1]: plain owner=Dog/leaf
+    bark: plain owner=Dog/leaf
+Zoo: plain owner=Zoo
+  dog: plain owner=Zoo
+  keeper: plain owner=Zoo
+  pens: container owner=Zoo
+    additionalProperties: container owner=Zoo
+      items: polymorphic-value owner=Zoo
+  star: polymorphic-value owner=Zoo
+extra ZooKeeper: plain owner=ZooKeeper
+  pet: polymorphic-value owner=ZooKeeper
+`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			doc := tc.doc(t)
+			o := opts(t)
+			var b strings.Builder
+			for _, name := range tc.defs {
+				gd, err := makeGenDefinition(name, "models", doc.Spec().Definitions[name], doc, o)
+				require.NoError(t, err)
+				polyTree(&b, name, &gd.GenSchema, 0)
+				for i := range gd.ExtraSchemas {
+					polyTree(&b, "extra "+gd.ExtraSchemas[i].Name, &gd.ExtraSchemas[i], 0)
+				}
+			}
+			assert.EqualT(t, tc.want, b.String())
 		})
 	}
 }
