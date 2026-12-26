@@ -38,9 +38,9 @@ require (
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
-	github.com/go-openapi/codegen v0.0.12 // indirect
-	github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.12 // indirect
-	github.com/go-openapi/codegen/mangling v0.0.12 // indirect
+	github.com/go-openapi/codegen v0.0.13 // indirect
+	github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.13 // indirect
+	github.com/go-openapi/codegen/mangling v0.0.13 // indirect
 	github.com/go-openapi/codescan v0.36.10 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
 	github.com/go-openapi/go-yaml v0.0.8 // indirect

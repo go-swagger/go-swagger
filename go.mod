@@ -10,9 +10,9 @@ require (
 	github.com/creack/pty v1.1.24
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-openapi/analysis v1.0.5
-	github.com/go-openapi/codegen v0.0.12
-	github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.12
-	github.com/go-openapi/codegen/mangling v0.0.12
+	github.com/go-openapi/codegen v0.0.13
+	github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.13
+	github.com/go-openapi/codegen/mangling v0.0.13
 	github.com/go-openapi/codescan v0.36.10
 	github.com/go-openapi/errors v0.23.0
 	github.com/go-openapi/go-yaml v0.0.8
