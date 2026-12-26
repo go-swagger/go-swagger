@@ -227,6 +227,9 @@ func shallowValidationLookup(sch GenSchema) bool {
 	if sch.IsTuple && (sch.AdditionalItems != nil && (sch.AdditionalItems.HasValidations || sch.AdditionalItems.Required)) {
 		return true
 	}
+	if sch.HasAdditionalProperties && sch.AdditionalProperties != nil && hasUntypedEnum(sch.AdditionalProperties) {
+		return true
+	}
 	if sch.HasAdditionalProperties && sch.AdditionalProperties != nil && (sch.AdditionalProperties.IsInterface || sch.AdditionalProperties.IsStream) {
 		return false
 	}
@@ -847,11 +850,15 @@ func (sg *schemaGenContext) buildProperties() error {
 			return err
 		}
 
-		// whatever the validations says, if we have an any, do not validate
-		// NOTE: this may be the case when the type is left empty and we get a Enum validation.
-		if emprop.GenSchema.IsInterface || emprop.GenSchema.IsStream {
+		// whatever the validations says, if we have an any, do not validate, except its enum: the values may be
+		// compared without a type.
+		switch {
+		case hasUntypedEnum(&emprop.GenSchema):
+			emprop.GenSchema.HasValidations = true
+			sg.GenSchema.HasValidations = true
+		case emprop.GenSchema.IsStream || emprop.GenSchema.IsInterface:
 			emprop.GenSchema.HasValidations = false
-		} else if hasValidation || emprop.GenSchema.HasValidations || emprop.GenSchema.Required || emprop.GenSchema.IsAliased || len(emprop.GenSchema.AllOf) > 0 {
+		case hasValidation || emprop.GenSchema.HasValidations || emprop.GenSchema.Required || emprop.GenSchema.IsAliased || len(emprop.GenSchema.AllOf) > 0:
 			emprop.GenSchema.HasValidations = true
 			sg.GenSchema.HasValidations = true
 		}
@@ -1222,6 +1229,10 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 		if (sg.GenSchema.AdditionalProperties.IsComplexObject || sg.GenSchema.AdditionalProperties.IsAliased || sg.GenSchema.AdditionalProperties.Required) && !sg.GenSchema.AdditionalProperties.IsInterface && !sg.GenSchema.IsStream {
 			sg.GenSchema.HasValidations = true
 		}
+		if sg.GenSchema.AdditionalProperties.UntypedEnumValidator != "" {
+			sg.GenSchema.AdditionalProperties.HasValidations = true
+			sg.GenSchema.HasValidations = true
+		}
 		return nil
 	}
 
@@ -1424,6 +1435,10 @@ func (sg *schemaGenContext) buildArray() error {
 	}
 
 	if (elProp.Schema.Ref.String() != "" || elProp.GenSchema.IsAliased) && !elProp.GenSchema.IsInterface && !elProp.GenSchema.IsStream {
+		schemaCopy.HasValidations = true
+	}
+
+	if elProp.GenSchema.UntypedEnumValidator != "" {
 		schemaCopy.HasValidations = true
 	}
 
@@ -2161,6 +2176,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	tpe.IsNullable = tpe.IsNullable || nullableOverride
 	sg.GenSchema.resolvedType = tpe
 	sg.GenSchema.IsBaseType = tpe.IsBaseType
+	sg.GenSchema.UntypedEnumValidator = sg.refUntypedEnumValidator(tpe)
 
 	// an interface (any) does not render its enum: only check the others
 	if !tpe.IsInterface {
@@ -2376,4 +2392,25 @@ func mergeValidation(other *schemaGenContext) bool {
 		}
 	}
 	return other.GenSchema.HasValidations
+}
+
+// hasUntypedEnum tells if gs is an interface (any) with an enum: the only validation that applies to a value of any
+// type. Its other validations depend on the type of the value, and are dropped.
+func hasUntypedEnum(gs *GenSchema) bool {
+	return gs.IsInterface && !gs.IsStream && (len(gs.Enum) > 0 || gs.UntypedEnumValidator != "")
+}
+
+// refUntypedEnumValidator returns the function that checks the values of a $ref to a definition that is an interface
+// (any) with an enum, or empty when the schema is no such $ref. tpe is the type the $ref resolves to.
+func (sg *schemaGenContext) refUntypedEnumValidator(tpe resolvedType) string {
+	if sg.Schema.Ref.String() == "" || !tpe.IsInterface || tpe.IsStream || tpe.IsExternal {
+		return ""
+	}
+
+	target, err := spec.ResolveRef(sg.TypeResolver.Doc.Spec(), &sg.Schema.Ref)
+	if err != nil || target == nil || len(target.Enum) == 0 {
+		return ""
+	}
+
+	return untypedEnumValidator(tpe.GoType)
 }

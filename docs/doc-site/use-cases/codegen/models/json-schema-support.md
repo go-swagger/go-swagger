@@ -24,7 +24,7 @@ implements it.
 | `type: [string, integer]` | Y | N | N | The first type, with a warning. `swagger validate` accepts it. | [Below](#multiple-types) |
 | Integers beyond `int64`, arbitrary precision | Y | N | N | `int64` and `float64` only; `format: uint64` gives `uint64`. A bound beyond `int64` does not compile. | [Below](#numbers-beyond-int64) |
 | `enum` | Y | Y | Y | `Validate` checks the value. | [Validation](validation.md) |
-| `enum` without `type` | Y | Y | N | `any`. The enum is not checked. | [`any`](#schemas-that-become-any) |
+| `enum` without `type` | Y | Y | Y | `any`. The value is compared with the enum. | [Enums](enums.md#enums-without-a-type) |
 | `enum` value that does not match `type` | Y | Y | N | `swagger validate` accepts it. The generator rejects it. | [Below](#an-enum-value-of-the-wrong-type) |
 | `properties`, `required` | Y | Y | Y | Struct fields. Required fields are pointers. | [Pointers](nullability.md) |
 | `additionalProperties: {schema}` | Y | Y | Y | `map[string]T`. With `properties`: a struct with an extra `map[string]T` field. | [Extra properties](extensible.md) |
@@ -105,6 +105,9 @@ definitions:
 The same holds for `{}` and for `type: object` with `additionalProperties: true` or `false` and no `properties`. Give
 the schema a `type`, or `properties`, to get a checked Go type.
 
+`Validate` checks only the enum of such a schema, such as `Color`. See
+[Enums without a type](enums.md#enums-without-a-type).
+
 ## Specs that validate and still break
 
 `swagger validate` accepts the fragments in this section.
@@ -142,8 +145,8 @@ schema "Level": enum value "two" at index 1: does not match type "integer"
 ```
 
 The generator also rejects an integer enum value with a fraction, such as `1.5`, and a value out of the range of the
-format, such as `300` with `format: int8`. A `null` value is accepted. An enum on a schema that becomes `any` is not
-checked: the generator ignores it.
+format, such as `300` with `format: int8`. A `null` value is accepted. The values of an enum without a `type` are not
+checked at generation: they may have any type.
 
 ### Numbers beyond `int64`
 

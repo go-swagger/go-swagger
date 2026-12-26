@@ -21,6 +21,7 @@ Some changes can break your scripts:
 | Generated models call `errors.EnumFailT` | your project requires `github.com/go-openapi/errors` older than v0.23.0 | [Enums and formats](enums.md#new-dependency-versions) |
 | Integer, number, boolean, parameter and header enums declare exported constants and functions | you wrote code in a models or operations package, with names that may clash | [Enums and formats](enums.md#new-constants-and-functions) |
 | `uuid7`, `cidr`, `country`, `currency`, `duration-human` and `duration-iso8601` give a `strfmt` type, not a `string` | your code sets or reads fields with these formats | [Enums and formats](enums.md#string-formats-with-a-go-type) |
+| Enum validations of `any` types that used to be skipped are now enforced | your spec has an `enum` with no `type`, and clients send other values | [Enums and formats](enums.md#enums-of-any-types-are-checked) |
 | An `int64` or `uint64` enum value above the range of its type fails the generation | your spec has such a value | [Enums and formats](enums.md#integer-values-out-of-range) |
 | Enums are declared by the `enumDeclarations` and `enumConstants` templates | you override a model, parameter or response template | [Enums and formats](enums.md#custom-templates) |
 

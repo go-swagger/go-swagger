@@ -112,6 +112,11 @@ func (mt *mapStack) Build() error {
 			mt.Context.GenSchema.HasValidations = true
 			mt.Context.GenSchema.AdditionalProperties.HasValidations = true
 		}
+		if hasUntypedEnum(&cp.GenSchema) {
+			// an interface with an enum: the values are compared without a type
+			mt.Context.GenSchema.HasValidations = true
+			mt.Context.GenSchema.AdditionalProperties.HasValidations = true
+		}
 
 		return nil
 	}
@@ -167,6 +172,10 @@ func (mt *mapStack) Build() error {
 			if (cur.Next.Context.Schema.Ref.String() != "" || c.IsAliased) && !c.IsInterface && !c.IsStream {
 				// - we stopped on a ref, or anything else that require we call its Validate()
 				// - if the alias / ref is on an interface (or stream) type: no validation
+				cur.Context.GenSchema.HasValidations = true
+				cur.Context.GenSchema.AdditionalProperties.HasValidations = true
+			}
+			if hasUntypedEnum(c) {
 				cur.Context.GenSchema.HasValidations = true
 				cur.Context.GenSchema.AdditionalProperties.HasValidations = true
 			}

@@ -65,6 +65,20 @@ constant, and the enum is still checked.
 An integer value of 2^53 or more gets a `codegen.inexact-integer` warning: the spec is read with `float64` numbers, so
 the value may have been rounded. See [Large integers](../../use-cases/codegen/models/enums.md#large-integers).
 
+## Enums of `any` types are checked
+
+Enum validations of `any` types that used to be skipped are now enforced. A schema with an `enum` and no `type` gives
+`any`, and before, no code checked its value, except in a map. Now:
+
+* a definition such as `Anything` gets a function `ValidateAnything(path, location string, value any) error`, and
+  `AnythingEnumValues()`;
+* a property, an array item, a map value or a body parameter of such a type calls it;
+* an inline enum without a type, in a property, items or a body parameter, gets a validator method.
+
+A value outside the enum now fails `Validate`, and a server rejects such a body. The values are compared as JSON
+values: a `json.Number` from the server consumer matches the same number in the spec. See
+[Enums without a type](../../use-cases/codegen/models/enums.md#enums-without-a-type).
+
 ## No `init` for scalar enums
 
 A string, integer, number or boolean enum now declares its values as a slice of constants:

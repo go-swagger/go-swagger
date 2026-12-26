@@ -59,6 +59,21 @@ func TestCheckModelNames(t *testing.T) {
 		assert.StringContainsT(t, got[0], "enum constant of pet.status and enum constant of toy.status are both named Shared")
 		assert.StringContainsT(t, got[0], "Set x-go-enum-varnames")
 	})
+
+	t.Run("should report a clash with the validation function of an interface type", func(t *testing.T) {
+		t.Parallel()
+
+		anything := &GenDefinition{}
+		anything.Name, anything.GoName, anything.IsExported = "anything", "Anything", true
+		anything.enums = []*GenEnum{{owner: "anything", SliceVar: "anythingEnum", ValidateFunc: "ValidateAnything"}}
+		other := &GenDefinition{}
+		other.Name, other.GoName, other.IsExported = "validateAnything", "ValidateAnything", true
+
+		got := check(t, anything, other)
+		require.Len(t, got, 1)
+		assert.StringContainsT(t, got[0], "enum validation function of anything")
+		assert.StringContainsT(t, got[0], "both named ValidateAnything")
+	})
 }
 
 func TestCheckOperationNames(t *testing.T) {

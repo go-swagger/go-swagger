@@ -247,8 +247,15 @@ func planEnums(mangler naming.Mangler, d *diagnostics, location string, top *Gen
 // rendersValidators tells if schema.gotmpl renders the validators of top, which declare its enums. A discriminated
 // base type, for instance, gets an empty Validate method and no enum declarations.
 func rendersValidators(top *GenSchema) bool {
-	return top.IncludeValidator && !top.IsSuperAlias && !top.IsEmbedded && !top.IsInterface && !top.IsStream &&
-		(top.Required || top.HasValidations || top.HasBaseType)
+	if !top.IncludeValidator || top.IsSuperAlias || top.IsEmbedded {
+		return false
+	}
+
+	if hasUntypedEnum(top) {
+		return true
+	}
+
+	return !top.IsInterface && !top.IsStream && (top.Required || top.HasValidations || top.HasBaseType)
 }
 
 type enumPlanner struct {
@@ -865,7 +872,13 @@ func (p *enumPlanner) planTop() {
 		enum.ValuesFunc = top.GoName + "EnumValues"
 		enum.ValuePointer = takesPointer(top)
 		enum.Receiver = top.ReceiverName + " " + exportedOrName(top)
-		if !top.IsPrimitive {
+		switch {
+		case top.IsInterface:
+			// an interface type has no methods: its values are checked by an exported function, which the code that
+			// uses the type calls.
+			enum.ValidateFunc = untypedEnumValidator(top.GoName)
+			enum.Receiver = ""
+		case !top.IsPrimitive:
 			enum.Receiver = top.ReceiverName + " *" + exportedOrName(top)
 		}
 		prefix := top.GoType
@@ -1039,6 +1052,21 @@ func planHeaderEnums(mangler naming.Mangler, d *diagnostics, wantsTypes bool, re
 	retypeArrays(levels)
 }
 
+// planBodyEnum plans the enum of param, an inline body parameter whose schema is an interface (any) with an enum.
+// The values are decoded from JSON, and checked by a method of the Params type of the operation opName: no constants.
+func planBodyEnum(mangler naming.Mangler, d *diagnostics, opName, location string, param *GenParameter) {
+	p := &enumPlanner{mangler: mangler, diagnostics: d, location: location}
+	schema := param.Schema
+	params := mangler.ExportedName(opName) + "Params"
+
+	enum := p.add(newEnum(schema.Enum, schema, false), opName+" parameter "+param.Name, location)
+	enum.SliceVar = mangler.CamelName(opName) + "Params" + param.ID + "Enum"
+	enum.ValidateFunc = "validate" + param.ID + "Enum"
+	enum.ValuesFunc = params + param.ID + "EnumValues"
+	enum.Receiver = param.ReceiverName + " *" + params
+	schema.GenEnum = enum
+}
+
 // typeEnum gives enum, of the values of type t, the defined type that the spec or the option wants ask for: see
 // [requestedEnumType]. The constants then have that type, and t becomes it, with the type of the values as
 // AliasedType. prefix is the prefix of the constants, and the name inferred.
@@ -1095,4 +1123,16 @@ func (p *enumPlanner) valueEnum(values []any, t *resolvedType, ext spec.Extensio
 	enum.Elements = elements(enum)
 
 	return enum
+}
+
+// untypedEnumValidator returns the name of the function that checks the values of goType, an interface type (any)
+// declared by a definition with an enum: Validate<Type>. goType may be qualified by its package, as in
+// models.Anything, and so is the function: models.ValidateAnything.
+func untypedEnumValidator(goType string) string {
+	pkg, name, qualified := strings.Cut(goType, ".")
+	if !qualified {
+		return "Validate" + goType
+	}
+
+	return pkg + ".Validate" + name
 }

@@ -113,6 +113,8 @@ func ({{ .ReceiverName }} {{ .GoType }}) Pointer() *{{ .GoType }} {
 func ({{.ReceiverName}} {{ if or .IsTuple .IsComplexObject .IsAdditionalProperties }}*{{ end }}{{ if or (not .IsExported) .Discriminates }}{{ camelize .Name }}{{ else }}{{ .GoName }}{{ end }}) Validate(_ strfmt.Registry) error {
   return nil
 }
+  {{- else if and .IsInterface .GenEnum }}{{/* an interface has no methods: a function checks its enum */}}
+    {{ template "enumDeclarations" .GenEnum }}
   {{- else }}{{/* {{ .Name }} does not implement the runtime.Validatable interface: noop */}}
   {{- end }}
   {{- if and (not (or .IsInterface .IsStream)) (or .HasContextValidations) }}

@@ -1,0 +1,48 @@
+swagger: "2.0"
+info: {title: enums without a type, version: "1"}
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /ref:
+    post:
+      operationId: postRef
+      parameters:
+        - {name: body, in: body, required: true, schema: {$ref: "#/definitions/anything"}}
+      responses: {200: {description: ok}}
+  /inline:
+    post:
+      operationId: postInline
+      parameters:
+        - {name: body, in: body, schema: {enum: [on, 1]}}
+      responses: {200: {description: ok}}
+definitions:
+  anything:
+    enum:
+      - {a: 1, b: x}
+      - [1.1, z]
+  holder:
+    type: object
+    required: [must]
+    properties:
+      any:
+        enum: [x, 2, true]
+      must:
+        enum: [x, 2]
+      items:
+        type: array
+        items:
+          enum: [{a: 1}, red]
+      ref:
+        $ref: "#/definitions/anything"
+      refs:
+        type: array
+        items:
+          $ref: "#/definitions/anything"
+      map:
+        type: object
+        additionalProperties:
+          enum: [a, 1]
+      refmap:
+        type: object
+        additionalProperties:
+          $ref: "#/definitions/anything"

@@ -117,7 +117,19 @@
   {{ .ReceiverName }}.{{ .ID }} = {{ if and (not .Schema.IsBaseType) .IsNullable }}&{{ end }}body
     {{- end}}
   {{- else }}
-    {{- if .IsInterface }}
+    {{- if and .IsInterface .Schema.UntypedEnumValidator }}
+  // validate the enum of the body, which has no type
+  {{ .ReceiverName }}.{{ .ID }} = {{ if and (not .Schema.IsBaseType) .IsNullable }}&{{ end }}body
+  if err := {{ .Schema.UntypedEnumValidator }}({{ printf "%q" .Name }}, {{ printf "%q" .Location }}, body); err != nil {
+    res = append(res, err)
+  }
+    {{- else if and .IsInterface .UntypedBodyEnum }}
+  // validate the enum of the body, which has no type
+  {{ .ReceiverName }}.{{ .ID }} = {{ if and (not .Schema.IsBaseType) .IsNullable }}&{{ end }}body
+  if err := {{ .ReceiverName }}.{{ .UntypedBodyEnum.ValidateFunc }}({{ printf "%q" .Name }}, {{ printf "%q" .Location }}, body); err != nil {
+    res = append(res, err)
+  }
+    {{- else if .IsInterface }}
   // no validation on generic interface
   {{ .ReceiverName }}.{{ .ID }} = {{ if and (not .Schema.IsBaseType) .IsNullable }}&{{ end }}body
     {{- end }}
@@ -446,6 +458,10 @@ const (
 )
 {{- end }}
 {{- range .DeclaredEnums }}{{/* the constants of the enums of this parameter, and the values for validation errors */}}
+  {{- if .Receiver }}{{/* an inline body enum without a type: the values and a validator method, no constants */}}
+
+{{ template "enumDeclarations" . }}
+  {{- else }}
 
 {{ template "enumConstants" . }}
   {{- if .Cases }}
@@ -457,6 +473,7 @@ var {{ .SliceVar }} = []{{ .ConstType }}{
 }
   {{- end }}
 {{ template "enumValuesFunc" (dict "Enum" . "Clone" (gt (len .Cases) 0)) }}
+  {{- end }}
 {{- end }}
 {{- end }}
 {{- if .WantsGetters }}

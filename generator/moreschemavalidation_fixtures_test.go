@@ -788,7 +788,7 @@ func initFixture1479Part() {
 		`var containerConfigExposedPortsValueEnum []any`,
 		"	if err := json.Unmarshal([]byte(`[{}]`), &containerConfigExposedPortsValueEnum); err != nil {",
 		`func (m *ContainerConfig) validateExposedPortsValueEnum(path, location string, value any) error {`,
-		`	if err := validate.EnumCase(path, location, value, containerConfigExposedPortsValueEnum, true); err != nil {`,
+		`	if err := validate.EnumCase(path, location, decoded, containerConfigExposedPortsValueEnum, true); err != nil {`,
 		`func (m *ContainerConfig) validateExposedPorts(formats strfmt.Registry) error {`,
 		`	if typeutils.IsZero(m.ExposedPorts) {`,
 		`	for k := range m.ExposedPorts {`,
@@ -811,7 +811,7 @@ func initFixture1479Part() {
 		`var containerConfigVolumesValueEnum []any`,
 		"	if err := json.Unmarshal([]byte(`[{}]`), &containerConfigVolumesValueEnum); err != nil {",
 		`func (m *ContainerConfig) validateVolumesValueEnum(path, location string, value any) error {`,
-		`	if err := validate.EnumCase(path, location, value, containerConfigVolumesValueEnum, true); err != nil {`,
+		`	if err := validate.EnumCase(path, location, decoded, containerConfigVolumesValueEnum, true); err != nil {`,
 		`func (m *ContainerConfig) validateVolumes(formats strfmt.Registry) error {`,
 		`	if typeutils.IsZero(m.Volumes) {`,
 		`	for k := range m.Volumes {`,
@@ -1242,7 +1242,7 @@ func initFixture1479Part() {
 		`var containerCreateConfigExposedPortsValueEnum []any`,
 		"	if err := json.Unmarshal([]byte(`[{}]`), &containerCreateConfigExposedPortsValueEnum); err != nil {",
 		`func (m *ContainerCreateConfig) validateExposedPortsValueEnum(path, location string, value any) error {`,
-		`	if err := validate.EnumCase(path, location, value, containerCreateConfigExposedPortsValueEnum, true); err != nil {`,
+		`	if err := validate.EnumCase(path, location, decoded, containerCreateConfigExposedPortsValueEnum, true); err != nil {`,
 		`func (m *ContainerCreateConfig) validateExposedPorts(formats strfmt.Registry) error {`,
 		`	if typeutils.IsZero(m.ExposedPorts) {`,
 		`	for k := range m.ExposedPorts {`,
@@ -1262,7 +1262,7 @@ func initFixture1479Part() {
 		`var containerCreateConfigVolumesValueEnum []any`,
 		"	if err := json.Unmarshal([]byte(`[{}]`), &containerCreateConfigVolumesValueEnum); err != nil {",
 		`func (m *ContainerCreateConfig) validateVolumesValueEnum(path, location string, value any) error {`,
-		`	if err := validate.EnumCase(path, location, value, containerCreateConfigVolumesValueEnum, true); err != nil {`,
+		`	if err := validate.EnumCase(path, location, decoded, containerCreateConfigVolumesValueEnum, true); err != nil {`,
 		`func (m *ContainerCreateConfig) validateVolumes(formats strfmt.Registry) error {`,
 		`	if typeutils.IsZero(m.Volumes) {`,
 		`	for k := range m.Volumes {`,
@@ -3348,7 +3348,7 @@ func initFixtureItching() {
 		`var enumsWithAdditionalPropsValueEnum []any`,
 		"	if err := json.Unmarshal([]byte(`[{\"b\":2},{\"b\":4}]`), &enumsWithAdditionalPropsValueEnum); err != nil {",
 		`func (m *EnumsWithAdditionalProps) validateEnumsWithAdditionalPropsValueEnum(path, location string, value any) error {`,
-		`	if err := validate.EnumCase(path, location, value, enumsWithAdditionalPropsValueEnum, true); err != nil {`,
+		`	if err := validate.EnumCase(path, location, decoded, enumsWithAdditionalPropsValueEnum, true); err != nil {`,
 		`func (m EnumsWithAdditionalProps) Validate(formats strfmt.Registry) error {`,
 		`	for k := range m {`,
 		`		if err := m.validateEnumsWithAdditionalPropsValueEnum(k, "body", m[k]); err != nil {`,
@@ -8523,8 +8523,10 @@ func initFixture844Variations() {
 	flattenRun.AddExpectations("variation2.go", []string{
 		`type Variation2 struct {`,
 		"	Prop1 EmptyEnum `json:\"prop1,omitempty\"`",
-		// empty validation
-		"func (m *Variation2) Validate(_ strfmt.Registry) error {\n	return nil\n}",
+		// an interface type with an enum: its values are checked by a function
+		`func (m *Variation2) validateProp1(formats strfmt.Registry) error {`,
+		`	if m.Prop1 == nil { // not required`,
+		`	if err := ValidateEmptyEnum("prop1", "body", m.Prop1); err != nil {`,
 	},
 		// not expected
 		todo,
@@ -8535,8 +8537,11 @@ func initFixture844Variations() {
 	expandRun.AddExpectations("variation2.go", []string{
 		`type Variation2 struct {`,
 		"	Prop1 any `json:\"prop1,omitempty\"`",
-		// empty validation
-		"func (m *Variation2) Validate(_ strfmt.Registry) error {\n	return nil\n}",
+		// an enum without a type: the values are compared
+		`func (m *Variation2) validateProp1Enum(path, location string, value any) error {`,
+		`	if err := jsonutils.FromDynamicJSON(value, &decoded); err != nil {`,
+		`	if err := validate.EnumCase(path, location, decoded, variation2TypeProp1PropEnum, true); err != nil {`,
+		`	if err := m.validateProp1Enum("prop1", "body", m.Prop1); err != nil {`,
 	},
 		// not expected
 		todo,
@@ -8560,6 +8565,7 @@ func initFixture844Variations() {
 	flattenRun.AddExpectations("variation3.go", []string{
 		`type Variation3 struct {`,
 		"	Prop1 []EmptyEnum `json:\"prop1\"`",
+		`		if err := ValidateEmptyEnum("prop1"+"."+strconv.Itoa(i), "body", m.Prop1[i]); err != nil {`,
 		`func (m *Variation3) Validate(formats strfmt.Registry) error {`,
 		`	if err := m.validateProp1(formats); err != nil {`,
 		`		return errors.CompositeValidationError(res...`,
@@ -8583,7 +8589,8 @@ func initFixture844Variations() {
 		`var variation3Prop1ItemsEnum []any`,
 		"	if err := json.Unmarshal([]byte(`[\"abc\",\"def\"]`), &variation3Prop1ItemsEnum); err != nil {",
 		`func (m *Variation3) validateProp1ItemsEnum(path, location string, value any) error {`,
-		`	if err := validate.EnumCase(path, location, value, variation3Prop1ItemsEnum, true); err != nil {`,
+		`	if err := validate.EnumCase(path, location, decoded, variation3Prop1ItemsEnum, true); err != nil {`,
+		`		if err := m.validateProp1ItemsEnum("prop1"+"."+strconv.Itoa(i), "body", m.Prop1[i]); err != nil {`,
 		`func (m *Variation3) validateProp1(formats strfmt.Registry) error {`,
 		`	if typeutils.IsZero(m.Prop1) {`,
 		`	iProp1Size := int64(len(m.Prop1)`,
@@ -8804,6 +8811,10 @@ func initFixture844Variations() {
 	// load expectations for model: empty_enum.go
 	flattenRun.AddExpectations("empty_enum.go", []string{
 		`type EmptyEnum any`,
+		`var emptyEnumEnum []any`,
+		`func ValidateEmptyEnum(path, location string, value any) error {`,
+		`	if err := validate.EnumCase(path, location, decoded, emptyEnumEnum, true); err != nil {`,
+		`func EmptyEnumEnumValues() []any {`,
 	},
 		// not expected
 		validatable,

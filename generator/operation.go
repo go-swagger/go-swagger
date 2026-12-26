@@ -802,6 +802,11 @@ func (b *codeGenOpBuilder) MakeBodyParameter(res *GenParameter, resolver *typeRe
 	res.stripValidationConstants()
 	res.ZeroValue = schema.Zero()
 
+	if hasUntypedEnum(res.Schema) && res.Schema.UntypedEnumValidator == "" && b.GenOpts.LanguageOpts != nil {
+		planBodyEnum(b.GenOpts.LanguageOpts.Mangler, b.GenOpts.diagnostics, b.Name,
+			pointerTo("paths", b.Path, strings.ToLower(b.Method)), res)
+	}
+
 	return nil
 }
 
@@ -1324,12 +1329,15 @@ func (b *codeGenOpBuilder) buildOperationSchema(schemaPath, containerName, schem
 		return schema, nil
 
 	case isInterface:
+		enum := schema.Enum
 		schema = GenSchema{}
 		schema.IsAnonymous = false
 		schema.IsComplexObject = false
 		schema.IsInterface = true
-		schema.HasValidations = false
 		schema.GoType = iface
+		// an enum is the only validation that applies to a value without a type
+		schema.Enum = enum
+		schema.HasValidations = len(enum) > 0
 
 		return schema, nil
 

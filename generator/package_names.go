@@ -215,6 +215,12 @@ func (x *packageNames) addEnum(enum *GenEnum, typeName string) error {
 		}
 	}
 
+	if enum.Receiver == "" && enum.ValidateFunc != "" {
+		if err := x.add(enum.ValidateFunc, member("enum validation function")); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 

@@ -87,6 +87,38 @@ func init() {
 
 These enums still have a `...EnumValues()` function, except an enum with `x-go-type`.
 
+### Enums without a type
+
+An enum with no `type` gives `any`. Its values are compared as JSON values, with `validate.EnumCase`, and nothing else
+is checked: other validations, such as `maxLength` or `minimum`, depend on the type of the value, and the generator
+ignores them.
+
+```yaml
+definitions:
+  Anything:
+    enum:
+      - {a: 1, b: x}
+      - [1.1, z]
+```
+
+An interface type cannot have methods, so a definition gets a function instead of `Validate`:
+
+```go
+type Anything any
+
+func ValidateAnything(path, location string, value any) error
+
+func AnythingEnumValues() []any
+```
+
+A property, an array item, a map value or a body parameter that uses `Anything` calls `ValidateAnything`. An inline
+enum without a type, as in a property, gets a method of the model, like the other enums without constants.
+
+The JSON consumer of a server decodes numbers as `json.Number`. The validator decodes the value again before it
+compares it, so `1` and `1.0` both match `1`.
+
+Give the schema a `type` to get constants, a `switch` and the other validations.
+
 ## Name the constants: `x-go-enum-varnames`
 
 {{< try preset="enums" open="models/level.go" >}}

@@ -124,6 +124,10 @@ type GenSchema struct {
 	GenEnum *GenEnum
 	// ItemsGenEnum holds the generated names for ItemsEnum. It is the GenEnum of ItemsEnumSchema.
 	ItemsGenEnum *GenEnum
+	// UntypedEnumValidator is the function that checks a value of this schema, a $ref to a definition that is an
+	// interface (any) with an enum, such as ValidateAnything: see [untypedEnumValidator]. An interface type has no
+	// Validate method.
+	UntypedEnumValidator string
 
 	// enums lists the enums declared with the rendered type: [planEnums] sets it on the top schema only.
 	enums []*GenEnum
@@ -602,6 +606,9 @@ func (g *GenParameter) DeclaredEnums() []*GenEnum {
 	if g.GenEnum != nil {
 		out = append(out, g.GenEnum)
 	}
+	if g.UntypedBodyEnum() != nil {
+		out = append(out, g.UntypedBodyEnum())
+	}
 	for child := g.Child; child != nil; child = child.Child {
 		if child.GenEnum != nil {
 			out = append(out, child.GenEnum)
@@ -609,6 +616,16 @@ func (g *GenParameter) DeclaredEnums() []*GenEnum {
 	}
 
 	return out
+}
+
+// UntypedBodyEnum returns the enum of an inline body parameter whose schema is an interface (any) with an enum, or
+// nil. Its values are decoded from JSON: it has no constants.
+func (g *GenParameter) UntypedBodyEnum() *GenEnum {
+	if !g.IsBodyParam() || g.Schema == nil || !g.Schema.IsInterface {
+		return nil
+	}
+
+	return g.Schema.GenEnum
 }
 
 // IsQueryParam returns true when this parameter is a query param.

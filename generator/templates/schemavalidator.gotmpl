@@ -71,7 +71,14 @@ func init() {
 }
   {{- end }}
 
-func ({{ .Receiver }}) {{ .ValidateFunc }}(path, location string, value {{ if .ValuePointer }}*{{ end }}{{ template "dereffedSchemaType" .ValueSchema }}) error {
+  {{- if not .Receiver }}
+
+{{ lineComment .ValidateFunc " returns an error when value is not one of the values of the enum of " .Holder "." }}
+//
+// It stands for a Validate method, which an interface type cannot have.
+func {{ .ValidateFunc }}{{ else }}
+
+func ({{ .Receiver }}) {{ .ValidateFunc }}{{ end }}(path, location string, value {{ if .ValuePointer }}*{{ end }}{{ template "dereffedSchemaType" .ValueSchema }}) error {
   {{- if .Cases }}
   switch {{ .SwitchExpr }} {
   case {{ range $i, $c := .Cases }}{{ if $i }}, {{ end }}{{ $c }}{{ end }}:
@@ -79,6 +86,16 @@ func ({{ .Receiver }}) {{ .ValidateFunc }}(path, location string, value {{ if .V
   default:
     return errors.EnumFailT(path, location, value, {{ .SliceVar }})
   }
+  {{- else if .ValueSchema.IsInterface }}
+  // a JSON consumer may decode numbers as json.Number, and the values hold float64: compare the decoded JSON
+  var decoded any
+  if err := jsonutils.FromDynamicJSON(value, &decoded); err != nil {
+    return errors.EnumFailT(path, location, value, {{ .SliceVar }})
+  }
+  if err := validate.EnumCase(path, location, decoded, {{ .SliceVar }}, {{ if .IsCI }}false{{ else }}true{{ end }}); err != nil {
+    return err
+  }
+  return nil
   {{- else }}
   if err := validate.EnumCase(path, location, value, {{ .SliceVar }}, {{ if .IsCI }}false{{ else }}true{{ end }}); err != nil {
     return err
@@ -230,7 +247,7 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
     }
   {{ end }}
   {{ if .Items }}
-    {{- if and (or .Items.Required .Items.HasValidations .Items.IsBaseType .Items.IsAliased) (not .Items.IsInterface) (not .Items.IsStream) (not .Items.SkipExternalValidation) }}
+    {{- if and (or .Items.Required .Items.HasValidations .Items.IsBaseType .Items.IsAliased) (or (not .Items.IsInterface) .Items.Enum .Items.UntypedEnumValidator) (not .Items.IsStream) (not .Items.SkipExternalValidation) }}
       for {{.IndexVar }} := 0; {{.IndexVar }} < len({{.ValueExpression }}); {{.IndexVar }}++ {
       {{- with .Items }}
         {{- if and .IsNullable (not .Required) (not .IsMapNullOverride) }}
@@ -441,7 +458,11 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
       }
           {{- end }}
         {{- end }}
-        {{- if and  .IsPrimitive (not .SkipExternalValidation ) }}
+        {{- if and .IsInterface .UntypedEnumValidator }}{{/* a $ref to a definition with an enum without a type */}}
+      if err := {{ .UntypedEnumValidator }}({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ $validatedValues }}[{{ $keyVar }}]); err != nil {
+        return err
+      }
+        {{- else if and  .IsPrimitive (not .SkipExternalValidation ) }}
           {{- if .IsAliased }}
             {{- if not .IsAnonymous }}
       if val, ok := {{ $validatedValues }}[{{ $keyVar }}]; ok {
@@ -781,7 +802,20 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
 {{end}}
 
 {{define "propertyvalidator" }}
-  {{- if .IsPrimitive }}
+  {{- if and .IsInterface .Required (or (and .Enum .GenEnum) .UntypedEnumValidator) }}
+  if {{ .ValueExpression }} == nil {
+    return errors.Required({{ .ErrPath }}, {{ printf "%q" .Location }}, nil)
+  }
+  {{- end }}
+  {{- if and .IsInterface .Enum .GenEnum }}{{/* an enum without a type: compare the values only */}}
+  if err := {{ .ReceiverName }}.{{ .GenEnum.ValidateFunc }}({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ValueExpression }}); err != nil {
+    return err
+  }
+  {{- else if and .IsInterface .UntypedEnumValidator }}{{/* a $ref to a definition with an enum without a type */}}
+  if err := {{ .UntypedEnumValidator }}({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ValueExpression }}); err != nil {
+    return err
+  }
+  {{- else if .IsPrimitive }}
     {{- if .IsAliased }}
       {{- if and .Required (not .IsAnonymous) }}
   if err := validate.Required{{ if and (eq .GoType "string") (not .IsNullable) }}String{{ end }}({{ .ErrPath }}, {{ printf "%q" .Location }}, {{.ValueExpression }}); err != nil {
@@ -1025,7 +1059,7 @@ func ({{.ReceiverName }} {{ if or .IsTuple .IsComplexObject .IsAdditionalPropert
 func ({{.ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else if $.IsExported }}{{ $.GoName }}{{ else }}{{ $.Name }}{{ end }}) validate{{ .GoName }}(formats strfmt.Registry) error {
         {{- if not .Required }}
           {{- if .IsInterface }}
-  if .ValueExpression == nil { // not required
+  if {{ .ValueExpression }} == nil { // not required
           {{- else }}
   if typeutils.IsZero({{ .ValueExpression }}) { // not required
           {{- end }}
