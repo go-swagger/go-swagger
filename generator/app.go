@@ -11,28 +11,21 @@ import (
 	"github.com/go-swagger/go-swagger/generator/internal/language"
 )
 
-// buildApp resolves the import path of the target, then builds the [genapp.GoGenApp] that renders
-// and writes every file of the run.
+// buildApp builds the [genapp.GoGenApp] that renders and writes every file of the run.
 //
-// Prepare calls it once the target, its go.mod, the templates and the formatting options are
-// settled. The app holds no state: the goroutines of a parallel run share it.
+// Prepare calls it once the target, the templates and the formatting options are settled, before
+// [GenOpts.initModule] writes a go.mod with the app. The app holds no state: the goroutines of a
+// parallel run share it.
 //
 // The app collects the imports of the files it formats, for [GenOpts.ImportedPackages].
 //
 // The app writes under [GenOpts.Target]. go-swagger decides per template whether to format, so the
 // app formats every target, whatever its extension, unless the call passes [genapp.Unformatted].
 //
-// A failure to resolve the import path does not fail buildApp: the app then formats without local
-// import groups, and [renderer.writeTo] returns the error for any file it would format. A run with
-// skipImports, such as markdown, uses no import path.
+// The app groups the imports of the target's own packages with [genapp.WithPackageImportGroup]: it
+// resolves the import path of the target for each file it formats, so a go.mod written after
+// buildApp applies. A run with skipImports, such as markdown, uses no import path.
 func (g *GenOpts) buildApp() error {
-	g.resolveImportPath()
-
-	formatOpts := []language.FormatOption{language.WithGoFumpt(g.Formatting.GoFumpt.Enabled)}
-	if !g.skipImports && g.importPathErr == nil && g.importPath != "" {
-		formatOpts = append(formatOpts, language.WithFormatLocalPrefixes(g.importPath))
-	}
-
 	outputPath := g.Target
 	if outputPath == "" {
 		outputPath = "."
@@ -43,7 +36,10 @@ func (g *GenOpts) buildApp() error {
 	app, err := genapp.New(
 		genapp.WithTemplates(g.templates),
 		genapp.WithOutputPath(outputPath),
-		genapp.WithFormatOptions(language.GoFormatOptions(formatOpts...)...),
+		genapp.WithFormatOptions(
+			language.GoFormatOptions(language.WithGoFumpt(g.Formatting.GoFumpt.Enabled))...,
+		),
+		genapp.WithPackageImportGroup(!g.skipImports),
 		genapp.WithSkipFormatFunc(func(string) bool { return false }),
 		genapp.WithImportsReporter(g.imports.Reporter()),
 	)
@@ -57,7 +53,9 @@ func (g *GenOpts) buildApp() error {
 }
 
 // resolveImportPath resolves the import path of [GenOpts.Target] with [language.Options.BaseImport], for
-// [GenOpts.targetImport].
+// [GenOpts.targetImport]. Prepare calls it once [GenOpts.initModule] has written any go.mod.
+//
+// A failure does not fail Prepare: [renderer.writeTo] returns the error for any file it would format.
 func (g *GenOpts) resolveImportPath() {
 	g.importPath, g.importPathErr = g.LanguageOpts.BaseImport(g.Target)
 }

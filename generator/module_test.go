@@ -12,9 +12,23 @@ import (
 
 	"golang.org/x/mod/modfile"
 
+	templatesrepo "github.com/go-openapi/codegen/templates-repo"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 )
+
+// withApp gives g an app on an empty templates repository: initModule renders nothing.
+func withApp(t *testing.T, g *GenOpts) *GenOpts {
+	t.Helper()
+
+	templates, err := templatesrepo.New()
+	require.NoError(t, err)
+
+	g.templates = templates
+	require.NoError(t, g.buildApp())
+
+	return g
+}
 
 func TestInitModule(t *testing.T) {
 	readModule := func(t *testing.T, dir string) string {
@@ -28,7 +42,7 @@ func TestInitModule(t *testing.T) {
 
 	t.Run("should write nothing when the option is not set", func(t *testing.T) {
 		dir := t.TempDir()
-		g := NewGenOpts(WithTarget(dir))
+		g := withApp(t, NewGenOpts(WithTarget(dir)))
 
 		require.NoError(t, g.initModule())
 		assert.FileNotExists(t, filepath.Join(dir, "go.mod"))
@@ -37,7 +51,7 @@ func TestInitModule(t *testing.T) {
 	t.Run("should name the module after the target directory", func(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "my_api")
 		require.NoError(t, os.Mkdir(dir, 0o700))
-		g := NewGenOpts(WithTarget(dir), WithInitModule(""))
+		g := withApp(t, NewGenOpts(WithTarget(dir), WithInitModule("")))
 
 		require.NoError(t, g.initModule())
 		assert.EqualT(t, "my-api", readModule(t, dir))
@@ -45,7 +59,7 @@ func TestInitModule(t *testing.T) {
 
 	t.Run("should declare the module path given", func(t *testing.T) {
 		dir := t.TempDir()
-		g := NewGenOpts(WithTarget(dir), WithInitModule("example.com/petstore"))
+		g := withApp(t, NewGenOpts(WithTarget(dir), WithInitModule("example.com/petstore")))
 
 		require.NoError(t, g.initModule())
 		assert.EqualT(t, "example.com/petstore", readModule(t, dir))
@@ -58,14 +72,14 @@ func TestInitModule(t *testing.T) {
 		require.NoError(t, os.Mkdir(dir, 0o700))
 
 		t.Run("should write nothing when no module path is given", func(t *testing.T) {
-			g := NewGenOpts(WithTarget(dir), WithInitModule(""))
+			g := withApp(t, NewGenOpts(WithTarget(dir), WithInitModule("")))
 
 			require.NoError(t, g.initModule())
 			assert.FileNotExists(t, filepath.Join(dir, "go.mod"))
 		})
 
 		t.Run("should fail when a module path is given", func(t *testing.T) {
-			g := NewGenOpts(WithTarget(dir), WithInitModule("example.com/inner"))
+			g := withApp(t, NewGenOpts(WithTarget(dir), WithInitModule("example.com/inner")))
 
 			err := g.initModule()
 			require.Error(t, err)
@@ -76,7 +90,7 @@ func TestInitModule(t *testing.T) {
 
 	t.Run("should reject an invalid module path", func(t *testing.T) {
 		dir := t.TempDir()
-		g := NewGenOpts(WithTarget(dir), WithInitModule("not a module!"))
+		g := withApp(t, NewGenOpts(WithTarget(dir), WithInitModule("not a module!")))
 
 		require.Error(t, g.initModule())
 		assert.FileNotExists(t, filepath.Join(dir, "go.mod"))
@@ -84,7 +98,7 @@ func TestInitModule(t *testing.T) {
 
 	t.Run("should write nothing when dumping template data", func(t *testing.T) {
 		dir := t.TempDir()
-		g := NewGenOpts(WithTarget(dir), WithInitModule(""))
+		g := withApp(t, NewGenOpts(WithTarget(dir), WithInitModule("")))
 		g.DumpData = true
 
 		require.NoError(t, g.initModule())
@@ -163,7 +177,7 @@ func TestTidyModule(t *testing.T) {
 		root, gen := tidyFixture(t)
 
 		var reported []Diagnostic
-		g := NewGenOpts(WithTarget(gen), WithTidy())
+		g := withApp(t, NewGenOpts(WithTarget(gen), WithTidy()))
 		g.diagnostics = newDiagnostics(func(d Diagnostic) { reported = append(reported, d) })
 
 		require.NoError(t, g.tidyModule())
@@ -182,7 +196,7 @@ func TestTidyModule(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(other, "go.mod"), []byte("module example.com/other\n\ngo 1.25\n"), 0o600))
 		require.NoError(t, os.WriteFile(filepath.Join(filepath.Dir(root), "go.work"), []byte("go 1.25\n\nuse ./other\n"), 0o600))
 
-		require.NoError(t, NewGenOpts(WithTarget(gen), WithTidy()).tidyModule())
+		require.NoError(t, withApp(t, NewGenOpts(WithTarget(gen), WithTidy())).tidyModule())
 		assert.Empty(t, requires(t, root))
 	})
 
@@ -200,13 +214,13 @@ func TestTidyModule(t *testing.T) {
 	})
 
 	t.Run("should fail when no module encloses the target", func(t *testing.T) {
-		err := NewGenOpts(WithTarget(t.TempDir()), WithTidy()).tidyModule()
+		err := withApp(t, NewGenOpts(WithTarget(t.TempDir()), WithTidy())).tidyModule()
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "cannot tidy the module")
 	})
 
 	t.Run("should not tidy after a failed run", func(t *testing.T) {
-		g := NewGenOpts(WithTarget(t.TempDir()), WithTidy())
+		g := withApp(t, NewGenOpts(WithTarget(t.TempDir()), WithTidy()))
 		g.diagnostics = newDiagnostics(nil)
 
 		runErr := errors.New("run failed")

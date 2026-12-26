@@ -70,7 +70,7 @@ func (g *GenOpts) initModule() error {
 		return nil
 	}
 
-	modulePath, moduleDir, err := genapp.EnclosingModule(g.Target)
+	modulePath, moduleDir, err := g.app.EnclosingModule()
 	switch {
 	case errors.Is(err, genapp.ErrNoModule):
 		// no module yet: write one below
@@ -96,7 +96,7 @@ func (g *GenOpts) initModule() error {
 		}
 	}
 
-	if err := genapp.InitModule(g.Target, genapp.WithModulePath(declared)); err != nil {
+	if err := g.app.InitModule(genapp.WithModulePath(declared)); err != nil {
 		return fmt.Errorf("cannot initialize module %q in %q: %w", declared, g.Target, err)
 	}
 
@@ -128,7 +128,7 @@ func (g *GenOpts) tidyModule() error {
 		return nil
 	}
 
-	modulePath, moduleDir, err := genapp.EnclosingModule(g.Target)
+	modulePath, moduleDir, err := g.app.EnclosingModule()
 	if err != nil {
 		return fmt.Errorf("cannot tidy the module of %q: %w", g.Target, err)
 	}

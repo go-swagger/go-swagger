@@ -47,6 +47,7 @@ func TestRenderer_WriteTo(t *testing.T) {
 		t.Chdir(dir)
 		opts.Target = "."
 		require.NoError(t, opts.buildApp())
+		opts.resolveImportPath()
 
 		require.NoError(t, newRenderer(opts).writeTo(&tplOpts, nil, filepath.Join(dir, "models"), "pet.go"))
 		assert.FileExists(t, filepath.Join(dir, "models", "pet.go"))
@@ -74,6 +75,7 @@ func TestRenderer_WriteTo(t *testing.T) {
 		output := t.TempDir()
 		opts.Target = output
 		require.NoError(t, opts.buildApp())
+		opts.resolveImportPath()
 
 		require.NoError(t, newRenderer(opts).writeTo(&tplOpts, nil, output, "api.md"))
 
