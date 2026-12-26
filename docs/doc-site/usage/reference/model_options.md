@@ -54,6 +54,9 @@ that used `strfmt` without importing it, and did not build.
   See the [example snippet](#models-with-getters) below.
 * `--no-default-omit-empty`: do not default to omitempty struct tags unless `x-omitempty` is explicitly set on a property
 * `--with-model-enum-ci`: string enums become case-insensitive in every generated model, parameter and response header.
+  See the [example snippet](#case-insensitive-enum) below.
+* `--with-enum-types`: every inline enum of a model, parameter or response header gets its own Go type.
+  See the [example snippet](#enum-types) below.
 * `--with-object-as-map`: an object without properties becomes `map[string]any` instead of `any`. The `x-go-map`
   extension sets this for one schema. See [An object with no properties](../../use-cases/codegen/models/mapping.md#object-as-map).
 
@@ -385,104 +388,14 @@ type Triangle struct {
 
 {{< try preset="model-options" flip="--with-model-enum-ci" open="models/brand.go" >}}
 
-This option makes all string enumeration types to validate with a case-insensitive match.
-This has no effect on non-string enums.
-Use the `x-go-enum-ci` extension to apply this change selectively to one definition.
+`--with-model-enum-ci` makes every string enum validate with a case-insensitive match. It has no effect on other
+enums. Use the `x-go-enum-ci` extension to make one enum case-insensitive. See
+[Enums](../../use-cases/codegen/models/enums.md#accept-any-case-x-go-enum-ci).
 
-```yaml
-definitions:
-  brand:
-    type: string
-    enum: [a,b,c]       # by default case-sensitive
-  soda:
-    type: string
-    enum: [a,b,c]
-    x-go-enum-ci: true  # forced to be case-insensitive
-```
+### Enum types
 
-```go
-type Brand string
+{{< try preset="enums" flip="--with-enum-types" open="models/pet.go" >}}
 
-const (
-        // BrandA captures enum value "a"
-        BrandA Brand = "a"
-
-        // BrandB captures enum value "b"
-        BrandB Brand = "b"
-
-        // BrandC captures enum value "c"
-        BrandC Brand = "c"
-)
-```
-
-**Default**:
-```go
-func (m Brand) validateBrandEnum(path, location string, value Brand) error {
-        if err := validate.EnumCase(path, location, value, brandEnum, true); err != nil { // case-sensitive: true
-                return err
-        }
-        return nil
-}
-
-// Validate validates this brand
-func (m Brand) Validate(formats strfmt.Registry) error {
-        var res []error
-
-        // value enum
-        if err := m.validateBrandEnum("", "body", m); err != nil {
-                return err
-        }
-
-        if len(res) > 0 {
-                return errors.CompositeValidationError(res...)
-        }
-        return nil
-}
-
-type Soda string
-
-const (
-
-        // SodaA captures enum value "a"
-        SodaA Soda = "a"
-
-        // SodaB captures enum value "b"
-        SodaB Soda = "b"
-
-        // SodaC captures enum value "c"
-        SodaC Soda = "c"
-)
-
-func (m Soda) validateSodaEnum(path, location string, value Soda) error {
-        if err := validate.EnumCase(path, location, value, sodaEnum, false); err != nil { // case insensitive: false (forced by extension)
-                return err
-        }
-        return nil
-}
-
-// Validate validates this soda
-func (m Soda) Validate(formats strfmt.Registry) error {
-        var res []error
-
-        // value enum
-        if err := m.validateSodaEnum("", "body", m); err != nil {
-                return err
-        }
-
-        if len(res) > 0 {
-                return errors.CompositeValidationError(res...)
-        }
-        return nil
-}
-```
-
-**With CI string enum**:
-
-```go
-func (m Brand) validateBrandEnum(path, location string, value Brand) error {
-        if err := validate.EnumCase(path, location, value, brandEnum, false); err != nil { // case insensitive: false (forced by flag)
-                return err
-        }
-        return nil
-}
-```
+`--with-enum-types` gives every inline enum a Go type, as if it were a definition: the property `mood` of `Pet` has the
+type `PetMood`, and its constants have that type too. Use the `x-go-enum-type` extension to name the type, or to give
+one enum a type without the flag. See [Enums](../../use-cases/codegen/models/enums.md#enum-types).

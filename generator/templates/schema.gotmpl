@@ -1,11 +1,3 @@
-{{- if .DeclaredValidationConstants }}
-const (
-{{- range .DeclaredValidationConstants }}
-	{{ .Name }} = {{ .Value }}
-{{- end }}
-)
-
-{{- end }}
 {{- if and .IsBaseType .IsExported (not .IsSuperAlias) }}
   {{- template "schemaPolymorphic" . }}
 {{- else if .IsSuperAlias }}
@@ -20,7 +12,7 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}{{/* For types declared as $
 {{ if .Name }}type {{ if not .IsExported }}{{ .Name }}{{ else }}{{ .GoName }}{{ end }}{{ end }} {{ template "schemaBody" . }}
     {{- range .Properties }}
       {{- if .IsBaseType }}
-        // {{ .GoName}} gets the {{ humanize .Name }} of this base type{{/* all properties which are of a base type propagate its interface */}}
+        // {{ .GoName}} gets the {{ humanize .Name }} of this base type.{{/* all properties which are of a base type propagate its interface */}}
         func ({{ $.ReceiverName}} *{{ $.GoName}}) {{ .GoName}}() {{ template "schemaType" . }}{
           {{- if eq $.DiscriminatorField .Name }}
             return {{ printf "%q" $.DiscriminatorValue }}
@@ -29,7 +21,7 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}{{/* For types declared as $
           {{- end }}
         }
 
-        // Set{{ .GoName}} sets the {{ humanize .Name }} of this base type
+        // Set{{ .GoName}} sets the {{ humanize .Name }} of this base type.
         func ({{ $.ReceiverName}} *{{ $.GoName}}) Set{{ .GoName}}(val {{ template "schemaType" . }}) {
           {{- if ne $.DiscriminatorField .Name }}
             {{ $.ReceiverName }}.{{camelize .Name}}Field = val
@@ -62,7 +54,7 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}
       {{ range .Properties }}
         {{- if .IsBaseType }}
 
-        // {{ .GoName}} gets the {{ humanize .Name }} of this subtype
+        // {{ .GoName}} gets the {{ humanize .Name }} of this subtype.
         func ({{$.ReceiverName}} *{{ $.GoName}}) {{ .GoName}}() {{ template "schemaType" . }}{
           {{- if eq $.DiscriminatorField .Name }}
             return {{ printf "%q" $.DiscriminatorValue }}
@@ -71,7 +63,7 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}
           {{- end }}
         }
 
-        // Set{{ .GoName}} sets the {{ humanize .Name }} of this subtype
+        // Set{{ .GoName}} sets the {{ humanize .Name }} of this subtype.
         func ({{$.ReceiverName}} *{{ $.GoName}}) Set{{ .GoName}}(val {{ template "schemaType" . }}) {
           {{- if ne $.DiscriminatorField .Name }}
             {{ $.ReceiverName }}.{{camelize .Name}}Field = val
@@ -90,6 +82,7 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}
   {{- if and (not (or .IsInterface .IsStream)) (or .Required .HasValidations .HasBaseType) }}
     {{- if and .Enum .IsPrimitive }}{{/* Enum factory: build a value of an enum type, or a pointer to it */}}
 
+// New{{ .GoName }} yields a pointer to a fresh value of [{{ .GoType }}].
 func New{{ .GoName }}(value {{ .GoType }}) *{{ .GoType }} {
   return &value
 }
@@ -109,23 +102,25 @@ func ({{ .ReceiverName }} {{ .GoType }}) Default() {{ .GoType }} {
 }
 {{- end }}
 
-// Pointer returns a pointer to a freshly-allocated {{ .GoType }}.
+// Pointer returns a pointer to the [{{ .GoType }}].
 func ({{ .ReceiverName }} {{ .GoType }}) Pointer() *{{ .GoType }} {
   return &{{ .ReceiverName }}
 }
     {{- end }}
     {{ template "schemavalidator" . }}
   {{- else if not (or .IsInterface .IsStream) }}
-// Validate validates this {{ humanize .Name }}{{/* this schema implements the runtime.Validatable interface but has no validations to check */}}
+// Validate this {{ humanize .Name }}.{{/* this schema implements the runtime.Validatable interface but has no validations to check */}}
 func ({{.ReceiverName}} {{ if or .IsTuple .IsComplexObject .IsAdditionalProperties }}*{{ end }}{{ if or (not .IsExported) .Discriminates }}{{ camelize .Name }}{{ else }}{{ .GoName }}{{ end }}) Validate(_ strfmt.Registry) error {
   return nil
 }
+  {{- else if and .IsInterface .GenEnum }}{{/* an interface has no methods: a function checks its enum */}}
+    {{ template "enumDeclarations" .GenEnum }}
   {{- else }}{{/* {{ .Name }} does not implement the runtime.Validatable interface: noop */}}
   {{- end }}
   {{- if and (not (or .IsInterface .IsStream)) (or .HasContextValidations) }}
     {{ template "schemacontextvalidator" . }}
   {{- else if not (or .IsInterface .IsStream) }}
-// ContextValidate validates this {{ humanize .Name }} based on context it is used {{/* this schema implements the runtime.ContextValidatable interface but has no validations to check */}}
+// ContextValidate this {{ humanize .Name }} based on the context (e.g. read-only).{{/* this schema implements the runtime.ContextValidatable interface but has no validations to check */}}
 func ({{.ReceiverName}} {{ if or .IsTuple .IsComplexObject .IsAdditionalProperties }}*{{ end }}{{ if or (not .IsExported) .Discriminates }}{{ camelize .Name }}{{ else }}{{ .GoName }}{{ end }}) ContextValidate(_ context.Context, _ strfmt.Registry) error {
   return nil
 }
@@ -146,7 +141,7 @@ func ({{.ReceiverName}} {{ if or .IsTuple .IsComplexObject .IsAdditionalProperti
   {{- range .Properties }}
     {{- if not .IsBaseType }}
 
-// Get{{ .GoName }} gets the {{ humanize .Name }} of this {{ $.GoName }}
+// Get{{ .GoName }} gets the {{ humanize .Name }} of this {{ $.GoName }}.
 func ({{ $.ReceiverName }} *{{ $.GoName }}) Get{{ .GoName }}() {{ template "schemaType" . }} {
   return {{ $.ReceiverName }}.{{ .GoName }}
 }
@@ -171,5 +166,14 @@ func ({{ $.ReceiverName }} *{{ $.GoName }}) Get{{ .GoName }}() {{ template "sche
   {{- else }}
   // AdditionalProperties in base type shoud be handled just like regular properties{{/* TODO(fred): add full support for AdditionalProperties in base type */}}
   // At this moment, the base type property is pushed down to the subtype
+  {{- end }}
+{{- end }}
+{{- define "validationConstants" }}{{/* declared before the docstring, so the doc comment stays on the type */}}
+  {{- if .DeclaredValidationConstants }}
+const (
+    {{- range .DeclaredValidationConstants }}
+	{{ .Name }} = {{ .Value }}
+    {{- end }}
+)
   {{- end }}
 {{- end }}

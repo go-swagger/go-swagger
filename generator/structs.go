@@ -117,6 +117,84 @@ type GenSchema struct {
 	// It shadows resolvedType.Extensions, which the type resolver fills for its own needs.
 	// A $ref schema holds its sibling extensions only, not those of the definition it refers to.
 	Extensions spec.Extensions
+
+	// GenEnum holds the generated names for the Enum of this schema. It is nil when the schema has no enum,
+	// or when no template declares one for it: validators then call the method name they used to build,
+	// which may be undeclared (nested allOf properties of an expanded spec).
+	GenEnum *GenEnum
+	// ItemsGenEnum holds the generated names for ItemsEnum. It is the GenEnum of ItemsEnumSchema.
+	ItemsGenEnum *GenEnum
+	// UntypedEnumValidator is the function that checks a value of this schema, a $ref to a definition that is an
+	// interface (any) with an enum, such as ValidateAnything: see [untypedEnumValidator]. An interface type has no
+	// Validate method.
+	UntypedEnumValidator string
+
+	// enums lists the enums declared with the rendered type: [planEnums] sets it on the top schema only.
+	enums []*GenEnum
+	// enumConstPrefix is the prefix of the constants of the enum of a type hoisted from an inline enum, when the type
+	// has another name (x-go-enum-type): the constants keep the names of the inline enum. Empty means GoType.
+	enumConstPrefix string
+}
+
+// GenEnum holds the names and constants that templates render for one enum.
+//
+// Names are set once per rendered type, after its data model is built: see [planEnums].
+type GenEnum struct {
+	// ConstType is the Go type of the constants.
+	ConstType string
+	// IsNamedType tells if ConstType is a defined type, which doc comments link to.
+	IsNamedType bool
+	// DeclaredType is the underlying type of ConstType, when the enum declares ConstType: the enum of a parameter or
+	// a header with a defined type (--with-enum-types). Empty otherwise.
+	DeclaredType string
+	// Consts lists the values that get a constant, in the order of the spec. It is empty when the enum
+	// has no constants.
+	//
+	// The names come from x-go-enum-varnames (or x-enum-varnames) when the spec sets it: a value with no name
+	// in the list gets no constant.
+	Consts []GenEnumConst
+	// SwitchExpr is the expression ValidateFunc switches on: the value, or the value in lower case when IsCI is set.
+	SwitchExpr string
+	// Cases lists the cases of the switch in ValidateFunc: one per distinct value, the name of its constant or else
+	// its literal. ValidateFunc returns errors.EnumFailT for any other value. It is empty when ValidateFunc calls
+	// validate.EnumCase instead.
+	Cases []string
+	// SliceVar is the unexported variable that holds the values, typed as the values are.
+	SliceVar string
+	// Elements lists the Go expressions of Values, for a slice literal: the name of the constant of each value, or
+	// else its literal. It is empty when a value has no literal: SliceVar is then decoded from the JSON of Values.
+	Elements []string
+	// ValidateFunc is the method that checks a value against the enum.
+	ValidateFunc string
+	// ValuesFunc is the exported function that returns a copy of the values.
+	ValuesFunc string
+	// IsScalar marks an enum whose values have a string, boolean or numeric underlying type.
+	IsScalar bool
+	// IsCI marks a case-insensitive string enum (x-go-enum-ci). Enums of other types are never case-insensitive.
+	IsCI bool
+	// Values lists every value of the enum, in the order of the spec. A value listed twice is kept once.
+	Values []any
+	// Receiver is the receiver of ValidateFunc, e.g. "m *Pet".
+	Receiver string
+	// ValuePointer tells if ValidateFunc takes a pointer to the value.
+	ValuePointer bool
+	// ValueSchema is the schema of one value: templates render its Go type. It is nil for the enum of a parameter
+	// or a header.
+	ValueSchema *GenSchema `json:"-"`
+
+	valueType *resolvedType // valueType is the type of one value, for any holder of the enum
+	owner     string        // owner names the schema of the enum in diagnostics, e.g. "Pet.status"
+	location  string        // location is the JSON pointer of the schema of the enum, or empty
+}
+
+// GenEnumConst is one enum value with a constant.
+type GenEnumConst struct {
+	Name    string // Name is the Go identifier of the constant.
+	Value   any    // Value is the enum value, as decoded from the spec.
+	Literal string // Literal is the Go literal of the value.
+
+	// Description documents the value, from x-enum-descriptions or x-go-enum-desc. It may be empty.
+	Description string
 }
 
 // PrintTags takes care of rendering tags for a struct field.
@@ -338,6 +416,16 @@ type GenResponse struct {
 	ReturnErrors     bool
 }
 
+// DeclaredEnums returns the enums of the headers of this response, which the responses file declares.
+func (g GenResponse) DeclaredEnums() []*GenEnum {
+	var out []*GenEnum
+	for i := range g.Headers {
+		out = append(out, g.Headers[i].DeclaredEnums()...)
+	}
+
+	return out
+}
+
 // ErrPath returns a quoted error location.
 func (g GenResponse) ErrPath() string {
 	if g.Path == "" {
@@ -392,6 +480,24 @@ type GenHeader struct {
 
 	// Extensions holds the vendor extensions of this header, as written in the spec.
 	Extensions spec.Extensions
+
+	// GenEnum holds the constants of the enum of this header, or is nil. Copies of the header share it.
+	GenEnum *GenEnum
+}
+
+// DeclaredEnums returns the enums of this header and of its nested array items, which the responses file declares.
+func (h *GenHeader) DeclaredEnums() []*GenEnum {
+	var out []*GenEnum
+	if h.GenEnum != nil {
+		out = append(out, h.GenEnum)
+	}
+	for child := h.Child; child != nil; child = child.Child {
+		if child.GenEnum != nil {
+			out = append(out, child.GenEnum)
+		}
+	}
+
+	return out
 }
 
 // ItemsDepth returns a string "items.items..." with as many items as the level of nesting of the array.
@@ -486,7 +592,40 @@ type GenParameter struct {
 	HasSimpleBodyMap    bool
 	HasModelBodyMap     bool
 
+	// GenEnum holds the constants and the slice variable of the enum of this parameter, when its values can be
+	// constants: see [canHoldConsts]. It is nil otherwise, and for a body parameter.
+	GenEnum *GenEnum
+
 	Extensions map[string]any
+}
+
+// DeclaredEnums returns the enums of this parameter and of its nested array items, which the parameters file
+// declares.
+func (g *GenParameter) DeclaredEnums() []*GenEnum {
+	var out []*GenEnum
+	if g.GenEnum != nil {
+		out = append(out, g.GenEnum)
+	}
+	if g.UntypedBodyEnum() != nil {
+		out = append(out, g.UntypedBodyEnum())
+	}
+	for child := g.Child; child != nil; child = child.Child {
+		if child.GenEnum != nil {
+			out = append(out, child.GenEnum)
+		}
+	}
+
+	return out
+}
+
+// UntypedBodyEnum returns the enum of an inline body parameter whose schema is an interface (any) with an enum, or
+// nil. Its values are decoded from JSON: it has no constants.
+func (g *GenParameter) UntypedBodyEnum() *GenEnum {
+	if !g.IsBodyParam() || g.Schema == nil || !g.Schema.IsInterface {
+		return nil
+	}
+
+	return g.Schema.GenEnum
 }
 
 // IsQueryParam returns true when this parameter is a query param.
@@ -597,6 +736,10 @@ type GenItems struct {
 	SkipParse bool
 	// instructs generator that some nested structure needs an higher level loop index
 	NeedsIndex bool
+
+	// GenEnum holds the constants and the slice variable of the enum of these items, in a parameter: see
+	// [GenParameter.GenEnum].
+	GenEnum *GenEnum
 
 	// Extensions holds the vendor extensions of these items, as written in the spec.
 	Extensions spec.Extensions

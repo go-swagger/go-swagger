@@ -72,7 +72,7 @@ func namingFuncMap(lang *language.Options) template.FuncMap {
 // goswaggerFuncMap returns the functions that only go-swagger uses.
 func goswaggerFuncMap() template.FuncMap {
 	return template.FuncMap{
-		"cleanupEnumVariant": cleanupEnumVariant,
+		"cleanupEnumVariant": CleanupEnumVariant,
 		"hasInsecure": func(schemes []string) bool {
 			return stringutils.ContainsStringsCI(schemes, "http") || stringutils.ContainsStringsCI(schemes, "ws")
 		},
@@ -138,9 +138,9 @@ var enumVariantReplacer = strings.NewReplacer(
 	"/", "-Slash-",
 )
 
-// cleanupEnumVariant spells out the symbols of an enum value before it becomes the name of a constant:
+// CleanupEnumVariant spells out the symbols of an enum value before it becomes the name of a constant:
 // "2.4Ghz" gives "2-Dot-4Ghz".
-func cleanupEnumVariant(in string) string {
+func CleanupEnumVariant(in string) string {
 	return enumVariantReplacer.Replace(in)
 }
 

@@ -219,6 +219,14 @@ func TestSanitizeGenHarness(t *testing.T) {
 		assertNoInjectedDecl(t, opts.Target)
 	})
 
+	t.Run("newline in names is contained (server, enum types)", func(t *testing.T) {
+		target := harnessTarget(t, "newline-server-enum-types", "server_test", root)
+		opts := defaultServerOpts(t, newlineSpec, target)
+		opts.WantsEnumTypes = true
+		require.NoError(t, GenerateServer("", nil, nil, opts))
+		assertNoInjectedDecl(t, opts.Target)
+	})
+
 	t.Run("newline in names is contained (cli)", func(t *testing.T) {
 		target := harnessTarget(t, "newline-cli", "cli_test", root)
 		opts := NewGenOpts(ForCli(), WithSpec(newlineSpec), WithTarget(target))

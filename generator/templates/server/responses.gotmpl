@@ -5,10 +5,10 @@
 {{ if .IsNullable -}}
 {{/* a nullable header is sent when set, even empty */ -}}
 if {{ .ReceiverName }}.{{ .ID }} != nil {
-  {{ varname .ID }}H := {{ if .Formatter }}{{ .Formatter }}(*{{ .ReceiverName }}.{{ .ID }}){{ else }}{{ if not .IsCustomFormatter }}*{{ end }}{{ .ReceiverName }}.{{ .ID }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
+  {{ varname .ID }}H := {{ template "valueString" (dict "T" . "Value" (print .ReceiverName "." .ID) "Pointer" true) }}
   rw.Header().Set({{ printf "%q" .Name }}, {{ varname .ID }}H)
 }
-{{ else }}{{ varname .ID }}H := {{ if .Formatter }}{{ .Formatter }}({{ .ReceiverName }}.{{ .ID }}){{ else }}{{ .ReceiverName }}.{{ .ID }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
+{{ else }}{{ varname .ID }}H := {{ template "valueString" (dict "T" . "Value" (print .ReceiverName "." .ID) "Pointer" false) }}
 if {{ varname .ID }}H != "" {
   rw.Header().Set({{ printf "%q" .Name }}, {{ varname .ID }}H)
 }
@@ -18,10 +18,10 @@ if {{ varname .ID }}H != "" {
 {{ if .IsNullable -}}
 var {{ .ValueExpression }}S string
 if {{ .ValueExpression }} != nil {
-  {{ .ValueExpression }}S = {{ if .Formatter }}{{ .Formatter }}(*{{ .ValueExpression }}){{ else }}*{{ .ValueExpression }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
+  {{ .ValueExpression }}S = {{ template "valueString" (dict "T" . "Value" .ValueExpression "Pointer" true) }}
 }
 {{ else -}}
-{{ .ValueExpression }}S := {{ if .Formatter }}{{ .Formatter }}({{ .ValueExpression }}){{ else }}{{ .ValueExpression }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
+{{ .ValueExpression }}S := {{ template "valueString" (dict "T" . "Value" .ValueExpression "Pointer" false) }}
 {{ end -}}
 if {{ .ValueExpression }}S != "" {
   {{ .ValueExpression }}R = append({{ .ValueExpression }}R, {{ .ValueExpression }}S)
@@ -94,6 +94,11 @@ type {{ pascalize .Name }} struct {
   Payload {{ if and (not .Schema.IsBaseType) .Schema.IsComplexObject }}*{{ end }}{{ .Schema.GoType }} `json:"body,omitempty"`
   {{ end }}
 }
+{{- range .DeclaredEnums }}{{/* the constants of the enums of the headers of this response */}}
+
+{{ template "enumConstants" . }}
+{{ template "enumValuesFunc" (dict "Enum" . "Clone" false) }}
+{{- end }}
 
 // New{{ pascalize .Name }} creates {{ pascalize .Name }} with default headers values
 func New{{ pascalize .Name }}({{ if eq .Code -1 }}code int{{ end }}) *{{ pascalize .Name }} { {{ if eq .Code -1 }}

@@ -1,0 +1,21 @@
+swagger: '2.0'
+info:
+  title: enum constants that take the same name
+  version: '1.0'
+paths: {}
+definitions:
+  # Both declare the constant PetStatusAvailable.
+  Pet:
+    type: object
+    properties:
+      status:
+        type: string
+        enum: [available, sold]
+  PetStatus:
+    type: string
+    enum: [available, pending]
+  # A listed name takes the name of a type.
+  Mood:
+    type: string
+    enum: [happy, sad]
+    x-go-enum-varnames: [Pet, MoodSad]

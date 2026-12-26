@@ -18,5 +18,11 @@ Some changes can break your scripts:
 | A regenerated file gets mode `0644` minus the umask | you set another mode on generated files | [Generated files](generated-files.md#how-a-file-is-written) |
 | `cmd.imports` lists the packages the code imports, and a kept file logs `codegen.skipped-file` | a script reads the logs of `generate` | [Generated files](generated-files.md#packages-your-gomod-needs) |
 | A `go.mod` with no `module` line is an error | the target sits under such a `go.mod` | [Generated files](generated-files.md#the-import-path-of-the-target) |
+| Generated models call `errors.EnumFailT` | your project requires `github.com/go-openapi/errors` older than v0.23.0 | [Enums and formats](enums.md#new-dependency-versions) |
+| Integer, number, boolean, parameter and header enums declare exported constants and functions | you wrote code in a models or operations package, with names that may clash | [Enums and formats](enums.md#new-constants-and-functions) |
+| `uuid7`, `cidr`, `country`, `currency`, `duration-human` and `duration-iso8601` give a `strfmt` type, not a `string` | your code sets or reads fields with these formats | [Enums and formats](enums.md#string-formats-with-a-go-type) |
+| Enum validations of `any` types that used to be skipped are now enforced | your spec has an `enum` with no `type`, and clients send other values | [Enums and formats](enums.md#enums-of-any-types-are-checked) |
+| An `int64` or `uint64` enum value above the range of its type fails the generation | your spec has such a value | [Enums and formats](enums.md#integer-values-out-of-range) |
+| Enums are declared by the `enumDeclarations` and `enumConstants` templates | you override a model, parameter or response template | [Enums and formats](enums.md#custom-templates) |
 
 {{< pages display="cards" description="true" >}}

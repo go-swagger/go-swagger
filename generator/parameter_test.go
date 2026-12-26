@@ -421,11 +421,18 @@ func TestGenParameter_Issue248(t *testing.T) {
 func TestGenParameter_Issue303(t *testing.T) {
 	services := map[string][]string{
 		"giveFruit": {
-			`	if err := validate.EnumCase("fruit", "query", o.Fruit, []any{"Apple", "Pear", "Plum"}, false); err != nil {`,
+			`	GiveFruitParamsFruitApple string = "Apple"`,
+			"var giveFruitParamsFruitEnum = []string{\n\tGiveFruitParamsFruitApple,\n\tGiveFruitParamsFruitPear,\n\tGiveFruitParamsFruitPlum,\n}",
+			`	switch strings.ToLower(o.Fruit) {`,
+			`	case "apple", "pear", "plum":`,
+			`		return errors.EnumFailT("fruit", "query", o.Fruit, giveFruitParamsFruitEnum)`,
 		},
 		"giveFruitBasket": {
 			`		if err := validate.EnumCase(fmt.Sprintf("%s.%v", "fruit", i), "query", fruitIIC, []any{[]any{"Strawberry", "Raspberry"}, []any{"Blueberry", "Cranberry"}}, false); err != nil {`,
-			`				if err := validate.EnumCase(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "fruit", i), ii), "query", fruitII, []any{"Peach", "Apricot"}, false); err != nil {`,
+			"var giveFruitBasketParamsFruitItemsItemsEnum = []string{\n\tGiveFruitBasketParamsFruitItemsItemsPeach,\n\tGiveFruitBasketParamsFruitItemsItemsApricot,\n}",
+			`				switch strings.ToLower(fruitII) {`,
+			`				case "peach", "apricot":`,
+			`					return errors.EnumFailT(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "fruit", i), ii), "query", fruitII, giveFruitBasketParamsFruitItemsItemsEnum)`,
 			`	if err := validate.EnumCase("fruit", "query", o.Fruit, []any{[]any{[]any{"Banana", "Pineapple"}}, []any{[]any{"Orange", "Grapefruit"}, []any{"Lemon", "Lime"}}}, false); err != nil {`,
 		},
 	}
@@ -1094,7 +1101,9 @@ func TestGenParameter_Issue909(t *testing.T) {
 				`for iii, isAnOption4IIIV := range isAnOption4IIIC {`,
 				`value, err := formats.Parse("uuid", isAnOption4IIIV)`,
 				`isAnOption4III := *(value.(*strfmt.UUID))`,
-				`if err := validate.EnumCase(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "isAnOption4", i), ii), iii), "query", isAnOption4III.String(), []any{"a", "b", "c"}, true); err != nil {`,
+				`switch isAnOption4III {`,
+				`case GetOptionalParamsIsAnOption4ItemsItemsItemsA, GetOptionalParamsIsAnOption4ItemsItemsItemsB, GetOptionalParamsIsAnOption4ItemsItemsItemsC:`,
+				`return errors.EnumFailT(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "isAnOption4", i), ii), iii), "query", isAnOption4III, getOptionalParamsIsAnOption4ItemsItemsItemsEnum)`,
 				`if err := validate.FormatOf(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "isAnOption4", i), ii), iii), "query", "uuid", isAnOption4III.String(), formats); err != nil {`,
 				`isAnOption4IIIR = append(isAnOption4IIIR, isAnOption4III)`,
 				`isAnOption4IIR = append(isAnOption4IIR, isAnOption4IIIR)`,
@@ -1171,7 +1180,9 @@ func TestGenParameter_Issue909(t *testing.T) {
 				`for iii, isAnOption4IIIV := range isAnOption4IIIC {`,
 				`value, err := formats.Parse("uuid", isAnOption4IIIV)`,
 				`isAnOption4III := *(value.(*strfmt.UUID))`,
-				`if err := validate.EnumCase(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "isAnOption4", i), ii), iii), "query", isAnOption4III.String(), []any{"a", "b", "c"}, true); err != nil {`,
+				`switch isAnOption4III {`,
+				`case GetOptionalParamsIsAnOption4ItemsItemsItemsA, GetOptionalParamsIsAnOption4ItemsItemsItemsB, GetOptionalParamsIsAnOption4ItemsItemsItemsC:`,
+				`return errors.EnumFailT(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "isAnOption4", i), ii), iii), "query", isAnOption4III, getOptionalParamsIsAnOption4ItemsItemsItemsEnum)`,
 				`if err := validate.FormatOf(fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", fmt.Sprintf("%s.%v", "isAnOption4", i), ii), iii), "query", "uuid", isAnOption4III.String(), formats); err != nil {`,
 				`isAnOption4IIIR = append(isAnOption4IIIR, isAnOption4III)`,
 				`isAnOption4IIR = append(isAnOption4IIR, isAnOption4IIIR)`,
@@ -4455,4 +4466,55 @@ func TestMergedPathParameter(t *testing.T) {
 	require.Len(t, op.Params, 1)
 	assert.EqualT(t, "X-Request-ID", op.Params[0].Name)
 	assert.EqualT(t, "header", op.Params[0].Location)
+}
+
+// TestGenParameter_ULID covers strfmt.ULID, a struct: parameters and headers parse it with the format registry, and
+// format it with String.
+func TestGenParameter_ULID(t *testing.T) {
+	t.Parallel()
+
+	b, err := opBuilder(t, "getThing", "../testdata/codegen/strfmt-ulid.yml")
+	require.NoError(t, err)
+	op, err := b.MakeOperation()
+	require.NoError(t, err)
+
+	render := func(t *testing.T, opts *GenOpts, template, file string, data any) string {
+		t.Helper()
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, opts.templates.MustGet(template).Execute(buf, data))
+		ff, err := opts.LanguageOpts.FormatContent(file, buf.Bytes())
+		require.NoErrorf(t, err, "format error: %v\n%s", err, buf.String())
+
+		return string(ff)
+	}
+
+	t.Run("should parse server parameters", func(t *testing.T) {
+		t.Parallel()
+
+		res := render(t, opts(t), "serverParameter", "get_thing_parameters.go", op)
+		assertInCode(t, `value, err := formats.Parse("ulid", raw)`, res)
+		assertInCode(t, "o.One = (value.(*strfmt.ULID))", res)
+		assertInCode(t, "o.Req = *(value.(*strfmt.ULID))", res)
+		assertInCode(t, "manyI := *(value.(*strfmt.ULID))", res)
+		assertNotInCode(t, "o.One = &raw", res)
+	})
+
+	t.Run("should format client parameters", func(t *testing.T) {
+		t.Parallel()
+
+		res := render(t, testClientGenOpts(t), "clientParameter", "get_thing_parameters.go", op)
+		assertInCode(t, `r.SetHeaderParam("X-Val", o.XVal.String())`, res)
+		assertInCode(t, "qOne := qrOne.String()", res)
+	})
+
+	t.Run("should format server response headers and parse client ones", func(t *testing.T) {
+		t.Parallel()
+
+		require.NotNil(t, op.SuccessResponse)
+		res := render(t, opts(t), "serverResponses", "get_thing_responses.go", op)
+		assertInCode(t, "xOutH := o.XOut.String()", res)
+
+		res = render(t, testClientGenOpts(t), "clientResponse", "get_thing_responses.go", op)
+		assertInCode(t, `formats.Parse("ulid", hdrXOut)`, res)
+	})
 }

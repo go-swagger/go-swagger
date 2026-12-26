@@ -108,8 +108,8 @@ We provide types that serialize and validate these formats - see the [strfmt pac
   - `bsonobjectid` (BSON objectID), `creditcard`, `duration` (e.g. "3 weeks", "1ms"),
     `hexcolor` (e.g. "#FFFFFF"), `isbn`, `isbn10`, `isbn13`, `mac` (e.g. "01:02:03:04:05:06"),
     `rgbcolor` (e.g. "rgb(100,100,100)"), `ssn`,
-    `uuid`, `uuid3`, `uuid4`, `uuid5`, `ulid`
-    `country` (ISO-3161), `currency` (ISO-4217)
+    `uuid`, `uuid3`, `uuid4`, `uuid5`, `uuid7`, `ulid`, `cidr` (e.g. "10.0.0.0/8"),
+    `country` (ISO-3166), `currency` (ISO-4217)
 - [x] additional JSON-schema draft 2020 formats are being progressively integrated
   - `duration-iso8601`
 

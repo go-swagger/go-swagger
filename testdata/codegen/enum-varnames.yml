@@ -1,0 +1,80 @@
+swagger: '2.0'
+info:
+  title: enum constant names
+  version: '1.0'
+paths: {}
+definitions:
+  # x-go-enum-varnames names each constant in full: no prefix.
+  Color:
+    type: string
+    enum: [red, green, light-blue]
+    x-go-enum-varnames: [ColorRed, ColorGreen, lovely-blue]
+  # x-enum-varnames is read too; x-go-enum-varnames wins when both are set.
+  Size:
+    type: string
+    enum: [s, m, l]
+    x-enum-varnames: [Small, Medium, Large]
+  Shape:
+    type: string
+    enum: [circle, square]
+    x-enum-varnames: [Round, Boxy]
+    x-go-enum-varnames: [ShapeCircle, ShapeSquare]
+  # A short list: the third value gets no constant.
+  Weight:
+    type: string
+    enum: [light, medium, heavy]
+    x-go-enum-varnames: [WeightLight, WeightMedium]
+  # Properties, items and additionalProperties take names too.
+  Garment:
+    type: object
+    properties:
+      fabric:
+        type: string
+        enum: [wool, cotton]
+        x-go-enum-varnames: [Wool, Cotton]
+      tags:
+        type: array
+        items:
+          type: string
+          enum: [new, sale]
+          x-go-enum-varnames: [TagNew, TagSale]
+      notes:
+        type: object
+        additionalProperties:
+          type: string
+          enum: [ok, ko]
+          x-go-enum-varnames: [NoteOK, NoteKO]
+  # x-go-enum-desc, as codescan writes it: value, Go constant name, doc comment. The constant name is dropped.
+  Status:
+    type: string
+    enum: [available, in stock, sold]
+    x-go-enum-desc: |-
+      available StatusAvailable the pet is for sale
+      in stock StatusInStock
+      sold StatusSold the pet has a new home
+  # x-enum-descriptions, one per value. A multi-line entry stays inside the comment.
+  Level:
+    type: string
+    enum: [low, high, max]
+    x-go-enum-varnames: [LevelLow, LevelHigh, LevelMax]
+    x-enum-descriptions:
+      - the lowest level
+      - |-
+        a high level.
+        go:embed is not a directive here
+      - "*/ still a comment"
+  # x-go-enum-desc lines go to the value they start with, in any order: "a b" wins over its prefix "a". The line for "d" matches no value: skipped.
+  Letter:
+    type: string
+    enum: [a, a b, c]
+    x-go-enum-desc: |-
+      a b AB second
+      d D fourth
+      a A first
+  # x-go-enum-desc as a list: one description per value, by position, as x-enum-descriptions.
+  Drink:
+    type: string
+    enum: [tea, coffee, water]
+    x-go-enum-desc:
+      - Refreshing
+      - Energizing

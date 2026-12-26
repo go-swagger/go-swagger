@@ -61,6 +61,11 @@ type {{ pascalize .Name }} struct {
   Payload {{ if and (not .Schema.IsBaseType) (not .Schema.IsInterface) .Schema.IsComplexObject (not .Schema.IsStream) }}*{{ end }}{{ if (not .Schema.IsStream) }}{{ .Schema.GoType }}{{ else }}io.Writer{{end}}
   {{- end }}
 }
+{{- range .DeclaredEnums }}{{/* the constants of the enums of the headers of this response */}}
+
+{{ template "enumConstants" . }}
+{{ template "enumValuesFunc" (dict "Enum" . "Clone" false) }}
+{{- end }}
 
 // IsSuccess returns true when this {{ humanize .Name }} response has a 2xx status code
 func ({{ .ReceiverName }} *{{ pascalize .Name }}) IsSuccess() bool {
@@ -141,7 +146,7 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}) readResponse(response runtime.
 
   // hydrates response header {{ escapeDoubleQuoted .Name }}
   hdr{{ pascalize .Name }} := response.GetHeader({{ printf "%q" .Name }})
-    {{- if and .IsNullable (eq .GoType "string") }}{{/* a nullable string header is set when present, even empty */}}
+    {{- if and .IsNullable (eq .BaseGoType "string") }}{{/* a nullable string header is set when present, even empty */}}
 
   if len(response.GetHeaders({{ printf "%q" .Name }})) > 0 {
     {{- else }}
@@ -151,9 +156,9 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}) readResponse(response runtime.
     {{- if .Converter }}
   val{{ camelize .Name }}, err := {{ .Converter }}(hdr{{ pascalize .Name }})
   if err != nil {
-    return errors.InvalidType({{ .Path }}, "header", "{{ .GoType }}", hdr{{ pascalize .Name }})
+    return errors.InvalidType({{ .Path }}, "header", "{{ .BaseGoType }}", hdr{{ pascalize .Name }})
   }
-  {{ .ReceiverName }}.{{ .ID }} = {{ if .IsNullable }}&{{ end }}val{{ camelize .Name }}
+  {{ .ReceiverName }}.{{ .ID }} = {{ if .IsNullable }}{{ .TypedRef (print "val" (camelize .Name)) }}{{ else }}{{ .Typed (print "val" (camelize .Name)) }}{{ end }}
     {{- else if .Child }}
 
   // binding header items for {{ escapeDoubleQuoted .Name }}
@@ -166,12 +171,12 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}) readResponse(response runtime.
     {{- else if .IsCustomFormatter }}
   val{{ camelize .Name }}, err := formats.Parse({{ printf "%q" .SwaggerFormat }}, hdr{{ pascalize .Name }})
   if err != nil {
-    return errors.InvalidType({{ .Path }}, "header", "{{ .GoType }}", hdr{{ pascalize .Name }})
+    return errors.InvalidType({{ .Path }}, "header", "{{ .BaseGoType }}", hdr{{ pascalize .Name }})
   }
       {{- if .IsNullable }}
-  {{ .ReceiverName }}.{{ .ID }} = val{{ camelize .Name }}.(*{{ .GoType }})
+  {{ .ReceiverName }}.{{ .ID }} = {{ .TypedPtr (print "val" (camelize .Name) ".(*" .BaseGoType ")") }}
       {{- else }}
-  {{ .ReceiverName }}.{{ .ID }} = *(val{{ camelize .Name }}.(*{{ .GoType }}))
+  {{ .ReceiverName }}.{{ .ID }} = {{ .Typed (print "*(val" (camelize .Name) ".(*" .BaseGoType "))") }}
       {{- end }}
     {{- else }}
       {{- if .IsNullable }}
@@ -309,6 +314,7 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}Reader) ReadResponse(response ru
 {{ end }}
 
 {{ range .ExtraSchemas }}
+{{- template "validationConstants" . }}
 {{ template "docstring" (dict "Ctx" . "Lead" (printf "%s " .GoName)) }}
 //
 // swagger:model {{ escapeDoubleQuoted .Name }}
@@ -333,27 +339,27 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}Reader) ReadResponse(response ru
    {{- if .IsCustomFormatter }}
  val, err := formats.Parse({{ printf "%q" .SwaggerFormat }}, {{ .ValueExpression }}IV)
  if err != nil {
-   return nil, errors.InvalidType({{ .Path }}, "header{{ .ItemsDepth }}", "{{ .GoType }}", {{ .ValueExpression }}IV)
+   return nil, errors.InvalidType({{ .Path }}, "header{{ .ItemsDepth }}", "{{ .BaseGoType }}", {{ .ValueExpression }}IV)
  }
      {{- if .IsNullable }}
- {{ .ValueExpression }}IC := (&val).(*{{ .GoType }})
+ {{ .ValueExpression }}IC := {{ .TypedPtr (print "(&val).(*" .BaseGoType ")") }}
      {{- else }}
- {{ .ValueExpression }}IC := val.({{ .GoType }})
+ {{ .ValueExpression }}IC := {{ .Typed (print "val.(" .BaseGoType ")") }}
      {{- end }}
    {{- else if .Converter }}
  val, err := {{- print " "}}{{ .Converter }}({{ .ValueExpression }}IV)
  if err != nil {
-   return nil, errors.InvalidType({{ .Path }}, "header{{ .ItemsDepth }}", "{{ .GoType }}", {{ .ValueExpression }}IV)
+   return nil, errors.InvalidType({{ .Path }}, "header{{ .ItemsDepth }}", "{{ .BaseGoType }}", {{ .ValueExpression }}IV)
  }
      {{- if .IsNullable }}
- {{ .ValueExpression }}IC := &val
+ {{ .ValueExpression }}IC := {{ .TypedRef "val" }}
      {{- else }}
- {{ .ValueExpression }}IC := val
+ {{ .ValueExpression }}IC := {{ .Typed "val" }}
      {{- end }}
    {{- else }}
    {{ .ValueExpression }}IC :=
-     {{- if eq .GoType "string" }}
-       {{- print " " }}{{ .ValueExpression }}IV
+     {{- if eq .BaseGoType "string" }}
+       {{- print " " }}{{ .Typed (print .ValueExpression "IV") }}
      {{- else }}
        {{- print " " }}fmt.Sprintf("%v", {{ .ValueExpression }}IV)
      {{- end }} // string as {{ .GoType }}

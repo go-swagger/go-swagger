@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"golang.org/x/sync/errgroup"
@@ -127,6 +128,10 @@ func GenerateServerOperation(operationNames []string, opts *GenOpts) error {
 		return nil
 	}
 
+	if err := checkOperationPackages(opts, built); err != nil {
+		return err
+	}
+
 	limit := max(opts.Parallel, 1)
 
 	var genGroup errgroup.Group
@@ -139,6 +144,22 @@ func GenerateServerOperation(operationNames []string, opts *GenOpts) error {
 	}
 
 	return opts.finish(genGroup.Wait())
+}
+
+// checkOperationPackages runs [checkOperationNames] on built, one package at a time, in the order of package names.
+func checkOperationPackages(opts *GenOpts, built []GenOperation) error {
+	byPackage := make(map[string][]GenOperation)
+	for _, op := range built {
+		byPackage[op.Package] = append(byPackage[op.Package], op)
+	}
+
+	for _, pkg := range slices.Sorted(maps.Keys(byPackage)) {
+		if err := checkOperationNames(opts.StopOnNameConflict, opts.diagnostics, opts.LanguageOpts.Mangler, pkg, byPackage[pkg]); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 type operationGenerator struct {
@@ -386,7 +407,7 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		DefaultResponse:      splitResponses.defaultResponse,
 		SuccessResponse:      splitResponses.successResponse,
 		SuccessResponses:     splitResponses.successResponses,
-		ExtraSchemas:         gatherExtraSchemas(b.GenOpts.diagnostics, b.ExtraSchemas),
+		ExtraSchemas:         gatherExtraSchemas(b.GenOpts.diagnostics, b.GenOpts.LanguageOpts.Mangler, b.ExtraSchemas),
 		Schemes:              schemeOrDefault(schemes, b.DefaultScheme),
 		SchemeOverrides:      originalSchemes,      // raw operation schemes, for doc
 		ProducesMediaTypes:   produces,             // resolved produces, for codegen
@@ -447,6 +468,10 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 		if err != nil {
 			return GenResponse{}, err
 		}
+		if mangler := b.GenOpts.LanguageOpts.Mangler; mangler != nil {
+			planHeaderEnums(mangler, b.GenOpts.diagnostics, b.GenOpts.WantsEnumTypes, name,
+				pointerTo("paths", b.Path, strings.ToLower(b.Method), "responses", responseCode(code), "headers", hName), &hdr)
+		}
 		res.Headers = append(res.Headers, hdr)
 	}
 	sort.Sort(res.Headers)
@@ -473,6 +498,16 @@ func (b *codeGenOpBuilder) MakeResponse(receiver, name string, isSuccess bool, r
 	}
 
 	return res, nil
+}
+
+// responseCode returns the key of a response in the responses of an operation: its status code, or "default" when code
+// is -1.
+func responseCode(code int) string {
+	if code < 0 {
+		return "default"
+	}
+
+	return strconv.Itoa(code)
 }
 
 // MakeHeader builds the header name of a response. goName is its Go name, or empty to derive it from name.
@@ -723,6 +758,12 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 	res.Formatter = stringFormatters[res.GoType]
 	b.setBodyParamValidation(&res)
 
+	// after the converters, which an enum type does not have: planning may give the parameter one
+	if param.In != "body" && b.GenOpts.LanguageOpts != nil && b.GenOpts.LanguageOpts.Mangler != nil {
+		planParameterEnums(b.GenOpts.LanguageOpts.Mangler, b.GenOpts.diagnostics, b.GenOpts.WantsEnumTypes, b.Name,
+			pointerTo("paths", b.Path, strings.ToLower(b.Method)), &res)
+	}
+
 	return res, nil
 }
 
@@ -760,6 +801,11 @@ func (b *codeGenOpBuilder) MakeBodyParameter(res *GenParameter, resolver *typeRe
 	res.sharedValidations = schema.sharedValidations
 	res.stripValidationConstants()
 	res.ZeroValue = schema.Zero()
+
+	if hasUntypedEnum(res.Schema) && res.Schema.UntypedEnumValidator == "" && b.GenOpts.LanguageOpts != nil {
+		planBodyEnum(b.GenOpts.LanguageOpts.Mangler, b.GenOpts.diagnostics, b.Name,
+			pointerTo("paths", b.Path, strings.ToLower(b.Method)), res)
+	}
 
 	return nil
 }
@@ -1204,6 +1250,8 @@ func (b *codeGenOpBuilder) buildOperationSchema(schemaPath, containerName, schem
 		IncludeModel:               true,
 		IncludeValidator:           b.GenOpts.IncludeValidator,
 		ValidationConstants:        b.GenOpts.ValidationConstants,
+		WantsEnumTypes:             b.GenOpts.WantsEnumTypes,
+		typeName:                   schemaName,
 		StrictAdditionalProperties: b.GenOpts.StrictAdditionalProperties,
 		ExtraSchemas:               make(map[string]GenSchema),
 		StructTags:                 b.GenOpts.StructTags,
@@ -1281,12 +1329,15 @@ func (b *codeGenOpBuilder) buildOperationSchema(schemaPath, containerName, schem
 		return schema, nil
 
 	case isInterface:
+		enum := schema.Enum
 		schema = GenSchema{}
 		schema.IsAnonymous = false
 		schema.IsComplexObject = false
 		schema.IsInterface = true
-		schema.HasValidations = false
 		schema.GoType = iface
+		// an enum is the only validation that applies to a value without a type
+		schema.Enum = enum
+		schema.HasValidations = len(enum) > 0
 
 		return schema, nil
 

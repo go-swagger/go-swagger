@@ -184,33 +184,8 @@ and arrays inside an object do not change either, although the flag's help text 
 
 ## Accept any case in an enum
 
-{{< try preset="model-options" flip="--with-model-enum-ci" open="models/brand.go" >}}
-
-<!-- example: models/validation/enum-ci -->
-```yaml
-definitions:
-  Color:
-    type: string
-    enum: [red, blue]
-  Soda:
-    type: string
-    enum: [cola, lemon]
-    x-go-enum-ci: true
-  Paint:
-    type: string
-    enum: [matt, gloss]
-    x-go-enum-ci: false
-```
-
-| Value | Default | `--with-model-enum-ci` |
-|---|---|---|
-| `Color("RED")` | rejected | accepted |
-| `Soda("COLA")` | accepted | accepted |
-| `Paint("MATT")` | rejected | accepted |
-
-`x-go-enum-ci: true` makes one string enum case-insensitive. `--with-model-enum-ci` makes every string enum
-case-insensitive, and `x-go-enum-ci: false` does not opt out of it. `Validate` does not change the value:
-`Soda("COLA")` stays `"COLA"`.
+`x-go-enum-ci` and `--with-model-enum-ci` make a string enum case-insensitive: see
+[Enums](enums.md#accept-any-case-x-go-enum-ci).
 
 ## Types with no `Validate`
 
@@ -330,17 +305,8 @@ From [#1552](https://github.com/go-swagger/go-swagger/issues/1552) and
 
 ## List the enum values
 
-A generated enum keeps its allowed values in an unexported slice used by `Validate`. Each enum also has a function
-that returns those values, in the order of the spec. The slice is a copy, so changing it does not change validation.
-
-```go
-for _, value := range models.ListEnumValues() {
-  fmt.Println(value)
-}
-```
-
-A string enum also has a constant for each value, such as `models.ListLISTONE`. An integer or boolean enum has the
-function only. A property enum uses the model name and the property name: `models.PetStatusEnumValues()`.
+Each enum has a function that returns its values, such as `models.StatusEnumValues()`, and a constant for each value:
+see [Enums](enums.md).
 
 ## Extra properties
 

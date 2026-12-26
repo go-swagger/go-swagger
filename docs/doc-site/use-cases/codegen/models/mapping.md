@@ -273,10 +273,14 @@ value with `validate.FormatOf`:
 |---|---|
 | `date` | `strfmt.Date` |
 | `date-time` | `strfmt.DateTime` |
-| `uuid` | `strfmt.UUID` |
-| `email`, `uri`, `hostname`, `ipv4`, `duration`, ... | `strfmt.Email`, `strfmt.URI`, `strfmt.Hostname`, `strfmt.IPv4`, `strfmt.Duration`, ... |
+| `uuid`, `uuid7` | `strfmt.UUID`, `strfmt.UUID7` |
+| `cidr` | `strfmt.CIDR` |
+| `duration`, `duration-human`, `duration-iso8601` | `strfmt.Duration`, `strfmt.Duration`, `strfmt.DurationISO8601` |
+| `country`, `currency` | `strfmt.Country`, `strfmt.Currency` |
+| `email`, `uri`, `hostname`, `ipv4`, ... | `strfmt.Email`, `strfmt.URI`, `strfmt.Hostname`, `strfmt.IPv4`, ... |
 
-`cidr` is in the strfmt list, but the generator does not map it: `block` is a `string`, and nothing checks it.
+`uuid7`, `cidr`, `country`, `currency`, `duration-human` and `duration-iso8601` need go-openapi/strfmt v0.27.0 or later.
+Before v0.39.0, the generator did not map them: they were plain strings, and nothing checked them.
 
 ### How do I validate dates and times?
 

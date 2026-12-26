@@ -117,7 +117,19 @@
   {{ .ReceiverName }}.{{ .ID }} = {{ if and (not .Schema.IsBaseType) .IsNullable }}&{{ end }}body
     {{- end}}
   {{- else }}
-    {{- if .IsInterface }}
+    {{- if and .IsInterface .Schema.UntypedEnumValidator }}
+  // validate the enum of the body, which has no type
+  {{ .ReceiverName }}.{{ .ID }} = {{ if and (not .Schema.IsBaseType) .IsNullable }}&{{ end }}body
+  if err := {{ .Schema.UntypedEnumValidator }}({{ printf "%q" .Name }}, {{ printf "%q" .Location }}, body); err != nil {
+    res = append(res, err)
+  }
+    {{- else if and .IsInterface .UntypedBodyEnum }}
+  // validate the enum of the body, which has no type
+  {{ .ReceiverName }}.{{ .ID }} = {{ if and (not .Schema.IsBaseType) .IsNullable }}&{{ end }}body
+  if err := {{ .ReceiverName }}.{{ .UntypedBodyEnum.ValidateFunc }}({{ printf "%q" .Name }}, {{ printf "%q" .Location }}, body); err != nil {
+    res = append(res, err)
+  }
+    {{- else if .IsInterface }}
   // no validation on generic interface
   {{ .ReceiverName }}.{{ .ID }} = {{ if and (not .Schema.IsBaseType) .IsNullable }}&{{ end }}body
     {{- end }}
@@ -182,17 +194,20 @@ if err := validate.EnumCase(
     {{- if ne .SwaggerFormat "" }}
   // {{ .ItemsDepth }}Format: {{ printf "%q" .SwaggerFormat }}
     {{- end }}
-  {{ .ValueExpression }}, err := {{ .Converter }}({{ .ValueExpression }}V)
+  {{ .ValueExpression }}{{ if .IsEnumType }}B{{ end }}, err := {{ .Converter }}({{ .ValueExpression }}V)
   if err != nil {
-    return errors.InvalidType({{ .Path }}, {{ printf "%q" .Location }}, "{{ .GoType }}", {{ .ValueExpression }})
+    return errors.InvalidType({{ .Path }}, {{ printf "%q" .Location }}, "{{ .BaseGoType }}", {{ .ValueExpression }}{{ if .IsEnumType }}B{{ end }})
   }
+    {{- if .IsEnumType }}
+  {{ .ValueExpression }} := {{ .Typed (print .ValueExpression "B") }}
+    {{- end }}
   {{- else if and .IsCustomFormatter (not .SkipParse) }}{{/* parsing is skipped for simple body items */}}
   // {{ .ItemsDepth }}Format: {{ printf "%q" .SwaggerFormat }}
   value, err := formats.Parse({{ printf "%q" .SwaggerFormat }},{{ .ValueExpression }}V)
   if err != nil {
-    return errors.InvalidType({{ .Path }}, {{ printf "%q" .Location }}, "{{ .GoType }}", value)
+    return errors.InvalidType({{ .Path }}, {{ printf "%q" .Location }}, "{{ .BaseGoType }}", value)
   }
-    {{ .ValueExpression }} := *(value.(*{{.GoType}}))
+    {{ .ValueExpression }} := {{ .Typed (print "*(value.(*" .BaseGoType "))") }}
   {{- else if and .IsComplexObject .HasValidations }}{{/* dedicated to nested body params */}}
   {{ .ValueExpression }} := {{ .ValueExpression }}V
   if err := {{ .ValueExpression }}.Validate(formats) ; err != nil {
@@ -208,7 +223,7 @@ if err := validate.EnumCase(
     return err
   }
   {{- else }}
-    {{ .ValueExpression }} := {{ .ValueExpression }}V
+    {{ .ValueExpression }} := {{ .Typed (print .ValueExpression "V") }}
   {{- end }}
   {{ template "propertyparamvalidator" . }}
 {{- end }}
@@ -254,7 +269,7 @@ if err := validate.EnumCase(
   {{- end }}
   {{- if and .IsCustomFormatter (not .IsStream) (not .IsBase64) (not .IsBinary) }}
 
-if err := validate.FormatOf({{.Path}}, {{ printf "%q" .Location }}, {{ printf "%q" .SwaggerFormat }}, {{ .ValueExpression}}.String(), formats); err != nil {
+if err := validate.FormatOf({{.Path}}, {{ printf "%q" .Location }}, {{ printf "%q" .SwaggerFormat }}, {{ .UntypedValue .ValueExpression }}.String(), formats); err != nil {
   return err
 }
   {{- end }}
@@ -441,6 +456,24 @@ const (
 	{{ .Name }} = {{ .Value }}
 {{- end }}
 )
+{{- end }}
+{{- range .DeclaredEnums }}{{/* the constants of the enums of this parameter, and the values for validation errors */}}
+  {{- if .Receiver }}{{/* an inline body enum without a type: the values and a validator method, no constants */}}
+
+{{ template "enumDeclarations" . }}
+  {{- else }}
+
+{{ template "enumConstants" . }}
+  {{- if .Cases }}
+
+var {{ .SliceVar }} = []{{ .ConstType }}{
+    {{- range .Elements }}
+  {{ . }},
+    {{- end }}
+}
+  {{- end }}
+{{ template "enumValuesFunc" (dict "Enum" . "Clone" (gt (len .Cases) 0)) }}
+  {{- end }}
 {{- end }}
 {{- end }}
 {{- if .WantsGetters }}
@@ -664,9 +697,9 @@ func ({{ .ReceiverName }} *{{ $className }}Params) bind{{ .ID }}(rawData []strin
       {{- else if and ( not .IsPathParam ) (or (not .Required) .AllowEmptyValue) }}
 
   if raw == "" { // empty values pass all other validations
-        {{- if and .AllowEmptyValue (eq .GoType "string") (not .Converter) (not .IsCustomFormatter) }}
+        {{- if and .AllowEmptyValue (eq .BaseGoType "string") (not .Converter) (not .IsCustomFormatter) }}
     if hasKey { // allowEmptyValue: the parameter is sent with an empty value, which replaces any default
-      {{ .ValueExpression }} = {{ if .IsNullable }}&{{ end }}raw
+      {{ .ValueExpression }} = {{ if .IsNullable }}{{ .TypedRef "raw" }}{{ else }}{{ .Typed "raw" }}{{ end }}
     }
         {{- end }}
         {{- if .HasDefault }}
@@ -680,19 +713,20 @@ func ({{ .ReceiverName }} *{{ $className }}Params) bind{{ .ID }}(rawData []strin
 
   value, err := {{ .Converter }}(raw)
   if err != nil {
-    return errors.InvalidType({{ .Path }}, {{ printf "%q" .Location }}, {{ printf "%q" .GoType }}, raw)
+    return errors.InvalidType({{ .Path }}, {{ printf "%q" .Location }}, {{ printf "%q" .BaseGoType }}, raw)
   }
-  {{ .ValueExpression }} = {{ if .IsNullable }}&{{ end }}value
+  {{ .ValueExpression }} = {{ if .IsNullable }}{{ .TypedRef "value" }}{{ else }}{{ .Typed "value" }}{{ end }}
       {{- else if .IsCustomFormatter }}
 
   // Format: {{ escapeDoubleQuoted .SwaggerFormat }}
   value, err := formats.Parse({{ printf "%q" .SwaggerFormat }}, raw)
   if err != nil {
-    return errors.InvalidType({{ .Path }}, {{ printf "%q" .Location }}, {{ printf "%q" .GoType }}, raw)
+    return errors.InvalidType({{ .Path }}, {{ printf "%q" .Location }}, {{ printf "%q" .BaseGoType }}, raw)
   }
-  {{ .ValueExpression }} = {{ if or .IsArray .HasDiscriminator .IsFileParam .IsStream (not .IsNullable) }}*{{ end }}(value.(*{{ .GoType }}))
+        {{- $parsed := print "(value.(*" .BaseGoType "))" }}
+  {{ .ValueExpression }} = {{ if or .IsArray .HasDiscriminator .IsFileParam .IsStream (not .IsNullable) }}{{ .Typed (print "*" $parsed) }}{{ else }}{{ .TypedPtr $parsed }}{{ end }}
       {{- else}}
-  {{ .ValueExpression }} = {{ if .IsNullable }}&{{ end }}raw
+  {{ .ValueExpression }} = {{ if .IsNullable }}{{ .TypedRef "raw" }}{{ else }}{{ .Typed "raw" }}{{ end }}
       {{- end }}
 
       {{- if .HasValidations }}

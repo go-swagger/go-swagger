@@ -1,0 +1,19 @@
+swagger: '2.0'
+info:
+  title: numeric enum values at the edges of their Go types
+  version: '1.0'
+paths:
+  /numbers:
+    get:
+      operationId: getNumbers
+      parameters:
+        # reads as -2^63, exact: written in full
+        - {name: min, in: query, type: integer, format: int64, enum: [-9223372036854775808]}
+        # reads as 2^63, beyond int64: no constant, validate.EnumCase
+        - {name: max, in: query, type: integer, format: int64, enum: [9223372036854775807, 1]}
+        # reads as 2^53, rounded: a warning
+        - {name: inexact, in: query, type: integer, format: int64, enum: [9007199254740993]}
+        # a float32 constant would round 1e-46 to 0: no constant, validate.EnumCase
+        - {name: tiny, in: query, type: number, format: float, enum: [1e-46, 1.5]}
+      responses:
+        200: {description: ok}

@@ -360,6 +360,14 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 
 	sort.Sort(genModels)
 
+	modelPtrs := make([]*GenDefinition, len(genModels))
+	for i := range genModels {
+		modelPtrs[i] = &genModels[i]
+	}
+	if err := checkModelNames(a.GenOpts.StopOnNameConflict, a.GenOpts.diagnostics, a.GenOpts.ModelPackage, modelPtrs); err != nil {
+		return GenApp{}, err
+	}
+
 	genOps := make(GenOperations, 0, len(a.Operations))
 	consumesIndex := make(map[string][]string)
 	producesIndex := make(map[string][]string)
@@ -528,6 +536,13 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		opGroups = append(opGroups, opGroup)
 	}
 	sort.Sort(opGroups)
+
+	for _, opGroup := range opGroups {
+		if err := checkOperationNames(a.GenOpts.StopOnNameConflict, a.GenOpts.diagnostics, a.GenOpts.LanguageOpts.Mangler,
+			opGroup.Name, opGroup.Operations); err != nil {
+			return GenApp{}, err
+		}
+	}
 
 	var collectedSchemes, extraSchemes []string
 	for _, op := range genOps {

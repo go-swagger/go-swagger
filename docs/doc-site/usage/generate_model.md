@@ -81,6 +81,7 @@ Help Options:
                                                                                              a property (see issue #2386)
           --with-model-enum-ci                                                               allow case-insensitive enumerations
           --with-object-as-map                                                               render an object without properties as map[string]any instead of any
+          --with-enum-types                                                                  give every inline enum a defined type, as if it were a $ref (see x-go-enum-type)
 
 ```
 

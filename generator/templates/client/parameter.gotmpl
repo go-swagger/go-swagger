@@ -109,6 +109,13 @@ type {{ pascalize .Name }}Params struct {
 
   inner innerParams
 }
+{{- range .Params }}
+  {{- range .DeclaredEnums }}{{/* the constants of the enums of this parameter */}}
+
+{{ template "enumConstants" . }}
+{{ template "enumValuesFunc" (dict "Enum" . "Clone" false) }}
+  {{- end }}
+{{- end }}
 
 // WithDefaults hydrates default values in the {{ humanize .Name }} params (not the query body).
 //
@@ -236,7 +243,7 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}Params) WriteToRequest(r runtime
         {{- else }}
   qr{{ pascalize .Name }} := {{ .ValueExpression }}
         {{- end}}
-  q{{ pascalize .Name}} := {{ if .Formatter }}{{ .Formatter }}(qr{{ pascalize .Name }}){{ else }}qr{{ pascalize .Name }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
+  q{{ pascalize .Name}} := {{ if .Formatter }}{{ .Formatter }}({{ .Untyped (print "qr" (pascalize .Name)) }}){{ else }}{{ .Untyped (print "qr" (pascalize .Name)) }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
         {{- if not .AllowEmptyValue }}
   if q{{ pascalize .Name }} != "" {
         {{- end }}
@@ -251,14 +258,14 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}Params) WriteToRequest(r runtime
       {{- else if .IsPathParam }}
 
   // path param {{ escapeDoubleQuoted .Name }}
-  if err := r.SetPathParam({{ printf "%q" .Name }}, {{ if .Formatter }}{{ .Formatter }}({{ if .IsNullable }}*{{end}}{{ .ValueExpression }}){{ else }}{{ if and (not .IsCustomFormatter) .IsNullable }}*{{end}}{{ .ValueExpression }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}); err != nil {
+  if err := r.SetPathParam({{ printf "%q" .Name }}, {{ template "valueString" (dict "T" . "Value" .ValueExpression "Pointer" .IsNullable) }}); err != nil {
     return err
   }
 
       {{- else if .IsHeaderParam }}
 
   // header param {{ escapeDoubleQuoted .Name }}
-  if err := r.SetHeaderParam({{ printf "%q" .Name }}, {{ if .Formatter }}{{ .Formatter }}({{ if .IsNullable }}*{{end}}{{ .ValueExpression }}){{ else }}{{ if and (not .IsCustomFormatter) .IsNullable }}*{{end}}{{ .ValueExpression }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}); err != nil {
+  if err := r.SetHeaderParam({{ printf "%q" .Name }}, {{ template "valueString" (dict "T" . "Value" .ValueExpression "Pointer" .IsNullable) }}); err != nil {
     return err
   }
       {{- else if .IsFormParam }}
@@ -285,7 +292,7 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}Params) WriteToRequest(r runtime
           {{- else }}
   fr{{ pascalize .Name }} := {{ .ValueExpression }}
           {{- end}}
-  f{{ pascalize .Name}} := {{ if .Formatter }}{{ .Formatter }}(fr{{ pascalize .Name }}){{ else }}fr{{ pascalize .Name }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
+  f{{ pascalize .Name}} := {{ if .Formatter }}{{ .Formatter }}({{ .Untyped (print "fr" (pascalize .Name)) }}){{ else }}{{ .Untyped (print "fr" (pascalize .Name)) }}{{ if .IsCustomFormatter }}.String(){{end}}{{end}}
           {{- if not .AllowEmptyValue }}
   if f{{ pascalize .Name }} != "" {
           {{- end }}
@@ -403,11 +410,11 @@ func ({{ .ReceiverName }} *{{ pascalize $.Name }}Params) bindParam{{ pascalize .
  {{- else }}
    {{ .ValueExpression }}IV :=
    {{- if .IsCustomFormatter }}
-       {{- print " " }}{{ .ValueExpression }}IR.String()
-   {{- else if eq .GoType "string" }}
-       {{- print " " }}{{ .ValueExpression }}IR
+       {{- print " " }}{{ .Untyped (print .ValueExpression "IR") }}.String()
+   {{- else if eq .BaseGoType "string" }}
+       {{- print " " }}{{ .Untyped (print .ValueExpression "IR") }}
    {{- else if .Formatter }}
-       {{- print " "}}{{ .Formatter }}({{ .ValueExpression }}IR)
+       {{- print " "}}{{ .Formatter }}({{ .Untyped (print .ValueExpression "IR") }})
    {{- else }}
        {{- print " " }}fmt.Sprintf("%v", {{ .ValueExpression }}IR)
    {{- end }} // {{ .GoType }} as string

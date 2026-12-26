@@ -184,6 +184,10 @@ func main() {
 }
 ```
 
+A parameter or a response header with an `enum` has a constant for each value, in the package of the operation, such
+as `operations.ListPetsParamsStatusSold`. The server declares the same names. See
+[Parameters and headers](../models/enums.md#parameters-and-headers).
+
 ### Authentication
 
 See also [About authentication](../../../faq/faq_auth.md).

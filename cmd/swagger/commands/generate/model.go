@@ -39,6 +39,7 @@ type modelCodegenOptions struct {
 	NoDefaultOmitEmpty         bool     `description:"do not default to omitempty struct tags unless x-omitempty is explicitly set on a property (see issue #2386)" long:"no-default-omit-empty"`
 	WithModelEnumCI            bool     `description:"allow case-insensitive enumerations"                                                                          long:"with-model-enum-ci"`
 	WithObjectAsMap            bool     `description:"render an object without properties as map[string]any instead of any"                                         long:"with-object-as-map"`
+	WithEnumTypes              bool     `description:"give every inline enum a defined type, as if it were a $ref (see x-go-enum-type)"                             long:"with-enum-types"`
 }
 
 func (mo modelCodegenOptions) apply(opts *generator.GenOpts) {
@@ -53,6 +54,7 @@ func (mo modelCodegenOptions) apply(opts *generator.GenOpts) {
 	opts.ValidationConstants = mo.ValidationConstants
 	opts.NoDefaultOmitEmpty = mo.NoDefaultOmitEmpty
 	opts.WantsObjectAsMap = mo.WithObjectAsMap
+	opts.WantsEnumTypes = mo.WithEnumTypes
 	// --with-model-enum-ci and --with-enum-ci set the same option: either one enables it.
 	opts.AllowEnumCI = opts.AllowEnumCI || mo.WithModelEnumCI
 }

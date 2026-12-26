@@ -278,7 +278,7 @@ func TestGenerateModel_Primitives(t *testing.T) {
 			tt.assertRender(&val, "type TheType "+exp+"\n\n")
 			continue
 		}
-		tt.assertRender(&val, "type TheType "+exp+"\n\n// Validate validates this the type\nfunc (o theType) Validate(_ strfmt.Registry) error {\n  return nil\n}\n// ContextValidate validates this the type based on context it is used \nfunc (o theType) ContextValidate(_ context.Context, _ strfmt.Registry) error {\n  return nil\n}\n")
+		tt.assertRender(&val, "type TheType "+exp+"\n\n// Validate this the type.\nfunc (o theType) Validate(_ strfmt.Registry) error {\n  return nil\n}\n// ContextValidate this the type based on the context (e.g. read-only).\nfunc (o theType) ContextValidate(_ context.Context, _ strfmt.Registry) error {\n  return nil\n}\n")
 	}
 }
 
@@ -3135,6 +3135,14 @@ func TestValidationConstants(t *testing.T) {
 		assertRegexpInCode(t, "ownerScoreMinimum\\s+= 0", owner)
 		assertRegexpInCode(t, "ownerScoreMaximum\\s+= 100", owner)
 		assertRegexpInCode(t, "ownerScoreMultipleOf\\s+= 1", owner)
+	})
+
+	t.Run("extra schemas declare their constants", func(t *testing.T) {
+		owner := render(t, "Owner", true)
+
+		assertRegexpInCode(t, "ownerAddressCityMinLength\\s+= 3", owner)
+		assertInCode(t, "// swagger:model Owner\ntype Owner struct", owner)
+		assertInCode(t, "// swagger:model OwnerAddress\ntype OwnerAddress struct", owner)
 	})
 
 	t.Run("default keeps literals", func(t *testing.T) {

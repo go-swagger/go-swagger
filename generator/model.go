@@ -106,6 +106,10 @@ func GenerateDefinition(modelNames []string, opts *GenOpts) error {
 		built = append(built, mod)
 	}
 
+	if err := checkModelNames(opts.StopOnNameConflict, opts.diagnostics, opts.ModelPackage, built); err != nil {
+		return err
+	}
+
 	if opts.DumpData || !opts.IncludeModel {
 		return nil
 	}
@@ -174,6 +178,7 @@ func makeGenDefinitionWithAnalysis(name, pkg string, schema spec.Schema, specDoc
 		// are referring to them. This results in correct but inelegant code with empty validations.
 		gd.HasValidations = shallowValidationLookup(gd.GenSchema)
 		warnEmptyAdditionalProperties(opts.diagnostics, gd.GenSchema)
+		planEnums(opts.LanguageOpts.Mangler, opts.diagnostics, pointerTo("definitions", name), &gd.GenSchema)
 	}
 	return gd, err
 }
@@ -220,6 +225,9 @@ func shallowValidationLookup(sch GenSchema) bool {
 		}
 	}
 	if sch.IsTuple && (sch.AdditionalItems != nil && (sch.AdditionalItems.HasValidations || sch.AdditionalItems.Required)) {
+		return true
+	}
+	if sch.HasAdditionalProperties && sch.AdditionalProperties != nil && hasUntypedEnum(sch.AdditionalProperties) {
 		return true
 	}
 	if sch.HasAdditionalProperties && sch.AdditionalProperties != nil && (sch.AdditionalProperties.IsInterface || sch.AdditionalProperties.IsStream) {
@@ -293,6 +301,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		WantsDeepCopy:              opts.WantsDeepCopy,
 		ValidationConstants:        opts.ValidationConstants,
 		WantsEnumCI:                opts.AllowEnumCI,
+		WantsEnumTypes:             opts.WantsEnumTypes,
 		stopOnNameConflict:         opts.StopOnNameConflict,
 		mangler:                    opts.LanguageOpts.Mangler,
 		pascalize:                  pascalize,
@@ -438,7 +447,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		GenSchema:      pg.GenSchema,
 		DependsOn:      pg.Dependencies,
 		DefaultImports: defaultImports,
-		ExtraSchemas:   gatherExtraSchemas(opts.diagnostics, pg.ExtraSchemas),
+		ExtraSchemas:   gatherExtraSchemas(opts.diagnostics, opts.LanguageOpts.Mangler, pg.ExtraSchemas),
 		Imports:        imports,
 		External:       isExternal(schema),
 	}, nil
@@ -513,6 +522,9 @@ type schemaGenContext struct {
 	constPlace                 string // "", "value", or "additional items"
 	WithXML                    bool
 	WantsEnumCI                bool
+	WantsEnumTypes             bool   // give inline enums a defined type: see [schemaGenContext.enumTypeName]
+	typeName                   string // Go name of the type the properties go into, when Name does not give it
+	enumItemsPrefix            string // prefix of the constants of the enum of items, set by the property
 	Index                      int
 
 	Path         string
@@ -642,6 +654,7 @@ func (sg *schemaGenContext) NewStructBranch(name string, schema spec.Schema) *sc
 		pg.Path = pg.Path + "+\".\"+" + fmt.Sprintf("%q", name)
 	}
 	pg.Name = name
+	pg.typeName, pg.enumItemsPrefix = "", ""
 	pg.goName = goident.SchemaName(&schema, name, sg.mangler)
 	if renamed, ok := sg.propertyGoNames[name]; ok {
 		pg.goName = renamed
@@ -663,6 +676,7 @@ func (sg *schemaGenContext) NewCompositionBranch(schema spec.Schema, index int) 
 	if sg.Name != sg.TypeResolver.ModelName {
 		pg.Name = sg.Name + pg.Name
 	}
+	pg.typeName = sg.ownerTypeName() // the properties of a member go into the composed type
 	pg.Index = index
 	return pg
 }
@@ -788,7 +802,22 @@ func (sg *schemaGenContext) buildProperties() error {
 		}
 
 		var hasValidation bool
-		if tpe.IsComplexObject && tpe.IsAnonymous && len(v.Properties) > 0 {
+		inferred := sg.ownerTypeName() + sg.mangler.ExportedName(k) // the prefix of the constants of an inline enum
+		enumType, isEnumType, err := sg.enumTypeName(&vv, &tpe, sg.Name+"."+k, inferred)
+		if err != nil {
+			return err
+		}
+
+		switch {
+		case isEnumType:
+			// an inline enum with a defined type: hoist it as a new type, and refer to it
+			field, err := sg.makeNewEnumType(enumType, inferred, v)
+			if err != nil {
+				return err
+			}
+			vv = *field
+			hasValidation = true
+		case tpe.IsComplexObject && tpe.IsAnonymous && len(v.Properties) > 0:
 			// this is an anonymous complex construct: build a new type for it
 			pg := sg.makeNewStruct(sg.makeRefName()+sg.mangler.GoName(k), v)
 			pg.IsTuple = sg.IsTuple
@@ -815,16 +844,21 @@ func (sg *schemaGenContext) buildProperties() error {
 
 		emprop := sg.NewStructBranch(k, vv)
 		emprop.IsTuple = sg.IsTuple
+		emprop.enumItemsPrefix = sg.ownerTypeName() + emprop.goName + "Items"
 
 		if err := emprop.makeGenSchema(); err != nil {
 			return err
 		}
 
-		// whatever the validations says, if we have an any, do not validate
-		// NOTE: this may be the case when the type is left empty and we get a Enum validation.
-		if emprop.GenSchema.IsInterface || emprop.GenSchema.IsStream {
+		// whatever the validations says, if we have an any, do not validate, except its enum: the values may be
+		// compared without a type.
+		switch {
+		case hasUntypedEnum(&emprop.GenSchema):
+			emprop.GenSchema.HasValidations = true
+			sg.GenSchema.HasValidations = true
+		case emprop.GenSchema.IsStream || emprop.GenSchema.IsInterface:
 			emprop.GenSchema.HasValidations = false
-		} else if hasValidation || emprop.GenSchema.HasValidations || emprop.GenSchema.Required || emprop.GenSchema.IsAliased || len(emprop.GenSchema.AllOf) > 0 {
+		case hasValidation || emprop.GenSchema.HasValidations || emprop.GenSchema.Required || emprop.GenSchema.IsAliased || len(emprop.GenSchema.AllOf) > 0:
 			emprop.GenSchema.HasValidations = true
 			sg.GenSchema.HasValidations = true
 		}
@@ -1195,6 +1229,10 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 		if (sg.GenSchema.AdditionalProperties.IsComplexObject || sg.GenSchema.AdditionalProperties.IsAliased || sg.GenSchema.AdditionalProperties.Required) && !sg.GenSchema.AdditionalProperties.IsInterface && !sg.GenSchema.IsStream {
 			sg.GenSchema.HasValidations = true
 		}
+		if sg.GenSchema.AdditionalProperties.UntypedEnumValidator != "" {
+			sg.GenSchema.AdditionalProperties.HasValidations = true
+			sg.GenSchema.HasValidations = true
+		}
 		return nil
 	}
 
@@ -1243,11 +1281,24 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 }
 
 func (sg *schemaGenContext) makeNewStruct(name string, schema spec.Schema) *schemaGenContext {
-	sp := sg.TypeResolver.Doc.Spec()
+	return sg.makeNewType(sg.newTypeName(name), schema)
+}
+
+// newTypeName returns the Go name of a type hoisted from an anonymous schema of sg: name, prefixed with the model
+// when sg is nested in it.
+func (sg *schemaGenContext) newTypeName(name string) string {
 	name = sg.mangler.GoName(name)
 	if sg.TypeResolver.ModelName != sg.Name {
 		name = sg.mangler.GoName(sg.TypeResolver.ModelName + " " + name)
 	}
+
+	return name
+}
+
+// makeNewType adds schema to the definitions of the spec under name, and returns the context that builds it as a
+// named type, rendered with sg.
+func (sg *schemaGenContext) makeNewType(name string, schema spec.Schema) *schemaGenContext {
+	sp := sg.TypeResolver.Doc.Spec()
 	if sp.Definitions == nil {
 		sp.Definitions = make(spec.Definitions)
 	}
@@ -1269,6 +1320,7 @@ func (sg *schemaGenContext) makeNewStruct(name string, schema spec.Schema) *sche
 		IncludeModel:               sg.IncludeModel,
 		StrictAdditionalProperties: sg.StrictAdditionalProperties,
 		ValidationConstants:        sg.ValidationConstants,
+		WantsEnumTypes:             sg.WantsEnumTypes,
 		WantsDeepCopy:              sg.WantsDeepCopy, // the enclosing type calls the DeepCopy method of this one
 		StructTags:                 sg.StructTags,
 		stopOnNameConflict:         sg.stopOnNameConflict,
@@ -1289,6 +1341,25 @@ func (sg *schemaGenContext) buildArray() error {
 	tpe, err := sg.TypeResolver.ResolveSchema(sg.Schema.Items.Schema, true, false)
 	if err != nil {
 		return err
+	}
+
+	// an inline enum of items with a defined type: hoist it as a new type, and refer to it
+	inferred := sg.enumItemsPrefix // the prefix of the constants of an inline enum of items
+	if inferred == "" {
+		inferred = sg.ownerTypeName() + "Items"
+	}
+	enumType, isEnumType, err := sg.enumTypeName(sg.Schema.Items.Schema, &tpe, sg.Name+".items", inferred)
+	if err != nil {
+		return err
+	}
+	if isEnumType {
+		field, err := sg.makeNewEnumType(enumType, inferred, *sg.Schema.Items.Schema)
+		if err != nil {
+			return err
+		}
+		sg.Schema.Items.Schema = field
+
+		return sg.makeGenSchema()
 	}
 
 	// check if the element is a complex object, if so generate a new type for it
@@ -1364,6 +1435,10 @@ func (sg *schemaGenContext) buildArray() error {
 	}
 
 	if (elProp.Schema.Ref.String() != "" || elProp.GenSchema.IsAliased) && !elProp.GenSchema.IsInterface && !elProp.GenSchema.IsStream {
+		schemaCopy.HasValidations = true
+	}
+
+	if elProp.GenSchema.UntypedEnumValidator != "" {
 		schemaCopy.HasValidations = true
 	}
 
@@ -1924,6 +1999,16 @@ func (sg *schemaGenContext) buildAliased() error {
 	return nil
 }
 
+// ownerTypeName returns the Go name of the type that the properties of sg go into: the type of sg, or the type an
+// allOf member or an operation body is merged into.
+func (sg *schemaGenContext) ownerTypeName() string {
+	if sg.typeName != "" {
+		return sg.typeName
+	}
+
+	return sg.newTypeName(sg.makeRefName())
+}
+
 func (sg schemaGenContext) makeRefName() string {
 	// figure out a longer name for deconflicting anonymous models.
 	// This is used when makeNewStruct() is followed by the creation of a new ref to definitions
@@ -2091,6 +2176,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	tpe.IsNullable = tpe.IsNullable || nullableOverride
 	sg.GenSchema.resolvedType = tpe
 	sg.GenSchema.IsBaseType = tpe.IsBaseType
+	sg.GenSchema.UntypedEnumValidator = sg.refUntypedEnumValidator(tpe)
 
 	// an interface (any) does not render its enum: only check the others
 	if !tpe.IsInterface {
@@ -2306,4 +2392,25 @@ func mergeValidation(other *schemaGenContext) bool {
 		}
 	}
 	return other.GenSchema.HasValidations
+}
+
+// hasUntypedEnum tells if gs is an interface (any) with an enum: the only validation that applies to a value of any
+// type. Its other validations depend on the type of the value, and are dropped.
+func hasUntypedEnum(gs *GenSchema) bool {
+	return gs.IsInterface && !gs.IsStream && (len(gs.Enum) > 0 || gs.UntypedEnumValidator != "")
+}
+
+// refUntypedEnumValidator returns the function that checks the values of a $ref to a definition that is an interface
+// (any) with an enum, or empty when the schema is no such $ref. tpe is the type the $ref resolves to.
+func (sg *schemaGenContext) refUntypedEnumValidator(tpe resolvedType) string {
+	if sg.Schema.Ref.String() == "" || !tpe.IsInterface || tpe.IsStream || tpe.IsExternal {
+		return ""
+	}
+
+	target, err := spec.ResolveRef(sg.TypeResolver.Doc.Spec(), &sg.Schema.Ref)
+	if err != nil || target == nil || len(target.Enum) == 0 {
+		return ""
+	}
+
+	return untypedEnumValidator(tpe.GoType)
 }

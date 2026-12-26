@@ -1,0 +1,50 @@
+swagger: '2.0'
+info:
+  title: enum constants for operation parameters and response headers
+  version: '1.0'
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      parameters:
+        # case-insensitive: the switch compares lower-case values
+        - {name: kind, in: query, type: string, enum: [Cat, Dog], x-go-enum-ci: true}
+        - {name: size, in: query, type: integer, enum: [1, 1000000], required: true}
+        # optional: the switch dereferences the pointer
+        - {name: owner, in: query, type: string, enum: [me, you]}
+        # names and descriptions from the spec
+        - name: X-Mode
+          in: header
+          type: string
+          enum: [fast, slow]
+          x-go-enum-varnames: [ModeFast, ModeSlow]
+          x-enum-descriptions: [Skips the cache, Reads through the cache]
+        # items: one more Items per level
+        - name: tags
+          in: query
+          type: array
+          items:
+            type: array
+            items: {type: string, enum: [red, blue]}
+        # no constants for a date: the switch needs literals
+        - {name: since, in: query, type: string, format: date, enum: ['2026-12-25']}
+        # an enum of arrays has no constants
+        - name: pair
+          in: query
+          type: array
+          enum: [[a, b]]
+          items: {type: string}
+      responses:
+        200:
+          description: ok
+          headers:
+            X-Rate-Limit: {type: string, enum: [high, low]}
+            # items: one more Items per level
+            X-Codes: {type: array, items: {type: integer, enum: [1, 2]}}
+            X-Level: {type: string, enum: [a, b], x-go-enum-varnames: [LevelA, LevelB]}
+            # no constants for a date
+            X-Since: {type: string, format: date, enum: ['2026-12-25']}
+        default:
+          description: error
+          headers:
+            X-Error: {type: string, enum: [retry, fatal]}
