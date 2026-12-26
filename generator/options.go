@@ -163,8 +163,9 @@ type GenOpts struct {
 	novalidate  bool
 	skipImports bool
 
-	app           *genapp.GoGenApp // renders and writes every file, see buildApp
-	importPath    string           // import path of Target, see resolveImportPath
+	app           *genapp.GoGenApp  // renders and writes every file, see buildApp
+	imports       *genapp.ImportSet // imports of the formatted files, see ImportedPackages
+	importPath    string            // import path of Target, see resolveImportPath
 	importPathErr error
 }
 

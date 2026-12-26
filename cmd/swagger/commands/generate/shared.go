@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	flags "github.com/jessevdk/go-flags"
@@ -377,42 +376,22 @@ func readConfig(filename string) (*viper.Viper, error) {
 	return generator.ReadConfig(abspath)
 }
 
-// importedPackages returns the sorted packages the generated code imports, with extras.
-func importedPackages(extras ...string) []string {
-	const allImports = 11
-	imports := make([]string, 0, allImports+len(extras))
-	imports = append(imports,
-		"github.com/go-openapi/errors",
-		"github.com/go-openapi/loads",
-		"github.com/go-openapi/runtime",
-		"github.com/go-openapi/spec",
-		"github.com/go-openapi/strfmt",
-		"github.com/go-openapi/swag/cmdutils",
-		"github.com/go-openapi/swag/conv",
-		"github.com/go-openapi/swag/jsonutils",
-		"github.com/go-openapi/swag/netutils",
-		"github.com/go-openapi/swag/stringutils",
-		"github.com/go-openapi/swag/typeutils",
-	)
-	for _, pkg := range extras {
-		if pkg != "" {
-			imports = append(imports, pkg)
-		}
-	}
-	sort.Strings(imports)
-
-	return imports
-}
-
-// noticeImports lists the packages the generated code imports, which the go.mod of the target needs.
+// noticeImports lists the packages the generated code imports from other modules, which the go.mod of the target
+// needs. See [generator.GenOpts.ImportedPackages].
 //
-// With --tidy, go mod tidy has added them already, and noticeImports reports nothing.
-func noticeImports(opts *generator.GenOpts, extras ...string) {
+// With --tidy, go mod tidy has added them already, and noticeImports reports nothing. Nor does it when the code imports
+// no other module.
+func noticeImports(opts *generator.GenOpts) {
 	if opts.DumpData || opts.Tidy {
+		return
+	}
+
+	imports := opts.ImportedPackages()
+	if len(imports) == 0 {
 		return
 	}
 
 	reportf(opts, generator.SeverityInfo, codeImports,
 		"the generated code needs these packages in your go.mod, which you can get with go mod tidy: %s",
-		strings.Join(importedPackages(extras...), ", "))
+		strings.Join(imports, ", "))
 }

@@ -4,6 +4,8 @@
 package generator
 
 import (
+	"strings"
+
 	"github.com/go-openapi/codegen/genapp"
 
 	"github.com/go-swagger/go-swagger/generator/internal/language"
@@ -14,6 +16,8 @@ import (
 //
 // Prepare calls it once the target, its go.mod, the templates and the formatting options are
 // settled. The app holds no state: the goroutines of a parallel run share it.
+//
+// The app collects the imports of the files it formats, for [GenOpts.ImportedPackages].
 //
 // The app writes under [GenOpts.Target]. go-swagger decides per template whether to format, so the
 // app formats every target, whatever its extension, unless the call passes [genapp.Unformatted].
@@ -34,11 +38,14 @@ func (g *GenOpts) buildApp() error {
 		outputPath = "."
 	}
 
+	g.imports = new(genapp.ImportSet)
+
 	app, err := genapp.New(
 		genapp.WithTemplates(g.templates),
 		genapp.WithOutputPath(outputPath),
 		genapp.WithFormatOptions(language.GoFormatOptions(formatOpts...)...),
 		genapp.WithSkipFormatFunc(func(string) bool { return false }),
+		genapp.WithImportsReporter(g.imports.Reporter()),
 	)
 	if err != nil {
 		return err
@@ -58,4 +65,43 @@ func (g *GenOpts) resolveImportPath() {
 // targetImport returns the import path of [GenOpts.Target], as Prepare resolved it.
 func (g *GenOpts) targetImport() (string, error) {
 	return g.importPath, g.importPathErr
+}
+
+// ImportedPackages returns the packages the generated code imports from other modules, sorted: the go.mod of the
+// target needs them.
+//
+// It lists the import paths of the files the run formatted, without the standard library and the packages of the
+// module that holds the target. A file the run left unformatted (skip_format) or did not write (skip_exists) adds
+// nothing. Before [GenOpts.Prepare], it returns nil.
+func (g *GenOpts) ImportedPackages() []string {
+	if g.imports == nil {
+		return nil
+	}
+
+	own := g.ownModule()
+	paths := g.imports.Paths()
+	external := paths[:0]
+	for _, pth := range paths {
+		if own != "" && (pth == own || strings.HasPrefix(pth, own+"/")) {
+			continue
+		}
+
+		external = append(external, pth)
+	}
+
+	return external
+}
+
+// ownModule returns the path of the module that holds the target, or the import path of the target under GOPATH,
+// or "" when neither is known.
+func (g *GenOpts) ownModule() string {
+	if modulePath, _, err := genapp.EnclosingModule(g.Target); err == nil {
+		return modulePath
+	}
+
+	if g.importPathErr == nil {
+		return g.importPath
+	}
+
+	return ""
 }
