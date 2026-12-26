@@ -148,6 +148,9 @@ func dumpDefinition(mod *GenDefinition) error {
 type modelAnalysis struct {
 	discriminators *discInfo
 
+	// polymorphism holds the roles of the definitions in the polymorphic hierarchies.
+	polymorphism *polyAnalysis
+
 	// diagnostics receives the observations of the analysis, see [GenOpts.OnDiagnostic].
 	diagnostics *diagnostics
 }
@@ -159,6 +162,7 @@ func newModelAnalysis(specDoc *loads.Document, analyzed *analysis.Spec, opts *Ge
 
 	return &modelAnalysis{
 		discriminators: discriminatorInfo(analyzed, opts),
+		polymorphism:   polymorphismOf(specDoc.Spec(), opts),
 		diagnostics:    opts.diagnostics,
 	}
 }

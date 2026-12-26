@@ -1,0 +1,382 @@
+// SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
+// SPDX-License-Identifier: Apache-2.0
+
+package generator
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/go-openapi/spec"
+
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
+	"github.com/go-swagger/go-swagger/generator/internal/goident"
+)
+
+// polyRole is the part a definition plays in a polymorphic hierarchy.
+type polyRole uint8
+
+const (
+	// rolePlain marks a definition outside any hierarchy.
+	rolePlain polyRole = iota
+	// roleRoot marks a definition with a discriminator and no parent.
+	roleRoot
+	// roleLeaf marks a definition with a parent and no children.
+	roleLeaf
+	// roleIntermediate marks a definition with a parent and children.
+	roleIntermediate
+)
+
+func (r polyRole) String() string {
+	switch r {
+	case roleRoot:
+		return "root"
+	case roleLeaf:
+		return "leaf"
+	case roleIntermediate:
+		return "intermediate"
+	default:
+		return "plain"
+	}
+}
+
+// IsPolymorphic tells if a value of this role is decoded by a factory into an interface.
+func (r polyRole) IsPolymorphic() bool {
+	return r == roleRoot || r == roleIntermediate
+}
+
+// polyHierarchy is a tree of definitions under one root, sharing one discriminator property.
+type polyHierarchy struct {
+	Root               string
+	DiscriminatorField string
+	Members            map[string]*polyMember
+}
+
+// polyMember is a definition in a [polyHierarchy].
+type polyMember struct {
+	Name               string // definition name
+	GoType             string
+	DiscriminatorValue string
+	Role               polyRole
+	Parent             string   // empty for the root
+	Ancestors          []string // root first, without the member
+	Children           []string // direct children, sorted
+	Descendants        []string // all children at any depth, sorted
+
+	// Implicit marks a child whose parent declares no discriminator: the parent inherits it from its own ancestors.
+	// discriminatorInfo leaves such children out, and the generator renders them as plain structs.
+	Implicit bool
+
+	Hierarchy *polyHierarchy
+}
+
+// polyAnalysis holds the hierarchies of a spec, keyed by definition name.
+type polyAnalysis struct {
+	Members     map[string]*polyMember
+	Hierarchies map[string]*polyHierarchy
+
+	excluded map[string]bool // definitions left out, reported once
+}
+
+// Role returns the role of the definition name, [rolePlain] when it belongs to no hierarchy.
+func (p *polyAnalysis) Role(name string) polyRole {
+	if p == nil {
+		return rolePlain
+	}
+	m, ok := p.Members[name]
+	if !ok {
+		return rolePlain
+	}
+
+	return m.Role
+}
+
+// RoleOfRef returns the role of the definition that ref points to.
+func (p *polyAnalysis) RoleOfRef(ref spec.Ref) polyRole {
+	name, ok := localDefinitionName(ref)
+	if !ok {
+		return rolePlain
+	}
+
+	return p.Role(name)
+}
+
+// polymorphismOf builds the hierarchies of the definitions of sp.
+//
+// A definition is a root when it declares a discriminator and has no parent. A definition is a child of the
+// definition that one of its allOf members refers to, when that definition is a root or a child itself: a child
+// need not repeat the discriminator.
+//
+// The analysis reports the shapes it cannot place, and leaves the definition out of the hierarchy:
+// two parents, a discriminator that differs from the root's, a cycle.
+func polymorphismOf(sp *spec.Swagger, opts *GenOpts) *polyAnalysis {
+	result := &polyAnalysis{
+		Members:     make(map[string]*polyMember),
+		Hierarchies: make(map[string]*polyHierarchy),
+		excluded:    make(map[string]bool),
+	}
+	if sp == nil || len(sp.Definitions) == 0 {
+		return result
+	}
+
+	names := make([]string, 0, len(sp.Definitions))
+	for name := range sp.Definitions {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+
+	parents := polyParents(sp, names, opts)
+
+	for _, name := range names {
+		if _, done := result.Members[name]; done {
+			continue
+		}
+		result.place(sp, name, parents, opts, nil)
+	}
+
+	for _, h := range result.Hierarchies {
+		h.link()
+	}
+
+	return result
+}
+
+// polyParents returns the candidate parent of each definition: the target of its allOf $ref members that may be
+// polymorphic, i.e. that declare a discriminator or have such a candidate parent themselves.
+func polyParents(sp *spec.Swagger, names []string, opts *GenOpts) map[string]string {
+	refs := make(map[string][]string, len(names))
+	for _, name := range names {
+		sch := sp.Definitions[name]
+		for _, member := range sch.AllOf {
+			target, ok := localDefinitionName(member.Ref)
+			if !ok {
+				continue
+			}
+			if _, known := sp.Definitions[target]; known {
+				refs[name] = append(refs[name], target)
+			}
+		}
+	}
+
+	// a target may be polymorphic when it declares a discriminator, or refers to one through allOf, at any depth
+	maybe := make(map[string]bool, len(names))
+	var visit func(string, map[string]bool) bool
+	visit = func(name string, seen map[string]bool) bool {
+		if v, ok := maybe[name]; ok {
+			return v
+		}
+		if seen[name] {
+			return false
+		}
+		seen[name] = true
+		sch := sp.Definitions[name]
+		v := sch.Discriminator != ""
+		for _, target := range refs[name] {
+			if visit(target, seen) {
+				v = true
+			}
+		}
+		maybe[name] = v
+
+		return v
+	}
+
+	parents := make(map[string]string, len(names))
+	for _, name := range names {
+		var candidates []string
+		for _, target := range refs[name] {
+			if visit(target, make(map[string]bool)) {
+				candidates = append(candidates, target)
+			}
+		}
+		switch len(candidates) {
+		case 0:
+		case 1:
+			parents[name] = candidates[0]
+		default:
+			opts.diagnostics.reportf(SeverityWarning, CodePolymorphism, pointerTo("definitions", name, "allOf"),
+				"%q has %d polymorphic parents (%s): only one is supported, %q is left out of the hierarchies",
+				name, len(candidates), strings.Join(candidates, ", "), name)
+			parents[name] = "" // marked: excluded
+		}
+	}
+
+	return parents
+}
+
+// place adds the definition name to its hierarchy, after its ancestors, and returns its member, or nil when name is
+// outside any hierarchy.
+func (p *polyAnalysis) place(sp *spec.Swagger, name string, parents map[string]string, opts *GenOpts, path []string) *polyMember {
+	if m, done := p.Members[name]; done {
+		return m
+	}
+	if p.excluded[name] {
+		return nil
+	}
+	if i := slices.Index(path, name); i >= 0 {
+		cycle := path[i:]
+		opts.diagnostics.reportf(SeverityWarning, CodePolymorphism, pointerTo("definitions", name, "allOf"),
+			"%q is its own ancestor (%s): %s left out of the hierarchies",
+			name, strings.Join(append(slices.Clone(cycle), name), " -> "), strings.Join(cycle, ", "))
+		for _, n := range cycle {
+			p.excluded[n] = true
+		}
+
+		return nil
+	}
+
+	sch := sp.Definitions[name]
+	parent, hasParent := parents[name]
+	if hasParent && parent == "" {
+		return nil // excluded: several parents
+	}
+
+	if !hasParent {
+		if sch.Discriminator == "" {
+			return nil
+		}
+		h := &polyHierarchy{
+			Root:               name,
+			DiscriminatorField: sch.Discriminator,
+			Members:            make(map[string]*polyMember),
+		}
+		m := newPolyMember(name, sch, roleRoot, h, opts)
+		h.Members[name] = m
+		p.Members[name] = m
+		p.Hierarchies[name] = h
+
+		return m
+	}
+
+	pm := p.place(sp, parent, parents, opts, append(slices.Clone(path), name))
+	if pm == nil {
+		p.excluded[name] = true
+
+		return nil
+	}
+	h := pm.Hierarchy
+	if sch.Discriminator != "" && sch.Discriminator != h.DiscriminatorField {
+		opts.diagnostics.reportf(SeverityWarning, CodePolymorphism, pointerTo("definitions", name, "discriminator"),
+			"%q declares the discriminator %q, but its root %q declares %q: %q is left out of the hierarchies",
+			name, sch.Discriminator, h.Root, h.DiscriminatorField, name)
+
+		return nil
+	}
+
+	m := newPolyMember(name, sch, roleLeaf, h, opts)
+	m.Parent = parent
+	m.Implicit = sp.Definitions[parent].Discriminator == ""
+	m.Ancestors = append(slices.Clone(pm.Ancestors), parent)
+	h.Members[name] = m
+	p.Members[name] = m
+
+	return m
+}
+
+func newPolyMember(name string, sch spec.Schema, role polyRole, h *polyHierarchy, opts *GenOpts) *polyMember {
+	return &polyMember{
+		Name:               name,
+		GoType:             discriminatorGoTypeOf(name, sch, opts),
+		DiscriminatorValue: discriminatorValueOf(name, sch),
+		Role:               role,
+		Hierarchy:          h,
+	}
+}
+
+// String prints the hierarchy, one member per line, for tests and debugging.
+func (h *polyHierarchy) String() string {
+	names := make([]string, 0, len(h.Members))
+	for name := range h.Members {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+
+	var b strings.Builder
+	b.WriteString(h.Root + " [" + h.DiscriminatorField + "]\n")
+	for _, name := range names {
+		m := h.Members[name]
+		b.WriteString("  " + name + ": " + m.Role.String() + " value=" + strconv.Quote(m.DiscriminatorValue))
+		if m.Parent != "" {
+			b.WriteString(" ancestors=" + strings.Join(m.Ancestors, ","))
+		}
+		if m.Implicit {
+			b.WriteString(" implicit")
+		}
+		if len(m.Descendants) > 0 {
+			b.WriteString(" descendants=" + strings.Join(m.Descendants, ","))
+		}
+		b.WriteByte('\n')
+	}
+
+	return b.String()
+}
+
+// link fills the children and descendants of the members, and sets the role of members with children.
+func (h *polyHierarchy) link() {
+	for _, m := range h.Members {
+		if m.Parent == "" {
+			continue
+		}
+		parent := h.Members[m.Parent]
+		parent.Children = append(parent.Children, m.Name)
+		for _, ancestor := range m.Ancestors {
+			a := h.Members[ancestor]
+			a.Descendants = append(a.Descendants, m.Name)
+		}
+	}
+	for _, m := range h.Members {
+		slices.Sort(m.Children)
+		slices.Sort(m.Descendants)
+		if m.Role == roleLeaf && len(m.Children) > 0 {
+			m.Role = roleIntermediate
+		}
+	}
+}
+
+// discriminatorValueOf returns the value of the discriminator property that selects the definition name.
+func discriminatorValueOf(name string, sch spec.Schema) string {
+	if v, _ := sch.Extensions.GetString(extensions.DiscriminatorValue); v != "" {
+		return v
+	}
+	if v, _ := sch.Extensions.GetString(extensions.Class); v != "" {
+		return v
+	}
+
+	return name
+}
+
+// discriminatorGoTypeOf returns the Go name of the definition name: its x-go-name, or the mangled name.
+func discriminatorGoTypeOf(name string, sch spec.Schema, opts *GenOpts) string {
+	tpe, _ := sch.Extensions.GetString(extensions.GoName)
+	tpe, _ = goident.SanitizeNameOverride(tpe) // the type resolver reports an invalid x-go-name
+	if tpe != "" {
+		return tpe
+	}
+
+	return opts.LanguageOpts.Mangler.GoName(name)
+}
+
+// localDefinitionName returns the name of the definition that ref points to, when ref is #/definitions/{name}.
+func localDefinitionName(ref spec.Ref) (string, bool) {
+	s := ref.String()
+	const prefix = "#/definitions/"
+	if !strings.HasPrefix(s, prefix) {
+		return "", false
+	}
+	name := strings.TrimPrefix(s, prefix)
+	if name == "" || strings.Contains(name, "/") {
+		return "", false
+	}
+
+	return unescapePointerToken(name), true
+}
+
+// unescapePointerToken decodes ~1 and ~0 in a JSON pointer token.
+func unescapePointerToken(token string) string {
+	if !strings.Contains(token, "~") {
+		return token
+	}
+
+	return strings.NewReplacer("~1", "/", "~0", "~").Replace(token)
+}
