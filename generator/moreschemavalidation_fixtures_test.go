@@ -11714,7 +11714,7 @@ func initFixture1487BaseTypes() {
 	flattenRun.AddExpectations("trivial_in_add_props.go", []string{
 		"	TrivialInAddProps map[string]TrivialBase `json:\"-\"`",
 		`		result := make(map[string]TrivialBase)`,
-		`			var toadd TrivialBase`,
+		`			return UnmarshalTrivialBase(bytes.NewReader(raw), runtime.JSONConsumer())`,
 	},
 		// not expected: a base type is an interface and is never pointed to
 		[]string{
@@ -11732,7 +11732,7 @@ func initFixture1487BaseTypes() {
 		`func (m *TrivialInTuple) P1() TrivialBase {`,
 		`func (m *TrivialInTuple) SetP1(val TrivialBase) {`,
 		`		var dataP1 TrivialBase`,
-		`			var toadd TrivialBase`,
+		`			return UnmarshalTrivialBase(bytes.NewReader(raw), runtime.JSONConsumer())`,
 	},
 		// not expected
 		[]string{
@@ -11772,7 +11772,7 @@ func initFixture1487BaseTypes() {
 	expandRun.AddExpectations("trivial_in_add_props.go", []string{
 		"	TrivialInAddProps map[string]TrivialInAddPropsAnon `json:\"-\"`",
 		`		result := make(map[string]TrivialInAddPropsAnon)`,
-		`			var toadd TrivialInAddPropsAnon`,
+		`			return UnmarshalTrivialInAddPropsAnon(bytes.NewReader(raw), runtime.JSONConsumer())`,
 		`type TrivialInAddPropsAnon interface {`,
 	},
 		// not expected
@@ -11801,7 +11801,7 @@ func initFixture1487Polymorphism() {
 	flattenRun.AddExpectations("map_of_base_types.go", []string{
 		"	MapOfBaseTypes map[string]MyBaseType `json:\"-\"`",
 		`		result := make(map[string]MyBaseType)`,
-		`			var toadd MyBaseType`,
+		`			return UnmarshalMyBaseType(bytes.NewReader(raw), runtime.JSONConsumer())`,
 	},
 		// not expected
 		[]string{
@@ -11825,7 +11825,7 @@ func initFixture1487Polymorphism() {
 	// load expectations for model: tuple_with_additional_base_types.go
 	flattenRun.AddExpectations("tuple_with_additional_base_types.go", []string{
 		"	TupleWithAdditionalBaseTypesItems []MyBaseType `json:\"-\"`",
-		`			var toadd MyBaseType`,
+		`			return UnmarshalMyBaseType(bytes.NewReader(raw), runtime.JSONConsumer())`,
 	},
 		// not expected
 		[]string{
@@ -11865,7 +11865,7 @@ func initFixture1487Polymorphism() {
 	expandRun.AddExpectations("map_of_base_types.go", []string{
 		"	MapOfBaseTypes map[string]MapOfBaseTypesAnon `json:\"-\"`",
 		`		result := make(map[string]MapOfBaseTypesAnon)`,
-		`			var toadd MapOfBaseTypesAnon`,
+		`			return UnmarshalMapOfBaseTypesAnon(bytes.NewReader(raw), runtime.JSONConsumer())`,
 	},
 		// not expected
 		[]string{

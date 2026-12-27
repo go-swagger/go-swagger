@@ -1,0 +1,27 @@
+swagger: "2.0"
+info:
+  title: tuples of a polymorphic type
+  version: "1"
+  description: |
+    Tuples (items as an array) and additionalItems are go-swagger extensions to Swagger 2.0: generate with
+    --skip-validation.
+paths: {}
+definitions:
+  Pet:
+    type: object
+    discriminator: petType
+    required: [petType]
+    properties:
+      petType: {type: string}
+      name: {type: string}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - type: object
+        properties:
+          bark: {type: string}
+  Queue:
+    type: array
+    items:
+      - {type: string}
+    additionalItems: {$ref: '#/definitions/Pet'}

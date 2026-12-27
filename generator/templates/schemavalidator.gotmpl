@@ -912,7 +912,7 @@ func ({{.ReceiverName }} {{ if or .IsTuple .IsComplexObject .IsAdditionalPropert
     {{- if not .Properties }}
       // validation for a type composition with {{ .GoType }}
     {{- end }}
-    {{- if and (or .IsInterface .IsAnonymous .IsBaseType) (or .HasContextValidations) }}
+    {{- if and (or .IsInterface .IsAnonymous .IsBaseType .IsFlatMember) (or .HasContextValidations) }}
       {{ template "fieldcontextvalidator" . }}
       {{ range .Properties }}
         {{ if and (ne $.DiscriminatorField .Name) (or .HasContextValidations) }}
@@ -991,7 +991,7 @@ func ({{.ReceiverName }} {{ if or .IsTuple .IsComplexObject .IsAdditionalPropert
     {{- if not .Properties }}
       // validation for a type composition with {{ .GoType }}
     {{- end }}
-    {{- if and (or .IsInterface .IsAnonymous .IsBaseType) (or .Required .HasValidations) }}
+    {{- if and (or .IsInterface .IsAnonymous .IsBaseType .IsFlatMember) (or .Required .HasValidations) }}
       {{ template "fieldvalidator" . }}
 
       {{ range .Properties }}

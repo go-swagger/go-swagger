@@ -31,7 +31,16 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   {{ if .AdditionalItems }}
   // stage 3: hydrates AdditionalItems
   if len(stage1) > lastIndex+1 {
+    {{- if .AdditionalItems.PolyKind.HoldsPolymorphic }}
+    decode := {{ template "polymorphicDecoder" .AdditionalItems }}
+    {{- end }}
     for _, val := range stage1[lastIndex+1:] {
+      {{- if .AdditionalItems.PolyKind.HoldsPolymorphic }}
+      toadd, err := decode(val)
+      if err != nil {
+        return err
+      }
+      {{- else }}
       var toadd {{ template "schemaType" .AdditionalItems }}
       buf = bytes.NewBuffer(val)
       dec := json.NewDecoder(buf)
@@ -39,6 +48,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
       if err := dec.Decode(&toadd); err != nil {
         return err
       }
+      {{- end }}
       {{- with .AdditionalItems }}
         {{ $.ValueExpression }}.{{- if .IsExported }}{{ .GoName }}{{ else }}{{ camelize .Name }}{{ end }} = append({{ $.ValueExpression }}.{{- if .IsExported }}{{ .GoName }}{{ else }}{{ camelize .Name }}{{ end }}, toadd)
       {{- end }}

@@ -7,7 +7,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
       {{- $part :=  .GoName }}
       var data{{ $part }} struct {
       {{- range .Properties }}
-        {{- if not .IsBaseType }}
+        {{- if not (or .IsBaseType .PolyKind.IsContainer) }}
           {{- if not $.IsExported }}
             {{ template "privstructfield" . }}
           {{- else }}
@@ -32,7 +32,18 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
     return err
   }
       {{ range .Properties }}
+        {{- if and .PolyKind.IsContainer (not .IsBaseType) $.IsExported }}
+  {
+    decode := {{ template "polymorphicDecoder" . }}
+    decoded, err := decode(data{{ $part }}.{{ .GoName }})
+    if err != nil {
+      return err
+    }
+    {{ $receiverName }}.{{ .GoName }} = decoded
+  }
+        {{- else }}
   {{ $receiverName }}.{{ .GoName }} = data{{ $part }}.{{ .GoName }}
+        {{- end }}
       {{ end }}
     {{- else if .IsAnonymous }}
   var {{ varname .Name }} {{ .GoType }}
@@ -54,7 +65,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
     {{- $part :=  .GoName }}
     var props{{ $part }} struct {
     {{- range .Properties }}
-      {{- if not .IsBaseType }}
+      {{- if not (or .IsBaseType .PolyKind.IsContainer) }}
         {{- if not $.IsExported }}
           {{ template "privstructfield" . }}
         {{- else }}
@@ -73,7 +84,18 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
        return err
     }
     {{- range .Properties }}
+      {{- if and .PolyKind.IsContainer (not .IsBaseType) $.IsExported }}
+    {
+      decode := {{ template "polymorphicDecoder" . }}
+      decoded, err := decode(props{{ $part }}.{{ .GoName }})
+      if err != nil {
+        return err
+      }
+      {{ $receiverName }}.{{ .GoName }} = decoded
+    }
+      {{- else }}
       {{ $receiverName }}.{{ .GoName }} = props{{ $part }}.{{ .GoName }}
+      {{- end }}
     {{ end }}
   {{- end }}
   {{ if .HasAdditionalProperties }}

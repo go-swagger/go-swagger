@@ -1,0 +1,47 @@
+swagger: "2.0"
+info:
+  title: root type composed with allOf
+  version: "1"
+  description: |
+    ParentType declares the discriminator, but takes its properties from allOf members: a $ref to a plain type and
+    an inline member that declares the discriminator property as required.
+    On v0.39 the models do not compile: Base is embedded in the ParentType interface, and Type() returns *string.
+paths:
+  /parents:
+    get:
+      operationId: getParent
+      responses:
+        200:
+          description: a parent or a child
+          schema: {$ref: '#/definitions/ParentType'}
+    post:
+      operationId: postParents
+      parameters:
+        - name: parents
+          in: body
+          schema:
+            type: array
+            items: {$ref: '#/definitions/ParentType'}
+      responses:
+        204:
+          description: created
+definitions:
+  Base:
+    type: object
+    properties:
+      id: {type: string}
+  ParentType:
+    discriminator: type
+    allOf:
+      - $ref: '#/definitions/Base'
+      - type: object
+        required: [type]
+        properties:
+          parentProp: {type: string}
+          type: {type: string}
+  ChildType:
+    allOf:
+      - $ref: '#/definitions/ParentType'
+      - type: object
+        properties:
+          childProp: {type: string}

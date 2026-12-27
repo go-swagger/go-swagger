@@ -58,6 +58,15 @@ func TestGenerateAndBuild(t *testing.T) {
 		"issue 1771": {
 			"../testdata/enhancements/1771/fixture-1771.yaml",
 		},
+		"polymorphic containers": {
+			"../testdata/codegen/polymorphism/map-of-base-type.yaml",
+		},
+		"three-level polymorphic hierarchy": {
+			"../testdata/codegen/polymorphism/three-level-hierarchy.yaml",
+		},
+		"root type composed with allOf": {
+			"../testdata/codegen/polymorphism/composed-root.yaml",
+		},
 	}
 
 	t.Run("build client", func(t *testing.T) {

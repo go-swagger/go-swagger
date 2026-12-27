@@ -1,0 +1,609 @@
+// SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
+// SPDX-License-Identifier: Apache-2.0
+
+package generator
+
+import (
+	"bytes"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/go-openapi/testify/v2/assert"
+	"github.com/go-openapi/testify/v2/require"
+
+	"github.com/go-openapi/analysis"
+	"github.com/go-openapi/loads"
+	"github.com/go-openapi/spec"
+)
+
+const polySpecHeader = `swagger: "2.0"
+info: {title: t, version: "1"}
+paths: {}
+definitions:
+`
+
+func loadPolySpec(t *testing.T, definitions string) *loads.Document {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "spec.yaml")
+	require.NoError(t, os.WriteFile(path, []byte(polySpecHeader+definitions), 0o600))
+	doc, err := loads.Spec(path)
+	require.NoError(t, err)
+
+	return doc
+}
+
+func TestPolymorphismOf(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name        string
+		definitions string
+		want        string // hierarchies, sorted by root
+		warnings    []string
+	}{
+		{
+			name: "three levels, the intermediate repeats the discriminator",
+			definitions: `
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+  Mammal:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - properties: {legs: {type: integer}}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+      - properties: {bark: {type: string}}
+  Zoo:
+    type: object
+    properties:
+      star: {$ref: '#/definitions/Animal'}
+`,
+			want: `Animal [kind]
+  Animal: root value="Animal" descendants=Dog,Mammal
+  Dog: leaf value="Dog" ancestors=Animal,Mammal
+  Mammal: intermediate value="Mammal" ancestors=Animal descendants=Dog
+`,
+		},
+		{
+			name: "a $ref to a subtype without a discriminator composes it",
+			definitions: `
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+  Mammal:
+    allOf:
+      - $ref: '#/definitions/Animal'
+  Cat:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+  Fish:
+    allOf:
+      - $ref: '#/definitions/Animal'
+`,
+			want: `Animal [kind]
+  Animal: root value="Animal" descendants=Fish,Mammal
+  Fish: leaf value="Fish" ancestors=Animal
+  Mammal: leaf value="Mammal" ancestors=Animal
+`,
+		},
+		{
+			name: "discriminator value and Go name from extensions",
+			definitions: `
+  Shape:
+    type: object
+    discriminator: type
+    required: [type]
+    properties:
+      type: {type: string}
+  circle_shape:
+    x-discriminator-value: circle
+    x-go-name: Round
+    allOf:
+      - $ref: '#/definitions/Shape'
+  square:
+    x-class: sq
+    allOf:
+      - $ref: '#/definitions/Shape'
+`,
+			want: `Shape [type]
+  Shape: root value="Shape" descendants=circle_shape,square
+  circle_shape: leaf value="circle" ancestors=Shape
+  square: leaf value="sq" ancestors=Shape
+`,
+		},
+		{
+			name: "two polymorphic parents",
+			definitions: `
+  A:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+  B:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+  C:
+    allOf:
+      - $ref: '#/definitions/A'
+      - $ref: '#/definitions/B'
+`,
+			want: `A [kind]
+  A: root value="A"
+B [kind]
+  B: root value="B"
+`,
+			warnings: []string{`/definitions/C/allOf: warning: "C" has 2 polymorphic parents (A, B)`},
+		},
+		{
+			name: "another discriminator than the root",
+			definitions: `
+  A:
+    type: object
+    discriminator: kind
+    required: [kind, sort]
+    properties:
+      kind: {type: string}
+      sort: {type: string}
+  B:
+    discriminator: sort
+    allOf:
+      - $ref: '#/definitions/A'
+  C:
+    allOf:
+      - $ref: '#/definitions/B'
+`,
+			want: `A [kind]
+  A: root value="A"
+`,
+			warnings: []string{`/definitions/B/discriminator: warning: "B" declares the discriminator "sort", but its root "A" declares "kind"`},
+		},
+		{
+			name: "a cycle",
+			definitions: `
+  A:
+    discriminator: kind
+    required: [kind]
+    allOf:
+      - $ref: '#/definitions/B'
+      - properties: {kind: {type: string}}
+  B:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/A'
+`,
+			warnings: []string{`/definitions/A/allOf: warning: "A" is its own ancestor (A -> B -> A): A, B left out`},
+		},
+		{
+			name: "plain allOf",
+			definitions: `
+  A:
+    type: object
+    properties:
+      a: {type: string}
+  B:
+    allOf:
+      - $ref: '#/definitions/A'
+`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			doc := loadPolySpec(t, tc.definitions)
+			o := opts(t)
+			c := collectDiagnostics(o)
+
+			poly := polymorphismOf(doc.Spec(), o)
+
+			var got strings.Builder
+			for _, root := range slices.Sorted(maps.Keys(poly.Hierarchies)) {
+				got.WriteString(poly.Hierarchies[root].String())
+			}
+			assert.EqualT(t, tc.want, got.String())
+
+			diags := c.String()
+			assert.EqualT(t, len(tc.warnings), strings.Count(diags, "\n"), diags)
+			for _, w := range tc.warnings {
+				assert.Contains(t, diags, w)
+			}
+		})
+	}
+}
+
+// TestPolymorphismOf_AgreesWithDiscriminatorInfo checks the new analysis against discriminatorInfo, on the specs where
+// discriminatorInfo is right: two levels, one parent.
+func TestPolymorphismOf_AgreesWithDiscriminatorInfo(t *testing.T) {
+	t.Parallel()
+
+	for _, path := range []string{
+		"../testdata/codegen/todolist.discriminators.yml",
+		"../testdata/bugs/3133/fixture-3133.yaml",
+	} {
+		t.Run(filepath.Base(path), func(t *testing.T) {
+			t.Parallel()
+
+			doc, err := loads.Spec(path)
+			require.NoError(t, err)
+			o := opts(t)
+			c := collectDiagnostics(o)
+
+			di := discriminatorInfo(analysis.New(doc.Spec()), o)
+			poly := polymorphismOf(doc.Spec(), o)
+			assert.EqualT(t, 0, c.Len(), c.String())
+
+			for ref, dsi := range di.Discriminators {
+				name, ok := localDefinitionName(spec.MustCreateRef(ref))
+				require.TrueT(t, ok, ref)
+				m := poly.Members[name]
+				require.NotNil(t, m, name)
+				assert.TrueT(t, m.Role.IsPolymorphic(), name)
+				assert.EqualT(t, dsi.GoType, m.GoType)
+				assert.EqualT(t, dsi.FieldName, m.Hierarchy.DiscriminatorField)
+				assert.Len(t, m.Children, len(dsi.Children))
+			}
+			for ref, dse := range di.Discriminated {
+				name, ok := localDefinitionName(spec.MustCreateRef(ref))
+				require.TrueT(t, ok, ref)
+				m := poly.Members[name]
+				require.NotNil(t, m, name)
+				assert.NotEqualT(t, roleRoot, m.Role, name)
+				assert.EqualT(t, dse.FieldValue, m.DiscriminatorValue)
+				assert.EqualT(t, dse.GoType, m.GoType)
+			}
+		})
+	}
+}
+
+// polyTree prints the owner and the kind of each schema of gs, one per line, indented by depth.
+func polyTree(b *strings.Builder, label string, gs *GenSchema, depth int) {
+	owner := gs.Owner.GoType
+	if gs.Owner.IsAnonymous {
+		owner = "(inline)"
+	}
+	if gs.Owner.Role != rolePlain {
+		owner += "/" + gs.Owner.Role.String()
+	}
+	b.WriteString(strings.Repeat("  ", depth) + label + ": " + gs.PolyKind.String() + "/" + gs.PolyOrigin.String() + " owner=" + owner + "\n")
+	for i := range gs.AllOf {
+		polyTree(b, "allOf["+strconv.Itoa(i)+"]", &gs.AllOf[i], depth+1)
+	}
+	for i := range gs.Properties {
+		polyTree(b, gs.Properties[i].Name, &gs.Properties[i], depth+1)
+	}
+	if gs.Items != nil {
+		polyTree(b, "items", gs.Items, depth+1)
+	}
+	if gs.AdditionalProperties != nil {
+		polyTree(b, "additionalProperties", gs.AdditionalProperties, depth+1)
+	}
+}
+
+func TestOwnerKindAndOrigin(t *testing.T) {
+	t.Parallel()
+
+	threeLevels := `
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+      name: {type: string}
+      friend: {$ref: '#/definitions/Animal'}
+  Mammal:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - properties: {legs: {type: integer}}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+      - properties: {bark: {type: string}}
+  Zoo:
+    type: object
+    properties:
+      star: {$ref: '#/definitions/Animal'}
+      dog: {$ref: '#/definitions/Dog'}
+      pens:
+        type: object
+        additionalProperties:
+          type: array
+          items: {$ref: '#/definitions/Mammal'}
+      keeper:
+        type: object
+        properties:
+          pet: {$ref: '#/definitions/Animal'}
+`
+
+	for _, tc := range []struct {
+		name string
+		doc  func(*testing.T) *loads.Document
+		defs []string
+		want string
+	}{
+		{
+			name: "todolist.discriminators",
+			doc: func(t *testing.T) *loads.Document {
+				t.Helper()
+				doc, err := loads.Spec("../testdata/codegen/todolist.discriminators.yml")
+				require.NoError(t, err)
+
+				return doc
+			},
+			defs: []string{"Pet", "Dog", "Kennel", "WithPet"},
+			want: `Pet: plain/own owner=Pet/root
+  name: plain/own owner=Pet/root
+  petType: plain/discriminator owner=Pet/root
+Dog: plain/own owner=Dog/leaf
+  allOf[0]: plain/inherited-member owner=Dog/leaf
+    name: plain/inherited owner=Pet/root
+    petType: plain/discriminator owner=Pet/root
+  allOf[1]: plain/own owner=Dog/leaf
+    packSize: plain/own owner=Dog/leaf
+Kennel: plain/own owner=Kennel
+  id: plain/own owner=Kennel
+  pets: container/own owner=Kennel
+    items: polymorphic-value/own owner=Kennel
+WithPet: plain/own owner=WithPet
+  id: plain/own owner=WithPet
+  pet: polymorphic-value/own owner=WithPet
+`,
+		},
+		{
+			name: "three levels",
+			doc:  func(t *testing.T) *loads.Document { t.Helper(); return loadPolySpec(t, threeLevels) },
+			defs: []string{"Mammal", "Dog", "Zoo"},
+			want: `Mammal: plain/own owner=Mammal/intermediate
+  allOf[0]: plain/inherited-member owner=Mammal/intermediate
+    friend: polymorphic-value/inherited owner=Animal/root
+    kind: plain/discriminator owner=Animal/root
+    name: plain/inherited owner=Animal/root
+  allOf[1]: plain/own owner=Mammal/intermediate
+    legs: plain/own owner=Mammal/intermediate
+Dog: plain/own owner=Dog/leaf
+  allOf[0]: plain/inherited-member owner=Dog/leaf
+    friend: polymorphic-value/inherited owner=Animal/root
+    kind: plain/discriminator owner=Animal/root
+    name: plain/inherited owner=Animal/root
+    legs: plain/inherited owner=Mammal/intermediate
+  allOf[1]: plain/own owner=Dog/leaf
+    bark: plain/own owner=Dog/leaf
+Zoo: plain/own owner=Zoo
+  dog: plain/own owner=Zoo
+  keeper: plain/own owner=Zoo
+  pens: container/own owner=Zoo
+    additionalProperties: container/own owner=Zoo
+      items: polymorphic-value/own owner=Zoo
+  star: polymorphic-value/own owner=Zoo
+extra ZooKeeper: plain/own owner=ZooKeeper
+  pet: polymorphic-value/own owner=ZooKeeper
+`,
+		},
+		{
+			name: "a definition composed of a subtype (#541)",
+			doc: func(t *testing.T) *loads.Document {
+				t.Helper()
+				doc, err := loads.Spec("../testdata/bugs/541/swagger.json")
+				require.NoError(t, err)
+
+				return doc
+			},
+			defs: []string{"Cat", "Lion"},
+			want: `Cat: plain/own owner=Cat/leaf
+  allOf[0]: plain/inherited-member owner=Cat/leaf
+    name: plain/inherited owner=Pet/root
+    petType: plain/discriminator owner=Pet/root
+  allOf[1]: plain/own owner=Cat/leaf
+    huntingSkill: plain/own owner=Cat/leaf
+Lion: plain/own owner=Lion
+  allOf[0]: plain/composed-member owner=Lion
+`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			doc := tc.doc(t)
+			o := opts(t)
+			var b strings.Builder
+			for _, name := range tc.defs {
+				gd, err := makeGenDefinition(name, "models", doc.Spec().Definitions[name], doc, o)
+				require.NoError(t, err)
+				polyTree(&b, name, &gd.GenSchema, 0)
+				for i := range gd.ExtraSchemas {
+					polyTree(&b, "extra "+gd.ExtraSchemas[i].Name, &gd.ExtraSchemas[i], 0)
+				}
+			}
+			assert.EqualT(t, tc.want, b.String())
+		})
+	}
+}
+
+func TestGenerateModel_PolymorphicContainers(t *testing.T) {
+	t.Parallel()
+
+	doc, err := loads.Spec("../testdata/codegen/polymorphism/map-of-base-type.yaml")
+	require.NoError(t, err)
+
+	render := func(t *testing.T, name string) string {
+		t.Helper()
+
+		o := opts(t)
+		gm, err := makeGenDefinition(name, "models", doc.Spec().Definitions[name], doc, o)
+		require.NoError(t, err)
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, o.templates.MustGet("model").Execute(buf, gm))
+		code, err := o.LanguageOpts.FormatContent(name+".go", buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+
+		return string(code)
+	}
+
+	t.Run("a named container is a slice or a map, with an UnmarshalJSON", func(t *testing.T) {
+		for name, goType := range map[string]string{
+			"Pets":       "type Pets []Pet",
+			"PetsByName": "type PetsByName map[string]Pet",
+			"Packs":      "type Packs map[string][]Pet",
+		} {
+			code := render(t, name)
+			assertInCode(t, goType, code)
+			assertNotInCode(t, "type "+name+" interface", code)
+			assertInCode(t, "func (m *"+name+") UnmarshalJSON(raw []byte) error", code)
+			assertInCode(t, "return UnmarshalPet(bytes.NewReader(raw), runtime.JSONConsumer())", code)
+		}
+	})
+
+	t.Run("an array of arrays is a public field, decoded by its owner", func(t *testing.T) {
+		code := render(t, "Rows")
+		assertInCode(t, "Rows [][]Pet `json:\"rows\"`", code)
+		assertInCode(t, "result.Rows = propRows", code)
+		assertInCode(t, "return UnmarshalPet(bytes.NewReader(raw), runtime.JSONConsumer())", code)
+		assertNotInCode(t, "Slice(", code)
+	})
+
+	t.Run("additional properties and additional items are decoded with the factory", func(t *testing.T) {
+		tuples, err := loads.Spec("../testdata/codegen/polymorphism/tuple-of-base-type.yaml")
+		require.NoError(t, err)
+		o := opts(t)
+		gm, err := makeGenDefinition("Queue", "models", tuples.Spec().Definitions["Queue"], tuples, o)
+		require.NoError(t, err)
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, o.templates.MustGet("model").Execute(buf, gm))
+		queue, err := o.LanguageOpts.FormatContent("queue.go", buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+
+		for _, code := range []string{render(t, "Kennel"), string(queue)} {
+			assertInCode(t, "toadd, err := decode(", code)
+			assertInCode(t, "return UnmarshalPet(bytes.NewReader(raw), runtime.JSONConsumer())", code)
+			assertNotInCode(t, "var toadd Pet", code)
+		}
+	})
+
+	t.Run("an owner decodes its map property with the factory", func(t *testing.T) {
+		code := render(t, "Shelter")
+		assertInCode(t, "Pets map[string]Pet `json:\"pets,omitempty\"`", code)
+		assertInCode(t, "Pets json.RawMessage `json:\"pets,omitempty\"`", code)
+		assertInCode(t, "return UnmarshalPet(bytes.NewReader(raw), runtime.JSONConsumer())", code)
+		assertInCode(t, "result.Pets = propPets", code)
+		assertInCode(t, "result.lineField = propLine", code)
+	})
+
+	t.Run("a property $ref to a named container is a public field", func(t *testing.T) {
+		code := render(t, "Household")
+		assertInCode(t, "List Pets `json:\"list,omitempty\"`", code)
+		assertInCode(t, "ByName PetsByName `json:\"byName,omitempty\"`", code)
+		assertInCode(t, "m.List.Validate(formats)", code)
+		assertNotInCode(t, "m.List()", code)
+	})
+}
+
+func TestGenerateModel_ComposedRoot(t *testing.T) {
+	t.Parallel()
+
+	doc, err := loads.Spec("../testdata/codegen/polymorphism/composed-root.yaml")
+	require.NoError(t, err)
+
+	render := func(t *testing.T, name string) string {
+		t.Helper()
+
+		o := opts(t)
+		gm, err := makeGenDefinition(name, "models", doc.Spec().Definitions[name], doc, o)
+		require.NoError(t, err)
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, o.templates.MustGet("model").Execute(buf, gm))
+		code, err := o.LanguageOpts.FormatContent(name+".go", buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+
+		return string(code)
+	}
+
+	t.Run("the root exposes the properties of its members", func(t *testing.T) {
+		code := render(t, "ParentType")
+		assertInCode(t, "ID() string", code)
+		assertInCode(t, "ParentProp() string", code)
+		assertNotInCode(t, "\tBase\n", code)
+	})
+
+	t.Run("a required discriminator in a member is not a pointer", func(t *testing.T) {
+		for _, name := range []string{"ParentType", "ChildType"} {
+			code := render(t, name)
+			assertInCode(t, "Type() string", code)
+			assertNotInCode(t, "Type() *string", code)
+		}
+	})
+}
+
+func TestGenerateModel_IntermediateType(t *testing.T) {
+	t.Parallel()
+
+	doc, err := loads.Spec("../testdata/codegen/polymorphism/three-level-hierarchy.yaml")
+	require.NoError(t, err)
+
+	render := func(t *testing.T, name string) string {
+		t.Helper()
+
+		o := opts(t)
+		gm, err := makeGenDefinition(name, "models", doc.Spec().Definitions[name], doc, o)
+		require.NoError(t, err)
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, o.templates.MustGet("model").Execute(buf, gm))
+		code, err := o.LanguageOpts.FormatContent(name+".go", buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+
+		return string(code)
+	}
+
+	t.Run("the root factory decodes the subtree of an intermediate with its factory", func(t *testing.T) {
+		code := render(t, "Animal")
+		assertInCode(t, `case "Mammal", "Dog":`, code)
+		assertInCode(t, "return unmarshalMammal(data, consumer)", code)
+		assertNotInCode(t, "var result Mammal", code)
+	})
+
+	t.Run("an intermediate implements its whole chain", func(t *testing.T) {
+		code := render(t, "Mammal")
+		assertInCode(t, "type Mammal interface", code)
+		assertInCode(t, "legsField int64", code)
+		for _, accessor := range []string{"Friend() Animal", "Kind() string", "Name() string", "Legs() int64"} {
+			assertInCode(t, "func (m *mammal) "+accessor, code)
+		}
+		assertInCode(t, `case "Dog":`, code)
+		assertInCode(t, "var result Dog", code)
+	})
+
+	t.Run("a leaf of an intermediate inherits the whole chain", func(t *testing.T) {
+		code := render(t, "Dog")
+		assertInCode(t, "legsField int64", code)
+		for _, accessor := range []string{"Friend() Animal", "Kind() string", "Name() string", "Legs() int64"} {
+			assertInCode(t, "func (m *Dog) "+accessor, code)
+		}
+		assertInCode(t, `return "Dog"`, code)
+		assertInCode(t, "Legs int64 `json:\"legs,omitempty\"`", code)
+	})
+
+	t.Run("a leaf decodes an inherited polymorphic property with the factory", func(t *testing.T) {
+		code := render(t, "Dog")
+		assertInCode(t, "Friend json.RawMessage `json:\"friend,omitempty\"`", code)
+		assertInCode(t, "return UnmarshalAnimal(bytes.NewReader(raw), runtime.JSONConsumer())", code)
+		assertInCode(t, "result.friendField = decoded", code)
+	})
+}

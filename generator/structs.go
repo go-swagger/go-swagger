@@ -134,6 +134,26 @@ type GenSchema struct {
 	// enumConstPrefix is the prefix of the constants of the enum of a type hoisted from an inline enum, when the type
 	// has another name (x-go-enum-type): the constants keep the names of the inline enum. Empty means GoType.
 	enumConstPrefix string
+
+	// Owner is the Go type the schema belongs to. Lab: set alongside IsBaseType, IsSubType and HasBaseType, read by no
+	// template yet.
+	Owner GenOwner
+	// PolyKind tells if the schema holds a polymorphic value. Lab: read by no template yet.
+	PolyKind polyKind
+	// PolyOrigin tells how the schema relates to its owner: own, inherited, discriminator. Lab: read by no template yet.
+	PolyOrigin polyOrigin
+	// PolyRole is the role of a definition in its hierarchy; plain for any other schema.
+	PolyRole polyRole
+	// PolyFactory is the function that decodes a polymorphic value, e.g. UnmarshalPet or models.UnmarshalPet.
+	PolyFactory string
+	// PolyCases are the cases of the factory of a root or an intermediate type, ordered by their first value.
+	PolyCases []GenPolyCase
+	// IsFlatMember marks an allOf member of a root or an intermediate type that is not embedded in its interface: the
+	// impl struct holds its properties as private fields, with accessors.
+	IsFlatMember bool
+	// ChainProperties are the properties of a root or an intermediate type along its ancestor chain, root first:
+	// its impl struct holds them, with accessors, and a leaf child inherits them all.
+	ChainProperties GenSchemaList
 }
 
 // GenEnum holds the names and constants that templates render for one enum.

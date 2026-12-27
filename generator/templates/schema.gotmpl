@@ -1,4 +1,4 @@
-{{- if and .IsBaseType .IsExported (not .IsSuperAlias) }}
+{{- if and .PolyRole.IsPolymorphic .IsExported (not .IsSuperAlias) }}
   {{- template "schemaPolymorphic" . }}
 {{- else if .IsSuperAlias }}
 type {{ .GoName }} {{ template "typeSchemaType" . }}{{/* For types declared as $ref on some other type, just declare the type as a golang _aliased_ type, e.g. type A = B. No method shall be redeclared.  */}}
@@ -8,7 +8,21 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}{{/* For types declared as $
 {{- else if .IsEmbedded }}
   {{- template "schemaEmbedded" . }}
 {{- else }}
-  {{- if or .IsComplexObject .IsTuple .IsAdditionalProperties }}{{/* TODO(fred): handle case of subtype inheriting from base type with AdditionalProperties, issue #2220 */}}
+  {{- if and .PolyKind.IsContainer (not .Properties) (not .IsTuple) }}
+type {{ .GoName }} {{ template "typeSchemaType" . }}
+
+// UnmarshalJSON decodes the polymorphic elements of {{ .GoName }} with their factory.
+func ({{ .ReceiverName }} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
+  decode := {{ template "polymorphicDecoder" . }}
+  value, err := decode(raw)
+  if err != nil {
+    return err
+  }
+  *{{ .ReceiverName }} = value
+
+  return nil
+}
+  {{- else if or .IsComplexObject .IsTuple .IsAdditionalProperties }}{{/* TODO(fred): handle case of subtype inheriting from base type with AdditionalProperties, issue #2220 */}}
 {{ if .Name }}type {{ if not .IsExported }}{{ .Name }}{{ else }}{{ .GoName }}{{ end }}{{ end }} {{ template "schemaBody" . }}
     {{- range .Properties }}
       {{- if .IsBaseType }}

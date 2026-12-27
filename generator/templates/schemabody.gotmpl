@@ -1,9 +1,9 @@
 {{ define "schemaBody" }}struct {
   {{ range .AllOf }}
-    {{ if or (and $.IsSubType .IsBaseType .IsExported) .IsAnonymous }}
+    {{ if or (and $.IsSubType .IsBaseType .IsExported) .IsAnonymous .IsFlatMember }}
       {{ range .Properties }}
         {{ if ne $.DiscriminatorField .Name }}
-          {{ if or (not $.IsExported) (and $.IsSubType .IsBaseType) .IsBaseType }}
+          {{ if or (not $.IsExported) (and $.IsSubType .IsBaseType) .IsBaseType $.PolyRole.IsPolymorphic }}
             {{ if $.IsTuple }}
               {{ template "privtuplefield" . }}
             {{ else }}
@@ -169,7 +169,7 @@
   {{ range .AllOf }}
     {{ if .IsAnonymous }}
       {{ range .Properties }}
-        {{ if and .IsExported (not .IsBaseType) }}
+        {{ if and .IsExported (not .IsBaseType) (not .PolyKind.IsContainer) }}
           {{ if .IsTuple }}
             {{ template "tuplefield" . }}
           {{ else }}
@@ -194,7 +194,7 @@
     {{ end }}
   {{ end }}
   {{range .Properties}}
-    {{ if not .IsBaseType }}
+    {{ if not (or .IsBaseType .PolyKind.IsContainer) }}
       {{ if not $.IsExported }}
         {{template "privstructfield" . }}
       {{ else }}
@@ -320,7 +320,9 @@
   {{ range .AllOf }}
     {{ if .IsBaseType }}
       {{ range .Properties }}
-        {{ if .IsExported }}
+        {{ if and .IsExported .PolyKind.HoldsPolymorphic }}
+          {{ .GoName }} json.RawMessage {{ jsonFieldTag .OriginalName (and (not .Required) .IsEmptyOmitted) .IsJSONString }}
+        {{ else if .IsExported }}
           {{ if .IsTuple }}
             {{ template "tuplefield" . }}
           {{ else }}

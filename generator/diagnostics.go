@@ -87,6 +87,9 @@ const (
 	// CodeInexactInteger marks an integer enum value of 2^53 or more: the spec is read with float64 numbers, which may
 	// have rounded it.
 	CodeInexactInteger Code = "codegen.inexact-integer"
+	// CodePolymorphism marks a definition the generator leaves out of the polymorphic hierarchies: it has several
+	// polymorphic parents, declares another discriminator than its root, or is its own ancestor.
+	CodePolymorphism Code = "codegen.polymorphism"
 )
 
 // Diagnostic is an observation of the generator about the spec or the run.

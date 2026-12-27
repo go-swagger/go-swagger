@@ -1,0 +1,77 @@
+swagger: "2.0"
+info:
+  title: map property of a base type
+  version: "1"
+  description: |
+    Shelter.pets is a map of a base type. On v0.39 Shelter gets no UnmarshalJSON:
+    a payload with pets fails with "cannot unmarshal object into Go struct field".
+paths:
+  /shelters:
+    get:
+      operationId: getShelter
+      responses:
+        200:
+          description: a shelter
+          schema: {$ref: '#/definitions/Shelter'}
+    post:
+      operationId: postPacks
+      parameters:
+        - name: packs
+          in: body
+          schema: {$ref: '#/definitions/Packs'}
+      responses:
+        200:
+          description: the pets
+          schema: {$ref: '#/definitions/Pets'}
+definitions:
+  Pet:
+    type: object
+    discriminator: petType
+    required: [petType]
+    properties:
+      petType: {type: string}
+      name: {type: string}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - type: object
+        properties:
+          bark: {type: string}
+  Shelter:
+    type: object
+    properties:
+      pets:
+        type: object
+        additionalProperties: {$ref: '#/definitions/Pet'}
+      line:
+        type: array
+        items: {$ref: '#/definitions/Pet'}
+  Pets:
+    type: array
+    items: {$ref: '#/definitions/Pet'}
+  PetsByName:
+    type: object
+    additionalProperties: {$ref: '#/definitions/Pet'}
+  Packs:
+    type: object
+    additionalProperties:
+      type: array
+      items: {$ref: '#/definitions/Pet'}
+  Rows:
+    type: object
+    properties:
+      rows:
+        type: array
+        items:
+          type: array
+          items: {$ref: '#/definitions/Pet'}
+  Kennel:
+    type: object
+    properties:
+      owner: {type: string}
+    additionalProperties: {$ref: '#/definitions/Pet'}
+  Household:
+    type: object
+    properties:
+      list: {$ref: '#/definitions/Pets'}
+      byName: {$ref: '#/definitions/PetsByName'}
