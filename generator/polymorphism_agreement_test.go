@@ -25,8 +25,8 @@ var knownFlagDivergences = map[string]string{
 	"definition plain: IsBaseType=true": "a named array or map of a base type copies IsBaseType from its element " +
 		"(model.go buildArray, makeGenSchema): A1, D35",
 	"schema container/own: IsBaseType=true": "an array or a map copies IsBaseType from its element: A1, A3",
-	"definition plain/own: HasBaseType=false": "an owner with a map of a base type (D39: never decodes) or a tuple " +
-		"of base types (A2) gets no HasBaseType",
+	"definition plain/own: HasBaseType=false": "a tuple of base types (A2) gets no HasBaseType; a composed type " +
+		"with a container of base types gets none either, on purpose: its allOf serializer decodes the container",
 	"definition polymorphic-value/own: HasBaseType=false": "a definition that aliases a root ($ref only)",
 	"schema plain/own: IsSubType=true":                    "a property that refers to a subtype gets IsSubType (model.go buildProperties)",
 	"schema plain/inherited-member: IsSubType=true": "an intermediate, rebuilt as the inherited member of its child, " +
@@ -181,7 +181,7 @@ func (c *flagAgreement) check(where string, gs *GenSchema, top, member bool) {
 // holdsPolymorphicProperty tells if a property of gs or of its allOf members holds a polymorphic value.
 func holdsPolymorphicProperty(gs *GenSchema) bool {
 	for i := range gs.Properties {
-		if gs.Properties[i].PolyKind.holdsPolymorphic() {
+		if gs.Properties[i].PolyKind.HoldsPolymorphic() {
 			return true
 		}
 	}

@@ -58,6 +58,9 @@ func TestGenerateAndBuild(t *testing.T) {
 		"issue 1771": {
 			"../testdata/enhancements/1771/fixture-1771.yaml",
 		},
+		"polymorphic containers": {
+			"../testdata/codegen/polymorphism/map-of-base-type.yaml",
+		},
 	}
 
 	t.Run("build client", func(t *testing.T) {

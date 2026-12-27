@@ -22,7 +22,12 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   {{ range .AllOf }}
     {{- if not .IsBaseType }}
       {{ range .Properties }}
-        {{- if or .IsBaseType (not .IsExported) }}
+        {{- if and .PolyKind.IsContainer (not .IsBaseType) .IsExported }}
+  allOf{{ .GoName }}, err := {{ template "polymorphicDecoder" . }}(data.{{ .GoName }})
+  if err != nil {
+    return err
+  }
+        {{- else if or .IsBaseType (not .IsExported) }}
           {{- if not .Required }}
   var allOf{{ .GoName }} {{ if .IsArray }}[]{{ .Items.GoType }}{{ else }}{{ .GoType }}{{ end }}
   if string(data.{{ .GoName }}) != "null" {
@@ -43,7 +48,12 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
     {{- end }}
   {{- end }}
   {{ range .Properties }}
-    {{- if or .IsBaseType (not .IsExported) }}
+    {{- if and .PolyKind.IsContainer (not .IsBaseType) .IsExported }}
+  prop{{ .GoName }}, err := {{ template "polymorphicDecoder" . }}(data.{{ .GoName }})
+  if err != nil {
+    return err
+  }
+    {{- else if or .IsBaseType (not .IsExported) }}
       {{- if not .Required }}
   var prop{{ .GoName }} {{ if .IsArray }}[]{{ .Items.GoType }}{{ else }}{{ .GoType }}{{ end }}
   if string(data.{{ .GoName }}) != "null" {
@@ -84,6 +94,8 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
         {{ range $idx, $val := $parent.Properties }}
           {{- if $val.IsBaseType }}
   result.{{ camelize $val.Name }}Field = allOf{{ $val.GoName }}
+          {{- else if $val.PolyKind.IsContainer }}
+  result.{{ $val.GoName }} = allOf{{ $val.GoName }}
           {{- else }}
   result.{{ $val.GoName }} = data.{{ $val.GoName }}
           {{- end }}
@@ -112,7 +124,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   {{- end }}
   {{ range .Properties }}
   // {{ escapeDoubleQuoted .Name }}
-  result.{{ if .IsBaseType }}{{ camelize .Name }}Field{{ else }}{{ .GoName }}{{ end }} = {{ if .IsBaseType }}prop{{ .GoName }}{{ else }}data.{{ .GoName}}{{ end }}
+  result.{{ if .IsBaseType }}{{ camelize .Name }}Field{{ else }}{{ .GoName }}{{ end }} = {{ if or .IsBaseType .PolyKind.IsContainer }}prop{{ .GoName }}{{ else }}data.{{ .GoName}}{{ end }}
   {{ end }}
   *{{ .ReceiverName }} = result
 

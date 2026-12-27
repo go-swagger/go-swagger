@@ -5,7 +5,24 @@ info:
   description: |
     Shelter.pets is a map of a base type. On v0.39 Shelter gets no UnmarshalJSON:
     a payload with pets fails with "cannot unmarshal object into Go struct field".
-paths: {}
+paths:
+  /shelters:
+    get:
+      operationId: getShelter
+      responses:
+        200:
+          description: a shelter
+          schema: {$ref: '#/definitions/Shelter'}
+    post:
+      operationId: postPacks
+      parameters:
+        - name: packs
+          in: body
+          schema: {$ref: '#/definitions/Packs'}
+      responses:
+        200:
+          description: the pets
+          schema: {$ref: '#/definitions/Pets'}
 definitions:
   Pet:
     type: object
@@ -29,3 +46,14 @@ definitions:
       line:
         type: array
         items: {$ref: '#/definitions/Pet'}
+  Pets:
+    type: array
+    items: {$ref: '#/definitions/Pet'}
+  PetsByName:
+    type: object
+    additionalProperties: {$ref: '#/definitions/Pet'}
+  Packs:
+    type: object
+    additionalProperties:
+      type: array
+      items: {$ref: '#/definitions/Pet'}

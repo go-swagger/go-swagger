@@ -589,7 +589,10 @@ func (sg *schemaGenContext) NewSliceBranch(schema *spec.Schema) *schemaGenContex
 	// check who is parent, if it's a base type then rewrite the value expression
 	if sg.Discrimination != nil && sg.Discrimination.Discriminators != nil {
 		_, rewriteValueExpr := sg.Discrimination.Discriminators["#/definitions/"+sg.TypeResolver.ModelName]
-		if (pg.IndexVar == "i" && rewriteValueExpr) || sg.GenSchema.ElemType.IsBaseType {
+		// the private field holds the array only when the array is a property of its owner: an array in a map or in
+		// another array is reached through its container
+		isOwnProperty := sg.IsProperty && !sg.IsElem
+		if (pg.IndexVar == "i" && rewriteValueExpr) || (sg.GenSchema.ElemType.IsBaseType && isOwnProperty) {
 			if !sg.GenSchema.IsAliased {
 				pg.ValueExpr = sg.Receiver + "." + sg.mangler.CamelName(sg.GenSchema.Name) + "Field"
 			} else {
@@ -967,7 +970,11 @@ func (sg *schemaGenContext) buildProperties() error {
 			// maintainers: when no other property than discriminator, there is no validation
 			emprop.GenSchema.IsNullable = false
 		}
-		if emprop.GenSchema.IsBaseType {
+		// a container of polymorphic values is decoded by the subType serializer of its owner, as a polymorphic value
+		// is. A composed type keeps the allOf serializer, which decodes its containers itself: the subType serializer
+		// would embed the members in one struct, and a member with its own UnmarshalJSON would hide the others.
+		isComposed := sg.isComposition || len(sg.Schema.AllOf) > 0
+		if emprop.GenSchema.IsBaseType || (emprop.GenSchema.PolyKind.IsContainer() && !isComposed) {
 			sg.GenSchema.HasBaseType = true
 		}
 		sg.MergeResult(emprop, false)
@@ -1315,6 +1322,7 @@ func (sg *schemaGenContext) makeNewType(name string, schema spec.Schema) *schema
 		sp.Definitions = make(spec.Definitions)
 	}
 	sp.Definitions[name] = schema
+	sg.polymorphism.addHoisted(name, schema)
 	pg := schemaGenContext{
 		diagnostics:                sg.diagnostics,
 		Path:                       "",
@@ -2211,7 +2219,9 @@ func (sg *schemaGenContext) makeGenSchema() error {
 
 	// usage of a polymorphic base type is rendered with getter funcs on private properties.
 	// In the case of aliased types, the value expression remains unchanged to the receiver.
-	if tpe.IsArray && tpe.ElemType != nil && tpe.ElemType.IsBaseType && sg.GenSchema.ValueExpression != sg.GenSchema.ReceiverName {
+	// Only an array that is a property of its owner has an accessor: an array in a map or in another array has none.
+	if tpe.IsArray && tpe.ElemType != nil && tpe.ElemType.IsBaseType && sg.GenSchema.ValueExpression != sg.GenSchema.ReceiverName &&
+		sg.IsProperty && !sg.IsElem {
 		sg.GenSchema.ValueExpression += asMethod
 	}
 

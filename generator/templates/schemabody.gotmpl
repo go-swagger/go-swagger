@@ -169,7 +169,7 @@
   {{ range .AllOf }}
     {{ if .IsAnonymous }}
       {{ range .Properties }}
-        {{ if and .IsExported (not .IsBaseType) }}
+        {{ if and .IsExported (not .IsBaseType) (not .PolyKind.IsContainer) }}
           {{ if .IsTuple }}
             {{ template "tuplefield" . }}
           {{ else }}
@@ -194,7 +194,7 @@
     {{ end }}
   {{ end }}
   {{range .Properties}}
-    {{ if not .IsBaseType }}
+    {{ if not (or .IsBaseType .PolyKind.IsContainer) }}
       {{ if not $.IsExported }}
         {{template "privstructfield" . }}
       {{ else }}

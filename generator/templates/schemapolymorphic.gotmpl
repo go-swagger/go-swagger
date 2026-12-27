@@ -54,3 +54,67 @@ type {{ .GoName }} interface {
   {{- end }}
   {{ template "serializersPolymorphic" . }}
 {{- end }}
+
+{{- define "polymorphicDecoder" }}
+  {{- /*
+    polymorphicDecoder renders a function literal that decodes a JSON value into a polymorphic value, or into an array
+    or a map of them, at any depth: func(json.RawMessage) (GoType, error).
+
+    Each level of a container is a closure of its own, which calls the decoder of its elements.
+  */ -}}
+func(raw json.RawMessage) ({{ .GoType }}, error) {
+  {{- if .PolyKind.IsPolymorphicValue }}
+  if len(raw) == 0 || string(raw) == "null" {
+    return nil, nil
+  }
+
+  return {{ .PolyFactory }}(bytes.NewReader(raw), runtime.JSONConsumer())
+  {{- else if .IsArray }}
+  if len(raw) == 0 { // an absent property
+    return nil, nil
+  }
+  var elements []json.RawMessage
+  if err := json.Unmarshal(raw, &elements); err != nil {
+    return nil, err
+  }
+  if elements == nil {
+    return nil, nil
+  }
+
+  decode := {{ template "polymorphicDecoder" .Items }}
+  result := make({{ .GoType }}, 0, len(elements))
+  for _, element := range elements {
+    value, err := decode(element)
+    if err != nil {
+      return nil, err
+    }
+    result = append(result, value)
+  }
+
+  return result, nil
+  {{- else }}
+  if len(raw) == 0 { // an absent property
+    return nil, nil
+  }
+  var elements map[string]json.RawMessage
+  if err := json.Unmarshal(raw, &elements); err != nil {
+    return nil, err
+  }
+  if elements == nil {
+    return nil, nil
+  }
+
+  decode := {{ template "polymorphicDecoder" .AdditionalProperties }}
+  result := make({{ .GoType }}, len(elements))
+  for key, element := range elements {
+    value, err := decode(element)
+    if err != nil {
+      return nil, err
+    }
+    result[key] = value
+  }
+
+  return result, nil
+  {{- end }}
+}
+{{- end }}

@@ -139,9 +139,19 @@ func (o polyOrigin) MarshalText() ([]byte, error) {
 	return []byte(o.String()), nil
 }
 
-// holdsPolymorphic tells if a value of this kind needs a factory to decode.
-func (k polyKind) holdsPolymorphic() bool {
+// HoldsPolymorphic tells if a value of this kind needs a factory to decode.
+func (k polyKind) HoldsPolymorphic() bool {
 	return k == kindPolymorphicValue || k == kindContainer
+}
+
+// IsPolymorphicValue tells if the schema refers to a root or an intermediate.
+func (k polyKind) IsPolymorphicValue() bool {
+	return k == kindPolymorphicValue
+}
+
+// IsContainer tells if the schema is an array or a map of polymorphic values, at any depth.
+func (k polyKind) IsContainer() bool {
+	return k == kindContainer
 }
 
 // GenOwner describes the Go type that a schema belongs to: the type that declares a property, an element, an allOf
@@ -188,6 +198,24 @@ func (p *polyAnalysis) RoleOfRef(ref spec.Ref) polyRole {
 	}
 
 	return p.Role(name)
+}
+
+// addHoisted registers name, a type hoisted from an inline schema with a discriminator, as a root without children:
+// no $ref can point to it from the spec.
+//
+// The name of a hoisted type is already a Go name.
+func (p *polyAnalysis) addHoisted(name string, sch spec.Schema) {
+	if p == nil || sch.Discriminator == "" {
+		return
+	}
+	if _, known := p.Members[name]; known {
+		return
+	}
+	h := &polyHierarchy{Root: name, DiscriminatorField: sch.Discriminator, Members: make(map[string]*polyMember)}
+	m := &polyMember{Name: name, GoType: name, DiscriminatorValue: discriminatorValueOf(name, sch), Role: roleRoot, Hierarchy: h}
+	h.Members[name] = m
+	p.Members[name] = m
+	p.Hierarchies[name] = h
 }
 
 // polymorphismOf builds the hierarchies of the definitions of sp.
@@ -478,12 +506,19 @@ func (sg *schemaGenContext) setOwnerAndKind(outer GenOwner) {
 	switch {
 	case sg.Schema.Ref.String() != "" && sg.polymorphism.RoleOfRef(sg.Schema.Ref).IsPolymorphic():
 		gs.PolyKind = kindPolymorphicValue
-	case gs.IsArray && gs.Items != nil && gs.Items.PolyKind.holdsPolymorphic():
+	case gs.IsArray && gs.Items != nil && gs.Items.PolyKind.HoldsPolymorphic():
 		gs.PolyKind = kindContainer
-	case gs.IsMap && gs.AdditionalProperties != nil && gs.AdditionalProperties.PolyKind.holdsPolymorphic():
+	case gs.IsMap && gs.AdditionalProperties != nil && gs.AdditionalProperties.PolyKind.HoldsPolymorphic():
 		gs.PolyKind = kindContainer
 	default:
 		gs.PolyKind = kindPlain
+	}
+
+	if sg.Named {
+		gs.PolyRole = sg.owner.Role
+	}
+	if gs.PolyKind == kindPolymorphicValue {
+		gs.PolyFactory = polyFactoryName(gs.GoType)
 	}
 
 	switch {
@@ -540,4 +575,14 @@ func markInheritedMember(gs *GenSchema, owner GenOwner, member *polyMember, ref 
 	if gs.AdditionalItems != nil {
 		gs.AdditionalItems.PolyOrigin = originInherited
 	}
+}
+
+// polyFactoryName returns the name of the function that decodes a value of goType, a polymorphic type: UnmarshalPet
+// for Pet, models.UnmarshalPet for models.Pet.
+func polyFactoryName(goType string) string {
+	if i := strings.LastIndexByte(goType, '.'); i >= 0 {
+		return goType[:i+1] + "Unmarshal" + goType[i+1:]
+	}
+
+	return "Unmarshal" + goType
 }

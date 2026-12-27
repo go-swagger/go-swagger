@@ -4,6 +4,7 @@
 package generator
 
 import (
+	"bytes"
 	"maps"
 	"os"
 	"path/filepath"
@@ -437,4 +438,48 @@ Lion: plain/own owner=Lion
 			assert.EqualT(t, tc.want, b.String())
 		})
 	}
+}
+
+func TestGenerateModel_PolymorphicContainers(t *testing.T) {
+	t.Parallel()
+
+	doc, err := loads.Spec("../testdata/codegen/polymorphism/map-of-base-type.yaml")
+	require.NoError(t, err)
+
+	render := func(t *testing.T, name string) string {
+		t.Helper()
+
+		o := opts(t)
+		gm, err := makeGenDefinition(name, "models", doc.Spec().Definitions[name], doc, o)
+		require.NoError(t, err)
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, o.templates.MustGet("model").Execute(buf, gm))
+		code, err := o.LanguageOpts.FormatContent(name+".go", buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+
+		return string(code)
+	}
+
+	t.Run("a named container is a slice or a map, with an UnmarshalJSON", func(t *testing.T) {
+		for name, goType := range map[string]string{
+			"Pets":       "type Pets []Pet",
+			"PetsByName": "type PetsByName map[string]Pet",
+			"Packs":      "type Packs map[string][]Pet",
+		} {
+			code := render(t, name)
+			assertInCode(t, goType, code)
+			assertNotInCode(t, "type "+name+" interface", code)
+			assertInCode(t, "func (m *"+name+") UnmarshalJSON(raw []byte) error", code)
+			assertInCode(t, "return UnmarshalPet(bytes.NewReader(raw), runtime.JSONConsumer())", code)
+		}
+	})
+
+	t.Run("an owner decodes its map property with the factory", func(t *testing.T) {
+		code := render(t, "Shelter")
+		assertInCode(t, "Pets map[string]Pet `json:\"pets,omitempty\"`", code)
+		assertInCode(t, "Pets json.RawMessage `json:\"pets,omitempty\"`", code)
+		assertInCode(t, "return UnmarshalPet(bytes.NewReader(raw), runtime.JSONConsumer())", code)
+		assertInCode(t, "result.Pets = propPets", code)
+		assertInCode(t, "result.lineField = propLine", code)
+	})
 }

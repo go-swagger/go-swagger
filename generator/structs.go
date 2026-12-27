@@ -142,6 +142,10 @@ type GenSchema struct {
 	PolyKind polyKind
 	// PolyOrigin tells how the schema relates to its owner: own, inherited, discriminator. Lab: read by no template yet.
 	PolyOrigin polyOrigin
+	// PolyRole is the role of a definition in its hierarchy; plain for any other schema.
+	PolyRole polyRole
+	// PolyFactory is the function that decodes a polymorphic value, e.g. UnmarshalPet or models.UnmarshalPet.
+	PolyFactory string
 }
 
 // GenEnum holds the names and constants that templates render for one enum.
