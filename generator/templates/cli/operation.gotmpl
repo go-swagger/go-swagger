@@ -46,7 +46,7 @@ func runOperation{{pascalize $operationGroup }}{{ pascalize $operation }}(cmd *c
 	// retrieve flag values from cmd and fill params
 	params := {{ .PackageAlias }}.New{{ pascalize .Name}}Params()
 {{- range .Params }}
-	if err, _ = retrieveOperation{{pascalize $operationGroup }}{{ pascalize $operation }}Param{{ pascalize .Name }}Flag(params, "", cmd); err != nil{
+	if err, _ = retrieveOperation{{pascalize $operationGroup }}{{ pascalize $operation }}Param{{ .ID }}Flag(params, {{ printf "%q" ($.FlagPrefix .) }}, cmd); err != nil{
 		return err
 	}
 {{- end }} {{/*Params*/}}
@@ -71,7 +71,7 @@ func runOperation{{pascalize $operationGroup }}{{ pascalize $operation }}(cmd *c
 // registerOperation{{pascalize $operationGroup }}{{ pascalize $operation }}ParamFlags registers all flags needed to fill params
 func registerOperation{{pascalize $operationGroup }}{{ pascalize $operation }}ParamFlags(cmd *cobra.Command) error {
 {{- range .Params }}
-	if err := registerOperation{{pascalize $operationGroup }}{{ pascalize $operation }}Param{{pascalize .Name }}Flags("", cmd); err != nil{
+	if err := registerOperation{{pascalize $operationGroup }}{{ pascalize $operation }}Param{{ .ID }}Flags({{ printf "%q" ($.FlagPrefix .) }}, cmd); err != nil{
 		return err
 	}
 {{- end }}
@@ -80,7 +80,7 @@ func registerOperation{{pascalize $operationGroup }}{{ pascalize $operation }}Pa
 {{/*register functions for each fields in this operation*/}}
 {{- range .Params }}
 
-func registerOperation{{pascalize $operationGroup }}{{ pascalize $operation }}Param{{pascalize .Name }}Flags(cmdPrefix string, cmd *cobra.Command) error{
+func registerOperation{{pascalize $operationGroup }}{{ pascalize $operation }}Param{{ .ID }}Flags(cmdPrefix string, cmd *cobra.Command) error{
 	{{- if .IsPrimitive }}
 		{{ template "primitiveregistrator" . }}
 	{{- else if .IsArray }}
@@ -99,9 +99,10 @@ func registerOperation{{pascalize $operationGroup }}{{ pascalize $operation }}Pa
 {{/*functions to retrieve each field of params*/}}
 {{- range .Params }}
 
-func retrieveOperation{{pascalize $operationGroup }}{{ pascalize $operation }}Param{{ pascalize .Name }}Flag(m *{{ $operationPkgAlias }}.{{ pascalize $operation }}Params, cmdPrefix string, cmd *cobra.Command) (error,bool){
+func retrieveOperation{{pascalize $operationGroup }}{{ pascalize $operation }}Param{{ .ID }}Flag(m *{{ $operationPkgAlias }}.{{ pascalize $operation }}Params, cmdPrefix string, cmd *cobra.Command) (error,bool){
 	retAdded := false
 	{{- $flagStr := .Name }}
+	{{- with $.FlagPrefix . }}{{ $flagStr = printf "%s.%s" . $flagStr }}{{ end }}
 		{{- /*only set the param if user set the flag*/}}
 	if cmd.Flags().Changed({{ printf "%q" $flagStr }}) {
 	{{- if .IsPrimitive }}

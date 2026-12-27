@@ -4,10 +4,15 @@
 package generator
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 
 	"github.com/go-swagger/go-swagger/generator/internal/gentest"
@@ -57,4 +62,57 @@ func TestCLIBuild(t *testing.T) {
 	require.NoError(t, err)
 	assertInCode(t, "registerOperationOperationsGetMailParamLabelsFlags(", string(code))
 	assertInCode(t, "retrieveOperationOperationsGetMailParamLabelsFlag(", string(code))
+}
+
+func TestCLISameNameParameters(t *testing.T) {
+	// Parameters may share a name in different locations: each has its own flag, named after its location.
+	target := t.TempDir()
+	gentest.GoModInit(target)(t)
+	opts := NewGenOpts(ForCli(),
+		WithSpec("../testdata/bugs/3669/fixture-3669.yaml"),
+		WithTarget(target),
+	)
+	require.NoError(t, GenerateClient("cli-same-name", nil, nil, opts))
+
+	t.Run("should tidy go mod", gentest.GoModTidy(target))
+
+	// The cli must run: a flag registered twice builds, then panics at startup.
+	run := func(args ...string) func(*testing.T) {
+		return gentest.GoExecInDir(target, append([]string{"run", "./cmd/cli", "operations", "postA"}, args...)...)
+	}
+	t.Run("should start", run("--help"))
+
+	t.Run("should set every parameter", func(t *testing.T) {
+		type request struct {
+			path, header, body string
+			ids, pages         []string
+		}
+		received := make(chan request, 1)
+		server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			body, _ := io.ReadAll(r.Body)
+			query := r.URL.Query()
+			received <- request{
+				path: r.URL.Path, header: r.Header.Get("Id"), body: string(body),
+				ids: query["id"], pages: query["page"],
+			}
+		}))
+		defer server.Close()
+
+		run(
+			"--hostname", strings.TrimPrefix(server.URL, "http://"),
+			"--path.id", "in-path",
+			"--query.id", "in-query",
+			"--header.id", "12",
+			"--body.id", `{"title":"in-body"}`,
+			"--page", "3",
+		)(t)
+
+		require.Len(t, received, 1)
+		got := <-received
+		assert.EqualT(t, "/a/in-path", got.path)
+		assert.Equal(t, []string{"in-query"}, got.ids)
+		assert.EqualT(t, "12", got.header)
+		assert.JSONEq(t, `{"title":"in-body"}`, got.body)
+		assert.Equal(t, []string{"3"}, got.pages, "a name used once has no prefix")
+	})
 }
