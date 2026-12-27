@@ -87,7 +87,7 @@ Help Options:
           --with-deep-copy                                                                   generate DeepCopy and DeepCopyInto methods on models
           --generate-getters                                                                 generate a Get<Field> method for each field on models and each parameter on
                                                                                              operations
-          --validation-constants                                                             generate exported constants for validation parameters such as minLength and
+          --validation-constants                                                             generate unexported constants for validation parameters such as minLength and
                                                                                              maximum
           --no-default-omit-empty                                                            do not default to omitempty struct tags unless x-omitempty is explicitly set on
                                                                                              a property (see issue #2386)
