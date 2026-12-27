@@ -1277,9 +1277,8 @@ func initFixture1479Part() {
 		`		if m.HostConfig.ConsoleSize[i] == nil {`,
 		`			return validate.Required("HostConfig"+"."+"ConsoleSize"+"."+strconv.Itoa(i), "body", m.HostConfig.ConsoleSize[i])`,
 		`		if err := validate.MinimumInt("HostConfig"+"."+"ConsoleSize"+"."+strconv.Itoa(i), "body", *m.HostConfig.ConsoleSize[i], 0, false); err != nil {`,
-		// TODO: enum if anonymous allOf is not honored (missing func)
-		// => will do that with Enum refactoring
-		`	if err := m.validateIsolationEnum("HostConfig"+"."+"Isolation", "body", m.HostConfig.Isolation); err != nil {`,
+		`	if !typeutils.IsZero(m.HostConfig.Isolation) {`,
+		`		if err := m.validateHostConfigIsolationEnum("HostConfig"+"."+"Isolation", "body", m.HostConfig.Isolation); err != nil {`,
 		`	if m.HostConfig.LogConfig != nil {`,
 		`		if err := m.HostConfig.LogConfig.Validate(formats); err != nil {`,
 		`			if stderrors.As(err, &ve) {`,
@@ -1290,7 +1289,7 @@ func initFixture1479Part() {
 		`		if err := m.HostConfig.RestartPolicy.Validate(formats); err != nil {`,
 		`			if stderrors.As(err, &ve) {`,
 		`				return ve.ValidateName("HostConfig" + "." + "RestartPolicy"`,
-		`	if err := m.validateRichModeEnum("HostConfig"+"."+"RichMode", "body", m.HostConfig.RichMode); err != nil {`,
+		`		if err := m.validateHostConfigRichModeEnum("HostConfig"+"."+"RichMode", "body", m.HostConfig.RichMode); err != nil {`,
 		`	if err := validate.MinimumInt("HostConfig"+"."+"ShmSize", "body", *m.HostConfig.ShmSize, 0, false); err != nil {`,
 		`	if err := validate.MinimumUint("HostConfig"+"."+"BlkioWeight", "body", uint64(m.HostConfig.BlkioWeight), 0, false); err != nil {`,
 		`	if err := validate.MaximumUint("HostConfig"+"."+"BlkioWeight", "body", uint64(m.HostConfig.BlkioWeight), 1000, false); err != nil {`,

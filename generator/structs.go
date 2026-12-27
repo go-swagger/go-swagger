@@ -118,12 +118,14 @@ type GenSchema struct {
 	// A $ref schema holds its sibling extensions only, not those of the definition it refers to.
 	Extensions spec.Extensions
 
-	// GenEnum holds the generated names for the Enum of this schema. It is nil when the schema has no enum,
-	// or when no template declares one for it: validators then call the method name they used to build,
-	// which may be undeclared (nested allOf properties of an expanded spec).
+	// GenEnum holds the generated names for the Enum of this schema. It is nil when the schema has no enum, or when the
+	// rendered type has no validators.
 	GenEnum *GenEnum
 	// ItemsGenEnum holds the generated names for ItemsEnum. It is the GenEnum of ItemsEnumSchema.
 	ItemsGenEnum *GenEnum
+	// NestedEnums lists the enums of the schemas rendered inline below the properties of the type, such as an inline allOf:
+	// the type declares them. [planEnums] sets it on the top schema only.
+	NestedEnums []*GenEnum
 	// UntypedEnumValidator is the function that checks a value of this schema, a $ref to a definition that is an
 	// interface (any) with an enum, such as ValidateAnything: see [untypedEnumValidator]. An interface type has no
 	// Validate method.

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 
@@ -39,44 +40,53 @@ func TestGenerateAndTest(t *testing.T) {
 
 func generateServerFixtures() map[string]generateFixture {
 	return map[string]generateFixture{
-		"go_run_generate_3000":             fixtureServerGoRunGenerate3000(),
-		"name_conflicts_1857":              fixtureServerNameConflicts1857(),
-		"name_conflicts_options_1857":      fixtureServerNameConflictsOptions1857(),
-		"deep_copy_2129":                   fixtureServerDeepCopy2129(),
-		"vendor_extensions_839":            fixtureServerVendorExtensions839(),
-		"unique_items":                     fixtureServerUniqueItems(),
-		"local_names":                      fixtureLocalNames(defaultServerOpts),
-		"x_go_type_allof_1879":             fixture1879("fixture-1879.yaml", defaultServerOpts),
-		"x_go_type_allof_operations_1879":  fixture1879("fixture-1879-operations.yaml", defaultServerOpts),
-		"novalidation_body_2724":           fixture2724(defaultServerOpts),
-		"object_any_1450":                  fixture1450(defaultServerOpts, false),
-		"object_as_map_1450":               fixture1450(defaultServerOpts, true),
-		"payload_value_1457":               fixtureOperationsProgram("1457", "fixture-1457.yaml", "server_payload_value_test.go"),
-		"response_code_2316":               fixtureOperationsProgram("2316", "fixture-2316.yaml", "server_code_test.go"),
-		"allof_single_ref_2956":            fixtureModelsProgram("2956", "fixture-2956.yaml", "models_test.go"),
-		"allof_inlined_members_2862":       fixtureModelsProgram("2862", "fixture-2862.yaml", "models_test.go"),
-		"allof_map_members_1880":           fixtureModelsProgram("1880", "fixture-1880.yaml", "models_test.go"),
-		"allof_strict_2269":                fixture2269(),
-		"nullable_headers_2249":            fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
-		"go_run_generate_default_3000":     fixtureServerGoRunGenerateDefault3000(),
-		"yamlpc_import_1603":               fixtureServerYamlpcImport1603(),
-		"issue 1943":                       fixtureServer1943(),
-		"issue 3139":                       fixtureServerPolymorphicResponse3139(),
-		"issue 2382":                       fixtureServerNullArrayItems2382(),
-		"issue 3278":                       fixtureServerContextValidationArrayItem3278(),
-		"runtime_panics":                   fixtureServerRuntimePanics(),
-		"external_novalidation_format":     fixtureServerExternalNoValidationFormat(),
-		"integer_bounds_2755":              fixtureServerIntegerBounds2755(),
-		"required_map_values_2635":         fixtureServerRequiredMapValues2635(),
-		"empty_param_values_2670":          fixtureServerEmptyParamValues2670(),
-		"multi_file_spec_2469":             fixtureServerMultiFileSpec2469(),
-		"custom_served_spec":               fixtureServerCustomServedSpec(),
-		"exclude_spec_multi_file_2469":     fixtureServerExcludeSpecMultiFile2469(),
-		"x_go_type_builtin_1863":           fixtureServerXGoTypeBuiltin1863(),
-		"binary_format_1863":               fixtureServerBinaryFormat1863(),
-		"nested_array_enum":                fixtureServerNestedArrayEnum(),
-		"nested_array_enum_params":         fixtureServerNestedArrayEnumParams(),
-		"array_enum_params_3671":           fixtureServerArrayEnumParams3671(),
+		"go_run_generate_3000":            fixtureServerGoRunGenerate3000(),
+		"name_conflicts_1857":             fixtureServerNameConflicts1857(),
+		"name_conflicts_options_1857":     fixtureServerNameConflictsOptions1857(),
+		"deep_copy_2129":                  fixtureServerDeepCopy2129(),
+		"vendor_extensions_839":           fixtureServerVendorExtensions839(),
+		"unique_items":                    fixtureServerUniqueItems(),
+		"local_names":                     fixtureLocalNames(defaultServerOpts),
+		"x_go_type_allof_1879":            fixture1879("fixture-1879.yaml", defaultServerOpts),
+		"x_go_type_allof_operations_1879": fixture1879("fixture-1879-operations.yaml", defaultServerOpts),
+		"novalidation_body_2724":          fixture2724(defaultServerOpts),
+		"object_any_1450":                 fixture1450(defaultServerOpts, false),
+		"object_as_map_1450":              fixture1450(defaultServerOpts, true),
+		"payload_value_1457":              fixtureOperationsProgram("1457", "fixture-1457.yaml", "server_payload_value_test.go"),
+		"response_code_2316":              fixtureOperationsProgram("2316", "fixture-2316.yaml", "server_code_test.go"),
+		"allof_single_ref_2956":           fixtureModelsProgram("2956", "fixture-2956.yaml", "models_test.go"),
+		"allof_inlined_members_2862":      fixtureModelsProgram("2862", "fixture-2862.yaml", "models_test.go"),
+		"allof_map_members_1880":          fixtureModelsProgram("1880", "fixture-1880.yaml", "models_test.go"),
+		"allof_strict_2269":               fixture2269(),
+		"nullable_headers_2249":           fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
+		"go_run_generate_default_3000":    fixtureServerGoRunGenerateDefault3000(),
+		"yamlpc_import_1603":              fixtureServerYamlpcImport1603(),
+		"issue 1943":                      fixtureServer1943(),
+		"issue 3139":                      fixtureServerPolymorphicResponse3139(),
+		"issue 2382":                      fixtureServerNullArrayItems2382(),
+		"issue 3278":                      fixtureServerContextValidationArrayItem3278(),
+		"runtime_panics":                  fixtureServerRuntimePanics(),
+		"external_novalidation_format":    fixtureServerExternalNoValidationFormat(),
+		"integer_bounds_2755":             fixtureServerIntegerBounds2755(),
+		"required_map_values_2635":        fixtureServerRequiredMapValues2635(),
+		"empty_param_values_2670":         fixtureServerEmptyParamValues2670(),
+		"multi_file_spec_2469":            fixtureServerMultiFileSpec2469(),
+		"custom_served_spec":              fixtureServerCustomServedSpec(),
+		"exclude_spec_multi_file_2469":    fixtureServerExcludeSpecMultiFile2469(),
+		"x_go_type_builtin_1863":          fixtureServerXGoTypeBuiltin1863(),
+		"binary_format_1863":              fixtureServerBinaryFormat1863(),
+		"nested_array_enum":               fixtureServerNestedArrayEnum(),
+		"nested_array_enum_params":        fixtureServerNestedArrayEnumParams(),
+		"array_enum_params_3671":          fixtureServerArrayEnumParams3671(),
+		"nested_inline_enum_3648":         fixtureServerNestedInlineEnum3648(defaultServerOpts),
+		"nested_inline_enum_3648_expand": fixtureServerNestedInlineEnum3648(func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.FlattenOpts = &analysis.FlattenOpts{Expand: true}
+
+			return g
+		}),
 		"trailing_slash_1858":              fixtureServerTrailingSlash1858(),
 		"handler_for":                      fixtureServerHandlerFor(),
 		"auth_context_2070":                fixtureServerAuthContext2070("models.Principal", false),
@@ -914,6 +924,30 @@ func fixtureServerArrayEnumParams3671() generateFixture {
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should validate the enum of array parameters", gentest.GoExecInDir(serverTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerNestedInlineEnum3648 validates the enums of properties nested in an inline allOf: the validator called a
+// helper that was not declared, or the one of another property with the same name.
+func fixtureServerNestedInlineEnum3648(prepare func(t *testing.T, spec, target string) *GenOpts) generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/3648/fixture-3648.yaml",
+		prepare: prepare,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/3648/nested_enum_test.go")
+				require.NoError(t, err)
+				modelsTarget := filepath.Join(target, defaultModelsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(modelsTarget, "nested_enum_test.go"),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should validate nested enums", gentest.GoExecInDir(modelsTarget, "test", "."))
 			}
 		},
 	}
