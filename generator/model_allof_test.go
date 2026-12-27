@@ -328,3 +328,43 @@ func TestMarkStrictMembers(t *testing.T) {
 		assert.StringContainsT(t, diagnostics, `allOf[1] in "DerivedProperty" has additionalProperties: false`)
 	})
 }
+
+func TestMarkMemberKeysPolymorphicMember(t *testing.T) {
+	t.Parallel()
+
+	// --with-expand inlines a base type: the member keeps its discriminator, and its factory decodes the whole object
+	doc := `
+swagger: "2.0"
+info: {title: expanded, version: "1"}
+paths: {}
+definitions:
+  Composed:
+    allOf:
+      - type: object
+        discriminator: kind
+        required: [kind]
+        properties:
+          kind: {type: string}
+        additionalProperties: true
+      - type: object
+        properties:
+          name: {type: string}
+`
+	specPath := filepath.Join(t.TempDir(), "expanded.yaml")
+	require.NoError(t, os.WriteFile(specPath, []byte(doc), 0o600))
+	specDoc, err := loads.Spec(specPath)
+	require.NoError(t, err)
+	for _, strict := range []bool{false, true} {
+		o := opts(t)
+		o.StrictAdditionalProperties = strict
+		genModel, errModel := makeGenDefinition("Composed", "models", specDoc.Spec().Definitions["Composed"], specDoc, o)
+		require.NoError(t, errModel)
+		require.Len(t, genModel.AllOf, 2)
+		require.TrueT(t, genModel.AllOf[0].IsBaseType)
+
+		// the member keeps unknown keys, but no filter applies: Unmarshal<Base> reads the whole object
+		assert.FalseT(t, genModel.AllOf[0].CapturesKeys)
+		assert.FalseT(t, genModel.AllOf[0].OwnKeysOnly)
+		assert.Empty(t, genModel.AllOf[0].SiblingKeys)
+	}
+}

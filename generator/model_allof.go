@@ -364,6 +364,7 @@ type allOfKeys struct {
 	declared []map[string]struct{} // JSON names declared by each built member
 	captures []bool                // the built member keeps unknown keys: a map
 	external []bool                // the built member is an external type: its JSON names are not known
+	whole    []bool                // the built member is a polymorphic type: its factory decodes the whole object
 }
 
 // markMemberKeys tells each member of the composed type which keys it receives, and sets the strict check of the
@@ -384,12 +385,14 @@ func (sg *schemaGenContext) markMemberKeys(members []spec.Schema) {
 		declared: make([]map[string]struct{}, len(built)),
 		captures: make([]bool, len(built)),
 		external: make([]bool, len(built)),
+		whole:    make([]bool, len(built)),
 	}
 	for position, i := range built {
 		keys.declared[position] = make(map[string]struct{})
 		collectDeclaredKeys(root, &members[i], keys.declared[position], make(map[string]struct{}))
 		keys.captures[position] = capturesKeys(root, &members[i], objectAsMap, make(map[string]struct{}))
 		keys.external[position] = classifyAllOfMember(&members[i], objectAsMap) == allOfMemberExternal
+		keys.whole[position] = sg.GenSchema.AllOf[position].IsBaseType
 	}
 
 	sg.markCapturingMembers(keys)
@@ -405,10 +408,12 @@ func (sg *schemaGenContext) markMemberKeys(members []spec.Schema) {
 //
 // The first such member keeps the keys that no member declares (SiblingKeys). The next ones receive only the keys
 // they declare (OwnKeysOnly), so that each key is held by one member.
+//
+// A polymorphic member is never filtered: its factory, Unmarshal<Base>, decodes the whole object.
 func (sg *schemaGenContext) markCapturingMembers(keys allOfKeys) {
 	var keeper bool // a member already keeps the keys that no member declares
 	for position := range keys.built {
-		if !keys.captures[position] {
+		if !keys.captures[position] || keys.whole[position] {
 			continue
 		}
 
@@ -455,8 +460,8 @@ func (sg *schemaGenContext) markStrictMembers(keys allOfKeys, members []spec.Sch
 
 	for position, i := range keys.built {
 		member := &sg.GenSchema.AllOf[position]
-		if member.CapturesKeys || keys.captures[position] {
-			continue // the map takes the keys it receives
+		if member.CapturesKeys || keys.captures[position] || keys.whole[position] {
+			continue // the map takes the keys it receives; a polymorphic member takes the whole object
 		}
 		switch classifyAllOfMember(&members[i], sg.TypeResolver.objectAsMap) {
 		case allOfMemberRef, allOfMemberNested:
