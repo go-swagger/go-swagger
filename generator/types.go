@@ -1118,6 +1118,13 @@ func (rt resolvedType) IsStringFormat() bool {
 	return rt.goFormat != nil && rt.goFormat.Underlying == strfmt.UnderlyingString
 }
 
+// ComparesEnumValues tells if the enum of a parameter compares Go values, decoded from the spec.
+//
+// The text of a value may differ from the one in the spec: the duration "1m" is written "1m0s".
+func (rt resolvedType) ComparesEnumValues() bool {
+	return rt.IsNumberFormat() || rt.IsCustomFormatter && !rt.IsStringFormat() && !rt.IsEnumCI
+}
+
 func simpleResolvedType(diagnostics *diagnostics, formats goFormats, tn, fmt string, items *spec.Items, v *spec.CommonValidations) (result resolvedType) {
 	result.SwaggerType = tn
 	result.SwaggerFormat = fmt
