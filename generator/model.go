@@ -404,16 +404,17 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg strin
 
 	// the impl struct holds the properties of its allOf members as private fields too, except those of the
 	// members embedded in its interface
+	built := builtAllOfMembers(&schema, opts.WantsObjectAsMap)
 	for i := range pg.GenSchema.AllOf {
 		member := &pg.GenSchema.AllOf[i]
 		if embedsInInterface(member) {
 			continue
 		}
 		member.IsFlatMember = true
-		if !member.IsAnonymous && i < len(schema.AllOf) && schema.AllOf[i].Ref.String() != "" {
+		if !member.IsAnonymous && i < len(built) && schema.AllOf[built[i]].Ref.String() != "" {
 			// a named member, e.g. hoisted by a full flatten, is a $ref without properties: take those of its
 			// definition
-			ref := schema.AllOf[i].Ref
+			ref := schema.AllOf[built[i]].Ref
 			target, err := spec.ResolveRef(specDoc.Spec(), &ref)
 			if err != nil {
 				return err
@@ -446,7 +447,8 @@ func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg st
 	pg.GenSchema.IsSubType = true
 	knownProperties := make(map[string]struct{})
 
-	for i, ss := range schema.AllOf {
+	for position, i := range builtAllOfMembers(&schema, opts.WantsObjectAsMap) {
+		ss := schema.AllOf[i]
 		if pg.GenSchema.AllOf == nil {
 			opts.diagnostics.reportf(SeverityWarning, CodeEmptySchema, pointerTo("definitions", name, "allOf", strconv.Itoa(i)),
 				"the resolved schema of allOf[%d] in %q is empty: skipped", i, name)
@@ -459,8 +461,8 @@ func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg st
 		if gs == nil {
 			continue
 		}
-		pg.GenSchema.AllOf[i] = gs.GenSchema
-		schPtr := &pg.GenSchema.AllOf[i]
+		pg.GenSchema.AllOf[position] = gs.GenSchema
+		schPtr := &pg.GenSchema.AllOf[position]
 		if schPtr.AdditionalItems != nil {
 			schPtr.AdditionalItems.IsBaseType = true
 		}
@@ -1096,6 +1098,9 @@ func (sg *schemaGenContext) buildAllOf() error {
 	}
 	for i, schema := range sg.Schema.AllOf {
 		sch := schema
+		if classifyAllOfMember(&sch, sg.TypeResolver.objectAsMap).IsInlined() {
+			continue // merged into the composed schema
+		}
 		tpe, ert := sg.TypeResolver.ResolveSchema(&sch, sch.Ref.String() == "", false)
 		if ert != nil {
 			return ert
@@ -1832,51 +1837,45 @@ func (sg *schemaGenContext) shortCircuitNamedRef() (bool, error) {
 	return true, nil
 }
 
-// liftSpecialAllOf attempts to simplify the rendering of allOf constructs by lifting simple things into the current schema.
+// liftSpecialAllOf replaces an allOf by its member, when all other members are inlined (see
+// [schemaGenContext.inlineAllOfMembers]). The typical case is a $ref with a description or x-nullable next to it.
+//
+// The schema keeps its own annotations, validations and extensions. It is nullable if a member is nullable.
 func (sg *schemaGenContext) liftSpecialAllOf() error {
-	// if there is only a $ref or a primitive and an x-isnullable schema then this is a nullable pointer
-	// so this should not compose several objects, just 1
-	// if there is a ref with a discriminator then we look for x-class on the current definition to know
-	// the value of the discriminator to instantiate the class
+	if len(sg.Schema.AllOf) > 0 && len(builtAllOfMembers(&sg.Schema, sg.TypeResolver.objectAsMap)) == 0 {
+		// every member is inlined: the schema renders as if it had no allOf
+		sg.Schema = withoutAllOf(sg.Schema)
+
+		return nil
+	}
+
 	const boundConsideredSingleBranch = 2
 	if len(sg.Schema.AllOf) < boundConsideredSingleBranch {
 		return nil
 	}
-	var seenSchema int
-	var seenNullable bool
-	var schemaToLift spec.Schema
 
-	for _, schema := range sg.Schema.AllOf {
-		sch := schema
-		tpe, err := sg.TypeResolver.ResolveSchema(&sch, true, true)
-		if err != nil {
-			return err
-		}
-		if tpe.IsBaseType {
-			// a subtype of a discriminated base type stays a struct: lifting the base would turn it into an interface
-			return nil
-		}
-		if sg.TypeResolver.isNullable(&sch) {
-			seenNullable = true
-		}
-		if len(sch.Type) > 0 || len(sch.Properties) > 0 || sch.Ref.GetURL() != nil || len(sch.AllOf) > 0 {
-			seenSchema++
-			if seenSchema > 1 {
-				// won't do anything if several candidates for a lift
-				break
-			}
-			if (!tpe.IsAnonymous && tpe.IsComplexObject) || tpe.IsPrimitive {
-				// lifting complex objects here results in inlined structs in the model
-				schemaToLift = sch
-			}
+	member, ok, err := sg.liftedAllOfMember()
+	if err != nil || !ok {
+		return err
+	}
+
+	var nullable bool
+	for i := range sg.Schema.AllOf {
+		if sg.TypeResolver.isNullable(&sg.Schema.AllOf[i]) {
+			nullable = true
 		}
 	}
 
-	if seenSchema == 1 {
-		// when there only a single schema to lift in allOf, replace the schema by its allOf definition
-		sg.Schema = schemaToLift
-		sg.GenSchema.IsNullable = seenNullable
-	}
+	lifted := sg.Schema
+	lifted.AllOf = nil
+	lifted.Ref = member.Ref
+	lifted.Type = member.Type
+	lifted.Format = member.Format
+	_ = fillAnnotations(&lifted, &member) // the composed schema keeps its own values
+
+	sg.Schema = lifted
+	sg.GenSchema.IsNullable = nullable
+
 	return nil
 }
 
@@ -2197,6 +2196,8 @@ func (sg *schemaGenContext) buildMapOfNullable(sch *GenSchema) {
 
 //nolint:gocognit,gocyclo,cyclop,maintidx // maintainers: refactor
 func (sg *schemaGenContext) makeGenSchema() error {
+	sg.inlineAllOfMembers()
+
 	sg.GenSchema.Example = ""
 	if sg.Schema.Example != nil {
 		data, err := sg.jsonify(sg.Schema.Example)
@@ -2246,6 +2247,12 @@ func (sg *schemaGenContext) makeGenSchema() error {
 		return err
 	}
 
+	// a definition lifted to a $ref renders as the $ref, below
+	if e := sg.liftSpecialAllOf(); e != nil {
+		return e
+	}
+	nullableOverride := sg.GenSchema.IsNullable
+
 	var err error
 	returns, err := sg.shortCircuitNamedRef()
 	if err != nil {
@@ -2255,11 +2262,6 @@ func (sg *schemaGenContext) makeGenSchema() error {
 		// short circuited on a resolved $ref
 		return nil
 	}
-
-	if e := sg.liftSpecialAllOf(); e != nil {
-		return e
-	}
-	nullableOverride := sg.GenSchema.IsNullable
 
 	if sg.Container == "" {
 		sg.Container = sg.GenSchema.Name

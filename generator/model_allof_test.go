@@ -1,0 +1,223 @@
+// SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
+// SPDX-License-Identifier: Apache-2.0
+
+package generator
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/go-openapi/loads"
+	"github.com/go-openapi/spec"
+	"github.com/go-openapi/testify/v2/assert"
+	"github.com/go-openapi/testify/v2/require"
+
+	"github.com/go-swagger/go-swagger/generator/internal/extensions"
+)
+
+func TestClassifyAllOfMember(t *testing.T) {
+	t.Parallel()
+
+	withExtension := func(s *spec.Schema, key string, value any) *spec.Schema {
+		s.AddExtension(key, value)
+
+		return s
+	}
+	minProperties := int64(1)
+
+	for _, tc := range []struct {
+		name        string
+		member      *spec.Schema
+		objectAsMap bool
+		want        allOfMemberKind
+	}{
+		{"a $ref", spec.RefSchema("#/definitions/Named"), false, allOfMemberRef},
+		{"a $ref with a description", spec.RefSchema("#/definitions/Named").WithDescription("doc"), false, allOfMemberRef},
+		{"x-go-type", withExtension(new(spec.Schema), extensions.GoType, map[string]any{"type": "URL"}), false, allOfMemberExternal},
+		{"a nested allOf", new(spec.Schema).WithAllOf(*spec.RefSchema("#/definitions/Named")), false, allOfMemberNested},
+		{"properties", new(spec.Schema).SetProperty("a", *spec.StringProperty()), false, allOfMemberObject},
+		{"additionalProperties", spec.MapProperty(spec.StringProperty()), false, allOfMemberObject},
+		{"x-go-map", withExtension(new(spec.Schema).Typed(object, ""), extensions.GoMap, true), false, allOfMemberObject},
+		{"an object as map", new(spec.Schema).Typed(object, ""), true, allOfMemberObject},
+		{"minProperties, as a map", &spec.Schema{SchemaProps: spec.SchemaProps{MinProperties: &minProperties}}, false, allOfMemberObject},
+		{"a primitive", spec.StringProperty(), false, allOfMemberTyped},
+		{"a format", &spec.Schema{SchemaProps: spec.SchemaProps{Format: "date"}}, false, allOfMemberTyped},
+		{"an array", spec.ArrayProperty(spec.StringProperty()), false, allOfMemberTyped},
+		{"an object alone", new(spec.Schema).Typed(object, ""), false, allOfMemberAnnotation},
+		{"a description", new(spec.Schema).WithDescription("doc"), false, allOfMemberAnnotation},
+		{"x-nullable", withExtension(new(spec.Schema), extensions.Nullable, true), false, allOfMemberAnnotation},
+		{"an extension", withExtension(new(spec.Schema), "x-custom", "a"), false, allOfMemberAnnotation},
+		{"required", new(spec.Schema).WithRequired("a"), false, allOfMemberValidation},
+		{"required on an object", new(spec.Schema).Typed(object, "").WithRequired("a"), false, allOfMemberValidation},
+		{"maxLength", new(spec.Schema).WithMaxLength(3), false, allOfMemberValidation},
+		{"enum", new(spec.Schema).WithEnum("a", "b"), false, allOfMemberValidation},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.EqualT(t, tc.want, classifyAllOfMember(tc.member, tc.objectAsMap))
+		})
+	}
+}
+
+func TestBuiltAllOfMembers(t *testing.T) {
+	t.Parallel()
+
+	schema := new(spec.Schema).WithAllOf(
+		*new(spec.Schema).WithDescription("doc"),
+		*spec.RefSchema("#/definitions/Named"),
+		*new(spec.Schema).WithRequired("a"),
+		*new(spec.Schema).SetProperty("b", *spec.StringProperty()),
+	)
+
+	assert.Equal(t, []int{1, 3}, builtAllOfMembers(schema, false))
+}
+
+func TestFillAnnotations(t *testing.T) {
+	t.Parallel()
+
+	t.Run("should fill what the composed schema does not set", func(t *testing.T) {
+		t.Parallel()
+
+		composed := new(spec.Schema).WithMaxLength(5)
+		member := new(spec.Schema).WithDescription("doc").WithMinLength(1)
+		member.AddExtension("x-custom", "a")
+
+		assert.Empty(t, fillAnnotations(composed, member))
+		assert.EqualT(t, "doc", composed.Description)
+		require.NotNil(t, composed.MinLength)
+		assert.EqualT(t, int64(1), *composed.MinLength)
+		assert.Equal(t, "a", composed.Extensions["x-custom"])
+		assert.Nil(t, member.Extensions["x-other"])
+	})
+
+	t.Run("should keep the values of the composed schema", func(t *testing.T) {
+		t.Parallel()
+
+		composed := new(spec.Schema).WithDescription("mine").WithMaxLength(5)
+		composed.AddExtension("x-custom", "a")
+		member := new(spec.Schema).WithDescription("theirs").WithMaxLength(3)
+		member.AddExtension("x-custom", "b")
+
+		assert.Equal(t, []string{"maxLength", "x-custom"}, fillAnnotations(composed, member))
+		assert.EqualT(t, "mine", composed.Description)
+		assert.EqualT(t, int64(5), *composed.MaxLength)
+		assert.Equal(t, "a", composed.Extensions["x-custom"])
+	})
+
+	t.Run("should not change the extensions of the spec", func(t *testing.T) {
+		t.Parallel()
+
+		shared := spec.Extensions{"x-custom": "a"}
+		composed := new(spec.Schema)
+		composed.Extensions = shared
+		member := new(spec.Schema)
+		member.AddExtension("x-other", "b")
+
+		fillAnnotations(composed, member)
+		assert.Len(t, shared, 1)
+		assert.Len(t, composed.Extensions, 2)
+	})
+}
+
+func TestInlineAllOfMembers(t *testing.T) {
+	t.Parallel()
+
+	const fixture = `swagger: "2.0"
+info: {title: inlined members, version: "1.0"}
+paths: {}
+definitions:
+  Named:
+    type: object
+    properties:
+      a: {type: string}
+  RequiredOnRef:
+    allOf:
+      - $ref: '#/definitions/Named'
+      - required: [a]
+  Conflicting:
+    description: mine
+    x-custom: a
+    allOf:
+      - $ref: '#/definitions/Named'
+      - description: theirs
+        x-custom: b
+  RequiredOnInline:
+    allOf:
+      - type: object
+        properties:
+          b: {type: string}
+      - required: [b]
+  Short:
+    type: string
+  ShortMax:
+    allOf:
+      - $ref: '#/definitions/Short'
+      - maxLength: 3
+`
+	specPath := filepath.Join(t.TempDir(), "fixture.yaml")
+	require.NoError(t, os.WriteFile(specPath, []byte(fixture), 0o600))
+	specDoc, err := loads.Spec(specPath)
+	require.NoError(t, err)
+	shared := specDoc.Spec().Definitions["RequiredOnInline"]
+	sharedMember := shared.AllOf[0]
+
+	render := func(t *testing.T, name string) (string, string) {
+		t.Helper()
+
+		opts := opts(t)
+		diagnostics := collectDiagnostics(opts)
+		genModel, err := makeGenDefinition(name, "models", specDoc.Spec().Definitions[name], specDoc, opts)
+		require.NoError(t, err)
+
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, opts.templates.MustGet("model").Execute(buf, genModel))
+		code, err := opts.LanguageOpts.FormatContent(name+".go", buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+
+		return string(code), diagnostics.String()
+	}
+
+	t.Run("should warn about a required name declared by a $ref member", func(t *testing.T) {
+		t.Parallel()
+
+		code, diagnostics := render(t, "RequiredOnRef")
+		assertInCode(t, "type RequiredOnRef struct {\n\tNamed\n}", code)
+		assertNotInCode(t, "RequiredOnRefAllOf1", code)
+		assert.StringContainsT(t, diagnostics,
+			`allOf[1] in "RequiredOnRef" requires "a", which neither the composed schema nor an inline member declares`)
+	})
+
+	t.Run("should keep the values of the composed schema, and warn about the extensions only", func(t *testing.T) {
+		t.Parallel()
+
+		code, diagnostics := render(t, "Conflicting")
+		assertInCode(t, "// Conflicting mine", code)
+		assert.StringContainsT(t, diagnostics, `allOf[1] in "Conflicting" sets x-custom`)
+		assert.StringNotContainsT(t, diagnostics, "description")
+	})
+
+	t.Run("should warn about a validation next to a lifted $ref", func(t *testing.T) {
+		t.Parallel()
+
+		code, diagnostics := render(t, "ShortMax")
+		assertInCode(t, "type ShortMax = Short", code)
+		assert.StringContainsT(t, diagnostics,
+			`validation maxLength (value: 3) next to $ref "#/definitions/Short" is not supported: skipped`)
+		assert.StringNotContainsT(t, diagnostics, "does not fit type")
+	})
+
+	t.Run("should require the property in the inline member", func(t *testing.T) {
+		t.Parallel()
+
+		code, _ := render(t, "RequiredOnInline")
+		assertInCode(t, "B *string `json:\"b\"`", code)
+		assertInCode(t, `validate.Required("b", "body", m.B)`, code)
+
+		// the spec is unchanged
+		assert.Empty(t, sharedMember.Required)
+		assert.Empty(t, specDoc.Spec().Definitions["RequiredOnInline"].AllOf[0].Required)
+	})
+}

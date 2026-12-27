@@ -54,6 +54,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"payload_value_1457":               fixtureOperationsProgram("1457", "fixture-1457.yaml", "server_payload_value_test.go"),
 		"response_code_2316":               fixtureOperationsProgram("2316", "fixture-2316.yaml", "server_code_test.go"),
 		"allof_single_ref_2956":            fixtureModelsProgram("2956", "fixture-2956.yaml", "models_test.go"),
+		"allof_inlined_members_2862":       fixtureModelsProgram("2862", "fixture-2862.yaml", "models_test.go"),
 		"nullable_headers_2249":            fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":     fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":               fixtureServerYamlpcImport1603(),
