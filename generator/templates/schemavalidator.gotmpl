@@ -96,6 +96,11 @@ func ({{ .Receiver }}) {{ .ValidateFunc }}{{ end }}(path, location string, value
     return err
   }
   return nil
+  {{- else if .CmpFunc }}
+  if err := validate.EnumFunc(path, location, value, {{ .SliceVar }}, {{ .CmpFunc }}); err != nil {
+    return err
+  }
+  return nil
   {{- else }}
   if err := validate.EnumCase(path, location, value, {{ .SliceVar }}, {{ if .IsCI }}false{{ else }}true{{ end }}); err != nil {
     return err
@@ -236,7 +241,15 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
         {{- $unique = "UniqueScalarPointerItems" }}
       {{- end }}
     {{- end }}
-    if err := validate.{{ $unique }}({{ .ErrPath }}, {{ printf "%q" .Location }}, {{.ValueExpression }}); err != nil {
+    {{- $cmp := "" }}
+    {{- if and (eq $unique "UniqueItems") .ElemType .ElemType.CmpFunc }}
+      {{- $cmp = .ElemType.CmpFunc }}
+      {{- $unique = "UniqueItemsFunc" }}
+      {{- if .ElemType.IsNullable }}
+        {{- $unique = "UniquePointerItemsFunc" }}
+      {{- end }}
+    {{- end }}
+    if err := validate.{{ $unique }}({{ .ErrPath }}, {{ printf "%q" .Location }}, {{.ValueExpression }}{{ if $cmp }}, {{ $cmp }}{{ end }}); err != nil {
       return err
     }
   {{ end }}

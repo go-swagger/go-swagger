@@ -60,7 +60,7 @@ func ({{ .ReceiverName }} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   {{- else }}
 type {{ .GoName }} {{ template "typeSchemaType" . }}
   {{- end }}
-  {{- if (and .IsPrimitive .IsAliased .IsCustomFormatter (not (stringContains .Zero "(\""))) }}
+  {{- if (and .IsPrimitive .IsAliased .IsCustomFormatter (not .IsStringFormat)) }}
     {{ template "serializersAliased" . }}
   {{- end }}
   {{- if or .IsSubType (and .HasBaseType (gt (len .AllOf) 0)) }}

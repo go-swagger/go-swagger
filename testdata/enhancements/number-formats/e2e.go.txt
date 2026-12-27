@@ -1,0 +1,214 @@
+package numbers
+
+import (
+	"encoding/json"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/go-openapi/loads"
+	"github.com/go-openapi/runtime/middleware"
+	"github.com/go-openapi/strfmt"
+
+	"example.com/numbers/client"
+	clientops "example.com/numbers/client/operations"
+	"example.com/numbers/models"
+	"example.com/numbers/restapi"
+	"example.com/numbers/restapi/operations"
+)
+
+const (
+	huge  = "123456789012345678901234567890"
+	exact = "0.1234567890123456789012345"
+)
+
+func bigInt(t *testing.T, text string) strfmt.BigInt {
+	t.Helper()
+	value, err := strfmt.ParseBigInt(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return value
+}
+
+func bigFloat(t *testing.T, text string) strfmt.BigFloat {
+	t.Helper()
+	value, err := strfmt.ParseBigFloat(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return value
+}
+
+// serve starts the generated server. received gets the parameters of each call.
+func serve(t *testing.T, received *operations.AddAccountParams) *httptest.Server {
+	t.Helper()
+	doc, err := loads.Analyzed(restapi.SwaggerJSON, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := operations.NewNumbersAPI(doc)
+	api.Logger = t.Logf
+	api.AddAccountHandler = operations.AddAccountHandlerFunc(func(params operations.AddAccountParams) middleware.Responder {
+		*received = params
+
+		return operations.NewAddAccountOK().WithXRatio(bigFloat(t, "2.50")).WithPayload(models.Total(bigInt(t, huge)))
+	})
+	server := httptest.NewServer(api.Serve(nil))
+	t.Cleanup(server.Close)
+
+	return server
+}
+
+func validAccount(t *testing.T) *models.Account {
+	t.Helper()
+
+	return &models.Account{Balance: new(bigInt(t, huge)), Tier: models.NewTier(models.Tier(bigInt(t, "1e30")))}
+}
+
+func TestUnsetNumbers(t *testing.T) {
+	data, err := json.Marshal(validAccount(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `{"balance":` + huge + `,"tier":1000000000000000000000000000000,"list":null,"tiers":null,"nullables":null,"halves":null}`
+	var got, expected map[string]json.RawMessage
+	if json.Unmarshal(data, &got) != nil || json.Unmarshal([]byte(want), &expected) != nil {
+		t.Fatal("invalid JSON")
+	}
+	for name, value := range got {
+		if string(expected[name]) != string(value) {
+			t.Errorf("unexpected %s: %s", name, value)
+		}
+	}
+}
+
+func TestClientToServer(t *testing.T) {
+	var got operations.AddAccountParams
+	server := serve(t, &got)
+	api := client.NewHTTPClientWithConfig(nil, client.DefaultTransportConfig().WithHost(strings.TrimPrefix(server.URL, "http://")))
+
+	account := validAccount(t)
+	account.WithDefault = new(bigFloat(t, exact))
+	account.ByName = map[string]strfmt.BigFloat{"a": bigFloat(t, exact)}
+	account.List = []strfmt.BigInt{bigInt(t, huge), bigInt(t, "1")}
+	account.Price = models.Price(bigFloat(t, exact))
+	account.Ratio = models.Ratio(bigFloat(t, "1.50"))
+	params := clientops.NewAddAccountParams().
+		WithID(bigInt(t, huge)).
+		WithRate(new(bigFloat(t, exact))).
+		WithKind(new(bigInt(t, "1e30"))).
+		WithXRate(new(bigFloat(t, "-1e-400"))).
+		WithXLevel(new(bigFloat(t, "2.5"))).
+		WithIDs([]strfmt.BigInt{bigInt(t, "3"), bigInt(t, "1")}).
+		WithAccount(account)
+	ok, _, _, err := api.Operations.AddAccount(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, pair := range map[string][2]string{
+		"id":           {huge, got.ID.String()},
+		"rate":         {exact, got.Rate.String()},
+		"kind":         {"1000000000000000000000000000000", got.Kind.String()},
+		"X-Rate":       {"-1e-400", got.XRate.String()},
+		"X-Level":      {"2.5", got.XLevel.String()},
+		"ids":          {"3", got.IDs[0].String()},
+		"balance":      {huge, got.Account.Balance.String()},
+		"with default": {exact, got.Account.WithDefault.String()},
+		"by name":      {exact, got.Account.ByName["a"].String()},
+		"list":         {huge, got.Account.List[0].String()},
+		"price":        {exact, strfmt.BigFloat(got.Account.Price).String()},
+		"ratio":        {"1.5", strfmt.BigFloat(got.Account.Ratio).String()},
+		"payload":      {huge, strfmt.BigInt(ok.Payload).String()},
+		"X-Total":      {"12", ok.XTotal.String()}, // default value
+		"X-Ratio":      {"2.5", ok.XRatio.String()},
+	} {
+		if pair[0] != pair[1] {
+			t.Errorf("%s: want %s, got %s", name, pair[0], pair[1])
+		}
+	}
+	if want := new(big.Int).Exp(big.NewInt(10), big.NewInt(30), nil); got.Limit.Int().Cmp(want) != 0 {
+		t.Errorf("default limit: got %s", got.Limit)
+	}
+}
+
+func TestServerValidates(t *testing.T) {
+	var got operations.AddAccountParams
+	server := serve(t, &got)
+
+	const body = `{"balance":10,"tier":1}`
+	for _, tc := range []struct {
+		name, path, body, header string
+		status                   int
+		message                  string
+	}{
+		{name: "valid", path: "1", body: body, status: http.StatusOK},
+		{name: "default values", path: "1?rate=&limit=", body: body, status: http.StatusOK},
+		{name: "integer notations", path: "1.0?kind=2.0&limit=1e3", body: `{"balance":1e3,"tier":2.0}`, status: http.StatusOK},
+		{name: "equal enum values", path: "1", body: body, header: "2.50", status: http.StatusOK},
+		{name: "path", path: "1.5", body: body, status: 422, message: "id in path must be of type strfmt.BigInt"},
+		{name: "minimum", path: "1?limit=-1", body: body, status: 422, message: "limit in query should be greater than or equal to 0"},
+		{name: "exclusive maximum", path: "1?limit=1" + strings.Repeat("0", 40), body: body, status: 422, message: "limit in query should be less than"},
+		{name: "below the maximum", path: "1?limit=" + strings.Repeat("9", 40), body: body, status: http.StatusOK},
+		{name: "decimal minimum", path: "1?rate=0.00099999999999999999999999", body: body, status: 422, message: "rate in query should be greater than or equal to 0.001"},
+		{name: "multiple of a decimal", path: "1?price=12345678901234.56&any=3", body: body, status: http.StatusOK},
+		{name: "not a multiple, above the precision of float64", path: "1?price=12345678901234.567", body: body, status: 422, message: "price in query should be a multiple of 0.01"},
+		{name: "integer multiple of a decimal", path: "1?pack=100000000000000000000000000000000005", body: body, status: http.StatusOK},
+		{name: "integer not a multiple of a decimal", path: "1?pack=100000000000000000000000000000000001", body: body, status: 422, message: "pack in query should be a multiple of 5"},
+		{name: "property multiple of", path: "1", body: `{"balance":10,"tier":1,"optional":123456789012345678901}`, status: 422, message: "optional in body should be a multiple of 5"},
+		{name: "items multiple of", path: "1", body: `{"balance":10,"tier":1,"halves":[1.5,1.25]}`, status: 422, message: "halves.1 in body should be a multiple of 0.5"},
+		{name: "small factor", path: "1", body: `{"balance":10,"tier":1,"price":0.12345678901234567890123456}`, status: 422, message: "price in body should be a multiple of 1e-25"},
+		{name: "definition multiple of", path: "1", body: `{"balance":10,"tier":1,"plain":0.001}`, status: 422, message: "plain in body should be a multiple of 0.01"},
+		{name: "enum", path: "1?kind=3", body: body, status: 422, message: "kind in query should be one of [1 2 1000000000000000000000000000000]"},
+		{name: "header enum", path: "1", body: body, header: "2", status: 422, message: "X-Level in header should be one of [1.5 2.5]"},
+		{name: "items minimum", path: "1?ids=1,0", body: body, status: 422, message: "ids.1 in query should be greater than or equal to 1"},
+		{name: "items enum", path: "1?ids=1,4", body: body, status: 422, message: "ids.1 in query should be one of [1 2 3]"},
+		{name: "required", path: "1", body: `{"tier":1}`, status: 422, message: "balance in body is required"},
+		{name: "zero is a value", path: "1", body: `{"balance":0,"tier":1}`, status: 422, message: "balance in body should be greater than or equal to 10"},
+		{name: "quoted number", path: "1", body: `{"balance":"10","tier":1}`, status: http.StatusBadRequest},
+		{name: "maximum above 64 bits", path: "1", body: `{"balance":10,"tier":1,"optional":1000000000000000000000000000001}`, status: 422, message: "optional in body should be less than or equal to 1e+30"},
+		{name: "named enum", path: "1", body: `{"balance":10,"tier":3}`, status: 422, message: "tier in body should be one of [1 2 1000000000000000000000000000000]"},
+		{name: "decimal enum", path: "1", body: `{"balance":10,"tier":1,"inlineEnum":0.51}`, status: 422, message: "inlineEnum in body should be one of [0.5 1.5]"},
+		{name: "equal decimal enum", path: "1", body: `{"balance":10,"tier":1,"inlineEnum":0.500,"ratio":15e-1}`, status: http.StatusOK},
+		{name: "rounded minimum", path: "1", body: `{"balance":10,"tier":1,"total":-2}`, status: 422, message: "total in body should be greater than or equal to -1"},
+		{name: "rounded minimum, valid", path: "1", body: `{"balance":10,"tier":1,"total":-1}`, status: http.StatusOK},
+		{name: "map values", path: "1", body: `{"balance":10,"tier":1,"byName":{"a":9.00000000000000000001}}`, status: 422, message: "byName.a in body should be less than or equal to 9"},
+		{name: "unique parameter", path: "1?distinct=1.5,2.5", body: body, status: http.StatusOK},
+		{name: "equal parameters", path: "1?distinct=1.5,1.50", body: body, status: 422, message: "distinct in query shouldn't contain duplicates"},
+		{name: "unique definitions", path: "1", body: `{"balance":10,"tier":1,"tiers":[2,2.0]}`, status: 422, message: "tiers in body shouldn't contain duplicates"},
+		{name: "unique pointers", path: "1", body: `{"balance":10,"tier":1,"nullables":[2,null,2.0]}`, status: 422, message: "nullables in body shouldn't contain duplicates"},
+		{name: "one null", path: "1", body: `{"balance":10,"tier":1,"nullables":[2,null,3]}`, status: http.StatusOK},
+		{name: "unique items", path: "1", body: `{"balance":10,"tier":1,"list":[100,1e2]}`, status: 422, message: "list in body shouldn't contain duplicates"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/accounts/"+tc.path, strings.NewReader(tc.body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			request.Header.Set("Content-Type", "application/json")
+			if tc.header != "" {
+				request.Header.Set("X-Level", tc.header)
+			}
+			response, err := http.DefaultClient.Do(request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer response.Body.Close()
+
+			var failure struct{ Message string }
+			if tc.status != http.StatusOK {
+				if err := json.NewDecoder(response.Body).Decode(&failure); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if response.StatusCode != tc.status || !strings.Contains(failure.Message, tc.message) {
+				t.Errorf("want %d %q, got %d %q", tc.status, tc.message, response.StatusCode, failure.Message)
+			}
+		})
+	}
+}

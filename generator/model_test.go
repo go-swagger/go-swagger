@@ -286,6 +286,7 @@ func TestGenerateModel_Zeroes(t *testing.T) {
 	const myAliasedType = "myAliasedType"
 
 	for _, v := range schTypeGenDataSimple {
+		v.Value.setFormat(describeStrfmt(t, v.Value.GoType))
 		switch v.Value.GoType {
 		// verifying Zero for primitive
 		case "string":

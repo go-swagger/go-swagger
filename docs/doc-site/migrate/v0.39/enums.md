@@ -49,6 +49,22 @@ format check. They now give a `strfmt` type, checked by `Validate`:
 Code that assigns a `string` to such a field must convert it, as in `strfmt.CIDR("10.0.0.0/8")`. To keep a `string`,
 set `x-go-type: {type: string}` on the schema. See [Use your own Go types](../../use-cases/codegen/models/external-types.md).
 
+## Number formats with a Go type
+
+`type: integer, format: bigint` is now a `strfmt.BigInt`, and `type: number, format: bigfloat` a `strfmt.BigFloat`. They
+were an `int64` and a `float64`, because go-swagger ignored these formats. The new types keep every digit. The JSON is still a number,
+and both types read and write SQL and BSON values.
+
+Code that computes with such a field no longer compiles. Call `Int()` or `Float()` to get a `*big.Int` or a `*big.Float`, and
+`strfmt.NewBigInt` or `strfmt.NewBigFloat` to build a value. To keep an `int64`, use `format: int64` in the spec.
+
+Generated code checks `minimum`, `maximum`, `multipleOf`, `enum` and `uniqueItems` on these types without a conversion to
+`float64`. The spec itself is read with `float64` numbers, so a bound, a default or a factor with more than 15 digits may be
+rounded.
+
+This code needs `github.com/go-openapi/strfmt` v0.29.0 and `github.com/go-openapi/validate` v1.2.0, or later. Run
+`go get github.com/go-openapi/strfmt@latest github.com/go-openapi/validate@latest` if your project requires older versions.
+
 ## Integer values out of range
 
 An `int64` or `uint64` model enum with a value above the range of its type, such as `9223372036854775808` (2^63) with

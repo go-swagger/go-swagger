@@ -28,6 +28,7 @@ func newSpecAnalyzer(opts *GenOpts) *specs.Analyzer {
 		FlattenOpts:           opts.FlattenOpts,
 		AcceptDefinitionsOnly: opts.AcceptDefinitionsOnly,
 		ValidateSpec:          opts.ValidateSpec,
+		Formats:               opts.formatRegistry(),
 		PropertiesSpecOrder:   opts.PropertiesSpecOrder,
 		Rooted:                opts.Rooted,
 		Restricted:            opts.Restricted,

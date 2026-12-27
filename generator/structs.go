@@ -224,6 +224,10 @@ func (g GenSchema) PrintTags() string {
 	orderedTags := make([]string, 0, sensibleDefaultTagsAlloc)
 
 	tags["json"] = g.renderMarshalTag(g.IsJSONString)
+	if g.IsNumberFormat() && !g.IsNullable && !g.hasScalarFormat() {
+		// encoding/json never omits a struct with omitempty, and would write 0 for an unset strfmt.BigInt
+		tags["json"] = strings.Replace(tags["json"], ",omitempty", ",omitzero", 1)
+	}
 	orderedTags = append(orderedTags, "json")
 
 	if len(g.XMLName) > 0 {

@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/go-swagger/go-swagger/generator/internal/funcmaps"
 	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
@@ -21,7 +20,7 @@ type ValidationConstant struct {
 // ("min length", "pattern", ...). An empty result skips that constant.
 type constantNamer func(kind string) string
 
-func (s *sharedValidations) applyValidationConstants(name constantNamer, goType string) {
+func (s *sharedValidations) applyValidationConstants(name constantNamer, goType string, resolved resolvedType) {
 	if name == nil {
 		return
 	}
@@ -32,9 +31,9 @@ func (s *sharedValidations) applyValidationConstants(name constantNamer, goType 
 	s.MaxItemsConst = s.addIntConstant(name("max items"), s.MaxItems)
 	s.MinPropertiesConst = s.addIntConstant(name("min properties"), s.MinProperties)
 	s.MaxPropertiesConst = s.addIntConstant(name("max properties"), s.MaxProperties)
-	s.MinimumConst = s.addFloatConstant(name("minimum"), s.Minimum, goType, true)
-	s.MaximumConst = s.addFloatConstant(name("maximum"), s.Maximum, goType, true)
-	s.MultipleOfConst = s.addFloatConstant(name("multiple of"), s.MultipleOf, goType, false)
+	s.MinimumConst = s.addLiteralConstant(name("minimum"), resolved.minimumLiteral(s.Minimum, s.ExclusiveMinimum, goType))
+	s.MaximumConst = s.addLiteralConstant(name("maximum"), resolved.maximumLiteral(s.Maximum, s.ExclusiveMaximum, goType))
+	s.MultipleOfConst = s.addLiteralConstant(name("multiple of"), resolved.multipleOfLiteral(s.MultipleOf, goType))
 	s.PatternConst = s.addPatternConstant(name("pattern"), s.Pattern)
 }
 
@@ -46,8 +45,7 @@ func (s *validationConstantRefs) addIntConstant(name string, value *int64) strin
 	return s.addConstant(name, strconv.FormatInt(*value, 10))
 }
 
-func (s *validationConstantRefs) addFloatConstant(name string, value *float64, goType string, integerBoundPath bool) string {
-	literal := funcmaps.NumericLiteral(value, goType, integerBoundPath)
+func (s *validationConstantRefs) addLiteralConstant(name, literal string) string {
 	if literal == "" || name == "" {
 		return ""
 	}
@@ -85,7 +83,7 @@ func (s *sharedValidations) stripValidationConstants() {
 }
 
 func (g *GenSchema) applyValidationConstants(name constantNamer) {
-	g.sharedValidations.applyValidationConstants(name, g.UnderlyingType())
+	g.sharedValidations.applyValidationConstants(name, g.UnderlyingType(), g.resolvedType)
 }
 
 func (sg *schemaGenContext) validationConstantName(kind string) string {

@@ -545,6 +545,7 @@ func addAsMethod(properties GenSchemaList) {
 func findImports(sch *GenSchema) map[string]string {
 	imp := make(map[string]string, sensibleDefaultMapAlloc)
 	t := sch.resolvedType
+	importFormat(imp, t.goFormat)
 	if t.Pkg != "" && t.PkgAlias != "" {
 		imp[t.PkgAlias] = t.Pkg
 	}
@@ -2290,7 +2291,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 
 	// an interface (any) does not render its enum: only check the others
 	if !tpe.IsInterface {
-		if errEnum := checkEnum(&sg.Schema); errEnum != nil {
+		if errEnum := checkEnum(sg.TypeResolver.formats, &sg.Schema); errEnum != nil {
 			return fmt.Errorf("schema %q: %w", sg.Name, errEnum)
 		}
 	}
@@ -2409,7 +2410,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	// When this changes, check the names reserved for the properties in [schemaGenContext.typeMethods].
 	gs := sg.GenSchema
 	sg.GenSchema.WantsMarshalBinary = !gs.IsInterface && !gs.IsStream && !gs.IsBaseType &&
-		(gs.IsTuple || gs.IsComplexObject || gs.IsAdditionalProperties || (gs.IsPrimitive && gs.IsAliased && gs.IsCustomFormatter && !strings.Contains(gs.Zero(), `("`)))
+		(gs.IsTuple || gs.IsComplexObject || gs.IsAdditionalProperties || (gs.IsPrimitive && gs.IsAliased && gs.IsCustomFormatter && !gs.IsStringFormat()))
 
 	// generate a fmt.Stringer String() method when the --with-stringer option is set.
 	// This opt-in renders the model field values (as JSON) rather than the Go syntax

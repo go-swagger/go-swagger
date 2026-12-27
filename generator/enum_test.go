@@ -67,7 +67,7 @@ func TestEnum_CheckValues(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := checkEnum(&tc.schema)
+			err := checkEnum(goFormats{registry: new(GenOpts).formatRegistry()}, &tc.schema)
 			if tc.wantErr == "" {
 				require.NoError(t, err)
 
@@ -1274,6 +1274,7 @@ func TestNewEnum(t *testing.T) {
 		s := &GenSchema{}
 		s.SwaggerType = swaggerType
 		s.GoType = goType
+		s.setFormat(describeStrfmt(t, goType))
 
 		return s
 	}
