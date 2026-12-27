@@ -5,7 +5,25 @@ info:
   description: |
     Animal (root) <- Mammal (intermediate: repeats the discriminator) <- Dog (leaf).
     On v0.39 the models do not compile: Mammal renders as a root, Dog gets no accessors.
-paths: {}
+paths:
+  /zoo:
+    get:
+      operationId: getZoo
+      responses:
+        200:
+          description: the zoo
+          schema: {$ref: '#/definitions/Zoo'}
+  /mammals:
+    post:
+      operationId: postMammal
+      parameters:
+        - name: mammal
+          in: body
+          schema: {$ref: '#/definitions/Mammal'}
+      responses:
+        200:
+          description: the animal
+          schema: {$ref: '#/definitions/Animal'}
 definitions:
   Animal:
     type: object

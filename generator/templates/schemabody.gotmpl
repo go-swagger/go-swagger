@@ -1,9 +1,9 @@
 {{ define "schemaBody" }}struct {
   {{ range .AllOf }}
-    {{ if or (and $.IsSubType .IsBaseType .IsExported) .IsAnonymous }}
+    {{ if or (and $.IsSubType .IsBaseType .IsExported) .IsAnonymous .IsFlatMember }}
       {{ range .Properties }}
         {{ if ne $.DiscriminatorField .Name }}
-          {{ if or (not $.IsExported) (and $.IsSubType .IsBaseType) .IsBaseType }}
+          {{ if or (not $.IsExported) (and $.IsSubType .IsBaseType) .IsBaseType $.PolyRole.IsPolymorphic }}
             {{ if $.IsTuple }}
               {{ template "privtuplefield" . }}
             {{ else }}

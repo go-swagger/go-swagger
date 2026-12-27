@@ -339,6 +339,36 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 				pg.GenSchema.Properties[j].ValueExpression += asMethod
 			}
 		}
+
+		// the impl struct holds the properties of its allOf members as private fields too, except those of the
+		// members embedded in its interface
+		for i := range pg.GenSchema.AllOf {
+			member := &pg.GenSchema.AllOf[i]
+			if embedsInInterface(member) {
+				continue
+			}
+			member.IsFlatMember = true
+			if !member.IsAnonymous && i < len(schema.AllOf) && schema.AllOf[i].Ref.String() != "" {
+				// a named member, e.g. hoisted by a full flatten, is a $ref without properties: take those of its
+				// definition
+				ref := schema.AllOf[i].Ref
+				target, err := spec.ResolveRef(specDoc.Spec(), &ref)
+				if err != nil {
+					return nil, err
+				}
+				memberName, _ := localDefinitionName(ref)
+				def, err := makeGenDefinitionHierarchy(memberName, pkg, pg.GenSchema.Name, *target, specDoc, opts, sharedAnalysis)
+				if err != nil {
+					return nil, err
+				}
+				member.Properties = def.Properties
+			}
+			for j := range member.Properties {
+				if !strings.HasSuffix(member.Properties[j].ValueExpression, asMethod) {
+					member.Properties[j].ValueExpression += asMethod
+				}
+			}
+		}
 	}
 
 	dse, ok := di.Discriminated["#/definitions/"+name]
@@ -379,6 +409,12 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 					}
 					gs.IsBaseType = true
 					gs.IsExported = true
+					if len(gs.ChainProperties) > 0 {
+						// the parent passes on the properties of its whole chain: a leaf of an intermediate type sees
+						// its parent as flat as a root
+						gs.Properties = slices.Clone(gs.ChainProperties)
+						gs.AllOf = nil
+					}
 					pg.GenSchema.AllOf[i] = gs.GenSchema
 					schPtr := &pg.GenSchema.AllOf[i]
 					if schPtr.AdditionalItems != nil {
@@ -410,6 +446,11 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 			}
 			pg.GenSchema.AllOf[i].Properties = remainingProperties
 		}
+	}
+
+	if member := pg.polymorphismMember(name); member != nil && member.Role.IsPolymorphic() {
+		pg.GenSchema.PolyCases = polyCases(member, pg.mangler.CamelName(name))
+		pg.GenSchema.ChainProperties = chainPropertiesOf(&pg.GenSchema)
 	}
 
 	defaultImports := map[string]string{

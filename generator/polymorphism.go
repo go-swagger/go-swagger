@@ -72,6 +72,16 @@ type polyMember struct {
 	Hierarchy *polyHierarchy `json:"-"`
 }
 
+// GenPolyCase is a case of the factory of a root or an intermediate type.
+type GenPolyCase struct {
+	// Values are the discriminator values of the case.
+	Values []string
+	// GoType is the struct the case decodes into: the unexported impl struct for the type's own value, or a leaf.
+	GoType string
+	// Factory is set when the case is an intermediate child: the unexported function that decodes its whole subtree.
+	Factory string
+}
+
 // polyKind tells what a schema holds: a plain value, a polymorphic value, or a container of polymorphic values.
 type polyKind uint8
 
@@ -137,6 +147,11 @@ func (o polyOrigin) String() string {
 // MarshalText prints the origin by name in the data dump.
 func (o polyOrigin) MarshalText() ([]byte, error) {
 	return []byte(o.String()), nil
+}
+
+// IsInheritedMember tells if a schema is the allOf member of a subtype that refers to its parent.
+func (o polyOrigin) IsInheritedMember() bool {
+	return o == originInheritedMember
 }
 
 // HoldsPolymorphic tells if a value of this kind needs a factory to decode.
@@ -531,6 +546,65 @@ func (sg *schemaGenContext) setOwnerAndKind(outer GenOwner) {
 	default:
 		gs.PolyOrigin = originOwn
 	}
+}
+
+// polyCases returns the cases of the factory of member, a root or an intermediate type with impl as its impl struct.
+// An intermediate child gets one case for its whole subtree, which its own factory decodes.
+func polyCases(member *polyMember, impl string) []GenPolyCase {
+	cases := []GenPolyCase{{Values: []string{member.DiscriminatorValue}, GoType: impl}}
+	for _, name := range member.Children {
+		child := member.Hierarchy.Members[name]
+		if child.Role != roleIntermediate {
+			cases = append(cases, GenPolyCase{Values: []string{child.DiscriminatorValue}, GoType: child.GoType})
+
+			continue
+		}
+
+		values := []string{child.DiscriminatorValue}
+		for _, descendant := range child.Descendants {
+			values = append(values, member.Hierarchy.Members[descendant].DiscriminatorValue)
+		}
+		cases = append(cases, GenPolyCase{Values: values, GoType: child.GoType, Factory: "unmarshal" + child.GoType})
+	}
+	slices.SortFunc(cases, func(a, b GenPolyCase) int { return strings.Compare(a.Values[0], b.Values[0]) })
+
+	return cases
+}
+
+// chainPropertiesOf returns the properties of gs, a root or an intermediate type, along its ancestor chain: those of
+// its inherited member first, then those of its other allOf members, then its own. A name appears once.
+func chainPropertiesOf(gs *GenSchema) GenSchemaList {
+	var props GenSchemaList
+	seen := make(map[string]struct{})
+	add := func(list GenSchemaList) {
+		for _, p := range list {
+			if _, ok := seen[p.Name]; ok {
+				continue
+			}
+			seen[p.Name] = struct{}{}
+			props = append(props, p)
+		}
+	}
+
+	for _, member := range gs.AllOf {
+		if member.PolyOrigin == originInheritedMember {
+			add(member.Properties)
+		}
+	}
+	for i := range gs.AllOf {
+		if member := &gs.AllOf[i]; !embedsInInterface(member) {
+			add(member.Properties)
+		}
+	}
+	add(gs.Properties)
+
+	return props
+}
+
+// embedsInInterface tells if member, an allOf member of a root or an intermediate type, is embedded in its interface:
+// the parent, or another polymorphic type. Any other member passes on its properties, like an anonymous member.
+func embedsInInterface(member *GenSchema) bool {
+	return member.PolyOrigin == originInheritedMember || member.PolyKind == kindPolymorphicValue
 }
 
 func (sg *schemaGenContext) polymorphismMember(name string) *polyMember {

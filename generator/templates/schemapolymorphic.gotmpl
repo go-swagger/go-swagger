@@ -11,7 +11,7 @@ type {{ .GoName }} interface {
         runtime.ContextValidatable
   {{- end }}
   {{ range .AllOf }}
-    {{- if .IsAnonymous }}
+    {{- if or .IsAnonymous .IsFlatMember }}
       {{ range .Properties }}
         {{ if $.IsTuple }}{{ template "tuplefieldIface" . }}{{ else }}{{template "iface" . }}{{ end }}
       {{- end }}
@@ -31,7 +31,7 @@ type {{ .GoName }} interface {
   }
 
   type {{ camelize .Name }} {{ template "schemaBody" . }}{{/* unexported implementation of the interface (TODO(fred): atm, this is not used, issue #232) */}}
-  {{- range .Properties }}
+  {{- range (or .ChainProperties .Properties) }}
 
     // {{ .GoName}} gets the {{ humanize .Name }} of this polymorphic type
     func ({{ $.ReceiverName}} *{{ camelize $.Name}}) {{ .GoName}}() {{ template "schemaType" . }}{

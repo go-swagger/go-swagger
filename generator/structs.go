@@ -146,6 +146,14 @@ type GenSchema struct {
 	PolyRole polyRole
 	// PolyFactory is the function that decodes a polymorphic value, e.g. UnmarshalPet or models.UnmarshalPet.
 	PolyFactory string
+	// PolyCases are the cases of the factory of a root or an intermediate type, ordered by their first value.
+	PolyCases []GenPolyCase
+	// IsFlatMember marks an allOf member of a root or an intermediate type that is not embedded in its interface: the
+	// impl struct holds its properties as private fields, with accessors.
+	IsFlatMember bool
+	// ChainProperties are the properties of a root or an intermediate type along its ancestor chain, root first:
+	// its impl struct holds them, with accessors, and a leaf child inherits them all.
+	ChainProperties GenSchemaList
 }
 
 // GenEnum holds the names and constants that templates render for one enum.

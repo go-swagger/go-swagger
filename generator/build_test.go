@@ -61,6 +61,9 @@ func TestGenerateAndBuild(t *testing.T) {
 		"polymorphic containers": {
 			"../testdata/codegen/polymorphism/map-of-base-type.yaml",
 		},
+		"three-level polymorphic hierarchy": {
+			"../testdata/codegen/polymorphism/three-level-hierarchy.yaml",
+		},
 	}
 
 	t.Run("build client", func(t *testing.T) {

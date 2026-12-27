@@ -381,12 +381,10 @@ WithPet: plain/own owner=WithPet
     legs: plain/own owner=Mammal/intermediate
 Dog: plain/own owner=Dog/leaf
   allOf[0]: plain/inherited-member owner=Dog/leaf
-    allOf[0]: plain/inherited-member owner=Mammal/intermediate
-      friend: polymorphic-value/inherited owner=Animal/root
-      kind: plain/discriminator owner=Animal/root
-      name: plain/inherited owner=Animal/root
-    allOf[1]: plain/own owner=Mammal/intermediate
-      legs: plain/own owner=Mammal/intermediate
+    friend: polymorphic-value/inherited owner=Animal/root
+    kind: plain/discriminator owner=Animal/root
+    name: plain/inherited owner=Animal/root
+    legs: plain/inherited owner=Mammal/intermediate
   allOf[1]: plain/own owner=Dog/leaf
     bark: plain/own owner=Dog/leaf
 Zoo: plain/own owner=Zoo
@@ -481,5 +479,54 @@ func TestGenerateModel_PolymorphicContainers(t *testing.T) {
 		assertInCode(t, "return UnmarshalPet(bytes.NewReader(raw), runtime.JSONConsumer())", code)
 		assertInCode(t, "result.Pets = propPets", code)
 		assertInCode(t, "result.lineField = propLine", code)
+	})
+}
+
+func TestGenerateModel_IntermediateType(t *testing.T) {
+	t.Parallel()
+
+	doc, err := loads.Spec("../testdata/codegen/polymorphism/three-level-hierarchy.yaml")
+	require.NoError(t, err)
+
+	render := func(t *testing.T, name string) string {
+		t.Helper()
+
+		o := opts(t)
+		gm, err := makeGenDefinition(name, "models", doc.Spec().Definitions[name], doc, o)
+		require.NoError(t, err)
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, o.templates.MustGet("model").Execute(buf, gm))
+		code, err := o.LanguageOpts.FormatContent(name+".go", buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+
+		return string(code)
+	}
+
+	t.Run("the root factory decodes the subtree of an intermediate with its factory", func(t *testing.T) {
+		code := render(t, "Animal")
+		assertInCode(t, `case "Mammal", "Dog":`, code)
+		assertInCode(t, "return unmarshalMammal(data, consumer)", code)
+		assertNotInCode(t, "var result Mammal", code)
+	})
+
+	t.Run("an intermediate implements its whole chain", func(t *testing.T) {
+		code := render(t, "Mammal")
+		assertInCode(t, "type Mammal interface", code)
+		assertInCode(t, "legsField int64", code)
+		for _, accessor := range []string{"Friend() Animal", "Kind() string", "Name() string", "Legs() int64"} {
+			assertInCode(t, "func (m *mammal) "+accessor, code)
+		}
+		assertInCode(t, `case "Dog":`, code)
+		assertInCode(t, "var result Dog", code)
+	})
+
+	t.Run("a leaf of an intermediate inherits the whole chain", func(t *testing.T) {
+		code := render(t, "Dog")
+		assertInCode(t, "legsField int64", code)
+		for _, accessor := range []string{"Friend() Animal", "Kind() string", "Name() string", "Legs() int64"} {
+			assertInCode(t, "func (m *Dog) "+accessor, code)
+		}
+		assertInCode(t, `return "Dog"`, code)
+		assertInCode(t, "Legs int64 `json:\"legs,omitempty\"`", code)
 	})
 }
