@@ -342,9 +342,9 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}Reader) ReadResponse(response ru
    return nil, errors.InvalidType({{ .Path }}, "header{{ .ItemsDepth }}", "{{ .BaseGoType }}", {{ .ValueExpression }}IV)
  }
      {{- if .IsNullable }}
- {{ .ValueExpression }}IC := {{ .TypedPtr (print "(&val).(*" .BaseGoType ")") }}
+ {{ .ValueExpression }}IC := {{ .TypedPtr (print "val.(*" .BaseGoType ")") }}
      {{- else }}
- {{ .ValueExpression }}IC := {{ .Typed (print "val.(" .BaseGoType ")") }}
+ {{ .ValueExpression }}IC := {{ .Typed (print "*(val.(*" .BaseGoType "))") }}
      {{- end }}
    {{- else if .Converter }}
  val, err := {{- print " "}}{{ .Converter }}({{ .ValueExpression }}IV)
