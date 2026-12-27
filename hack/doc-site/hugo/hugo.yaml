@@ -52,6 +52,10 @@ module:
     - source: layouts
       target: layouts
 
+    # The playground shortcode, fetched by fetch-playground.sh (not committed).
+    - source: themes/playground-hugo/layouts
+      target: layouts
+
     # Generated documentation content
     - source: '../../../docs/doc-site'
       target: content
@@ -66,6 +70,16 @@ module:
 
 # Relearn theme parameters
 params:
+  # The playground shortcode, from github.com/go-openapi/playground: see fetch-playground.sh.
+  playground:
+    mount: data-swagger-playground
+    wasm: swaggerplay.wasm
+    staticRoot: themes/go-swagger-static
+    height: calc(100vh - 9rem)
+    scrollOn: '[#&](preset|s)='
+    build: Run <code>npm run dist</code> in <code>hack/codegen-playground/web</code>, then rebuild the site.
+    noscript: The playground runs go-swagger in your browser, so it needs JavaScript. The <code>swagger</code> command does the same from a terminal.
+
   editURL: 'https://github.com/go-swagger/go-swagger/edit/master/docs/doc-site/'
 
   # Open external links in a new tab; warn about internal links and images that do not resolve

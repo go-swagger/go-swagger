@@ -39,7 +39,9 @@ func TestRun(t *testing.T) {
 			require.True(t, slices.ContainsFunc(env.Diagnostics, func(d Diagnostic) bool {
 				return d.Severity == SeverityInfo && d.Source == SourceGenerate && d.Code == "codegen.summary"
 			}), "the generator diagnostics are collected: %v", env.Diagnostics)
-			require.Positive(t, env.Timings.Run)
+			require.Len(t, env.Timings, 1)
+			require.Equal(t, StepGenerate, env.Timings[0].Name)
+			require.Positive(t, env.Timings[0].Ms)
 			for _, f := range env.Files {
 				require.FileExists(t, filepath.Join(out, filepath.FromSlash(f)))
 			}

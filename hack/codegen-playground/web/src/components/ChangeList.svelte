@@ -17,9 +17,9 @@
   }
 </script>
 
-<div class="cs-scroll list">
+<div class="pg-scroll list">
   {#if differing.length === 0}
-    <p class="cs-muted empty">No file differs from A.</p>
+    <p class="pg-muted empty">No file differs from A.</p>
   {/if}
 
   <ul>
@@ -27,8 +27,8 @@
       <li>
         <button class="row" class:at={c.path === playground.selected} onclick={() => choose(c.path)}>
           <span class="st st-{c.status}">{c.status}</span>
-          <span class="cs-mono path" title={c.from ? `moved from ${c.from}` : c.path}>
-            {c.path}{#if c.from}<span class="cs-faint from"> ← {c.from.slice(0, c.from.lastIndexOf('/') + 1) || './'}</span>{/if}
+          <span class="pg-mono path" title={c.from ? `moved from ${c.from}` : c.path}>
+            {c.path}{#if c.from}<span class="pg-faint from"> ← {c.from.slice(0, c.from.lastIndexOf('/') + 1) || './'}</span>{/if}
           </span>
         </button>
       </li>
@@ -36,7 +36,7 @@
   </ul>
 
   {#if same.length > 0}
-    <button class="cs-btn-quiet fold" aria-expanded={showSame} onclick={() => (showSame = !showSame)}>
+    <button class="pg-btn-quiet fold" aria-expanded={showSame} onclick={() => (showSame = !showSame)}>
       <span aria-hidden="true">{showSame ? '▾' : '▸'}</span>
       {same.length} unchanged
     </button>
@@ -46,7 +46,7 @@
           <li>
             <button class="row" class:at={c.path === playground.selected} onclick={() => choose(c.path)}>
               <span class="st st-same">same</span>
-              <span class="cs-mono path cs-faint">{c.path}</span>
+              <span class="pg-mono path pg-faint">{c.path}</span>
             </button>
           </li>
         {/each}
@@ -59,7 +59,7 @@
   .list {
     flex: 1;
     min-height: 0;
-    padding: var(--cs-s2) 0;
+    padding: var(--pg-s2) 0;
   }
 
   ul {
@@ -71,10 +71,10 @@
   .row {
     display: flex;
     align-items: center;
-    gap: var(--cs-s2);
+    gap: var(--pg-s2);
     width: 100%;
     height: auto;
-    padding: var(--cs-s1) var(--cs-s3);
+    padding: var(--pg-s1) var(--pg-s3);
     border: 0;
     border-radius: 0;
     background: none;
@@ -84,56 +84,56 @@
 
   .row:hover,
   .row.at {
-    background: var(--cs-accent-soft);
+    background: var(--pg-accent-soft);
   }
 
   .st {
     flex: none;
     width: 4.5rem;
-    font-size: var(--cs-fs-xs);
+    font-size: var(--pg-fs-xs);
     font-weight: 600;
     text-transform: uppercase;
   }
 
   .st-changed {
-    color: var(--cs-warning);
+    color: var(--pg-warning);
   }
 
   .st-moved {
-    color: var(--cs-accent);
+    color: var(--pg-accent);
   }
 
   .from {
-    font-size: var(--cs-fs-xs);
+    font-size: var(--pg-fs-xs);
   }
 
   .st-added {
-    color: var(--cs-success);
+    color: var(--pg-success);
   }
 
   .st-removed {
-    color: var(--cs-error);
+    color: var(--pg-error);
   }
 
   .st-same {
-    color: var(--cs-fg-faint, var(--cs-fg-muted));
+    color: var(--pg-fg-faint, var(--pg-fg-muted));
   }
 
   .path {
-    font-size: var(--cs-fs-sm);
+    font-size: var(--pg-fs-sm);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .fold {
-    margin: var(--cs-s2) var(--cs-s3) 0;
-    gap: var(--cs-s1);
+    margin: var(--pg-s2) var(--pg-s3) 0;
+    gap: var(--pg-s1);
   }
 
   .empty {
     margin: 0;
-    padding: var(--cs-s2) var(--cs-s3);
-    font-size: var(--cs-fs-sm);
+    padding: var(--pg-s2) var(--pg-s3);
+    font-size: var(--pg-fs-sm);
   }
 </style>
