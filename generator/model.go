@@ -1453,7 +1453,9 @@ func (sg *schemaGenContext) buildArray() error {
 
 	sg.MergeResult(elProp, false)
 
-	sg.GenSchema.IsBaseType = elProp.GenSchema.IsBaseType
+	// only a flat array of a base type is read through an accessor: a deeper array is a container, decoded by its owner
+	// like a map
+	sg.GenSchema.IsBaseType = elProp.GenSchema.IsBaseType && !elProp.GenSchema.IsArray
 	// ItemsEnum is the enum of the innermost items, through nested arrays: every depth calls the same
 	// validate<Name>ItemsEnum helper.
 	sg.GenSchema.ItemsEnum = elProp.GenSchema.Enum

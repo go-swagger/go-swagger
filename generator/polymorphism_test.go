@@ -472,6 +472,32 @@ func TestGenerateModel_PolymorphicContainers(t *testing.T) {
 		}
 	})
 
+	t.Run("an array of arrays is a public field, decoded by its owner", func(t *testing.T) {
+		code := render(t, "Rows")
+		assertInCode(t, "Rows [][]Pet `json:\"rows\"`", code)
+		assertInCode(t, "result.Rows = propRows", code)
+		assertInCode(t, "return UnmarshalPet(bytes.NewReader(raw), runtime.JSONConsumer())", code)
+		assertNotInCode(t, "Slice(", code)
+	})
+
+	t.Run("additional properties and additional items are decoded with the factory", func(t *testing.T) {
+		tuples, err := loads.Spec("../testdata/codegen/polymorphism/tuple-of-base-type.yaml")
+		require.NoError(t, err)
+		o := opts(t)
+		gm, err := makeGenDefinition("Queue", "models", tuples.Spec().Definitions["Queue"], tuples, o)
+		require.NoError(t, err)
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, o.templates.MustGet("model").Execute(buf, gm))
+		queue, err := o.LanguageOpts.FormatContent("queue.go", buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+
+		for _, code := range []string{render(t, "Kennel"), string(queue)} {
+			assertInCode(t, "toadd, err := decode(", code)
+			assertInCode(t, "return UnmarshalPet(bytes.NewReader(raw), runtime.JSONConsumer())", code)
+			assertNotInCode(t, "var toadd Pet", code)
+		}
+	})
+
 	t.Run("an owner decodes its map property with the factory", func(t *testing.T) {
 		code := render(t, "Shelter")
 		assertInCode(t, "Pets map[string]Pet `json:\"pets,omitempty\"`", code)

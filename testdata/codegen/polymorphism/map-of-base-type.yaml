@@ -57,3 +57,16 @@ definitions:
     additionalProperties:
       type: array
       items: {$ref: '#/definitions/Pet'}
+  Rows:
+    type: object
+    properties:
+      rows:
+        type: array
+        items:
+          type: array
+          items: {$ref: '#/definitions/Pet'}
+  Kennel:
+    type: object
+    properties:
+      owner: {type: string}
+    additionalProperties: {$ref: '#/definitions/Pet'}
