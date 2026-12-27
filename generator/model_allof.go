@@ -7,6 +7,8 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"sort"
+	"strconv"
 
 	"github.com/go-openapi/spec"
 
@@ -579,4 +581,360 @@ func followRef(root *spec.Swagger, schema *spec.Schema, visited map[string]struc
 	}
 
 	return target, true
+}
+
+// liftSpecialAllOf replaces an allOf by its member, when all other members are inlined (see
+// [schemaGenContext.inlineAllOfMembers]). The typical case is a $ref with a description or x-nullable next to it.
+//
+// The schema keeps its own annotations, validations and extensions. It is nullable if a member is nullable.
+func (sg *schemaGenContext) liftSpecialAllOf() error {
+	if len(sg.Schema.AllOf) > 0 && len(builtAllOfMembers(&sg.Schema, sg.TypeResolver.objectAsMap)) == 0 {
+		// every member is inlined: the schema renders as if it had no allOf
+		sg.Schema = withoutAllOf(sg.Schema)
+
+		return nil
+	}
+
+	const boundConsideredSingleBranch = 2
+	if len(sg.Schema.AllOf) < boundConsideredSingleBranch {
+		return nil
+	}
+
+	member, ok, err := sg.liftedAllOfMember()
+	if err != nil || !ok {
+		return err
+	}
+
+	var nullable bool
+	for i := range sg.Schema.AllOf {
+		if sg.TypeResolver.isNullable(&sg.Schema.AllOf[i]) {
+			nullable = true
+		}
+	}
+
+	lifted := sg.Schema
+	lifted.AllOf = nil
+	lifted.Ref = member.Ref
+	lifted.Type = member.Type
+	lifted.Format = member.Format
+	_ = fillAnnotations(&lifted, &member) // the composed schema keeps its own values
+
+	sg.Schema = lifted
+	sg.GenSchema.IsNullable = nullable
+
+	return nil
+}
+
+// liftSingleRefAllOfChildren replaces each child schema that is an allOf with a single $ref to a type that is not an
+// object by the $ref itself. The children are the properties, the items, additionalProperties and additionalItems.
+//
+// Specs use this form to put siblings, such as a description or x-nullable, next to a $ref. Without the lift, the
+// child becomes a struct embedding the type, which does not marshal as the type: a string enum is written as
+// {"MyEnum":"value"}.
+//
+// The allOf may also have members that only set x-nullable. A nullable property becomes allOf: [$ref, {x-nullable:
+// true}], which [schemaGenContext.liftSpecialAllOf] renders as a pointer. Other children keep x-nullable next to the
+// $ref: a map value honors it, an array item does not.
+//
+// The schema itself is not lifted. A top-level definition keeps its struct: its generated JSON methods marshal it
+// correctly. An object keeps its struct too: the embedded type passes its JSON methods to the struct.
+//
+// The children are shared with the spec: the lift copies the maps and pointers it changes.
+func (sg *schemaGenContext) liftSingleRefAllOfChildren() error {
+	if err := sg.liftSingleRefAllOfProperties(); err != nil {
+		return err
+	}
+	if err := sg.liftSingleRefAllOfItems(); err != nil {
+		return err
+	}
+
+	for _, child := range []**spec.SchemaOrBool{&sg.Schema.AdditionalProperties, &sg.Schema.AdditionalItems} {
+		if *child == nil || (*child).Schema == nil {
+			continue
+		}
+		lifted, ok, err := sg.liftedSingleRefAllOf((*child).Schema, false)
+		if err != nil {
+			return err
+		}
+		if ok {
+			*child = &spec.SchemaOrBool{Allows: true, Schema: &lifted}
+		}
+	}
+
+	return nil
+}
+
+func (sg *schemaGenContext) liftSingleRefAllOfProperties() error {
+	var props spec.SchemaProperties
+	for k, v := range sg.Schema.Properties {
+		lifted, ok, err := sg.liftedSingleRefAllOf(&v, true)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			continue
+		}
+		if props == nil {
+			props = maps.Clone(sg.Schema.Properties)
+		}
+		props[k] = lifted
+	}
+	if props != nil {
+		sg.Schema.Properties = props
+	}
+
+	return nil
+}
+
+func (sg *schemaGenContext) liftSingleRefAllOfItems() error {
+	items := sg.Schema.Items
+	if items == nil {
+		return nil
+	}
+
+	if items.Schema != nil {
+		lifted, ok, err := sg.liftedSingleRefAllOf(items.Schema, false)
+		if err != nil {
+			return err
+		}
+		if ok {
+			sg.Schema.Items = &spec.SchemaOrArray{Schema: &lifted}
+		}
+
+		return nil
+	}
+
+	var tuple []spec.Schema
+	for i := range items.Schemas {
+		lifted, ok, err := sg.liftedSingleRefAllOf(&items.Schemas[i], false)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			continue
+		}
+		if tuple == nil {
+			tuple = slices.Clone(items.Schemas)
+		}
+		tuple[i] = lifted
+	}
+	if tuple != nil {
+		sg.Schema.Items = &spec.SchemaOrArray{Schemas: tuple}
+	}
+
+	return nil
+}
+
+// liftedSingleRefAllOf returns the schema that replaces child. It returns false when child is not an allOf with a
+// single $ref to a type that is not an object, or needs no change.
+func (sg *schemaGenContext) liftedSingleRefAllOf(child *spec.Schema, isProperty bool) (spec.Schema, bool, error) {
+	ref, nullable, ok := singleRefAllOf(sg.TypeResolver, child)
+	if !ok {
+		return spec.Schema{}, false, nil
+	}
+
+	target := spec.Schema{SchemaProps: spec.SchemaProps{Ref: ref}}
+	tpe, err := sg.TypeResolver.ResolveSchema(&target, true, true)
+	if err != nil {
+		return spec.Schema{}, false, err
+	}
+	if tpe.IsBaseType || (tpe.IsComplexObject && !tpe.IsMap) {
+		return spec.Schema{}, false, nil
+	}
+
+	const nullableForm = 2 // the [$ref, {x-nullable: true}] form, which liftSpecialAllOf already renders
+	if isProperty && nullable && len(child.AllOf) == nullableForm {
+		return spec.Schema{}, false, nil
+	}
+
+	// keep the annotations and extensions of the child
+	lifted := *child
+	lifted.Extensions = maps.Clone(child.Extensions)
+	delete(lifted.Extensions, extensions.Nullable)
+	delete(lifted.Extensions, extensions.IsNullable)
+
+	switch {
+	case isProperty && nullable:
+		lifted.AllOf = []spec.Schema{target, {VendorExtensible: spec.VendorExtensible{
+			Extensions: spec.Extensions{extensions.Nullable: true},
+		}}}
+	case nullable:
+		lifted.AllOf = nil
+		lifted.Ref = ref
+		lifted.AddExtension(extensions.Nullable, true)
+	default:
+		lifted.AllOf = nil
+		lifted.Ref = ref
+	}
+
+	return lifted, true, nil
+}
+
+// singleRefAllOf returns the $ref of a schema that is only an allOf with a single $ref, and members that only set
+// x-nullable. It tells whether the schema or one of these members is nullable.
+func singleRefAllOf(resolver *typeResolver, schema *spec.Schema) (ref spec.Ref, nullable, ok bool) {
+	if len(schema.AllOf) == 0 {
+		return ref, false, false
+	}
+	// a shape or a validation next to the allOf composes with the $ref: keep the composition
+	shape := *schema
+	shape.AllOf = nil
+	if !isShapeless(&shape) {
+		return ref, false, false
+	}
+
+	nullable, _ = resolver.isNullableOverride(schema)
+	for i := range schema.AllOf {
+		member := &schema.AllOf[i]
+		if member.Ref.String() != "" {
+			if ref.String() != "" {
+				return spec.Ref{}, false, false // several $ref: a real composition
+			}
+			ref = member.Ref
+
+			continue
+		}
+
+		// any other member must only mark the $ref as nullable
+		memberNullable, isMarker := resolver.isNullableOverride(member)
+		if !isMarker || len(member.Extensions) != 1 || !isShapeless(member) {
+			return spec.Ref{}, false, false
+		}
+		nullable = nullable || memberNullable
+	}
+
+	return ref, nullable, ref.String() != ""
+}
+
+// isShapeless reports whether a schema has no type, no $ref, no structure and no validation.
+func isShapeless(schema *spec.Schema) bool {
+	v := schema.Validations()
+
+	return len(schema.Type) == 0 && schema.Ref.String() == "" && len(schema.Properties) == 0 && len(schema.AllOf) == 0 &&
+		len(schema.AnyOf) == 0 && len(schema.OneOf) == 0 && schema.Not == nil && schema.Items == nil &&
+		schema.AdditionalProperties == nil && len(schema.PatternProperties) == 0 && schema.Discriminator == "" &&
+		!v.HasNumberValidations() && !v.HasStringValidations() && !v.HasArrayValidations() && !v.HasEnum() &&
+		!v.HasObjectValidations()
+}
+
+// buildAllOf builds one GenSchema per allOf member that is not inlined, and merges its properties and validations
+// into the composed type. A nested allOf member, or an inline member that is an array, a primitive or any, becomes a
+// new type named <Name>AllOf<i>, and the member becomes a $ref to it.
+//
+// The composed type is nullable unless x-nullable or x-isnullable says otherwise.
+//
+//nolint:gocognit // maintainers: refactor
+func (sg *schemaGenContext) buildAllOf() error {
+	if len(sg.Schema.AllOf) == 0 {
+		return nil
+	}
+
+	var hasArray, hasNonArray int
+
+	sort.Sort(sg.GenSchema.AllOf)
+	if sg.Container == "" {
+		sg.Container = sg.Name
+	}
+	members := slices.Clone(sg.Schema.AllOf) // the loop replaces some members by a $ref to a new type
+	defer sg.markMemberKeys(members)
+	for i, schema := range sg.Schema.AllOf {
+		sch := schema
+		if classifyAllOfMember(&sch, sg.TypeResolver.objectAsMap).IsInlined() {
+			continue // merged into the composed schema
+		}
+		tpe, ert := sg.TypeResolver.ResolveSchema(&sch, sch.Ref.String() == "", false)
+		if ert != nil {
+			return ert
+		}
+
+		// check for multiple arrays in allOf branches.
+		// Although a valid JSON-Schema construct, it is not suited for serialization.
+		// This is the same if we attempt to serialize an array with another object.
+		// We issue a generation warning on this.
+		if tpe.IsArray {
+			hasArray++
+		} else {
+			hasNonArray++
+		}
+		if (tpe.IsAnonymous && len(sch.AllOf) > 0) || (sch.Ref.String() == "" && !tpe.IsComplexObject && (tpe.IsArray || tpe.IsInterface || tpe.IsPrimitive)) {
+			// cases where anonymous structures cause the creation of a new type:
+			// - nested allOf: this one is itself a AllOf: build a new type for it
+			// - anonymous simple types for edge cases: array, primitive, any
+			// NOTE: when branches are aliased or anonymous, the nullable property in the branch type is lost.
+			name := sg.mangler.VarName(goName(&sch, sg.makeRefName()+"AllOf"+strconv.Itoa(i)))
+			ng := sg.makeNewStruct(name, sch)
+			if err := ng.makeGenSchema(); err != nil {
+				return err
+			}
+
+			newsch := spec.RefProperty("#/definitions/" + ng.Name)
+			sg.Schema.AllOf[i] = *newsch
+
+			pg := sg.NewCompositionBranch(*newsch, i)
+			if err := pg.makeGenSchema(); err != nil {
+				return err
+			}
+
+			// lift extra schemas & validations from new type
+			pg.MergeResult(ng, true)
+
+			// lift validations when complex or ref'ed:
+			// - parent always calls its Validatable child
+			// - child may or may not have validations
+			//
+			// Exception: child is not Validatable when interface or stream
+			if !pg.GenSchema.IsInterface && !pg.GenSchema.IsStream {
+				sg.GenSchema.HasValidations = true
+			}
+
+			// add the newly created type to the list of schemas to be rendered inline
+			pg.ExtraSchemas[ng.Name] = ng.GenSchema
+
+			sg.MergeResult(pg, true)
+
+			sg.GenSchema.AllOf = append(sg.GenSchema.AllOf, pg.GenSchema)
+
+			continue
+		}
+
+		comprop := sg.NewCompositionBranch(sch, i)
+		if sch.Ref.String() == "" {
+			// the properties of an inline member are fields of this type
+			comprop.ownerReserved = sg.typeMethods(true)
+		}
+		if err := comprop.makeGenSchema(); err != nil {
+			return err
+		}
+		if comprop.GenSchema.IsMap && comprop.GenSchema.HasAdditionalProperties && comprop.GenSchema.AdditionalProperties != nil && !comprop.GenSchema.IsInterface {
+			// the anonymous branch is a map for AdditionalProperties: rewrite value expression
+			comprop.GenSchema.ValueExpression = comprop.GenSchema.ValueExpression + "." + comprop.GenSchema.GoName
+			comprop.GenSchema.AdditionalProperties.ValueExpression = comprop.GenSchema.ValueExpression + "[" + comprop.GenSchema.AdditionalProperties.KeyVar + "]"
+		}
+
+		// lift validations when complex or ref'ed, unless the external type disables validation
+		if (comprop.GenSchema.IsComplexObject || comprop.Schema.Ref.String() != "") &&
+			!comprop.GenSchema.IsInterface && !comprop.GenSchema.IsStream && !comprop.GenSchema.SkipExternalValidation {
+			comprop.GenSchema.HasValidations = true
+		}
+		sg.MergeResult(comprop, true)
+		sg.GenSchema.AllOf = append(sg.GenSchema.AllOf, comprop.GenSchema)
+	}
+
+	if hasArray > 1 || (hasArray > 0 && hasNonArray > 0) {
+		sg.diagnostics.reportf(SeverityWarning, CodeAllOfConflict, "",
+			"allOf in %q has conflicting array definitions: its JSON serialization is not supported", sg.Container)
+	}
+
+	// AllOf types are always considered nullable, except when an extension says otherwise
+	if override, ok := sg.TypeResolver.isNullableOverride(&sg.Schema); ok {
+		sg.GenSchema.IsNullable = override
+	} else {
+		sg.GenSchema.IsNullable = true
+	}
+
+	// prevent IsAliased to bubble up (e.g. when a single branch is itself aliased)
+	const boundConsideredSingleBranch = 2
+	sg.GenSchema.IsAliased = sg.GenSchema.IsAliased && len(sg.GenSchema.AllOf) < boundConsideredSingleBranch
+
+	return nil
 }
