@@ -256,7 +256,6 @@ func isExternal(schema spec.Schema) bool {
 	return ok && !extType.Embedded
 }
 
-//nolint:gocognit,maintidx // maintainers: refactor
 func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) (*GenDefinition, error) {
 	// Check if model is imported from external package using x-go-type
 	receiver := "m"
@@ -317,134 +316,15 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		return nil, fmt.Errorf("could not generate schema for %s: %w", name, err)
 	}
 
-	dsi, ok := di.Discriminators["#/definitions/"+name]
-	if ok {
-		// when these 2 are true then the schema will render as an interface
-		pg.GenSchema.IsBaseType = true
-		pg.GenSchema.IsExported = true
-		pg.GenSchema.DiscriminatorField = dsi.FieldName
-
-		if pg.GenSchema.Discriminates == nil {
-			pg.GenSchema.Discriminates = make(map[string]string)
-		}
-		pg.GenSchema.Discriminates[name] = dsi.GoType
-		pg.GenSchema.DiscriminatorValue = name
-
-		for _, v := range dsi.Children {
-			pg.GenSchema.Discriminates[v.FieldValue] = v.GoType
-		}
-
-		for j := range pg.GenSchema.Properties {
-			if !strings.HasSuffix(pg.GenSchema.Properties[j].ValueExpression, asMethod) {
-				pg.GenSchema.Properties[j].ValueExpression += asMethod
-			}
-		}
-
-		// the impl struct holds the properties of its allOf members as private fields too, except those of the
-		// members embedded in its interface
-		for i := range pg.GenSchema.AllOf {
-			member := &pg.GenSchema.AllOf[i]
-			if embedsInInterface(member) {
-				continue
-			}
-			member.IsFlatMember = true
-			if !member.IsAnonymous && i < len(schema.AllOf) && schema.AllOf[i].Ref.String() != "" {
-				// a named member, e.g. hoisted by a full flatten, is a $ref without properties: take those of its
-				// definition
-				ref := schema.AllOf[i].Ref
-				target, err := spec.ResolveRef(specDoc.Spec(), &ref)
-				if err != nil {
-					return nil, err
-				}
-				memberName, _ := localDefinitionName(ref)
-				def, err := makeGenDefinitionHierarchy(memberName, pkg, pg.GenSchema.Name, *target, specDoc, opts, sharedAnalysis)
-				if err != nil {
-					return nil, err
-				}
-				member.Properties = def.Properties
-			}
-			for j := range member.Properties {
-				if !strings.HasSuffix(member.Properties[j].ValueExpression, asMethod) {
-					member.Properties[j].ValueExpression += asMethod
-				}
-			}
+	if dsi, ok := di.Discriminators["#/definitions/"+name]; ok {
+		if err := makeRootHierarchy(&pg, schema, name, pkg, dsi, specDoc, opts, sharedAnalysis); err != nil {
+			return nil, err
 		}
 	}
 
-	dse, ok := di.Discriminated["#/definitions/"+name]
-	if ok {
-		pg.GenSchema.DiscriminatorField = dse.FieldName
-		pg.GenSchema.DiscriminatorValue = dse.FieldValue
-		pg.GenSchema.IsSubType = true
-		knownProperties := make(map[string]struct{})
-
-		// find the referenced definitions
-		// check if it has a discriminator defined
-		// when it has a discriminator get the schema and run makeGenSchema for it.
-		// replace the ref with this new genschema
-		swsp := specDoc.Spec()
-		for i, ss := range schema.AllOf {
-			if pg.GenSchema.AllOf == nil {
-				opts.diagnostics.reportf(SeverityWarning, CodeEmptySchema, pointerTo("definitions", name, "allOf", strconv.Itoa(i)),
-					"the resolved schema of allOf[%d] in %q is empty: skipped", i, name)
-				continue
-			}
-			ref := ss.Ref
-			for ref.String() != "" {
-				var rsch *spec.Schema
-				var err error
-				rsch, err = spec.ResolveRef(swsp, &ref)
-				if err != nil {
-					return nil, err
-				}
-				if rsch != nil && rsch.Ref.String() != "" {
-					ref = rsch.Ref
-					continue
-				}
-				ref = spec.Ref{}
-				if rsch != nil && rsch.Discriminator != "" {
-					gs, err := makeGenDefinitionHierarchy(strings.TrimPrefix(ss.Ref.String(), "#/definitions/"), pkg, pg.GenSchema.Name, *rsch, specDoc, opts, sharedAnalysis)
-					if err != nil {
-						return nil, err
-					}
-					gs.IsBaseType = true
-					gs.IsExported = true
-					if len(gs.ChainProperties) > 0 {
-						// the parent passes on the properties of its whole chain: a leaf of an intermediate type sees
-						// its parent as flat as a root
-						gs.Properties = slices.Clone(gs.ChainProperties)
-						gs.AllOf = nil
-					}
-					pg.GenSchema.AllOf[i] = gs.GenSchema
-					schPtr := &pg.GenSchema.AllOf[i]
-					if schPtr.AdditionalItems != nil {
-						schPtr.AdditionalItems.IsBaseType = true
-					}
-					if schPtr.AdditionalProperties != nil {
-						schPtr.AdditionalProperties.IsBaseType = true
-					}
-					for j := range schPtr.Properties {
-						schPtr.Properties[j].IsBaseType = true
-						knownProperties[schPtr.Properties[j].Name] = struct{}{}
-					}
-					markInheritedMember(schPtr, pg.GenSchema.Owner, pg.polymorphismMember(name), ss.Ref)
-				}
-			}
-		}
-
-		// dedupe the fields
-		alreadySeen := make(map[string]struct{})
-		for i, ss := range pg.GenSchema.AllOf {
-			var remainingProperties GenSchemaList
-			for _, p := range ss.Properties {
-				if _, ok := knownProperties[p.Name]; !ok || ss.IsBaseType {
-					if _, seen := alreadySeen[p.Name]; !seen {
-						remainingProperties = append(remainingProperties, p)
-						alreadySeen[p.Name] = struct{}{}
-					}
-				}
-			}
-			pg.GenSchema.AllOf[i].Properties = remainingProperties
+	if dse, ok := di.Discriminated["#/definitions/"+name]; ok {
+		if err := makeSubTypeHierarchy(&pg, schema, name, pkg, dse, specDoc, opts, sharedAnalysis); err != nil {
+			return nil, err
 		}
 	}
 
@@ -498,6 +378,161 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		Imports:        imports,
 		External:       isExternal(schema),
 	}, nil
+}
+
+// makeRootHierarchy completes the GenSchema of a definition that declares a discriminator, so that it renders as an
+// interface.
+func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg string, dsi discor, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) error {
+	// when these 2 are true then the schema will render as an interface
+	pg.GenSchema.IsBaseType = true
+	pg.GenSchema.IsExported = true
+	pg.GenSchema.DiscriminatorField = dsi.FieldName
+
+	if pg.GenSchema.Discriminates == nil {
+		pg.GenSchema.Discriminates = make(map[string]string)
+	}
+	pg.GenSchema.Discriminates[name] = dsi.GoType
+	pg.GenSchema.DiscriminatorValue = name
+
+	for _, v := range dsi.Children {
+		pg.GenSchema.Discriminates[v.FieldValue] = v.GoType
+	}
+
+	addAsMethod(pg.GenSchema.Properties)
+
+	// the impl struct holds the properties of its allOf members as private fields too, except those of the
+	// members embedded in its interface
+	for i := range pg.GenSchema.AllOf {
+		member := &pg.GenSchema.AllOf[i]
+		if embedsInInterface(member) {
+			continue
+		}
+		member.IsFlatMember = true
+		if !member.IsAnonymous && i < len(schema.AllOf) && schema.AllOf[i].Ref.String() != "" {
+			// a named member, e.g. hoisted by a full flatten, is a $ref without properties: take those of its
+			// definition
+			ref := schema.AllOf[i].Ref
+			target, err := spec.ResolveRef(specDoc.Spec(), &ref)
+			if err != nil {
+				return err
+			}
+			memberName, _ := localDefinitionName(ref)
+			def, err := makeGenDefinitionHierarchy(memberName, pkg, pg.GenSchema.Name, *target, specDoc, opts, sharedAnalysis)
+			if err != nil {
+				return err
+			}
+			member.Properties = def.Properties
+		}
+		addAsMethod(member.Properties)
+	}
+
+	return nil
+}
+
+// makeSubTypeHierarchy completes the GenSchema of a subtype: it replaces each allOf $ref to a parent with the
+// GenSchema of that parent, then removes the properties declared more than once.
+func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg string, dse discee, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) error {
+	pg.GenSchema.DiscriminatorField = dse.FieldName
+	pg.GenSchema.DiscriminatorValue = dse.FieldValue
+	pg.GenSchema.IsSubType = true
+	knownProperties := make(map[string]struct{})
+
+	for i, ss := range schema.AllOf {
+		if pg.GenSchema.AllOf == nil {
+			opts.diagnostics.reportf(SeverityWarning, CodeEmptySchema, pointerTo("definitions", name, "allOf", strconv.Itoa(i)),
+				"the resolved schema of allOf[%d] in %q is empty: skipped", i, name)
+			continue
+		}
+		gs, err := parentDefinition(ss.Ref, pkg, pg.GenSchema.Name, specDoc, opts, sharedAnalysis)
+		if err != nil {
+			return err
+		}
+		if gs == nil {
+			continue
+		}
+		pg.GenSchema.AllOf[i] = gs.GenSchema
+		schPtr := &pg.GenSchema.AllOf[i]
+		if schPtr.AdditionalItems != nil {
+			schPtr.AdditionalItems.IsBaseType = true
+		}
+		if schPtr.AdditionalProperties != nil {
+			schPtr.AdditionalProperties.IsBaseType = true
+		}
+		for j := range schPtr.Properties {
+			schPtr.Properties[j].IsBaseType = true
+			knownProperties[schPtr.Properties[j].Name] = struct{}{}
+		}
+		markInheritedMember(schPtr, pg.GenSchema.Owner, pg.polymorphismMember(name), ss.Ref)
+	}
+
+	dedupeAllOfProperties(pg.GenSchema.AllOf, knownProperties)
+
+	return nil
+}
+
+// parentDefinition follows the $ref of an allOf member of a subtype. It returns the GenDefinition of the target when
+// the target declares a discriminator, and nil otherwise.
+func parentDefinition(memberRef spec.Ref, pkg, container string, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) (*GenDefinition, error) {
+	ref := memberRef
+	for ref.String() != "" {
+		rsch, err := spec.ResolveRef(specDoc.Spec(), &ref)
+		if err != nil {
+			return nil, err
+		}
+		if rsch != nil && rsch.Ref.String() != "" {
+			ref = rsch.Ref
+			continue
+		}
+		if rsch == nil || rsch.Discriminator == "" {
+			return nil, nil //nolint:nilnil // a member without a discriminator is a composition, not a parent
+		}
+
+		gs, err := makeGenDefinitionHierarchy(strings.TrimPrefix(memberRef.String(), "#/definitions/"), pkg, container, *rsch, specDoc, opts, sharedAnalysis)
+		if err != nil {
+			return nil, err
+		}
+		gs.IsBaseType = true
+		gs.IsExported = true
+		if len(gs.ChainProperties) > 0 {
+			// the parent passes on the properties of its whole chain: a leaf of an intermediate type sees
+			// its parent as flat as a root
+			gs.Properties = slices.Clone(gs.ChainProperties)
+			gs.AllOf = nil
+		}
+
+		return gs, nil
+	}
+
+	return nil, nil //nolint:nilnil // an inline member is not a parent
+}
+
+// dedupeAllOfProperties keeps the first occurrence of each property across the allOf members. A property known from
+// a parent is dropped from the other members.
+func dedupeAllOfProperties(allOf GenSchemaList, knownProperties map[string]struct{}) {
+	alreadySeen := make(map[string]struct{})
+	for i, ss := range allOf {
+		var remainingProperties GenSchemaList
+		for _, p := range ss.Properties {
+			if _, ok := knownProperties[p.Name]; ok && !ss.IsBaseType {
+				continue
+			}
+			if _, seen := alreadySeen[p.Name]; seen {
+				continue
+			}
+			remainingProperties = append(remainingProperties, p)
+			alreadySeen[p.Name] = struct{}{}
+		}
+		allOf[i].Properties = remainingProperties
+	}
+}
+
+// addAsMethod makes the value expression of each property call the accessor method of a polymorphic type.
+func addAsMethod(properties GenSchemaList) {
+	for j := range properties {
+		if !strings.HasSuffix(properties[j].ValueExpression, asMethod) {
+			properties[j].ValueExpression += asMethod
+		}
+	}
 }
 
 func findImports(sch *GenSchema) map[string]string {
