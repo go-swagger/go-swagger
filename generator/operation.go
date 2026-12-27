@@ -407,7 +407,7 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		DefaultResponse:      splitResponses.defaultResponse,
 		SuccessResponse:      splitResponses.successResponse,
 		SuccessResponses:     splitResponses.successResponses,
-		ExtraSchemas:         gatherExtraSchemas(b.GenOpts.diagnostics, b.GenOpts.LanguageOpts.Mangler, b.ExtraSchemas),
+		ExtraSchemas:         gatherExtraSchemas(b.GenOpts, b.ExtraSchemas),
 		Schemes:              schemeOrDefault(schemes, b.DefaultScheme),
 		SchemeOverrides:      originalSchemes,      // raw operation schemes, for doc
 		ProducesMediaTypes:   produces,             // resolved produces, for codegen
@@ -512,7 +512,7 @@ func responseCode(code int) string {
 
 // MakeHeader builds the header name of a response. goName is its Go name, or empty to derive it from name.
 func (b *codeGenOpBuilder) MakeHeader(receiver, name, goName string, hdr spec.Header) (GenHeader, error) {
-	tpe := simpleResolvedType(b.GenOpts.diagnostics, hdr.Type, hdr.Format, hdr.Items, &hdr.CommonValidations)
+	tpe := b.simpleResolvedType(hdr.Type, hdr.Format, hdr.Items, &hdr.CommonValidations)
 	if nullable := nullableExtension(hdr.Extensions); nullable != nil && !tpe.IsArray {
 		// x-nullable renders a header as a pointer, to tell an empty header from a missing one.
 		// An array is never a pointer: a nil slice is a missing header.
@@ -575,12 +575,12 @@ func itemVarName(mangler naming.Mangler, name string) string {
 
 func (b *codeGenOpBuilder) MakeHeaderItem(receiver, paramName, indexVar, path, valueExpression string, items, _ *spec.Items) (GenItems, error) {
 	var res GenItems
-	res.resolvedType = simpleResolvedType(b.GenOpts.diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations)
+	res.resolvedType = b.simpleResolvedType(items.Type, items.Format, items.Items, &items.CommonValidations)
 	res.sharedValidations = sharedValidations{
 		Required:          false,
 		SchemaValidations: items.Validations(),
 	}
-	b.bindValidationConstants(&res.sharedValidations, b.parameterItemConstPrefix(paramName), res.GoType)
+	b.bindValidationConstants(&res.sharedValidations, b.parameterItemConstPrefix(paramName), res.GoType, res.resolvedType)
 	res.Name = paramName
 	res.Path = path
 	res.Location = "header"
@@ -623,13 +623,13 @@ func (b *codeGenOpBuilder) HasValidations(sh spec.CommonValidations, rt resolved
 
 func (b *codeGenOpBuilder) MakeParameterItem(receiver, paramName, indexVar, path, valueExpression, location string, resolver *typeResolver, items, _ *spec.Items) (GenItems, error) {
 	var res GenItems
-	res.resolvedType = simpleResolvedType(b.GenOpts.diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations)
+	res.resolvedType = b.simpleResolvedType(items.Type, items.Format, items.Items, &items.CommonValidations)
 
 	res.sharedValidations = sharedValidations{
 		Required:          false,
 		SchemaValidations: items.Validations(),
 	}
-	b.bindValidationConstants(&res.sharedValidations, b.parameterItemConstPrefix(paramName), res.GoType)
+	b.bindValidationConstants(&res.sharedValidations, b.parameterItemConstPrefix(paramName), res.GoType, res.resolvedType)
 	res.Name = paramName
 	res.Path = path
 	res.Location = location
@@ -725,12 +725,12 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 		}
 	} else {
 		// Process parameters declared in other inputs: path, query, header (SimpleSchema)
-		res.resolvedType = simpleResolvedType(b.GenOpts.diagnostics, param.Type, param.Format, param.Items, &param.CommonValidations)
+		res.resolvedType = b.simpleResolvedType(param.Type, param.Format, param.Items, &param.CommonValidations)
 		res.sharedValidations = sharedValidations{
 			Required:          param.Required,
 			SchemaValidations: param.Validations(),
 		}
-		b.bindValidationConstants(&res.sharedValidations, b.validationConstPrefix(b.Name, res.GoName), res.GoType)
+		b.bindValidationConstants(&res.sharedValidations, b.validationConstPrefix(b.Name, res.GoName), res.GoType, res.resolvedType)
 
 		res.ZeroValue = res.Zero()
 
@@ -757,6 +757,7 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 	res.Converter = stringConverters[res.GoType]
 	res.Formatter = stringFormatters[res.GoType]
 	b.setBodyParamValidation(&res)
+	b.bindBodyValidationConstants(&res)
 
 	// after the converters, which an enum type does not have: planning may give the parameter one
 	if param.In != "body" && b.GenOpts.LanguageOpts != nil && b.GenOpts.LanguageOpts.Mangler != nil {
@@ -796,10 +797,8 @@ func (b *codeGenOpBuilder) MakeBodyParameter(res *GenParameter, resolver *typeRe
 	schema.HasValidations = schema.HasValidations || items.HasValidations
 	res.resolvedType = schema.resolvedType
 
-	// simple and schema views share the same validations.
-	// Body checks are rendered with the schema, which owns the constants.
+	// simple and schema views share the same validations
 	res.sharedValidations = schema.sharedValidations
-	res.stripValidationConstants()
 	res.ZeroValue = schema.Zero()
 
 	if hasUntypedEnum(res.Schema) && res.Schema.UntypedEnumValidator == "" && b.GenOpts.LanguageOpts != nil {
@@ -841,8 +840,7 @@ func (b *codeGenOpBuilder) MakeBodyParameterItemsAndMaps(res *GenParameter, it *
 			next.Formatter = stringFormatters[it.SwaggerFormat]
 			next.Converter = stringConverters[res.GoType]
 			next.Parent = prev
-			_, next.IsCustomFormatter = customFormatters[it.GoType]
-			next.IsCustomFormatter = next.IsCustomFormatter && !it.IsStream
+			next.IsCustomFormatter = it.isFormatType(it.GoType) && !it.IsStream
 
 			// special instruction to avoid using CollectionFormat for body params
 			next.SkipParse = true
@@ -923,6 +921,14 @@ func (b *codeGenOpBuilder) MakeBodyParameterItemsAndMaps(res *GenParameter, it *
 	}
 
 	return items
+}
+
+// simpleResolvedType resolves the type of a header, of a parameter outside the body, or of their items.
+func (b *codeGenOpBuilder) simpleResolvedType(tn, format string, items *spec.Items, v *spec.CommonValidations) resolvedType {
+	resolved := simpleResolvedType(b.GenOpts.diagnostics, goFormats{registry: b.GenOpts.formatRegistry()}, tn, format, items, v)
+	importFormat(b.Imports, resolved.goFormat)
+
+	return resolved
 }
 
 // applyGeneratorSettings inherits the generator settings into the operation builder.
@@ -1066,7 +1072,7 @@ func (b *codeGenOpBuilder) setBodyParamValidation(p *GenParameter) {
 		doNot := s.IsInterface || s.IsStream || s.IsBase64 || s.IsBinary
 		// composition of primitive fields must be properly identified: hack this through
 		_, isPrimitive := primitives[s.GoType]
-		_, isFormatter := customFormatters[s.GoType]
+		isFormatter := s.isFormatType(s.GoType)
 		isComposedPrimitive := s.IsPrimitive && !isPrimitive && !isFormatter
 
 		hasSimpleBodyParams = !s.IsComplexObject && !s.IsAliased && !isComposedPrimitive && !doNot
@@ -1249,7 +1255,6 @@ func (b *codeGenOpBuilder) buildOperationSchema(schemaPath, containerName, schem
 		Named:                      false,
 		IncludeModel:               true,
 		IncludeValidator:           b.GenOpts.IncludeValidator,
-		ValidationConstants:        b.GenOpts.ValidationConstants,
 		WantsEnumTypes:             b.GenOpts.WantsEnumTypes,
 		typeName:                   schemaName,
 		StrictAdditionalProperties: b.GenOpts.StrictAdditionalProperties,
@@ -1705,14 +1710,48 @@ func (b *codeGenOpBuilder) parameterItemConstPrefix(paramName string) string {
 	return b.validationConstPrefix(parts...)
 }
 
-func (b *codeGenOpBuilder) bindValidationConstants(validations *sharedValidations, prefix, goType string) {
+func (b *codeGenOpBuilder) bindValidationConstants(validations *sharedValidations, prefix, goType string, resolved resolvedType) {
 	if b.GenOpts == nil || !b.GenOpts.ValidationConstants {
 		return
 	}
 	mangler := b.GenOpts.LanguageOpts.Mangler
 	validations.applyValidationConstants(func(kind string) string {
 		return unexportedConstant(mangler, prefix, kind)
-	}, goType)
+	}, goType, resolved)
+}
+
+// bindBodyValidationConstants names the constants of a body parameter like the ones of any other parameter.
+//
+// The bounds of a model get none: its Validate method checks them.
+func (b *codeGenOpBuilder) bindBodyValidationConstants(p *GenParameter) {
+	if !p.IsBodyParam() {
+		return
+	}
+
+	bind := func(validations *sharedValidations, resolved resolvedType, parts []string) {
+		if !p.HasSimpleBodyParams || resolved.IsAliased || resolved.IsComplexObject {
+			return // checked by the Validate method of a model
+		}
+
+		inline := *validations
+		inline.MinProperties, inline.MaxProperties = nil, nil // not checked on an inline map: the constants would be unused
+		b.bindValidationConstants(&inline, b.validationConstPrefix(parts...), resolved.GoType, resolved)
+		validations.validationConstantRefs = inline.validationConstantRefs
+	}
+
+	parts := []string{b.Name, p.GoName}
+	bind(&p.sharedValidations, p.resolvedType, parts)
+
+	isMap := p.IsMap
+	for child := p.Child; child != nil; child = child.Child {
+		if isMap {
+			parts = append(parts, "value")
+		} else {
+			parts = append(parts, "item")
+		}
+		bind(&child.sharedValidations, child.resolvedType, parts)
+		isMap = child.IsMap
+	}
 }
 
 // isBinaryStream reports whether sch is a "type": "string", "format": "binary" schema, inline or through local $ref's,

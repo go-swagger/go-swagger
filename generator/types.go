@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
+	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/swag/conv"
 	"github.com/go-openapi/swag/typeutils"
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
@@ -64,6 +65,7 @@ type typeResolver struct {
 
 	// diagnostics receives the observations of the resolver, see [GenOpts.OnDiagnostic].
 	diagnostics *diagnostics
+	formats     goFormats
 }
 
 func newTypeResolver(pkg string, doc *loads.Document, opts *GenOpts) *typeResolver {
@@ -76,6 +78,7 @@ func newTypeResolver(pkg string, doc *loads.Document, opts *GenOpts) *typeResolv
 		noDefaultOmitEmpty: opts.NoDefaultOmitEmpty,
 		objectAsMap:        opts.WantsObjectAsMap,
 		diagnostics:        opts.diagnostics,
+		formats:            goFormats{registry: opts.formatRegistry()},
 	}
 
 	resolver.setDefs()
@@ -91,6 +94,7 @@ func (t *typeResolver) NewWithModelName(name string) *typeResolver {
 		KnownDefs:     make(map[string]struct{}, len(t.Doc.Spec().Definitions)),
 		mangler:       t.mangler,
 		pkgMangler:    t.pkgMangler,
+		formats:       t.formats,
 	}
 
 	tt.setDefs()
@@ -481,22 +485,19 @@ func (t *typeResolver) resolveFormat(schema *spec.Schema, isAnonymous bool, isRe
 		}
 
 		schFmt := strings.ReplaceAll(schema.Format, "-", "")
-		if fmm, ok := formatMapping[result.SwaggerType]; ok {
-			if tpe, ok := fmm[schFmt]; ok {
-				returns = true
-				result.GoType = tpe
-				_, result.IsCustomFormatter = customFormatters[tpe]
-			}
+		if tpe, goFormat, ok := t.formats.resolve(result.SwaggerType, schema.Format); ok {
+			returns = true
+			result.GoType = tpe
+			result.setFormat(goFormat)
 		}
 
 		if tpe, ok := typeMapping[schFmt]; !returns && ok {
 			returns = true
 			result.GoType = tpe
-			_, result.IsCustomFormatter = customFormatters[tpe]
 		}
 
 		result.SwaggerFormat = schema.Format
-		result.IsScalar = isScalarGoType(result.GoType)
+		result.IsScalar = isScalarGoType(result.GoType) || result.hasScalarFormat()
 		t.inferAliasing(&result, schema, isAnonymous, isRequired)
 		result.IsPrimitive = true
 		if schFmt == binary && t.streamBinary {
@@ -522,6 +523,7 @@ func (t *typeResolver) resolveFormat(schema *spec.Schema, isAnonymous bool, isRe
 	}
 
 	guardFormatConflicts(t.diagnostics, schema.Format, schema)
+	guardNumberFormat(t.diagnostics, result, schema)
 	return returns, result
 }
 
@@ -1077,9 +1079,25 @@ type resolvedType struct {
 	IsEmbedded bool
 
 	SkipExternalValidation bool
+
+	// goFormat describes the Go type of the swagger format. It is nil for a builtin Go type.
+	goFormat *strfmt.GoFormat
 }
 
-func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.Items, v *spec.CommonValidations) (result resolvedType) {
+// IsStrfmt tells if the Go type of the format comes from the strfmt package. These types have the JSON methods.
+func (rt resolvedType) IsStrfmt() bool {
+	return rt.goFormat != nil && rt.goFormat.PkgPath == strfmtPkgPath
+}
+
+// IsStringFormat tells if the Go type of the format has string as its underlying type, like strfmt.UUID: a string
+// literal converts to it.
+//
+// Other formats, such as strfmt.Date or strfmt.Duration, read their text with UnmarshalText.
+func (rt resolvedType) IsStringFormat() bool {
+	return rt.goFormat != nil && rt.goFormat.Underlying == strfmt.UnderlyingString
+}
+
+func simpleResolvedType(diagnostics *diagnostics, formats goFormats, tn, fmt string, items *spec.Items, v *spec.CommonValidations) (result resolvedType) {
 	result.SwaggerType = tn
 	result.SwaggerFormat = fmt
 
@@ -1098,20 +1116,18 @@ func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.It
 	if fmt != "" {
 		defer func() {
 			guardFormatConflicts(diagnostics, result.SwaggerFormat, v)
+			guardNumberFormat(diagnostics, result, v)
 		}()
 
-		fmtn := strings.ReplaceAll(fmt, "-", "")
-		if fmm, ok := formatMapping[tn]; ok {
-			if tpe, ok := fmm[fmtn]; ok {
-				result.GoType = tpe
-				result.IsPrimitive = true
-				result.IsScalar = isScalarGoType(tpe)
-				_, result.IsCustomFormatter = customFormatters[tpe]
-				// special case of swagger format "byte", rendered as a strfmt.Base64 type: no validation
-				result.IsBase64 = fmt == b64
-				result.IsBinary = fmt == binary
-				return result
-			}
+		if tpe, goFormat, ok := formats.resolve(tn, fmt); ok {
+			result.GoType = tpe
+			result.IsPrimitive = true
+			result.setFormat(goFormat)
+			result.IsScalar = isScalarGoType(tpe) || result.hasScalarFormat()
+			// special case of swagger format "byte", rendered as a strfmt.Base64 type: no validation
+			result.IsBase64 = fmt == b64
+			result.IsBinary = fmt == binary
+			return result
 		}
 	}
 
@@ -1132,7 +1148,7 @@ func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.It
 			result.GoType = "[]" + iface
 			return result
 		}
-		res := simpleResolvedType(diagnostics, items.Type, items.Format, items.Items, &items.CommonValidations)
+		res := simpleResolvedType(diagnostics, formats, items.Type, items.Format, items.Items, &items.CommonValidations)
 		result.GoType = "[]" + res.GoType
 		result.ElemType = &res
 		return result
@@ -1146,12 +1162,12 @@ func simpleResolvedType(diagnostics *diagnostics, tn, fmt string, items *spec.It
 func (rt resolvedType) Zero() string {
 	// if type is aliased, provide zero from the aliased type
 	if rt.IsAliased {
-		if zr, ok := zeroes[rt.AliasedType]; ok {
+		if zr, ok := rt.zeroOf(rt.AliasedType); ok {
 			return rt.GoType + "(" + zr + ")"
 		}
 	}
-	// zero function provided as native or by strfmt function
-	if zr, ok := zeroes[rt.GoType]; ok {
+	// zero value of a builtin type, or described by the format registry
+	if zr, ok := rt.zeroOf(rt.GoType); ok {
 		return zr
 	}
 	// map and slice initializer
@@ -1238,11 +1254,11 @@ func (rt resolvedType) UntypedValue(expr string) string {
 
 // ToString returns a string conversion for a type akin to a string.
 func (rt resolvedType) ToString(value string) string {
-	if !rt.IsPrimitive || rt.SwaggerType != str || rt.IsStream {
+	if !rt.IsPrimitive || (rt.SwaggerType != str && !rt.IsNumberFormat()) || rt.IsStream {
 		return ""
 	}
 	if rt.IsCustomFormatter {
-		if rt.IsAliased {
+		if rt.IsAliased && (rt.isEnumType || !rt.IsNumberFormat()) { // the definition of a number format has a String method
 			return fmt.Sprintf("%s(%s).String()", rt.AliasedType, value)
 		}
 		return value + ".String()"
@@ -1256,6 +1272,36 @@ func (rt resolvedType) ToString(value string) string {
 	}
 
 	return fmt.Sprintf("string(%s%s)", deref, value)
+}
+
+// setFormat keeps the description of a format. Generated code parses its values with the format registry, and writes
+// them with String.
+func (rt *resolvedType) setFormat(goFormat *strfmt.GoFormat) {
+	rt.goFormat = goFormat
+	rt.IsCustomFormatter = goFormat != nil
+}
+
+// isFormatType tells if goType is the Go type that the registry describes for the format, e.g. "strfmt.DateTime".
+//
+// It is false for a type generated from this format, such as a definition or an enum.
+func (rt resolvedType) isFormatType(goType string) bool {
+	return rt.goFormat != nil && qualifiedGoType(*rt.goFormat) == goType
+}
+
+// hasScalarFormat tells if the Go type of the format has a string, boolean or numeric underlying type.
+func (rt resolvedType) hasScalarFormat() bool {
+	return rt.goFormat != nil && rt.goFormat.IsScalar()
+}
+
+// zeroOf returns the zero value of goType, if it is a builtin type or the Go type of the format.
+func (rt resolvedType) zeroOf(goType string) (string, bool) {
+	if rt.isFormatType(goType) {
+		return rt.goFormat.PkgName + "." + rt.goFormat.Zero, true
+	}
+
+	zr, ok := zeroes[goType]
+
+	return zr, ok
 }
 
 func (rt *resolvedType) setExtensions(schema *spec.Schema, origType string, noDefaultOmitEmpty bool) {

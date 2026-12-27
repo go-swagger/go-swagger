@@ -1,0 +1,32 @@
+package models
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/go-openapi/strfmt"
+)
+
+func TestBounds(t *testing.T) {
+	three, five := "abc", "abcde"
+	for name, tc := range map[string]struct {
+		value interface{ Validate(strfmt.Registry) error }
+		want  string // part of the error, empty when the value is valid
+	}{
+		"grid":               {Grid{{{"a", "b", "c"}, {"a", "b", "c"}}}, ""},
+		"grid, second level": {Grid{{{"a", "b", "c"}}}, "0 in body should have at least 2 items"},
+		"grid, third level":  {Grid{{{"a", "b"}, {"a", "b", "c"}}}, "0.0 in body should have at least 3 items"},
+		"cube, fourth level": {Cube{{{"abcd", "abcd", "abc"}, {"abcd", "abcd", "abcd"}}}, "0.0.2 in body should be at least 4 chars long"},
+		"pair":               {&Pair{P0: &three, P1: &five}, ""},
+		"pair, second":       {&Pair{P0: &three, P1: &three}, "at least 5 chars long"},
+		"maps, third level":  {Maps{"a": {"b": {1, 5}}}, "should be less than or equal to 4"},
+		"holder":             {&Holder{TagItem: "abcdef"}, ""},
+		"holder, items":      {&Holder{Tag: []string{"abcd"}}, "at most 3 chars long"},
+		"holder, grid":       {&Holder{Grid: [][][]string{{{"a", "b"}, {"a", "b", "c"}}}}, "at least 3 items"},
+	} {
+		err := tc.value.Validate(strfmt.Default)
+		if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+			t.Errorf("%s: got %v, want %q", name, err, tc.want)
+		}
+	}
+}

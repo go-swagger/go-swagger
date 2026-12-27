@@ -4,10 +4,12 @@
 package generator
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
+	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 )
@@ -46,7 +48,7 @@ func TestStrfmtFormats(t *testing.T) {
 				assert.EqualT(t, tc.goType, resolved.GoType)
 				assert.TrueT(t, resolved.IsCustomFormatter)
 				assert.EqualT(t, tc.isScalar, resolved.IsScalar)
-				assert.NotEmpty(t, zeroes[tc.goType])
+				assert.TrueT(t, strings.HasPrefix(resolved.Zero(), tc.goType), resolved.Zero())
 			}
 
 			schema := new(spec.Schema).Typed("string", tc.format)
@@ -54,7 +56,28 @@ func TestStrfmtFormats(t *testing.T) {
 			require.NoError(t, err)
 			check(t, resolved)
 
-			check(t, simpleResolvedType(newDiagnostics(func(Diagnostic) {}), "string", tc.format, nil, &spec.CommonValidations{}))
+			check(t, simpleResolvedType(newDiagnostics(func(Diagnostic) {}), r.formats, "string", tc.format, nil, &spec.CommonValidations{}))
 		})
 	}
+}
+
+// describeStrfmt returns the description of a strfmt type, for the tests that build a [resolvedType] by hand.
+// It returns nil for any other Go type.
+func describeStrfmt(t *testing.T, goType string) *strfmt.GoFormat {
+	t.Helper()
+
+	name, isStrfmt := strings.CutPrefix(goType, strfmtPackagePrefix)
+	if !isStrfmt {
+		return nil
+	}
+
+	format := strings.ToLower(name)
+	if format == "base64" {
+		format = b64
+	}
+	resolved, goFormat, ok := goFormats{registry: new(GenOpts).formatRegistry()}.resolve(str, format)
+	require.TrueTf(t, ok, "%s", goType)
+	require.EqualT(t, goType, resolved)
+
+	return goFormat
 }

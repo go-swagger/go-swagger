@@ -3,18 +3,18 @@ module github.com/go-swagger/go-swagger/hack/codegen-playground
 go 1.26.0
 
 require (
-	github.com/go-openapi/analysis v1.0.5
+	github.com/go-openapi/analysis v1.1.0
 	github.com/go-openapi/errors v0.23.0
 	github.com/go-openapi/loads v0.27.0
 	github.com/go-openapi/playground v0.2.0
 	github.com/go-openapi/runtime v0.36.0
 	github.com/go-openapi/spec v1.0.4
-	github.com/go-openapi/strfmt v0.28.2
+	github.com/go-openapi/strfmt v0.29.0
 	github.com/go-openapi/swag v0.31.0
 	github.com/go-openapi/swag/loading v0.31.0
 	github.com/go-openapi/swag/yamlutils v0.31.0
 	github.com/go-openapi/testify/v2 v2.9.1
-	github.com/go-openapi/validate v1.1.0
+	github.com/go-openapi/validate v1.2.0
 	github.com/go-swagger/go-swagger v0.38.0
 	github.com/jessevdk/go-flags v1.6.1
 	github.com/spf13/cobra v1.10.2

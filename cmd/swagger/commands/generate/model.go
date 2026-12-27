@@ -35,7 +35,7 @@ type modelCodegenOptions struct {
 	WithStringer               bool     `description:"generate a fmt.Stringer String() method on models, rendering field values as JSON (see issue #872)"           long:"with-stringer"`
 	WithDeepCopy               bool     `description:"generate DeepCopy and DeepCopyInto methods on models"                                                         long:"with-deep-copy"`
 	GenerateGetters            bool     `description:"generate a Get<Field> method for each field on models and each parameter on operations"                       long:"generate-getters"`
-	ValidationConstants        bool     `description:"generate exported constants for validation parameters such as minLength and maximum"                          long:"validation-constants"`
+	ValidationConstants        bool     `description:"generate unexported constants for validation parameters such as minLength and maximum"                        long:"validation-constants"`
 	NoDefaultOmitEmpty         bool     `description:"do not default to omitempty struct tags unless x-omitempty is explicitly set on a property (see issue #2386)" long:"no-default-omit-empty"`
 	WithModelEnumCI            bool     `description:"allow case-insensitive enumerations"                                                                          long:"with-model-enum-ci"`
 	WithObjectAsMap            bool     `description:"render an object without properties as map[string]any instead of any"                                         long:"with-object-as-map"`

@@ -131,6 +131,9 @@ type GenSchema struct {
 
 	// enums lists the enums declared with the rendered type: [planEnums] sets it on the top schema only.
 	enums []*GenEnum
+	// validationConstants lists the constants declared with the rendered type: [planValidationConstants] sets it on the
+	// top schema only.
+	validationConstants []ValidationConstant
 	// enumConstPrefix is the prefix of the constants of the enum of a type hoisted from an inline enum, when the type
 	// has another name (x-go-enum-type): the constants keep the names of the inline enum. Empty means GoType.
 	enumConstPrefix string
@@ -224,6 +227,10 @@ func (g GenSchema) PrintTags() string {
 	orderedTags := make([]string, 0, sensibleDefaultTagsAlloc)
 
 	tags["json"] = g.renderMarshalTag(g.IsJSONString)
+	if g.IsNumberFormat() && !g.IsNullable && !g.hasScalarFormat() {
+		// encoding/json never omits a struct with omitempty, and would write 0 for an unset strfmt.BigInt
+		tags["json"] = strings.Replace(tags["json"], ",omitempty", ",omitzero", 1)
+	}
 	orderedTags = append(orderedTags, "json")
 
 	if len(g.XMLName) > 0 {

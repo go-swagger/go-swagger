@@ -28,7 +28,7 @@ import (
 // The check covers the JSON type of each value, integral values for integers, and the range of the
 // Go type picked by the format, such as int8 or float. A null value is accepted: it decodes to the
 // zero value. Schemas with several types, no type, or an x-go-type are not checked.
-func checkEnum(schema *spec.Schema) error {
+func checkEnum(formats goFormats, schema *spec.Schema) error {
 	if len(schema.Enum) == 0 || len(schema.Type) != 1 {
 		return nil
 	}
@@ -43,7 +43,7 @@ func checkEnum(schema *spec.Schema) error {
 			continue
 		}
 
-		if err := checkEnumValue(tpe, schema.Format, value); err != nil {
+		if err := checkEnumValue(formats, tpe, schema.Format, value); err != nil {
 			return fmt.Errorf("enum value %s at index %d: %w", enumValueString(value), i, err)
 		}
 	}
@@ -51,7 +51,7 @@ func checkEnum(schema *spec.Schema) error {
 	return nil
 }
 
-func checkEnumValue(tpe, format string, value any) error {
+func checkEnumValue(formats goFormats, tpe, format string, value any) error {
 	mismatch := fmt.Errorf("does not match type %q", tpe)
 
 	switch tpe {
@@ -79,9 +79,16 @@ func checkEnumValue(tpe, format string, value any) error {
 		if f != math.Trunc(f) {
 			return errors.New("is not an integer")
 		}
-		if _, inRange := integerLiteral(f, integerGoType(format)); !inRange {
+		goType, described, ok := formats.resolve(integer, format)
+		if described != nil {
+			return nil // the range is unknown
+		}
+		if !ok {
+			goType = typeMapping[integer]
+		}
+		if _, inRange := integerLiteral(f, goType); !inRange {
 			if format == "" {
-				return fmt.Errorf("overflows %s", integerGoType(format))
+				return fmt.Errorf("overflows %s", goType)
 			}
 
 			return fmt.Errorf("overflows format %q", format)
@@ -118,15 +125,6 @@ func enumNumber(value any) (float64, bool) {
 	default:
 		return 0, false
 	}
-}
-
-// integerGoType returns the Go type picked by the format of an integer: int64 without a format.
-func integerGoType(format string) string {
-	if goType, ok := formatMapping[integer][format]; ok {
-		return goType
-	}
-
-	return typeMapping[integer]
 }
 
 // The ranges of int64 and uint64 as float64: math.MaxInt64 and math.MaxUint64 round up to these powers of 2.
@@ -582,32 +580,8 @@ func canHoldConsts(t *resolvedType) bool {
 	}
 }
 
-// stringFormats lists the strfmt types whose underlying type is string.
-var stringFormats = map[string]struct{}{
-	"strfmt.CIDR":       {},
-	"strfmt.CreditCard": {},
-	"strfmt.Email":      {},
-	"strfmt.HexColor":   {},
-	"strfmt.Hostname":   {},
-	"strfmt.IPv4":       {},
-	"strfmt.IPv6":       {},
-	"strfmt.ISBN":       {},
-	"strfmt.ISBN10":     {},
-	"strfmt.ISBN13":     {},
-	"strfmt.MAC":        {},
-	"strfmt.Password":   {},
-	"strfmt.RGBColor":   {},
-	"strfmt.SSN":        {},
-	"strfmt.URI":        {},
-	"strfmt.UUID":       {},
-	"strfmt.UUID3":      {},
-	"strfmt.UUID4":      {},
-	"strfmt.UUID5":      {},
-	"strfmt.UUID7":      {},
-}
-
 // isStringKind tells if enum values of type t have a Go type whose underlying type is string: string, or one of
-// [stringFormats]. A type from x-go-type is not one.
+// the strfmt types with a string underlying type. A type from x-go-type is not one.
 func isStringKind(t *resolvedType) bool {
 	if t.IsExternal || t.SwaggerType != str {
 		return false
@@ -617,9 +591,8 @@ func isStringKind(t *resolvedType) bool {
 	if goType == "string" {
 		return true
 	}
-	_, isStringFormat := stringFormats[goType]
 
-	return isStringFormat
+	return t.isFormatType(goType) && t.IsStringFormat()
 }
 
 // underlyingGoType returns the Go type t, or the type it aliases.
@@ -740,6 +713,17 @@ func switchCases(enum *GenEnum) (expr string, cases []string) {
 	return expr, cases
 }
 
+// CmpFunc returns the Go function that compares a value with the ones of the enum: see [resolvedType.CmpFunc].
+//
+// It is empty when ValidateFunc compares them with validate.EnumCase.
+func (e *GenEnum) CmpFunc() string {
+	if e.ValuePointer || e.valueType == nil {
+		return ""
+	}
+
+	return e.valueType.CmpFunc()
+}
+
 // SwitchOn returns the expression that a switch on value checks against the cases: value, or value in lower case
 // when IsCI is set.
 func (e *GenEnum) SwitchOn(value string) string {
@@ -812,7 +796,9 @@ func exactIntegers(values []any, valueType *resolvedType) []any {
 		if !isNumber {
 			continue
 		}
-		if literal, ok := integerLiteral(f, goType); ok {
+		if valueType.IsNumberFormat() {
+			values[i] = json.Number(numberText(f))
+		} else if literal, ok := integerLiteral(f, goType); ok {
 			values[i] = json.Number(literal)
 		}
 	}

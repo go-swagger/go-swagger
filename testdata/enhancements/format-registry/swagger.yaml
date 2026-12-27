@@ -1,0 +1,66 @@
+swagger: '2.0'
+info:
+  title: formats of a custom registry
+  description: "The format ip-addr is not part of strfmt.Default: the test registers it with the Go type netip.Addr."
+  version: 1.0.0
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /hosts/{gateway}:
+    post:
+      operationId: addHost
+      parameters:
+        - {name: gateway, in: path, required: true, type: string, format: ip-addr}
+        - {name: dns, in: query, type: string, format: ip-addr, default: 8.8.8.8}
+        - {name: X-Source, in: header, type: string, format: ip-addr}
+        - name: peers
+          in: query
+          type: array
+          items: {type: string, format: ip-addr}
+        - name: host
+          in: body
+          required: true
+          schema: {$ref: '#/definitions/Host'}
+      responses:
+        200:
+          description: OK
+          headers:
+            X-Seen-By: {type: string, format: ip-addr, default: 127.0.0.1}
+          schema: {$ref: '#/definitions/Address'}
+        201:
+          description: list of addresses
+          schema:
+            type: array
+            items: {type: string, format: ip-addr}
+        202:
+          description: one address
+          schema: {type: string, format: ip-addr}
+  /ping:
+    post:
+      operationId: ping
+      parameters:
+        - name: address
+          in: body
+          required: true
+          schema: {type: string, format: ip-addr}
+      responses:
+        204: {description: No content}
+definitions:
+  Address:
+    type: string
+    format: ip-addr
+  Host:
+    type: object
+    required: [main]
+    properties:
+      main: {type: string, format: ip-addr}
+      optional: {type: string, format: ip-addr}
+      nullable: {type: string, format: ip-addr, x-nullable: true}
+      named: {$ref: '#/definitions/Address'}
+      list:
+        type: array
+        items: {type: string, format: ip-addr}
+      byName:
+        type: object
+        additionalProperties: {type: string, format: ip-addr}
+      created: {type: string, format: date-time}

@@ -105,7 +105,7 @@ We provide types that serialize and validate these formats - see the [strfmt pac
 - [x] swagger 2.0 format extensions
   - `binary`, `byte` (e.g. base64 encoded string), `date` (e.g. "1970-01-01"), `password`
 - [x] go-openapi custom format extensions
-  - `bsonobjectid` (BSON objectID), `creditcard`, `duration` (e.g. "3 weeks", "1ms"),
+  - `bsonobjectid` (BSON objectID, or `objectid`, `ObjectId`), `creditcard`, `duration` (e.g. "3 weeks", "1ms"),
     `hexcolor` (e.g. "#FFFFFF"), `isbn`, `isbn10`, `isbn13`, `mac` (e.g. "01:02:03:04:05:06"),
     `rgbcolor` (e.g. "rgb(100,100,100)"), `ssn`,
     `uuid`, `uuid3`, `uuid4`, `uuid5`, `uuid7`, `ulid`, `cidr` (e.g. "10.0.0.0/8"),
@@ -113,7 +113,8 @@ We provide types that serialize and validate these formats - see the [strfmt pac
 - [x] additional JSON-schema draft 2020 formats are being progressively integrated
   - `duration-iso8601`
 
-`go-swagger` also supports formats for numeric types: `int32`, `int64`, `float`, `double`.
+`go-swagger` also supports formats for numeric types: `int32`, `int64`, `float`, `double`,
+and `bigint` (type `integer`) or `bigfloat` (type `number`) for numbers of any size: see [strfmt package][strfmt-url].
 
 [strfmt-url]: https://github.com/go-openapi/strfmt
 {{% /tab %}}

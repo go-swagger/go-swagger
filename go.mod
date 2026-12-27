@@ -9,18 +9,19 @@ require (
 	github.com/SladkyCitron/slogcolor v1.9.0
 	github.com/creack/pty v1.1.24
 	github.com/fsnotify/fsnotify v1.10.1
-	github.com/go-openapi/analysis v1.0.5
+	github.com/go-openapi/analysis v1.1.0
 	github.com/go-openapi/codegen v0.0.13
 	github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.13
 	github.com/go-openapi/codegen/mangling v0.0.13
 	github.com/go-openapi/codescan v0.36.10
 	github.com/go-openapi/errors v0.23.0
 	github.com/go-openapi/go-yaml v0.0.8
+	github.com/go-openapi/jsonpointer v1.0.4
 	github.com/go-openapi/loads v0.27.0
 	github.com/go-openapi/runtime v0.36.0
 	github.com/go-openapi/runtime/server-middleware v0.36.0
 	github.com/go-openapi/spec v1.0.4
-	github.com/go-openapi/strfmt v0.28.2
+	github.com/go-openapi/strfmt v0.29.0
 	github.com/go-openapi/swag/conv v0.31.0
 	github.com/go-openapi/swag/jsonutils v0.31.0
 	github.com/go-openapi/swag/loading v0.31.0
@@ -31,7 +32,7 @@ require (
 	github.com/go-openapi/swag/yamlutils v0.31.0
 	github.com/go-openapi/testify/enable/go-yaml/v2 v2.9.1
 	github.com/go-openapi/testify/v2 v2.9.1
-	github.com/go-openapi/validate v1.1.0
+	github.com/go-openapi/validate v1.2.0
 	github.com/go-viper/mapstructure/v2 v2.6.0
 	github.com/gorilla/handlers v1.5.2
 	github.com/jessevdk/go-flags v1.6.1
@@ -51,7 +52,6 @@ require (
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
 	github.com/go-openapi/inflect v1.0.1 // indirect
-	github.com/go-openapi/jsonpointer v1.0.4 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
 	github.com/go-openapi/swag/fileutils v0.31.0 // indirect
 	github.com/go-openapi/swag/pools v0.31.0 // indirect

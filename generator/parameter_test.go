@@ -6,6 +6,7 @@ package generator
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,8 @@ import (
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
+
+	"github.com/go-swagger/go-swagger/generator/internal/gentest"
 )
 
 func TestBodyParams(t *testing.T) {
@@ -4413,12 +4416,12 @@ func TestGenerateParameterGetters(t *testing.T) {
 	})
 }
 
-// TestValidationConstantParameters covers exported constants on simple operation parameters.
+// TestValidationConstantParameters covers unexported constants on operation parameters.
 func TestValidationConstantParameters(t *testing.T) {
-	render := func(t *testing.T, enabled bool) string {
+	render := func(t *testing.T, operation string, enabled bool) string {
 		t.Helper()
 
-		b, err := opBuilder(t, "listThings", "../testdata/enhancements/validation-constants/fixture.yaml")
+		b, err := opBuilder(t, operation, "../testdata/enhancements/validation-constants/fixture.yaml")
 		require.NoError(t, err)
 		b.GenOpts.ValidationConstants = enabled
 
@@ -4428,14 +4431,14 @@ func TestValidationConstantParameters(t *testing.T) {
 		buf := bytes.NewBuffer(nil)
 		require.NoError(t, b.GenOpts.templates.MustGet("serverParameter").Execute(buf, op))
 
-		formatted, err := b.GenOpts.LanguageOpts.FormatContent("list_things_parameters.go", buf.Bytes())
+		formatted, err := b.GenOpts.LanguageOpts.FormatContent("parameters.go", buf.Bytes())
 		require.NoErrorf(t, err, "format error: %v\n%s", err, buf.String())
 
 		return string(formatted)
 	}
 
 	t.Run("with validation constants", func(t *testing.T) {
-		res := render(t, true)
+		res := render(t, "listThings", true)
 
 		assertInCode(t, "listThingsQMinLength = 2", res)
 		assertInCode(t, "listThingsQMaxLength = 8", res)
@@ -4448,11 +4451,71 @@ func TestValidationConstantParameters(t *testing.T) {
 	})
 
 	t.Run("default keeps literals", func(t *testing.T) {
-		res := render(t, false)
+		res := render(t, "listThings", false)
 
 		assertNotInCode(t, "listThingsQMinLength", res)
 		assertNotInCode(t, "listThingsLimitMinimum", res)
 	})
+
+	t.Run("with an inline body", func(t *testing.T) {
+		res := render(t, "postInteger", true)
+		assertInCode(t, "postIntegerValueMinimum = 5", res)
+		assertInCode(t, `validate.MinimumInt("value", "body", o.Value, postIntegerValueMinimum, false)`, res)
+		assertInCode(t, `validate.MaximumInt("value", "body", o.Value, postIntegerValueMaximum, false)`, res)
+		assertInCode(t, `validate.MultipleOfInt("value", "body", o.Value, postIntegerValueMultipleOf)`, res)
+
+		res = render(t, "postInteger", false)
+		assertNotInCode(t, "postIntegerValueMinimum", res)
+	})
+
+	t.Run("with nested items in a body", func(t *testing.T) {
+		res := render(t, "postCube", true)
+		assertInCode(t, "postCubeCubeMinItems = 1", res)
+		assertInCode(t, "postCubeCubeItemMinItems = 2", res)
+		assertInCode(t, "postCubeCubeItemItemMinItems = 3", res)
+		assertInCode(t, "postCubeCubeItemItemItemMinLength = 4", res)
+	})
+
+	t.Run("with a map in a body", func(t *testing.T) {
+		res := render(t, "postLabels", true)
+		assertInCode(t, "postLabelsLabelsValueMaxLength = 7", res)
+		assertNotInCode(t, "MinProperties", res) // not checked
+	})
+
+	t.Run("should not declare the constants of a model", func(t *testing.T) {
+		assertNotInCode(t, "const (", render(t, "postName", true))
+	})
+}
+
+// TestValidationConstants_Build compiles the generated constants, and checks values against nested bounds.
+func TestValidationConstants_Build(t *testing.T) {
+	t.Parallel()
+
+	const fixtures = "../testdata/enhancements/validation-constants"
+	bounds, err := os.ReadFile(filepath.Join(fixtures, "nested_test.go.txt"))
+	require.NoError(t, err)
+
+	for _, spec := range []string{"fixture.yaml", "nested.yaml"} {
+		t.Run(spec, func(t *testing.T) {
+			t.Parallel()
+
+			target := filepath.Join(t.TempDir(), "constants")
+			require.NoError(t, os.Mkdir(target, 0o755))
+			require.NoError(t, os.WriteFile(filepath.Join(target, "go.mod"), []byte("module example.com/constants\n\ngo 1.26\n"), 0o600))
+			o := NewGenOpts(ForServer(), WithSpec(filepath.Join(fixtures, spec)), WithTarget(target))
+			o.ValidationConstants = true
+			o.AcceptDefinitionsOnly = true
+			if spec == "nested.yaml" {
+				require.NoError(t, GenerateModels(nil, o))
+				require.NoError(t, os.WriteFile(filepath.Join(target, "models", "bounds_test.go"), bounds, 0o600)) //nolint:gosec // both paths belong to the test
+			} else {
+				require.NoError(t, GenerateServer("constants", nil, nil, o))
+			}
+			gentest.GoModTidy(target)(t)
+			gentest.GoExecInDir(target, "vet", "./...")(t)
+			gentest.GoExecInDir(target, "test", "./...")(t)
+		})
+	}
 }
 
 // TestMergedPathParameter checks an operation gets the parameters that a YAML "<<" merges in its path item.

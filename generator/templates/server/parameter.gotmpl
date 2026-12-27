@@ -166,7 +166,15 @@ if err := validate.MaxItems({{ .Path }}, {{ printf "%q" .Location }}, {{ cameliz
         {{- $unique = "UniqueScalarPointerItems" }}
       {{- end }}
     {{- end }}
-if err := validate.{{ $unique }}({{ .Path }}, {{ printf "%q" .Location }}, {{ if and (not .IsArray) (not .HasDiscriminator) (not .IsInterface) (not .IsStream) .IsNullable }}*{{ end }}{{ if and .Child (not ( hasPrefix .ValueExpression "o." )) }}{{ .Child.ValueExpression }}C{{ else }}{{ .ValueExpression }}{{ end }}); err != nil {
+    {{- $cmp := "" }}
+    {{- if and (eq $unique "UniqueItems") .ElemType .ElemType.CmpFunc }}
+      {{- $cmp = .ElemType.CmpFunc }}
+      {{- $unique = "UniqueItemsFunc" }}
+      {{- if .ElemType.IsNullable }}
+        {{- $unique = "UniquePointerItemsFunc" }}
+      {{- end }}
+    {{- end }}
+if err := validate.{{ $unique }}({{ .Path }}, {{ printf "%q" .Location }}, {{ if and (not .IsArray) (not .HasDiscriminator) (not .IsInterface) (not .IsStream) .IsNullable }}*{{ end }}{{ if and .Child (not ( hasPrefix .ValueExpression "o." )) }}{{ .Child.ValueExpression }}C{{ else }}{{ .ValueExpression }}{{ end }}{{ if $cmp }}, {{ $cmp }}{{ end }}); err != nil {
   return err
 }
  {{- end }}
@@ -378,8 +386,8 @@ func New{{ pascalize .Name }}Params() {{ pascalize .Name }}Params {
   {{ range .ServerParams }}
       {{ if .HasDefault -}}
           {{ if not .IsFileParam }}{{ varname .ID}}Default =
-              {{- if and .IsPrimitive .IsCustomFormatter (not (stringContains .Zero "(\"" )) }}{{ .Zero }}{{/* strfmt type initializer requires UnmarshalText(), e.g. Date, Datetime, Duration */}}
-              {{- else if and .IsPrimitive .IsCustomFormatter (stringContains .Zero "(\"" ) }}{{.GoType}}({{- printGoLiteral .Default }}){{/* strfmt type initializer takes string */}}
+              {{- if and .IsPrimitive .IsCustomFormatter (not .IsStringFormat) }}{{ .Zero }}{{/* strfmt type initializer requires UnmarshalText(), e.g. Date, Datetime, Duration */}}
+              {{- else if and .IsPrimitive .IsCustomFormatter .IsStringFormat }}{{.GoType}}({{- printGoLiteral .Default }}){{/* strfmt type initializer takes string */}}
               {{- else if and .IsPrimitive (not .IsCustomFormatter) -}}{{.GoType}}({{- printGoLiteral .Default }}){{/* regular go primitive type initializer */}}
               {{- else if .IsArray -}}{{- /* Do not initialize from possible defaults in nested arrays */ -}}
                   {{- if and .Child.IsPrimitive .Child.IsCustomFormatter }}{{ .Zero }}{{/* initialization strategy with UnmarshalText() */}}
@@ -395,7 +403,7 @@ func New{{ pascalize .Name }}Params() {{ pascalize .Name }}Params {
   )
 
 {{ range .ServerParams }}{{ if .HasDefault -}}{{- /* carry out UnmarshalText initialization strategy */ -}}
-      {{ if and .IsPrimitive .IsCustomFormatter (not (stringContains .Zero "(\"")) }}{{ varname .ID}}Default.UnmarshalText([]byte({{ printf "%q" .Default }}))
+      {{ if and .IsPrimitive .IsCustomFormatter (not .IsStringFormat) }}{{ varname .ID}}Default.{{ if .IsNumberFormat }}UnmarshalJSON([]byte({{ printf "%q" (.NumberText .Default) }})){{ else }}UnmarshalText([]byte({{ printf "%q" .Default }})){{ end }}
       {{ else if .IsArray -}}
           {{ if or ( and .Child.IsPrimitive .Child.IsCustomFormatter ) .Child.IsArray -}}
           if err := json.Unmarshal([]byte(`{{ escapeBackticks (printf "%s" (json .Default)) }}`), &{{ varname .ID }}Default); err != nil {

@@ -11,6 +11,7 @@ import (
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/codegen/genapp"
 	templatesrepo "github.com/go-openapi/codegen/templates-repo"
+	"github.com/go-openapi/strfmt"
 	"github.com/go-swagger/go-swagger/generator/internal/funcmaps"
 	"github.com/go-swagger/go-swagger/generator/internal/language"
 )
@@ -99,7 +100,7 @@ type GenOpts struct {
 	WantsGetters           bool // generate a Get<Field> method for each field on models (--generate-getters)
 	WantsDeepCopy          bool // generate DeepCopy and DeepCopyInto methods on models (--with-deep-copy)
 	WantsObjectAsMap       bool // render an object without properties as map[string]any (--with-object-as-map)
-	ValidationConstants    bool // generate exported constants for validation parameters (--validation-constants)
+	ValidationConstants    bool // generate unexported constants for validation parameters (--validation-constants)
 	ReturnErrors           bool
 	StopOnNameConflict     bool // fail when a name from the spec takes the name of a generated method or field (--stop-on-name-conflict)
 	WithExtraInitialisms   []string
@@ -163,6 +164,7 @@ type GenOpts struct {
 	funcMap     template.FuncMap
 	novalidate  bool
 	skipImports bool
+	formats     strfmt.ExtendedRegistry // nil for strfmt.Default, see formatRegistry
 
 	app           *genapp.GoGenApp  // renders and writes every file, see buildApp
 	imports       *genapp.ImportSet // imports of the formatted files, see ImportedPackages
@@ -238,6 +240,17 @@ func WithViper(cfg *viper.Viper) Option {
 // Go plugins are not supported on Windows, where the option is ignored.
 func WithTemplatePlugin(pluginPath string) Option {
 	return func(g *GenOpts) { g.TemplatePlugin = pluginPath }
+}
+
+// formatRegistry returns the registry of a run: it describes the Go type of each format, and validates the spec.
+//
+// Everything that depends on a format gets the registry from here.
+func (g *GenOpts) formatRegistry() strfmt.ExtendedRegistry { //nolint:ireturn // the registry is an interface by design
+	if g.formats != nil {
+		return g.formats
+	}
+
+	return strfmt.Default.(strfmt.ExtendedRegistry) //nolint:forcetypeassert // every registry built by strfmt implements it
 }
 
 // applyStandardLayout sets the conventional package names shared by the presets.

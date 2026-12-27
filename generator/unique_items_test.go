@@ -6,11 +6,7 @@ package generator
 import (
 	"os"
 	"path/filepath"
-	"reflect"
-	"strings"
 	"testing"
-
-	"github.com/go-openapi/strfmt"
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
@@ -19,32 +15,8 @@ import (
 
 const uniqueItemsFixtures = "../testdata/enhancements/unique-items"
 
-// TestIsScalarGoType checks the strfmt types against the kind of the type strfmt registers for each format.
 func TestIsScalarGoType(t *testing.T) {
 	t.Parallel()
-
-	for format, goType := range formatMapping["string"] {
-		if !strings.HasPrefix(goType, strfmtPackagePrefix) {
-			continue
-		}
-
-		typ, ok := strfmt.Default.GetType(format)
-		if !ok || strfmtPackagePrefix+typ.Name() != goType {
-			continue
-		}
-
-		var want bool
-		switch typ.Kind() {
-		case reflect.String, reflect.Bool,
-			reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
-			reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
-			reflect.Float32, reflect.Float64:
-			want = true
-		default:
-		}
-
-		assert.Equalf(t, want, isScalarGoType(goType), "%s (format %q) has kind %v", goType, format, typ.Kind())
-	}
 
 	for _, goType := range []string{"string", "bool", "int64", "uint8", "float32", "rune"} {
 		assert.Truef(t, isScalarGoType(goType), "%s", goType)

@@ -183,6 +183,9 @@ func makeGenDefinitionWithAnalysis(name, pkg string, schema spec.Schema, specDoc
 		gd.HasValidations = shallowValidationLookup(gd.GenSchema)
 		warnEmptyAdditionalProperties(opts.diagnostics, gd.GenSchema)
 		planEnums(opts.LanguageOpts.Mangler, opts.diagnostics, pointerTo("definitions", name), &gd.GenSchema)
+		if opts.ValidationConstants {
+			planValidationConstants(opts.LanguageOpts.Mangler, &gd.GenSchema)
+		}
 	}
 	return gd, err
 }
@@ -303,7 +306,6 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		WantsStringer:              opts.WantsStringer,
 		WantsGetters:               opts.WantsGetters,
 		WantsDeepCopy:              opts.WantsDeepCopy,
-		ValidationConstants:        opts.ValidationConstants,
 		WantsEnumCI:                opts.AllowEnumCI,
 		WantsEnumTypes:             opts.WantsEnumTypes,
 		stopOnNameConflict:         opts.StopOnNameConflict,
@@ -374,7 +376,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		GenSchema:      pg.GenSchema,
 		DependsOn:      pg.Dependencies,
 		DefaultImports: defaultImports,
-		ExtraSchemas:   gatherExtraSchemas(opts.diagnostics, opts.LanguageOpts.Mangler, pg.ExtraSchemas),
+		ExtraSchemas:   gatherExtraSchemas(opts, pg.ExtraSchemas),
 		Imports:        imports,
 		External:       isExternal(schema),
 	}, nil
@@ -545,6 +547,7 @@ func addAsMethod(properties GenSchemaList) {
 func findImports(sch *GenSchema) map[string]string {
 	imp := make(map[string]string, sensibleDefaultMapAlloc)
 	t := sch.resolvedType
+	importFormat(imp, t.goFormat)
 	if t.Pkg != "" && t.PkgAlias != "" {
 		imp[t.PkgAlias] = t.Pkg
 	}
@@ -606,9 +609,6 @@ type schemaGenContext struct {
 	WantsStringer              bool
 	WantsGetters               bool
 	WantsDeepCopy              bool
-	ValidationConstants        bool
-	constParent                string // owning type used to prefix validation constant names
-	constPlace                 string // "", "value", or "additional items"
 	WithXML                    bool
 	WantsEnumCI                bool
 	WantsEnumTypes             bool   // give inline enums a defined type: see [schemaGenContext.enumTypeName]
@@ -689,7 +689,6 @@ func (sg *schemaGenContext) NewSliceBranch(schema *spec.Schema) *schemaGenContex
 	pg.Schema = *schema
 	pg.Required = false
 	pg.IsElem = true
-	pg.constPlace = ""
 	if sg.IsVirtual {
 		pg.TypeResolver = sg.TypeResolver.NewWithModelName(sg.TypeResolver.ModelName)
 	}
@@ -722,7 +721,6 @@ func (sg *schemaGenContext) NewAdditionalItems(schema *spec.Schema) *schemaGenCo
 		pg.Schema = *schema
 	}
 	pg.Required = false
-	pg.constPlace = "additional items"
 	return pg
 }
 
@@ -758,7 +756,6 @@ func (sg *schemaGenContext) NewStructBranch(name string, schema spec.Schema) *sc
 	pg.ValueExpr = pg.ValueExpr + "." + pg.goName
 	pg.Schema = schema
 	pg.IsProperty = true
-	pg.constPlace = ""
 	if slices.Contains(sg.Schema.Required, name) {
 		pg.Required = true
 	}
@@ -792,7 +789,6 @@ func (sg *schemaGenContext) NewAdditionalProperty(schema spec.Schema) *schemaGen
 		pg.Path = sg.Path + "+\".\"+" + pg.KeyVar
 	}
 	pg.IsElem = true
-	pg.constPlace = "value"
 	// propagates the special IsNullable override for maps of slices and
 	// maps of aliased types.
 	pg.GenSchema.IsMapNullOverride = sg.GenSchema.IsMapNullOverride
@@ -1423,7 +1419,6 @@ func (sg *schemaGenContext) makeNewType(name string, schema spec.Schema) *schema
 		IncludeValidator:           sg.IncludeValidator,
 		IncludeModel:               sg.IncludeModel,
 		StrictAdditionalProperties: sg.StrictAdditionalProperties,
-		ValidationConstants:        sg.ValidationConstants,
 		WantsEnumTypes:             sg.WantsEnumTypes,
 		WantsDeepCopy:              sg.WantsDeepCopy, // the enclosing type calls the DeepCopy method of this one
 		StructTags:                 sg.StructTags,
@@ -2290,7 +2285,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 
 	// an interface (any) does not render its enum: only check the others
 	if !tpe.IsInterface {
-		if errEnum := checkEnum(&sg.Schema); errEnum != nil {
+		if errEnum := checkEnum(sg.TypeResolver.formats, &sg.Schema); errEnum != nil {
 			return fmt.Errorf("schema %q: %w", sg.Name, errEnum)
 		}
 	}
@@ -2328,7 +2323,6 @@ func (sg *schemaGenContext) makeGenSchema() error {
 				"type %s is external, with inferred spec type %s, referred to as %s", sg.GenSchema.Name, sg.GenSchema.GoType, extType)
 			sg.GenSchema.GoType = extType
 			sg.GenSchema.AliasedType = extType
-			sg.assignOwnValidationConstants()
 
 			// short circuit schema building for external types
 			return nil
@@ -2365,12 +2359,6 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	sg.GenSchema.IsBaseType = sg.GenSchema.HasDiscriminator
 	sg.GenSchema.IsElem = prev.IsElem
 	sg.GenSchema.IsProperty = prev.IsProperty
-	sg.assignOwnValidationConstants()
-	// Children are prefixed with this type so a nested "name" does not collide
-	// with a "name" on the parent schema.
-	if sg.Named && sg.GenSchema.GoName != "" {
-		sg.constParent = sg.GenSchema.GoName
-	}
 
 	if err := sg.buildProperties(); err != nil {
 		return err
@@ -2409,7 +2397,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	// When this changes, check the names reserved for the properties in [schemaGenContext.typeMethods].
 	gs := sg.GenSchema
 	sg.GenSchema.WantsMarshalBinary = !gs.IsInterface && !gs.IsStream && !gs.IsBaseType &&
-		(gs.IsTuple || gs.IsComplexObject || gs.IsAdditionalProperties || (gs.IsPrimitive && gs.IsAliased && gs.IsCustomFormatter && !strings.Contains(gs.Zero(), `("`)))
+		(gs.IsTuple || gs.IsComplexObject || gs.IsAdditionalProperties || (gs.IsPrimitive && gs.IsAliased && gs.IsCustomFormatter && !gs.IsStringFormat()))
 
 	// generate a fmt.Stringer String() method when the --with-stringer option is set.
 	// This opt-in renders the model field values (as JSON) rather than the Go syntax

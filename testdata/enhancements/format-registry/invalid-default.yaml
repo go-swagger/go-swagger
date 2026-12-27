@@ -1,0 +1,12 @@
+swagger: '2.0'
+info:
+  title: a default value that the custom registry rejects
+  version: 1.0.0
+paths:
+  /hosts:
+    get:
+      operationId: listHosts
+      parameters:
+        - {name: dns, in: query, type: string, format: ip-addr, default: nope}
+      responses:
+        204: {description: No content}

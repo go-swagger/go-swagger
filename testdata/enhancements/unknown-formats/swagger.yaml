@@ -1,0 +1,27 @@
+swagger: '2.0'
+info: {title: formats that strfmt does not know, version: 1.0.0}
+produces: [application/json]
+paths:
+  /things:
+    get:
+      operationId: getThings
+      parameters:
+        - {name: known, in: query, type: integer, format: bigint}
+        - {name: unknown, in: query, type: string, format: made-up}
+        - name: list
+          in: query
+          type: array
+          items: {type: integer, format: date}
+      responses:
+        200:
+          description: OK
+          schema: {$ref: '#/definitions/Thing'}
+definitions:
+  Thing:
+    type: object
+    properties:
+      id: {type: string, format: ObjectId}
+      parent: {type: string, format: objectid}
+      count: {type: integer, format: uint8}
+      size: {type: number, format: bigfloat}
+      typo: {type: string, format: datetme}

@@ -1,0 +1,84 @@
+swagger: '2.0'
+info: {title: number formats of strfmt, version: 1.0.0}
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /accounts/{id}:
+    post:
+      operationId: addAccount
+      parameters:
+        - {name: id, in: path, required: true, type: integer, format: bigint}
+        - {name: limit, in: query, type: integer, format: bigint, default: 1.0e+30, minimum: 0, maximum: 1.0e+40, exclusiveMaximum: true}
+        - {name: rate, in: query, type: number, format: bigfloat, default: 0.25, minimum: 0.001}
+        - {name: kind, in: query, type: integer, format: bigint, enum: [1, 2, 1.0e+30]}
+        - {name: X-Rate, in: header, type: number, format: bigfloat, maximum: 10}
+        - {name: price, in: query, type: number, format: bigfloat, multipleOf: 0.01}
+        - {name: pack, in: query, type: integer, format: bigint, multipleOf: 2.5}
+        - {name: any, in: query, type: integer, format: bigint, multipleOf: 0.5}
+        - {name: X-Level, in: header, type: number, format: bigfloat, enum: [1.5, 2.5]}
+        - name: ids
+          in: query
+          type: array
+          default: [1, 2]
+          items: {type: integer, format: bigint, minimum: 1, enum: [1, 2, 3]}
+        - name: distinct
+          in: query
+          type: array
+          uniqueItems: true
+          items: {type: number, format: bigfloat, enum: [1.5, 2.5]}
+        - {name: account, in: body, required: true, schema: {$ref: '#/definitions/Account'}}
+      responses:
+        200:
+          description: OK
+          headers:
+            X-Total: {type: integer, format: bigint, default: 12}
+            X-Ratio: {type: number, format: bigfloat, enum: [1.5, 2.5]}
+          schema: {$ref: '#/definitions/Total'}
+        201: {description: list, schema: {type: array, items: {type: integer, format: bigint}}}
+        202: {description: one value, schema: {type: number, format: bigfloat}}
+  /ping:
+    post:
+      operationId: ping
+      parameters:
+        - {name: value, in: body, required: true, schema: {type: integer, format: bigint, minimum: 5}}
+      responses:
+        204: {description: No content}
+definitions:
+  Total: {type: integer, format: bigint, minimum: -1.5, maximum: 1.0e+30}
+  Price: {type: number, format: bigfloat, multipleOf: 0.0000000000000000000000001, minimum: 0, exclusiveMinimum: true}
+  Plain: {type: number, format: bigfloat, multipleOf: 0.01}
+  Tier: {type: integer, format: bigint, enum: [1, 2, 1.0e+30]}
+  Ratio: {type: number, format: bigfloat, enum: [0.5, 1.5]}
+  Account:
+    type: object
+    required: [balance, tier]
+    properties:
+      balance: {type: integer, format: bigint, minimum: 10}
+      optional: {type: integer, format: bigint, maximum: 1.0e+30, multipleOf: 5}
+      nullable: {type: number, format: bigfloat, x-nullable: true, minimum: 0.5}
+      withDefault: {type: number, format: bigfloat, default: 0.25}
+      bigDefault: {type: integer, format: bigint, default: 1.0e+30}
+      total: {$ref: '#/definitions/Total'}
+      price: {$ref: '#/definitions/Price'}
+      halves:
+        type: array
+        items: {type: number, format: bigfloat, multipleOf: 0.5}
+      tiers:
+        type: array
+        uniqueItems: true
+        items: {$ref: '#/definitions/Tier'}
+      nullables:
+        type: array
+        uniqueItems: true
+        items: {type: integer, format: bigint, x-nullable: true}
+      plain: {$ref: '#/definitions/Plain'}
+      tier: {$ref: '#/definitions/Tier'}
+      ratio: {$ref: '#/definitions/Ratio'}
+      inlineEnum: {type: number, format: bigfloat, enum: [0.5, 1.5]}
+      list:
+        type: array
+        uniqueItems: true
+        items: {type: integer, format: bigint, minimum: 1}
+      byName:
+        type: object
+        additionalProperties: {type: number, format: bigfloat, maximum: 9}
