@@ -4479,7 +4479,8 @@ func TestValidationConstantParameters(t *testing.T) {
 	t.Run("with a map in a body", func(t *testing.T) {
 		res := render(t, "postLabels", true)
 		assertInCode(t, "postLabelsLabelsValueMaxLength = 7", res)
-		assertNotInCode(t, "MinProperties", res) // not checked
+		assertInCode(t, "postLabelsLabelsMinProperties = 1", res)
+		assertInCode(t, "if len(labelsIC) < postLabelsLabelsMinProperties {", res)
 	})
 
 	t.Run("should not declare the constants of a model", func(t *testing.T) {
@@ -4523,7 +4524,7 @@ func TestInlineBodyValidation_Build(t *testing.T) {
 	t.Parallel()
 
 	const fixtures = "../testdata/enhancements/inline-body-validation"
-	for _, name := range []string{"fixture"} {
+	for _, name := range []string{"fixture", "properties"} {
 		bodies, err := os.ReadFile(filepath.Join(fixtures, name+"_test.go.txt"))
 		require.NoError(t, err)
 

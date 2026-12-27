@@ -1740,10 +1740,7 @@ func (b *codeGenOpBuilder) bindBodyValidationConstants(p *GenParameter) {
 			return // checked by the Validate method of a model
 		}
 
-		inline := *validations
-		inline.MinProperties, inline.MaxProperties = nil, nil // not checked on an inline map: the constants would be unused
-		b.bindValidationConstants(&inline, b.validationConstPrefix(parts...), resolved.GoType, resolved)
-		validations.validationConstantRefs = inline.validationConstantRefs
+		b.bindValidationConstants(validations, b.validationConstPrefix(parts...), resolved.GoType, resolved)
 	}
 
 	parts := []string{b.Name, p.GoName}
