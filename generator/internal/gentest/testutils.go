@@ -141,7 +141,9 @@ func GoBuild(pth string) func(*testing.T) {
 }
 
 // pinnedRequires returns a [genapp.WithRequire] option for each go-openapi module this test binary depends on, at
-// the version it is built with. It skips a module replaced in go.mod, or built from a workspace at "(devel)".
+// the version it is built with, or a [genapp.WithReplace] option for a module replaced in go.mod.
+//
+// It skips a module replaced by a relative path, or built from a workspace at "(devel)".
 func pinnedRequires() []genapp.ModOption {
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
@@ -150,7 +152,20 @@ func pinnedRequires() []genapp.ModOption {
 
 	var requires []genapp.ModOption
 	for _, dep := range info.Deps {
-		if !strings.HasPrefix(dep.Path, "github.com/go-openapi/") || dep.Replace != nil || dep.Version == "(devel)" {
+		if !strings.HasPrefix(dep.Path, "github.com/go-openapi/") {
+			continue
+		}
+		if replaced := dep.Replace; replaced != nil {
+			switch {
+			case filepath.IsAbs(replaced.Path): // a local directory: its version is "(devel)"
+				requires = append(requires, genapp.WithReplace(dep.Path, replaced.Path, ""))
+			case !strings.HasPrefix(replaced.Path, "."):
+				requires = append(requires, genapp.WithReplace(dep.Path, replaced.Path, replaced.Version))
+			}
+
+			continue
+		}
+		if dep.Version == "(devel)" {
 			continue
 		}
 		requires = append(requires, genapp.WithRequire(dep.Path, dep.Version, false))
