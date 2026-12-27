@@ -4487,18 +4487,35 @@ func TestValidationConstantParameters(t *testing.T) {
 	})
 }
 
-// TestValidationConstants_Build compiles the generated constants.
+// TestValidationConstants_Build compiles the generated constants, and checks values against nested bounds.
 func TestValidationConstants_Build(t *testing.T) {
 	t.Parallel()
 
-	target := filepath.Join(t.TempDir(), "constants")
-	require.NoError(t, os.Mkdir(target, 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(target, "go.mod"), []byte("module example.com/constants\n\ngo 1.26\n"), 0o600))
-	o := NewGenOpts(ForServer(), WithSpec("../testdata/enhancements/validation-constants/fixture.yaml"), WithTarget(target))
-	o.ValidationConstants = true
-	require.NoError(t, GenerateServer("constants", nil, nil, o))
-	gentest.GoModTidy(target)(t)
-	gentest.GoExecInDir(target, "vet", "./...")(t)
+	const fixtures = "../testdata/enhancements/validation-constants"
+	bounds, err := os.ReadFile(filepath.Join(fixtures, "nested_test.go.txt"))
+	require.NoError(t, err)
+
+	for _, spec := range []string{"fixture.yaml", "nested.yaml"} {
+		t.Run(spec, func(t *testing.T) {
+			t.Parallel()
+
+			target := filepath.Join(t.TempDir(), "constants")
+			require.NoError(t, os.Mkdir(target, 0o755))
+			require.NoError(t, os.WriteFile(filepath.Join(target, "go.mod"), []byte("module example.com/constants\n\ngo 1.26\n"), 0o600))
+			o := NewGenOpts(ForServer(), WithSpec(filepath.Join(fixtures, spec)), WithTarget(target))
+			o.ValidationConstants = true
+			o.AcceptDefinitionsOnly = true
+			if spec == "nested.yaml" {
+				require.NoError(t, GenerateModels(nil, o))
+				require.NoError(t, os.WriteFile(filepath.Join(target, "models", "bounds_test.go"), bounds, 0o600)) //nolint:gosec // both paths belong to the test
+			} else {
+				require.NoError(t, GenerateServer("constants", nil, nil, o))
+			}
+			gentest.GoModTidy(target)(t)
+			gentest.GoExecInDir(target, "vet", "./...")(t)
+			gentest.GoExecInDir(target, "test", "./...")(t)
+		})
+	}
 }
 
 // TestMergedPathParameter checks an operation gets the parameters that a YAML "<<" merges in its path item.

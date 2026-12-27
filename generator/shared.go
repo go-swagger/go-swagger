@@ -26,7 +26,6 @@ import (
 
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/language"
-	"github.com/go-swagger/go-swagger/generator/internal/naming"
 )
 
 const (
@@ -489,7 +488,7 @@ func hasGoClientCert(id string, scheme spec.SecurityScheme) (bool, error) {
 // gatherExtraSchemas produces a sorted list of extra schemas.
 //
 // ExtraSchemas are inlined types rendered in the same model file.
-func gatherExtraSchemas(diagnostics *diagnostics, mangler naming.Mangler, extraMap map[string]GenSchema) (extras GenSchemaList) {
+func gatherExtraSchemas(opts *GenOpts, extraMap map[string]GenSchema) (extras GenSchemaList) {
 	extraKeys := make([]string, 0, len(extraMap))
 	for k := range extraMap {
 		extraKeys = append(extraKeys, k)
@@ -499,8 +498,11 @@ func gatherExtraSchemas(diagnostics *diagnostics, mangler naming.Mangler, extraM
 		// figure out if top level validations are needed
 		p := extraMap[k]
 		p.HasValidations = shallowValidationLookup(p)
-		warnEmptyAdditionalProperties(diagnostics, p)
-		planEnums(mangler, diagnostics, "", &p)
+		warnEmptyAdditionalProperties(opts.diagnostics, p)
+		planEnums(opts.LanguageOpts.Mangler, opts.diagnostics, "", &p)
+		if opts.ValidationConstants {
+			planValidationConstants(opts.LanguageOpts.Mangler, &p)
+		}
 		extras = append(extras, p)
 	}
 	return extras

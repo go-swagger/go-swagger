@@ -407,7 +407,7 @@ func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
 		DefaultResponse:      splitResponses.defaultResponse,
 		SuccessResponse:      splitResponses.successResponse,
 		SuccessResponses:     splitResponses.successResponses,
-		ExtraSchemas:         gatherExtraSchemas(b.GenOpts.diagnostics, b.GenOpts.LanguageOpts.Mangler, b.ExtraSchemas),
+		ExtraSchemas:         gatherExtraSchemas(b.GenOpts, b.ExtraSchemas),
 		Schemes:              schemeOrDefault(schemes, b.DefaultScheme),
 		SchemeOverrides:      originalSchemes,      // raw operation schemes, for doc
 		ProducesMediaTypes:   produces,             // resolved produces, for codegen
@@ -1255,7 +1255,6 @@ func (b *codeGenOpBuilder) buildOperationSchema(schemaPath, containerName, schem
 		Named:                      false,
 		IncludeModel:               true,
 		IncludeValidator:           b.GenOpts.IncludeValidator,
-		ValidationConstants:        b.GenOpts.ValidationConstants,
 		WantsEnumTypes:             b.GenOpts.WantsEnumTypes,
 		typeName:                   schemaName,
 		StrictAdditionalProperties: b.GenOpts.StrictAdditionalProperties,
@@ -1723,14 +1722,13 @@ func (b *codeGenOpBuilder) bindValidationConstants(validations *sharedValidation
 
 // bindBodyValidationConstants names the constants of a body parameter like the ones of any other parameter.
 //
-// The names given by its schema are dropped: the schema of an inline body is not rendered, and a model declares its own.
+// The bounds of a model get none: its Validate method checks them.
 func (b *codeGenOpBuilder) bindBodyValidationConstants(p *GenParameter) {
 	if !p.IsBodyParam() {
 		return
 	}
 
 	bind := func(validations *sharedValidations, resolved resolvedType, parts []string) {
-		validations.stripValidationConstants()
 		if !p.HasSimpleBodyParams || resolved.IsAliased || resolved.IsComplexObject {
 			return // checked by the Validate method of a model
 		}
