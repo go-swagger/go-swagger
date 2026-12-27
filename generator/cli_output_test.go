@@ -40,3 +40,21 @@ func TestCLIYAMLOutput(t *testing.T) {
 	assertInCode(t, "marshalCLIOutput(resp0.Payload)", opCode)
 	assertNotInCode(t, "json.Marshal(resp0.Payload)", opCode)
 }
+
+func TestCLIBuild(t *testing.T) {
+	target := t.TempDir()
+	gentest.GoModInit(target)(t)
+	opts := NewGenOpts(ForCli(),
+		WithSpec("../testdata/bugs/3661/fixture-3661.yaml"),
+		WithTarget(target),
+	)
+	require.NoError(t, GenerateClient("cli-build", nil, nil, opts))
+
+	t.Run("should tidy go mod", gentest.GoModTidy(target))
+	t.Run("should build the cli", gentest.GoExecInDir(target, "build", "./..."))
+
+	code, err := os.ReadFile(filepath.Join(target, "cli", "get_mail_operation.go"))
+	require.NoError(t, err)
+	assertInCode(t, "registerOperationOperationsGetMailParamLabelsFlags(", string(code))
+	assertInCode(t, "retrieveOperationOperationsGetMailParamLabelsFlag(", string(code))
+}

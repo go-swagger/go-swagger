@@ -1,0 +1,114 @@
+swagger: "2.0"
+info:
+  title: cli-build
+  version: "1"
+paths:
+  /formats:
+    get:
+      operationId: formatsList
+      tags: [formats]
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+        400:
+          description: bad request
+          schema:
+            type: string
+        default:
+          description: error
+          schema:
+            type: string
+    post:
+      operationId: formatsCreate
+      tags: [formats]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+  /mail:
+    get:
+      operationId: getMail
+      parameters:
+        - name: labels
+          in: query
+          type: string
+        - name: labelsLimit
+          in: query
+          type: integer
+      responses:
+        200:
+          description: ok
+  /mail/labels:
+    get:
+      operationId: getMailLabels
+      parameters:
+        - name: limit
+          in: query
+          type: integer
+      responses:
+        200:
+          description: ok
+  /resources:
+    get:
+      operationId: listResources
+      parameters:
+        - name: kinds
+          in: query
+          type: array
+          items:
+            type: string
+          default: [a, b]
+        - name: sizes
+          in: query
+          type: array
+          items:
+            type: integer
+            format: int64
+          default: [1, 2]
+        - name: ratios
+          in: query
+          type: array
+          items:
+            type: number
+          default: [1.5, 2]
+        - name: toggles
+          in: query
+          type: array
+          items:
+            type: boolean
+          default: [true, false]
+        - name: ids
+          in: query
+          type: array
+          items:
+            type: string
+            format: uuid
+        - name: dates
+          in: query
+          type: array
+          items:
+            type: string
+            format: date-time
+        - name: objects
+          in: query
+          type: array
+          items:
+            type: string
+            format: bsonobjectid
+      responses:
+        200:
+          description: ok
