@@ -1302,7 +1302,7 @@ func (b *codeGenOpBuilder) buildOperationSchema(schemaPath, containerName, schem
 	}
 
 	// new schemas will be in api pkg
-	schemaPkg := b.GenOpts.LanguageOpts.ManglePackageName(b.APIPackage, "")
+	schemaPkg := b.APIPackageAlias
 	schema.Pkg = schemaPkg
 
 	if !schema.IsAnonymous {
