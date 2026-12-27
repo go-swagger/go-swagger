@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/go-viper/mapstructure/v2"
+
 	"github.com/go-openapi/analysis"
 	templatesrepo "github.com/go-openapi/codegen/templates-repo"
 	"github.com/go-openapi/runtime"
@@ -67,6 +69,10 @@ func (g *GenOpts) Prepare() error {
 	}
 
 	g.buildMachinery()
+
+	if err := g.resolveFormats(); err != nil {
+		return err
+	}
 
 	if err := g.resolveSections(); err != nil {
 		return err
@@ -251,7 +257,8 @@ func (g *GenOpts) resolveSections() error {
 //
 // A `formatting:` section replaces [GenOpts.Formatting]. A `naming:` or `templates:` section may turn on
 // [GenOpts.LegacyNaming], [GenOpts.TitleCaseCapsRuns] or [GenOpts.WithSprig]; it never turns off what a flag turned
-// on. A `markdown:` section sets [GenOpts.MarkdownAnchors] when no flag did.
+// on. A `markdown:` section sets [GenOpts.MarkdownAnchors] when no flag did. [GenOpts.resolveFormats] checks the `formats:`
+// section.
 func (g *GenOpts) readConfig() error {
 	if g.Viper == nil {
 		return nil
@@ -259,6 +266,13 @@ func (g *GenOpts) readConfig() error {
 
 	if err := g.Viper.Unmarshal(&g.config); err != nil {
 		return err
+	}
+
+	// a typo in an optional key would otherwise go unnoticed
+	var formats []FormatOpts
+	strict := func(c *mapstructure.DecoderConfig) { c.ErrorUnused = true }
+	if err := g.Viper.UnmarshalKey("formats", &formats, strict); err != nil {
+		return fmt.Errorf("%w: %w", errFormatConfig, err)
 	}
 
 	if g.Viper.IsSet("formatting") {

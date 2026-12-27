@@ -98,7 +98,8 @@ func checkEnumValue(formats goFormats, tpe, format string, value any) error {
 		if !ok {
 			return mismatch
 		}
-		if format == "float" && math.Abs(f) > math.MaxFloat32 {
+		goType, _, _ := formats.resolve(number, format)
+		if goType == "float32" && math.Abs(f) > math.MaxFloat32 {
 			return fmt.Errorf("overflows format %q", format)
 		}
 	}

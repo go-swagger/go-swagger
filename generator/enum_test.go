@@ -1428,7 +1428,7 @@ func TestPlanParameterEnums(t *testing.T) {
 		assertInCode(t, `return errors.EnumFailT("owner", "query", *o.Owner, listPetsParamsOwnerEnum)`, res)
 		assertInCode(t, "switch tagsII {", res)
 		// an optional date is a pointer: String is called on it, not on a dereferenced value
-		assertInCode(t, `validate.EnumCase("since", "query", o.Since.String(), []any{"2026-12-25"}, true)`, res)
+		assertInCode(t, `validate.EnumCase("since", "query", *o.Since, values, true)`, res)
 		// the values function copies the slice of the validation errors
 		assertInCode(t, "// ListPetsParamsSizeEnumValues returns the allowed values of the listPets parameter size.\n//\n"+
 			"// The returned slice is a shallow copy.\nfunc ListPetsParamsSizeEnumValues() []int64 {\n"+

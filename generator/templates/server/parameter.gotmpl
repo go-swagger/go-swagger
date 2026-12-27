@@ -215,7 +215,7 @@ if err := validate.EnumCase(
     {{- end }}
   {{- else if and .IsCustomFormatter (not .SkipParse) }}{{/* parsing is skipped for simple body items */}}
   // {{ .ItemsDepth }}Format: {{ printf "%q" .SwaggerFormat }}
-  value, err := formats.Parse({{ printf "%q" .SwaggerFormat }},{{ .ValueExpression }}V)
+  value, err := formats.Parse({{ printf "%q" .RegistryFormat }},{{ .ValueExpression }}V)
   if err != nil {
     return errors.InvalidType({{ .Path }}, {{ printf "%q" .Location }}, "{{ .BaseGoType }}", value)
   }
@@ -308,7 +308,7 @@ if err := validate.EnumCase(
   {{- end }}
   {{- if and .IsCustomFormatter (not .IsStream) (not .IsBase64) (not .IsBinary) }}
 
-if err := validate.FormatOf({{.Path}}, {{ printf "%q" .Location }}, {{ printf "%q" .SwaggerFormat }}, {{ .UntypedValue .ValueExpression }}.String(), formats); err != nil {
+if err := validate.FormatOf({{.Path}}, {{ printf "%q" .Location }}, {{ printf "%q" .RegistryFormat }}, {{ .UntypedValue .ValueExpression }}.String(), formats); err != nil {
   return err
 }
   {{- end }}
@@ -434,7 +434,14 @@ func New{{ pascalize .Name }}Params() {{ pascalize .Name }}Params {
   )
 
 {{ range .ServerParams }}{{ if .HasDefault -}}{{- /* carry out UnmarshalText initialization strategy */ -}}
-      {{ if and .IsPrimitive .IsCustomFormatter (not .IsStringFormat) }}{{ varname .ID}}Default.{{ if .IsNumberFormat }}UnmarshalJSON([]byte({{ printf "%q" (.NumberText .Default) }})){{ else }}UnmarshalText([]byte({{ printf "%q" .Default }})){{ end }}
+      {{ if and .IsPrimitive .IsCustomFormatter (not .IsStringFormat) }}{{ if not .IsStrfmt }}{{/* the generator can't check the default value of a custom format */ -}}
+          if err := {{ end }}{{ varname .ID}}Default.{{ if .IsNumberFormat }}UnmarshalJSON([]byte({{ printf "%q" (.NumberText .Default) }})){{ else }}UnmarshalText([]byte({{ printf "%q" .Default }})){{ end }}
+          {{- if not .IsStrfmt }}; err != nil {
+            // panics if specification is invalid
+            msg := fmt.Sprintf("invalid default value for parameter {{ varname .ID }}: %v",err)
+            panic(msg)
+          }
+          {{- end }}
       {{ else if .IsArray -}}
           {{ if or ( and .Child.IsPrimitive .Child.IsCustomFormatter ) .Child.IsArray -}}
           if err := json.Unmarshal([]byte(`{{ escapeBackticks (printf "%s" (json .Default)) }}`), &{{ varname .ID }}Default); err != nil {
@@ -758,7 +765,7 @@ func ({{ .ReceiverName }} *{{ $className }}Params) bind{{ .ID }}(rawData []strin
       {{- else if .IsCustomFormatter }}
 
   // Format: {{ escapeDoubleQuoted .SwaggerFormat }}
-  value, err := formats.Parse({{ printf "%q" .SwaggerFormat }}, raw)
+  value, err := formats.Parse({{ printf "%q" .RegistryFormat }}, raw)
   if err != nil {
     return errors.InvalidType({{ .Path }}, {{ printf "%q" .Location }}, {{ printf "%q" .BaseGoType }}, raw)
   }

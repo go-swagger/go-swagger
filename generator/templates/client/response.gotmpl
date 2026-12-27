@@ -169,7 +169,7 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}) readResponse(response runtime.
 
   {{ .ReceiverName }}.{{ .ID }} = val{{ pascalize .Name }}
     {{- else if .IsCustomFormatter }}
-  val{{ camelize .Name }}, err := formats.Parse({{ printf "%q" .SwaggerFormat }}, hdr{{ pascalize .Name }})
+  val{{ camelize .Name }}, err := formats.Parse({{ printf "%q" .RegistryFormat }}, hdr{{ pascalize .Name }})
   if err != nil {
     return errors.InvalidType({{ .Path }}, "header", "{{ .BaseGoType }}", hdr{{ pascalize .Name }})
   }
@@ -337,14 +337,14 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}Reader) ReadResponse(response ru
  {{- else }}
    // convert split string to {{ .GoType }}
    {{- if .IsCustomFormatter }}
- val, err := formats.Parse({{ printf "%q" .SwaggerFormat }}, {{ .ValueExpression }}IV)
+ val, err := formats.Parse({{ printf "%q" .RegistryFormat }}, {{ .ValueExpression }}IV)
  if err != nil {
    return nil, errors.InvalidType({{ .Path }}, "header{{ .ItemsDepth }}", "{{ .BaseGoType }}", {{ .ValueExpression }}IV)
  }
      {{- if .IsNullable }}
- {{ .ValueExpression }}IC := {{ .TypedPtr (print "(&val).(*" .BaseGoType ")") }}
+ {{ .ValueExpression }}IC := {{ .TypedPtr (print "val.(*" .BaseGoType ")") }}
      {{- else }}
- {{ .ValueExpression }}IC := {{ .Typed (print "val.(" .BaseGoType ")") }}
+ {{ .ValueExpression }}IC := {{ .Typed (print "*(val.(*" .BaseGoType "))") }}
      {{- end }}
    {{- else if .Converter }}
  val, err := {{- print " "}}{{ .Converter }}({{ .ValueExpression }}IV)

@@ -25,6 +25,21 @@ See the codes on the pages of [flatten](../../usage/flatten.md#diagnostics), [mi
 with `type: integer`. The spec is still valid, and the exit code is unchanged. `swagger generate` ignores such a format, and logs an
 `info` diagnostic, `codegen.unknown-format`.
 
+## Custom formats
+
+The configuration file takes a `formats` section, to give a Go type to your own formats and to replace the Go type of a known
+one. See [Custom formats](../../use-cases/codegen/models/custom-formats.md).
+
+## Response headers with an array of dates
+
+A generated client panicked when it read a response header declared as an array of a `strfmt` type, such as `date` or `uuid`.
+It now returns the values.
+
+## Enums of dates and durations in parameters
+
+A generated server compared the text of a `date-time` or `duration` parameter to the values of its `enum`, so `1m` never matched:
+the duration is written `1m0s`. It now compares the values.
+
 ## Deep copy of models
 
 `--with-deep-copy` adds the methods `DeepCopyInto` and `DeepCopy` to the models. See

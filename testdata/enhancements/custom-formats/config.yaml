@@ -1,0 +1,37 @@
+formats:
+  # a number format: the Go type implements strfmt.NumberFormat
+  - format: decimal
+    aliases: [bigDecimal, money]
+    type: number
+    go_type: Decimal
+    package: example.com/custom-formats/custom
+    ordered: cmp
+    multiple_of: method
+    validator: IsDecimal
+  # a string format: the Go type implements strfmt.Format. It has no validator: UnmarshalText checks the text
+  - format: sku
+    type: string
+    go_type: SKU
+    package: example.com/custom-formats/custom
+    underlying: string
+  # an integer format, with an integer Go type
+  - format: cents
+    type: integer
+    go_type: Cents
+    package: example.com/custom-formats/custom
+    underlying: integer
+  # the Go type of another package, which knows nothing about go-openapi
+  - format: ip-addr
+    type: string
+    go_type: Addr
+    package: net/netip
+  # replaces a format of strfmt
+  - format: date-time
+    type: string
+    go_type: Timestamp
+    package: example.com/custom-formats/custom
+  # adds aliases to a format of strfmt, and to a native one
+  - format: duration
+    aliases: [timeout]
+  - format: int32
+    aliases: [short]

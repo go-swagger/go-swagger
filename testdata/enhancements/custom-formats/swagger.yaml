@@ -1,0 +1,61 @@
+swagger: '2.0'
+info: {title: custom formats, version: 1.0.0}
+consumes: [application/json]
+produces: [application/json]
+securityDefinitions:
+  basic: {type: basic}
+paths:
+  /secured:
+    get:
+      operationId: getSecured
+      security: [{basic: []}]
+      responses: {204: {description: nothing}}
+  /prices:
+    post:
+      operationId: postPrice
+      tags: [prices]
+      parameters:
+        - {name: price, in: query, type: number, format: decimal, minimum: 1, default: 2.5}
+        - {name: total, in: query, type: number, format: bigDecimal}
+        - {name: list, in: query, type: array, items: {type: number, format: decimal}}
+        - {name: wait, in: query, type: string, format: timeout}
+        - {name: sku, in: query, type: string, format: sku}
+        - {name: tip, in: query, type: integer, format: cents, minimum: 5}
+        - {name: host, in: query, type: string, format: ip-addr}
+        - {name: count, in: query, type: integer, format: short}
+        - {name: X-At, in: header, type: string, format: date-time}
+        - {name: body, in: body, schema: {$ref: '#/definitions/Item'}}
+      responses:
+        200:
+          description: the item
+          headers:
+            X-Price: {type: number, format: money}
+            X-Prices: {type: array, items: {type: number, format: decimal}}
+          schema: {$ref: '#/definitions/Item'}
+  /amount:
+    put:
+      operationId: putAmount
+      parameters:
+        - {name: body, in: body, required: true, schema: {type: number, format: decimal, minimum: 1}}
+      responses:
+        200:
+          description: the amount
+          schema: {type: number, format: money}
+definitions:
+  Amount: {type: number, format: decimal}
+  Item:
+    type: object
+    required: [price]
+    properties:
+      price: {type: number, format: decimal, minimum: 1, multipleOf: 0.5}
+      total: {type: number, format: money}
+      amount: {$ref: '#/definitions/Amount'}
+      list: {type: array, uniqueItems: true, items: {type: number, format: decimal}}
+      byName: {type: object, additionalProperties: {type: number, format: decimal}}
+      choice: {type: number, format: decimal, enum: [1.5, 2]}
+      sku: {type: string, format: sku}
+      tip: {type: integer, format: cents, maximum: 100}
+      host: {type: string, format: ip-addr}
+      wait: {type: string, format: timeout}
+      at: {type: string, format: date-time}
+      count: {type: integer, format: short}

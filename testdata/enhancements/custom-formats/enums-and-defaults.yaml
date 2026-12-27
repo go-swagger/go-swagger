@@ -1,0 +1,332 @@
+swagger: '2.0'
+info: {title: ed, version: 1.0.0}
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /unreadable:
+    post:
+      operationId: post_unreadable
+      parameters:
+        - {name: d, in: query, type: string, format: ip-addr, default: nope}
+      responses: {200: {description: ok}}
+  /decimal:
+    post:
+      operationId: post_decimal
+      parameters:
+        - {name: d, in: query, type: number, format: decimal, default: 1.5}
+        - {name: e, in: query, type: number, format: decimal, enum: [1.5, 2, 2.5]}
+        - {name: ed, in: query, type: number, format: decimal, enum: [1.5, 2, 2.5], default: 2}
+        - {name: a, in: query, type: array, items: {type: number, format: decimal, enum: [1.5, 2, 2.5]}}
+        - {name: ad, in: query, type: array, items: {type: number, format: decimal}, default: [1.5, 2]}
+        - {name: X-D, in: header, type: number, format: decimal, default: 1.5}
+        - {name: r, in: query, required: true, type: number, format: decimal, enum: [1.5, 2, 2.5]}
+        - {name: b, in: body, schema: {$ref: '#/definitions/M_decimal'}}
+      responses:
+        200:
+          description: ok
+          headers:
+            X-D: {type: number, format: decimal, default: 1.5}
+            X-E: {type: number, format: decimal, enum: [1.5, 2, 2.5]}
+            X-A: {type: array, items: {type: number, format: decimal}, default: [1.5]}
+          schema: {$ref: '#/definitions/M_decimal'}
+  /money:
+    post:
+      operationId: post_money
+      parameters:
+        - {name: d, in: query, type: number, format: money, default: 1.5}
+        - {name: e, in: query, type: number, format: money, enum: [1.5, 2, 2.5]}
+        - {name: ed, in: query, type: number, format: money, enum: [1.5, 2, 2.5], default: 2}
+        - {name: a, in: query, type: array, items: {type: number, format: money, enum: [1.5, 2, 2.5]}}
+        - {name: ad, in: query, type: array, items: {type: number, format: money}, default: [1.5, 2]}
+        - {name: X-D, in: header, type: number, format: money, default: 1.5}
+        - {name: r, in: query, required: true, type: number, format: money, enum: [1.5, 2, 2.5]}
+        - {name: b, in: body, schema: {$ref: '#/definitions/M_money'}}
+      responses:
+        200:
+          description: ok
+          headers:
+            X-D: {type: number, format: money, default: 1.5}
+            X-E: {type: number, format: money, enum: [1.5, 2, 2.5]}
+            X-A: {type: array, items: {type: number, format: money}, default: [1.5]}
+          schema: {$ref: '#/definitions/M_money'}
+  /sku:
+    post:
+      operationId: post_sku
+      parameters:
+        - {name: d, in: query, type: string, format: sku, default: "K1"}
+        - {name: e, in: query, type: string, format: sku, enum: ["K1", "K2", "K3"]}
+        - {name: ed, in: query, type: string, format: sku, enum: ["K1", "K2", "K3"], default: "K2"}
+        - {name: a, in: query, type: array, items: {type: string, format: sku, enum: ["K1", "K2", "K3"]}}
+        - {name: ad, in: query, type: array, items: {type: string, format: sku}, default: ["K1", "K2"]}
+        - {name: X-D, in: header, type: string, format: sku, default: "K1"}
+        - {name: r, in: query, required: true, type: string, format: sku, enum: ["K1", "K2", "K3"]}
+        - {name: b, in: body, schema: {$ref: '#/definitions/M_sku'}}
+      responses:
+        200:
+          description: ok
+          headers:
+            X-D: {type: string, format: sku, default: "K1"}
+            X-E: {type: string, format: sku, enum: ["K1", "K2", "K3"]}
+            X-A: {type: array, items: {type: string, format: sku}, default: ["K1"]}
+          schema: {$ref: '#/definitions/M_sku'}
+  /cents:
+    post:
+      operationId: post_cents
+      parameters:
+        - {name: d, in: query, type: integer, format: cents, default: 5}
+        - {name: e, in: query, type: integer, format: cents, enum: [5, 10, 15]}
+        - {name: ed, in: query, type: integer, format: cents, enum: [5, 10, 15], default: 10}
+        - {name: a, in: query, type: array, items: {type: integer, format: cents, enum: [5, 10, 15]}}
+        - {name: ad, in: query, type: array, items: {type: integer, format: cents}, default: [5, 10]}
+        - {name: X-D, in: header, type: integer, format: cents, default: 5}
+        - {name: r, in: query, required: true, type: integer, format: cents, enum: [5, 10, 15]}
+        - {name: b, in: body, schema: {$ref: '#/definitions/M_cents'}}
+      responses:
+        200:
+          description: ok
+          headers:
+            X-D: {type: integer, format: cents, default: 5}
+            X-E: {type: integer, format: cents, enum: [5, 10, 15]}
+            X-A: {type: array, items: {type: integer, format: cents}, default: [5]}
+          schema: {$ref: '#/definitions/M_cents'}
+  /host:
+    post:
+      operationId: post_host
+      parameters:
+        - {name: d, in: query, type: string, format: ip-addr, default: "10.0.0.1"}
+        - {name: e, in: query, type: string, format: ip-addr, enum: ["10.0.0.1", "10.0.0.2", "::1"]}
+        - {name: ed, in: query, type: string, format: ip-addr, enum: ["10.0.0.1", "10.0.0.2", "::1"], default: "10.0.0.2"}
+        - {name: a, in: query, type: array, items: {type: string, format: ip-addr, enum: ["10.0.0.1", "10.0.0.2", "::1"]}}
+        - {name: ad, in: query, type: array, items: {type: string, format: ip-addr}, default: ["10.0.0.1", "10.0.0.2"]}
+        - {name: X-D, in: header, type: string, format: ip-addr, default: "10.0.0.1"}
+        - {name: r, in: query, required: true, type: string, format: ip-addr, enum: ["10.0.0.1", "10.0.0.2", "::1"]}
+        - {name: b, in: body, schema: {$ref: '#/definitions/M_host'}}
+      responses:
+        200:
+          description: ok
+          headers:
+            X-D: {type: string, format: ip-addr, default: "10.0.0.1"}
+            X-E: {type: string, format: ip-addr, enum: ["10.0.0.1", "10.0.0.2", "::1"]}
+            X-A: {type: array, items: {type: string, format: ip-addr}, default: ["10.0.0.1"]}
+          schema: {$ref: '#/definitions/M_host'}
+  /at:
+    post:
+      operationId: post_at
+      parameters:
+        - {name: d, in: query, type: string, format: date-time, default: "27 Dec 26 10:00 UTC"}
+        - {name: e, in: query, type: string, format: date-time, enum: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC", "29 Dec 26 10:00 UTC"]}
+        - {name: ed, in: query, type: string, format: date-time, enum: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC", "29 Dec 26 10:00 UTC"], default: "28 Dec 26 10:00 UTC"}
+        - {name: a, in: query, type: array, items: {type: string, format: date-time, enum: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC", "29 Dec 26 10:00 UTC"]}}
+        - {name: ad, in: query, type: array, items: {type: string, format: date-time}, default: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC"]}
+        - {name: X-D, in: header, type: string, format: date-time, default: "27 Dec 26 10:00 UTC"}
+        - {name: r, in: query, required: true, type: string, format: date-time, enum: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC", "29 Dec 26 10:00 UTC"]}
+        - {name: b, in: body, schema: {$ref: '#/definitions/M_at'}}
+      responses:
+        200:
+          description: ok
+          headers:
+            X-D: {type: string, format: date-time, default: "27 Dec 26 10:00 UTC"}
+            X-E: {type: string, format: date-time, enum: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC", "29 Dec 26 10:00 UTC"]}
+            X-A: {type: array, items: {type: string, format: date-time}, default: ["27 Dec 26 10:00 UTC"]}
+          schema: {$ref: '#/definitions/M_at'}
+  /wait:
+    post:
+      operationId: post_wait
+      parameters:
+        - {name: d, in: query, type: string, format: timeout, default: "3s"}
+        - {name: e, in: query, type: string, format: timeout, enum: ["3s", "1m", "2m"]}
+        - {name: ed, in: query, type: string, format: timeout, enum: ["3s", "1m", "2m"], default: "1m"}
+        - {name: a, in: query, type: array, items: {type: string, format: timeout, enum: ["3s", "1m", "2m"]}}
+        - {name: ad, in: query, type: array, items: {type: string, format: timeout}, default: ["3s", "1m"]}
+        - {name: X-D, in: header, type: string, format: timeout, default: "3s"}
+        - {name: r, in: query, required: true, type: string, format: timeout, enum: ["3s", "1m", "2m"]}
+        - {name: b, in: body, schema: {$ref: '#/definitions/M_wait'}}
+      responses:
+        200:
+          description: ok
+          headers:
+            X-D: {type: string, format: timeout, default: "3s"}
+            X-E: {type: string, format: timeout, enum: ["3s", "1m", "2m"]}
+            X-A: {type: array, items: {type: string, format: timeout}, default: ["3s"]}
+          schema: {$ref: '#/definitions/M_wait'}
+  /short:
+    post:
+      operationId: post_short
+      parameters:
+        - {name: d, in: query, type: integer, format: short, default: 1}
+        - {name: e, in: query, type: integer, format: short, enum: [1, 2, 3]}
+        - {name: ed, in: query, type: integer, format: short, enum: [1, 2, 3], default: 2}
+        - {name: a, in: query, type: array, items: {type: integer, format: short, enum: [1, 2, 3]}}
+        - {name: ad, in: query, type: array, items: {type: integer, format: short}, default: [1, 2]}
+        - {name: X-D, in: header, type: integer, format: short, default: 1}
+        - {name: r, in: query, required: true, type: integer, format: short, enum: [1, 2, 3]}
+        - {name: b, in: body, schema: {$ref: '#/definitions/M_short'}}
+      responses:
+        200:
+          description: ok
+          headers:
+            X-D: {type: integer, format: short, default: 1}
+            X-E: {type: integer, format: short, enum: [1, 2, 3]}
+            X-A: {type: array, items: {type: integer, format: short}, default: [1]}
+          schema: {$ref: '#/definitions/M_short'}
+definitions:
+  E_decimal: {type: number, format: decimal, enum: [1.5, 2, 2.5]}
+  D_decimal: {type: number, format: decimal, default: 1.5}
+  L_decimal: {type: array, items: {type: number, format: decimal, enum: [1.5, 2, 2.5]}}
+  W_decimal: {type: array, items: {type: number, format: decimal}, enum: [[1.5],[2]]}
+  M_decimal:
+    type: object
+    required: [re]
+    properties:
+      re: {type: number, format: decimal, enum: [1.5, 2, 2.5]}
+      e: {type: number, format: decimal, enum: [1.5, 2, 2.5]}
+      ne: {type: number, format: decimal, enum: [1.5, 2, 2.5], x-nullable: true}
+      d: {type: number, format: decimal, default: 1.5}
+      nd: {type: number, format: decimal, default: 1.5, x-nullable: true}
+      ed: {type: number, format: decimal, enum: [1.5, 2, 2.5], default: 2.5}
+      l: {type: array, items: {type: number, format: decimal, enum: [1.5, 2, 2.5]}}
+      ld: {type: array, items: {type: number, format: decimal}, default: [1.5, 2]}
+      m: {type: object, additionalProperties: {type: number, format: decimal, enum: [1.5, 2, 2.5]}}
+      ref: {$ref: '#/definitions/E_decimal'}
+      dref: {$ref: '#/definitions/D_decimal'}
+      lref: {$ref: '#/definitions/L_decimal'}
+  E_money: {type: number, format: money, enum: [1.5, 2, 2.5]}
+  D_money: {type: number, format: money, default: 1.5}
+  L_money: {type: array, items: {type: number, format: money, enum: [1.5, 2, 2.5]}}
+  W_money: {type: array, items: {type: number, format: money}, enum: [[1.5],[2]]}
+  M_money:
+    type: object
+    required: [re]
+    properties:
+      re: {type: number, format: money, enum: [1.5, 2, 2.5]}
+      e: {type: number, format: money, enum: [1.5, 2, 2.5]}
+      ne: {type: number, format: money, enum: [1.5, 2, 2.5], x-nullable: true}
+      d: {type: number, format: money, default: 1.5}
+      nd: {type: number, format: money, default: 1.5, x-nullable: true}
+      ed: {type: number, format: money, enum: [1.5, 2, 2.5], default: 2.5}
+      l: {type: array, items: {type: number, format: money, enum: [1.5, 2, 2.5]}}
+      ld: {type: array, items: {type: number, format: money}, default: [1.5, 2]}
+      m: {type: object, additionalProperties: {type: number, format: money, enum: [1.5, 2, 2.5]}}
+      ref: {$ref: '#/definitions/E_money'}
+      dref: {$ref: '#/definitions/D_money'}
+      lref: {$ref: '#/definitions/L_money'}
+  E_sku: {type: string, format: sku, enum: ["K1", "K2", "K3"]}
+  D_sku: {type: string, format: sku, default: "K1"}
+  L_sku: {type: array, items: {type: string, format: sku, enum: ["K1", "K2", "K3"]}}
+  W_sku: {type: array, items: {type: string, format: sku}, enum: [["K1"],["K2"]]}
+  M_sku:
+    type: object
+    required: [re]
+    properties:
+      re: {type: string, format: sku, enum: ["K1", "K2", "K3"]}
+      e: {type: string, format: sku, enum: ["K1", "K2", "K3"]}
+      ne: {type: string, format: sku, enum: ["K1", "K2", "K3"], x-nullable: true}
+      d: {type: string, format: sku, default: "K1"}
+      nd: {type: string, format: sku, default: "K1", x-nullable: true}
+      ed: {type: string, format: sku, enum: ["K1", "K2", "K3"], default: "K3"}
+      l: {type: array, items: {type: string, format: sku, enum: ["K1", "K2", "K3"]}}
+      ld: {type: array, items: {type: string, format: sku}, default: ["K1", "K2"]}
+      m: {type: object, additionalProperties: {type: string, format: sku, enum: ["K1", "K2", "K3"]}}
+      ref: {$ref: '#/definitions/E_sku'}
+      dref: {$ref: '#/definitions/D_sku'}
+      lref: {$ref: '#/definitions/L_sku'}
+  E_cents: {type: integer, format: cents, enum: [5, 10, 15]}
+  D_cents: {type: integer, format: cents, default: 5}
+  L_cents: {type: array, items: {type: integer, format: cents, enum: [5, 10, 15]}}
+  W_cents: {type: array, items: {type: integer, format: cents}, enum: [[5],[10]]}
+  M_cents:
+    type: object
+    required: [re]
+    properties:
+      re: {type: integer, format: cents, enum: [5, 10, 15]}
+      e: {type: integer, format: cents, enum: [5, 10, 15]}
+      ne: {type: integer, format: cents, enum: [5, 10, 15], x-nullable: true}
+      d: {type: integer, format: cents, default: 5}
+      nd: {type: integer, format: cents, default: 5, x-nullable: true}
+      ed: {type: integer, format: cents, enum: [5, 10, 15], default: 15}
+      l: {type: array, items: {type: integer, format: cents, enum: [5, 10, 15]}}
+      ld: {type: array, items: {type: integer, format: cents}, default: [5, 10]}
+      m: {type: object, additionalProperties: {type: integer, format: cents, enum: [5, 10, 15]}}
+      ref: {$ref: '#/definitions/E_cents'}
+      dref: {$ref: '#/definitions/D_cents'}
+      lref: {$ref: '#/definitions/L_cents'}
+  E_host: {type: string, format: ip-addr, enum: ["10.0.0.1", "10.0.0.2", "::1"]}
+  D_host: {type: string, format: ip-addr, default: "10.0.0.1"}
+  L_host: {type: array, items: {type: string, format: ip-addr, enum: ["10.0.0.1", "10.0.0.2", "::1"]}}
+  W_host: {type: array, items: {type: string, format: ip-addr}, enum: [["10.0.0.1"],["10.0.0.2"]]}
+  M_host:
+    type: object
+    required: [re]
+    properties:
+      re: {type: string, format: ip-addr, enum: ["10.0.0.1", "10.0.0.2", "::1"]}
+      e: {type: string, format: ip-addr, enum: ["10.0.0.1", "10.0.0.2", "::1"]}
+      ne: {type: string, format: ip-addr, enum: ["10.0.0.1", "10.0.0.2", "::1"], x-nullable: true}
+      d: {type: string, format: ip-addr, default: "10.0.0.1"}
+      nd: {type: string, format: ip-addr, default: "10.0.0.1", x-nullable: true}
+      ed: {type: string, format: ip-addr, enum: ["10.0.0.1", "10.0.0.2", "::1"], default: "::1"}
+      l: {type: array, items: {type: string, format: ip-addr, enum: ["10.0.0.1", "10.0.0.2", "::1"]}}
+      ld: {type: array, items: {type: string, format: ip-addr}, default: ["10.0.0.1", "10.0.0.2"]}
+      m: {type: object, additionalProperties: {type: string, format: ip-addr, enum: ["10.0.0.1", "10.0.0.2", "::1"]}}
+      ref: {$ref: '#/definitions/E_host'}
+      dref: {$ref: '#/definitions/D_host'}
+      lref: {$ref: '#/definitions/L_host'}
+  E_at: {type: string, format: date-time, enum: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC", "29 Dec 26 10:00 UTC"]}
+  D_at: {type: string, format: date-time, default: "27 Dec 26 10:00 UTC"}
+  L_at: {type: array, items: {type: string, format: date-time, enum: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC", "29 Dec 26 10:00 UTC"]}}
+  W_at: {type: array, items: {type: string, format: date-time}, enum: [["27 Dec 26 10:00 UTC"],["28 Dec 26 10:00 UTC"]]}
+  M_at:
+    type: object
+    required: [re]
+    properties:
+      re: {type: string, format: date-time, enum: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC", "29 Dec 26 10:00 UTC"]}
+      e: {type: string, format: date-time, enum: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC", "29 Dec 26 10:00 UTC"]}
+      ne: {type: string, format: date-time, enum: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC", "29 Dec 26 10:00 UTC"], x-nullable: true}
+      d: {type: string, format: date-time, default: "27 Dec 26 10:00 UTC"}
+      nd: {type: string, format: date-time, default: "27 Dec 26 10:00 UTC", x-nullable: true}
+      ed: {type: string, format: date-time, enum: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC", "29 Dec 26 10:00 UTC"], default: "29 Dec 26 10:00 UTC"}
+      l: {type: array, items: {type: string, format: date-time, enum: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC", "29 Dec 26 10:00 UTC"]}}
+      ld: {type: array, items: {type: string, format: date-time}, default: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC"]}
+      m: {type: object, additionalProperties: {type: string, format: date-time, enum: ["27 Dec 26 10:00 UTC", "28 Dec 26 10:00 UTC", "29 Dec 26 10:00 UTC"]}}
+      ref: {$ref: '#/definitions/E_at'}
+      dref: {$ref: '#/definitions/D_at'}
+      lref: {$ref: '#/definitions/L_at'}
+  E_wait: {type: string, format: timeout, enum: ["3s", "1m", "2m"]}
+  D_wait: {type: string, format: timeout, default: "3s"}
+  L_wait: {type: array, items: {type: string, format: timeout, enum: ["3s", "1m", "2m"]}}
+  W_wait: {type: array, items: {type: string, format: timeout}, enum: [["3s"],["1m"]]}
+  M_wait:
+    type: object
+    required: [re]
+    properties:
+      re: {type: string, format: timeout, enum: ["3s", "1m", "2m"]}
+      e: {type: string, format: timeout, enum: ["3s", "1m", "2m"]}
+      ne: {type: string, format: timeout, enum: ["3s", "1m", "2m"], x-nullable: true}
+      d: {type: string, format: timeout, default: "3s"}
+      nd: {type: string, format: timeout, default: "3s", x-nullable: true}
+      ed: {type: string, format: timeout, enum: ["3s", "1m", "2m"], default: "2m"}
+      l: {type: array, items: {type: string, format: timeout, enum: ["3s", "1m", "2m"]}}
+      ld: {type: array, items: {type: string, format: timeout}, default: ["3s", "1m"]}
+      m: {type: object, additionalProperties: {type: string, format: timeout, enum: ["3s", "1m", "2m"]}}
+      ref: {$ref: '#/definitions/E_wait'}
+      dref: {$ref: '#/definitions/D_wait'}
+      lref: {$ref: '#/definitions/L_wait'}
+  E_short: {type: integer, format: short, enum: [1, 2, 3]}
+  D_short: {type: integer, format: short, default: 1}
+  L_short: {type: array, items: {type: integer, format: short, enum: [1, 2, 3]}}
+  W_short: {type: array, items: {type: integer, format: short}, enum: [[1],[2]]}
+  M_short:
+    type: object
+    required: [re]
+    properties:
+      re: {type: integer, format: short, enum: [1, 2, 3]}
+      e: {type: integer, format: short, enum: [1, 2, 3]}
+      ne: {type: integer, format: short, enum: [1, 2, 3], x-nullable: true}
+      d: {type: integer, format: short, default: 1}
+      nd: {type: integer, format: short, default: 1, x-nullable: true}
+      ed: {type: integer, format: short, enum: [1, 2, 3], default: 3}
+      l: {type: array, items: {type: integer, format: short, enum: [1, 2, 3]}}
+      ld: {type: array, items: {type: integer, format: short}, default: [1, 2]}
+      m: {type: object, additionalProperties: {type: integer, format: short, enum: [1, 2, 3]}}
+      ref: {$ref: '#/definitions/E_short'}
+      dref: {$ref: '#/definitions/D_short'}
+      lref: {$ref: '#/definitions/L_short'}
