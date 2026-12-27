@@ -702,9 +702,14 @@ func (g *GenParameter) IsFileParam() bool {
 	return g.SwaggerType == file
 }
 
+// ComparesJSONEnum tells if the enum of this array parameter compares decoded JSON: see [GenItems.ComparesJSONEnum].
+func (g GenParameter) ComparesJSONEnum() bool {
+	return g.Child != nil && g.Child.ComparesJSONEnum()
+}
+
 // ItemsDepth returns a string "items.items..." with as many items as the level of nesting of the array.
 // For a parameter object, it always returns "".
-func (g *GenParameter) ItemsDepth() string {
+func (g GenParameter) ItemsDepth() string {
 	// NOTE: this is currently used by templates to generate explicit comments in nested structures
 	return ""
 }
@@ -787,6 +792,19 @@ type GenItems struct {
 
 	// Extensions holds the vendor extensions of these items, as written in the spec.
 	Extensions spec.Extensions
+}
+
+// ComparesJSONEnum tells if an enum of arrays of these items compares decoded JSON, not Go values: the innermost items are
+// interface values, of any type or of a polymorphic type.
+//
+// The enum in the spec cannot be decoded into a polymorphic type, and a number in a value of any may be a json.Number.
+func (g *GenItems) ComparesJSONEnum() bool {
+	inner := g
+	for inner.Child != nil {
+		inner = inner.Child
+	}
+
+	return inner.IsInterface || inner.IsBaseType
 }
 
 // ItemsDepth returns a string "items.items..." with as many items as the level of nesting of the array.

@@ -76,6 +76,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"binary_format_1863":               fixtureServerBinaryFormat1863(),
 		"nested_array_enum":                fixtureServerNestedArrayEnum(),
 		"nested_array_enum_params":         fixtureServerNestedArrayEnumParams(),
+		"array_enum_params_3671":           fixtureServerArrayEnumParams3671(),
 		"trailing_slash_1858":              fixtureServerTrailingSlash1858(),
 		"handler_for":                      fixtureServerHandlerFor(),
 		"auth_context_2070":                fixtureServerAuthContext2070("models.Principal", false),
@@ -876,6 +877,43 @@ func fixtureServerNestedArrayEnumParams() generateFixture {
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should validate nested array parameters", gentest.GoExecInDir(serverTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerArrayEnumParams3671 runs a server whose array parameters have an enum of whole arrays, in every location.
+func fixtureServerArrayEnumParams3671() generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/3671/fixture-3671.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile("../testdata/bugs/3671/array_enum_test.go")
+				require.NoError(t, err)
+
+				// rewrite imports for the relocated test program
+				rebased := bytes.ReplaceAll(
+					input,
+					[]byte("github.com/go-swagger/go-swagger/testdata/bugs/3671"),
+					[]byte(gentest.SanitizeGoModPath(target)),
+				)
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(serverTarget, "array_enum_test.go"),
+					removeBuildTags(rebased),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should validate the enum of array parameters", gentest.GoExecInDir(serverTarget, "test", "."))
 			}
 		},
 	}

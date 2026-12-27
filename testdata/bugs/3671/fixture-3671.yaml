@@ -1,0 +1,124 @@
+swagger: '2.0'
+info: {title: array enum, version: 1.0.0}
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /pets/{kinds}:
+    get:
+      operationId: listPets
+      parameters:
+        - {name: kinds, in: path, required: true, type: array, items: {type: string}, enum: [[cat, dog]]}
+        - {name: sort, in: query, type: array, items: {type: string}, enum: [[name, age], [age]]}
+        - {name: multi, in: query, type: array, items: {type: string}, collectionFormat: multi, enum: [[a, b]]}
+        - {name: ids, in: query, type: array, items: {type: integer, format: int32}, enum: [[1, 2]]}
+        - {name: days, in: query, type: array, items: {type: string, format: date}, enum: [['2020-01-02']]}
+        - {name: waits, in: query, type: array, items: {type: string, format: duration}, enum: [[1m, 2s]]}
+        - {name: X-Sort, in: header, type: array, items: {type: string}, enum: [[a, b]]}
+        # the enum of nested items applies to the parsed items
+        - name: nested
+          in: query
+          type: array
+          items:
+            type: array
+            collectionFormat: pipes
+            items: {type: integer}
+            enum: [[1, 2], [3]]
+        - name: outer
+          in: query
+          type: array
+          items:
+            type: array
+            collectionFormat: pipes
+            items: {type: integer}
+          enum: [[[1, 2], [3]]]
+      responses:
+        200: {description: ok}
+  /form:
+    post:
+      operationId: postForm
+      consumes: [application/x-www-form-urlencoded]
+      parameters:
+        - {name: sort, in: formData, type: array, items: {type: string}, enum: [[a, b]]}
+      responses:
+        200: {description: ok}
+  /body/strings:
+    post:
+      operationId: postStrings
+      parameters:
+        - name: body
+          in: body
+          schema: {type: array, items: {type: string}, enum: [[name, age]]}
+      responses:
+        200: {description: ok}
+  /body/dates:
+    post:
+      operationId: postDates
+      parameters:
+        - name: body
+          in: body
+          schema: {type: array, items: {type: string, format: date-time}, enum: [['2020-01-02T03:04:05Z']]}
+      responses:
+        200: {description: ok}
+  /body/nested:
+    post:
+      operationId: postNested
+      parameters:
+        - name: body
+          in: body
+          schema: {type: array, items: {type: array, items: {type: string}, enum: [[a, b], [c]]}}
+      responses:
+        200: {description: ok}
+  /body/map:
+    post:
+      operationId: postMap
+      parameters:
+        - name: body
+          in: body
+          schema: {type: object, additionalProperties: {type: array, items: {type: string}, enum: [[a, b]]}}
+      responses:
+        200: {description: ok}
+  /body/pets:
+    post:
+      operationId: postPets
+      parameters:
+        - name: body
+          in: body
+          schema: {type: array, items: {$ref: '#/definitions/Pet'}, enum: [[{name: rex, age: 0}]]}
+      responses:
+        200: {description: ok}
+  /body/anything:
+    post:
+      operationId: postAnything
+      parameters:
+        - name: body
+          in: body
+          schema: {type: array, items: {}, enum: [[1, x], [{a: [2]}]]}
+      responses:
+        200: {description: ok}
+  /body/animals:
+    post:
+      operationId: postAnimals
+      parameters:
+        - name: body
+          in: body
+          schema: {type: array, items: {$ref: '#/definitions/Animal'}, enum: [[{kind: Cat, lives: 9}]]}
+      responses:
+        200: {description: ok}
+definitions:
+  Pet:
+    type: object
+    properties:
+      name: {type: string}
+      age: {type: integer}
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+  Cat:
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - type: object
+        properties:
+          lives: {type: integer}
