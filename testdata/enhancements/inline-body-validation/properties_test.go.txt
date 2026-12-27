@@ -1,0 +1,49 @@
+package operations
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/go-openapi/runtime"
+	"github.com/go-openapi/runtime/middleware"
+	"github.com/go-openapi/strfmt"
+)
+
+func TestBodies(t *testing.T) {
+	type binder interface {
+		BindRequest(*http.Request, *middleware.MatchedRoute) error
+	}
+	route := &middleware.MatchedRoute{Consumer: runtime.JSONConsumer()}
+	route.Formats = strfmt.Default
+
+	for _, tc := range []struct {
+		params binder
+		body   string
+		want   string // part of the error, empty when the body is valid
+	}{
+		{new(SimpleParams), `{"a": "", "b": ""}`, ""},
+		{new(SimpleParams), `{"a": ""}`, "at least 2 properties"},
+		{new(SimpleParams), `{"a": "", "b": "", "c": "", "d": ""}`, "at most 3 properties"},
+		{new(ModelsParams), `{"a": {"a": "x"}}`, ""},
+		{new(ModelsParams), `{"a": {"a": "x"}, "b": {"a": "x"}}`, "at most 1 properties"},
+		{new(AnyParams), `{"a": 1, "b": 2}`, ""},
+		{new(AnyParams), `{"a": 1}`, "at least 2 properties"},
+		{new(ObjectParams), `{"a": 1, "b": 2}`, ""},
+		{new(ObjectParams), `{"a": 1}`, "at least 2 properties"},
+		{new(ListOfMapsParams), `[{"a": "", "b": ""}]`, ""},
+		{new(ListOfMapsParams), `[{"a": "", "b": ""}, {"a": ""}]`, "values.1"},
+		{new(MapOfMapsParams), `{"a": {"a": ""}}`, ""},
+		{new(MapOfMapsParams), `{"a": {"a": "", "b": ""}}`, "values.a"},
+	} {
+		r, err := http.NewRequest(http.MethodPost, "/", strings.NewReader(tc.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("Content-Type", "application/json")
+		err = tc.params.BindRequest(r, route)
+		if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+			t.Errorf("%T with %s: got %v, want %q", tc.params, tc.body, err, tc.want)
+		}
+	}
+}

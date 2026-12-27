@@ -4479,7 +4479,8 @@ func TestValidationConstantParameters(t *testing.T) {
 	t.Run("with a map in a body", func(t *testing.T) {
 		res := render(t, "postLabels", true)
 		assertInCode(t, "postLabelsLabelsValueMaxLength = 7", res)
-		assertNotInCode(t, "MinProperties", res) // not checked
+		assertInCode(t, "postLabelsLabelsMinProperties = 1", res)
+		assertInCode(t, "if len(labelsIC) < postLabelsLabelsMinProperties {", res)
 	})
 
 	t.Run("should not declare the constants of a model", func(t *testing.T) {
@@ -4515,6 +4516,34 @@ func TestValidationConstants_Build(t *testing.T) {
 			gentest.GoExecInDir(target, "vet", "./...")(t)
 			gentest.GoExecInDir(target, "test", "./...")(t)
 		})
+	}
+}
+
+// TestInlineBodyValidation_Build sends valid and invalid bodies to the generated parameters.
+func TestInlineBodyValidation_Build(t *testing.T) {
+	t.Parallel()
+
+	const fixtures = "../testdata/enhancements/inline-body-validation"
+	for _, name := range []string{"fixture", "properties"} {
+		bodies, err := os.ReadFile(filepath.Join(fixtures, name+"_test.go.txt"))
+		require.NoError(t, err)
+
+		for _, withConstants := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, constants %t", name, withConstants), func(t *testing.T) {
+				t.Parallel()
+
+				target := filepath.Join(t.TempDir(), "bodies")
+				require.NoError(t, os.Mkdir(target, 0o755))
+				require.NoError(t, os.WriteFile(filepath.Join(target, "go.mod"), []byte("module example.com/bodies\n\ngo 1.26\n"), 0o600))
+				o := NewGenOpts(ForServer(), WithSpec(filepath.Join(fixtures, name+".yaml")), WithTarget(target))
+				o.ValidationConstants = withConstants
+				require.NoError(t, GenerateServer("bodies", nil, nil, o))
+				require.NoError(t, os.WriteFile(filepath.Join(target, "restapi", "operations", "bodies_test.go"), bodies, 0o600)) //nolint:gosec // both paths belong to the test
+				gentest.GoModTidy(target)(t)
+				gentest.GoExecInDir(target, "vet", "./...")(t)
+				gentest.GoExecInDir(target, "test", "./restapi/operations")(t)
+			})
+		}
 	}
 }
 

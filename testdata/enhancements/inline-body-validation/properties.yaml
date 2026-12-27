@@ -1,0 +1,12 @@
+swagger: '2.0'
+info: {title: number of properties of inline bodies, version: 1.0.0}
+consumes: [application/json]
+paths:
+  /simple: {post: {operationId: simple, parameters: [{name: values, in: body, schema: {type: object, minProperties: 2, maxProperties: 3, additionalProperties: {type: string}}}], responses: {204: {description: ok}}}}
+  /models: {post: {operationId: models, parameters: [{name: values, in: body, schema: {type: object, maxProperties: 1, additionalProperties: {$ref: '#/definitions/Item'}}}], responses: {204: {description: ok}}}}
+  /any: {post: {operationId: any, parameters: [{name: values, in: body, schema: {type: object, minProperties: 2, additionalProperties: true}}], responses: {204: {description: ok}}}}
+  /object: {post: {operationId: object, parameters: [{name: values, in: body, schema: {type: object, minProperties: 2}}], responses: {204: {description: ok}}}}
+  /listOfMaps: {post: {operationId: listOfMaps, parameters: [{name: values, in: body, schema: {type: array, items: {type: object, minProperties: 2, additionalProperties: {type: string}}}}], responses: {204: {description: ok}}}}
+  /mapOfMaps: {post: {operationId: mapOfMaps, parameters: [{name: values, in: body, schema: {type: object, additionalProperties: {type: object, maxProperties: 1, additionalProperties: {type: string}}}}], responses: {204: {description: ok}}}}
+definitions:
+  Item: {type: object, required: [a], properties: {a: {type: string}}}

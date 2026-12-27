@@ -59,6 +59,10 @@
     {{- end }}
 
   {{- else if and .HasSimpleBodyParams .HasModelBodyMap }}
+    {{- if or .MinProperties .MaxProperties }}
+      {{ .ReceiverName }}.{{ .ID }} = {{ if and (not .Schema.IsBaseType) .IsNullable }}&{{ end }}body
+      {{- template "minmaxpropertiesparamvalidator" (dict "Param" . "Map" "body") }}
+    {{- end }}
 
     {{- if and .Schema.HasValidations (not (or .Schema.AdditionalProperties.IsInterface .Schema.AdditionalProperties.IsStream .Schema.AdditionalProperties.SkipExternalValidation)) }}
   // validate map of body objects
@@ -218,6 +222,9 @@ if err := validate.EnumCase(
     {{ .ValueExpression }} := {{ .Typed (print "*(value.(*" .BaseGoType "))") }}
   {{- else if and .IsComplexObject .HasValidations }}{{/* dedicated to nested body params */}}
   {{ .ValueExpression }} := {{ .ValueExpression }}V
+    {{- if and .IsPrimitive .IsNullable }}{{/* a null element of a map of arrays */}}
+  if {{ .ValueExpression }} != nil {
+    {{- end }}
   if err := {{ .ValueExpression }}.Validate(formats) ; err != nil {
     ve := new(errors.Validation)
     if stderrors.As(err, &ve) {
@@ -230,13 +237,37 @@ if err := validate.EnumCase(
 
     return err
   }
+    {{- if and .IsPrimitive .IsNullable }}
+  }
+    {{- end }}
   {{- else }}
     {{ .ValueExpression }} := {{ .Typed (print .ValueExpression "V") }}
   {{- end }}
   {{ template "propertyparamvalidator" . }}
 {{- end }}
 
+{{- define "minmaxpropertiesparamvalidator" }}{{/* .Param is a map parameter or map items, .Map the expression of the map */}}
+  {{- $map := .Map }}
+  {{- with .Param }}
+    {{- if .MinProperties }}
+
+  // minProperties: {{ .MinProperties }}
+  if len({{ $map }}) < {{ if .MinPropertiesConst }}{{ .MinPropertiesConst }}{{ else }}{{ .MinProperties }}{{ end }} {
+    return errors.TooFewProperties({{ .Path }}, {{ printf "%q" .Location }}, {{ if .MinPropertiesConst }}{{ .MinPropertiesConst }}{{ else }}{{ .MinProperties }}{{ end }})
+  }
+    {{- end }}
+    {{- if .MaxProperties }}
+
+  // maxProperties: {{ .MaxProperties }}
+  if len({{ $map }}) > {{ if .MaxPropertiesConst }}{{ .MaxPropertiesConst }}{{ else }}{{ .MaxProperties }}{{ end }} {
+    return errors.TooManyProperties({{ .Path }}, {{ printf "%q" .Location }}, {{ if .MaxPropertiesConst }}{{ .MaxPropertiesConst }}{{ else }}{{ .MaxProperties }}{{ end }})
+  }
+    {{- end }}
+  {{- end }}
+{{- end }}
+
 {{- define "mapparamvalidator" }}
+  {{- template "minmaxpropertiesparamvalidator" (dict "Param" . "Map" (print .Child.ValueExpression "C")) }}
   {{- if and .Child.HasValidations (not (or .Child.IsInterface .Child.IsStream)) }}
 
   // validations for map
