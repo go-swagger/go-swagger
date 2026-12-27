@@ -2297,9 +2297,10 @@ func (sg *schemaGenContext) makeGenSchema() error {
 
 	// usage of a polymorphic base type is rendered with getter funcs on private properties.
 	// In the case of aliased types, the value expression remains unchanged to the receiver.
-	// Only an array that is a property of its owner has an accessor: an array in a map or in another array has none.
+	// Only an array that is a property of its owner has an accessor: an array in a map or in another array has none,
+	// nor has a $ref to a named array, which is a public field.
 	if tpe.IsArray && tpe.ElemType != nil && tpe.ElemType.IsBaseType && sg.GenSchema.ValueExpression != sg.GenSchema.ReceiverName &&
-		sg.IsProperty && !sg.IsElem {
+		sg.IsProperty && !sg.IsElem && sg.Schema.Ref.String() == "" {
 		sg.GenSchema.ValueExpression += asMethod
 	}
 

@@ -70,3 +70,8 @@ definitions:
     properties:
       owner: {type: string}
     additionalProperties: {$ref: '#/definitions/Pet'}
+  Household:
+    type: object
+    properties:
+      list: {$ref: '#/definitions/Pets'}
+      byName: {$ref: '#/definitions/PetsByName'}

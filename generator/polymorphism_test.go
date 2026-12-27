@@ -506,6 +506,14 @@ func TestGenerateModel_PolymorphicContainers(t *testing.T) {
 		assertInCode(t, "result.Pets = propPets", code)
 		assertInCode(t, "result.lineField = propLine", code)
 	})
+
+	t.Run("a property $ref to a named container is a public field", func(t *testing.T) {
+		code := render(t, "Household")
+		assertInCode(t, "List Pets `json:\"list,omitempty\"`", code)
+		assertInCode(t, "ByName PetsByName `json:\"byName,omitempty\"`", code)
+		assertInCode(t, "m.List.Validate(formats)", code)
+		assertNotInCode(t, "m.List()", code)
+	})
 }
 
 func TestGenerateModel_IntermediateType(t *testing.T) {
