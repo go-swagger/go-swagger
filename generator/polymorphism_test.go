@@ -516,6 +516,42 @@ func TestGenerateModel_PolymorphicContainers(t *testing.T) {
 	})
 }
 
+func TestGenerateModel_ComposedRoot(t *testing.T) {
+	t.Parallel()
+
+	doc, err := loads.Spec("../testdata/codegen/polymorphism/composed-root.yaml")
+	require.NoError(t, err)
+
+	render := func(t *testing.T, name string) string {
+		t.Helper()
+
+		o := opts(t)
+		gm, err := makeGenDefinition(name, "models", doc.Spec().Definitions[name], doc, o)
+		require.NoError(t, err)
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, o.templates.MustGet("model").Execute(buf, gm))
+		code, err := o.LanguageOpts.FormatContent(name+".go", buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+
+		return string(code)
+	}
+
+	t.Run("the root exposes the properties of its members", func(t *testing.T) {
+		code := render(t, "ParentType")
+		assertInCode(t, "ID() string", code)
+		assertInCode(t, "ParentProp() string", code)
+		assertNotInCode(t, "\tBase\n", code)
+	})
+
+	t.Run("a required discriminator in a member is not a pointer", func(t *testing.T) {
+		for _, name := range []string{"ParentType", "ChildType"} {
+			code := render(t, name)
+			assertInCode(t, "Type() string", code)
+			assertNotInCode(t, "Type() *string", code)
+		}
+	})
+}
+
 func TestGenerateModel_IntermediateType(t *testing.T) {
 	t.Parallel()
 

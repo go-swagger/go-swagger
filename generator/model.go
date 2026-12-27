@@ -424,6 +424,13 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg strin
 			member.Properties = def.Properties
 		}
 		addAsMethod(member.Properties)
+		for j := range member.Properties {
+			if member.Properties[j].Name == dsi.FieldName {
+				// the member has no discriminator key: force its discriminator property non-nullable, as
+				// buildProperties does for the root's own
+				member.Properties[j].IsNullable = false
+			}
+		}
 	}
 
 	return nil
