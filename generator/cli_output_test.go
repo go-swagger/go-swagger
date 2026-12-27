@@ -4,6 +4,7 @@
 package generator
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -115,4 +116,23 @@ func TestCLISameNameParameters(t *testing.T) {
 		assert.JSONEq(t, `{"title":"in-body"}`, got.body)
 		assert.Equal(t, []string{"3"}, got.pages, "a name used once has no prefix")
 	})
+}
+
+func TestCLIBuildTagNamedAfterImport(t *testing.T) {
+	for _, cli := range []bool{true, false} {
+		t.Run(fmt.Sprintf("with cli %t", cli), func(t *testing.T) {
+			target := t.TempDir()
+			gentest.GoModInit(target)(t)
+			options := []Option{WithSpec("../testdata/bugs/3668/fixture-3668.yaml"), WithTarget(target)}
+			if cli {
+				options = append(options, ForCli())
+			} else {
+				options = append(options, ForClient())
+			}
+			require.NoError(t, GenerateClient("cli-tag-names", nil, nil, NewGenOpts(options...)))
+
+			t.Run("should tidy go mod", gentest.GoModTidy(target))
+			t.Run("should build the client", gentest.GoExecInDir(target, "build", "./..."))
+		})
+	}
 }

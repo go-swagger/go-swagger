@@ -15,6 +15,22 @@ func DeconflictTag(seenTags []string, pkg string) string {
 	return Deconflict(pkg, func(pkg string) string { return RenameOperation(seenTags, pkg) })
 }
 
+func DeconflictClientTag(seenTags []string, pkg string, withCLI bool, modelsPkg string) string {
+	switch pkg {
+	case "cli", "context", "io", "maps", "stderrors":
+		return RenameOperation(seenTags, pkg)
+	}
+
+	if withCLI {
+		switch pkg {
+		case "bytes", "client", "cmd", "cobra", "codec", "filepath", "multipart", "os", "path", "url", "viper", modelsPkg:
+			return RenameOperation(seenTags, pkg)
+		}
+	}
+
+	return DeconflictTag(seenTags, pkg)
+}
+
 // deconflictPrincipal ensures that whenever an external principal package is added, it doesn't conflict
 // with standard imports.
 func deconflictPrincipal(pkg string) string {
