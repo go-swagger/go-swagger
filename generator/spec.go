@@ -56,7 +56,13 @@ func fromAnalysis(d analysis.Diagnostic) Diagnostic {
 
 // analyzeSpec loads, validates, flattens and analyzes the spec of opts.
 func analyzeSpec(opts *GenOpts) (*loads.Document, *analysis.Spec, error) {
-	return newSpecAnalyzer(opts).Analyze()
+	specDoc, analyzed, err := newSpecAnalyzer(opts).Analyze()
+	if err != nil {
+		return nil, nil, err
+	}
+	reportUnknownFormats(opts, specDoc.Spec(), analyzed)
+
+	return specDoc, analyzed, nil
 }
 
 // XOrderLoader returns a document loader that adds an x-order extension to every property schema of the YAML and JSON

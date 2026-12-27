@@ -22,7 +22,8 @@ See the codes on the pages of [flatten](../../usage/flatten.md#diagnostics), [mi
 ## Warnings about unknown formats
 
 `swagger validate` warns about a `format` that go-swagger does not know for the declared `type`, such as `datetme`, or `date`
-with `type: integer`. The spec is still valid, and the exit code is unchanged.
+with `type: integer`. The spec is still valid, and the exit code is unchanged. `swagger generate` ignores such a format, and logs an
+`info` diagnostic, `codegen.unknown-format`.
 
 ## Deep copy of models
 
