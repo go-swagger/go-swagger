@@ -757,6 +757,7 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 	res.Converter = stringConverters[res.GoType]
 	res.Formatter = stringFormatters[res.GoType]
 	b.setBodyParamValidation(&res)
+	b.bindBodyValidationConstants(&res)
 
 	// after the converters, which an enum type does not have: planning may give the parameter one
 	if param.In != "body" && b.GenOpts.LanguageOpts != nil && b.GenOpts.LanguageOpts.Mangler != nil {
@@ -796,10 +797,8 @@ func (b *codeGenOpBuilder) MakeBodyParameter(res *GenParameter, resolver *typeRe
 	schema.HasValidations = schema.HasValidations || items.HasValidations
 	res.resolvedType = schema.resolvedType
 
-	// simple and schema views share the same validations.
-	// Body checks are rendered with the schema, which owns the constants.
+	// simple and schema views share the same validations
 	res.sharedValidations = schema.sharedValidations
-	res.stripValidationConstants()
 	res.ZeroValue = schema.Zero()
 
 	if hasUntypedEnum(res.Schema) && res.Schema.UntypedEnumValidator == "" && b.GenOpts.LanguageOpts != nil {
@@ -1720,6 +1719,41 @@ func (b *codeGenOpBuilder) bindValidationConstants(validations *sharedValidation
 	validations.applyValidationConstants(func(kind string) string {
 		return unexportedConstant(mangler, prefix, kind)
 	}, goType, resolved)
+}
+
+// bindBodyValidationConstants names the constants of a body parameter like the ones of any other parameter.
+//
+// The names given by its schema are dropped: the schema of an inline body is not rendered, and a model declares its own.
+func (b *codeGenOpBuilder) bindBodyValidationConstants(p *GenParameter) {
+	if !p.IsBodyParam() {
+		return
+	}
+
+	bind := func(validations *sharedValidations, resolved resolvedType, parts []string) {
+		validations.stripValidationConstants()
+		if !p.HasSimpleBodyParams || resolved.IsAliased || resolved.IsComplexObject {
+			return // checked by the Validate method of a model
+		}
+
+		inline := *validations
+		inline.MinProperties, inline.MaxProperties = nil, nil // not checked on an inline map: the constants would be unused
+		b.bindValidationConstants(&inline, b.validationConstPrefix(parts...), resolved.GoType, resolved)
+		validations.validationConstantRefs = inline.validationConstantRefs
+	}
+
+	parts := []string{b.Name, p.GoName}
+	bind(&p.sharedValidations, p.resolvedType, parts)
+
+	isMap := p.IsMap
+	for child := p.Child; child != nil; child = child.Child {
+		if isMap {
+			parts = append(parts, "value")
+		} else {
+			parts = append(parts, "item")
+		}
+		bind(&child.sharedValidations, child.resolvedType, parts)
+		isMap = child.IsMap
+	}
 }
 
 // isBinaryStream reports whether sch is a "type": "string", "format": "binary" schema, inline or through local $ref's,

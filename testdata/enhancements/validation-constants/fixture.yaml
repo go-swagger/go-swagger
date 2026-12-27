@@ -32,6 +32,35 @@ paths:
       responses:
         "200":
           description: ok
+  /integers:
+    post:
+      operationId: postInteger
+      parameters:
+        - {name: value, in: body, required: true, schema: {type: integer, minimum: 5, maximum: 50, multipleOf: 5}}
+      responses: {"204": {description: ok}}
+  /cubes:
+    post:
+      operationId: postCube
+      parameters:
+        - name: cube
+          in: body
+          schema:
+            type: array
+            minItems: 1
+            items: {type: array, minItems: 2, items: {type: array, minItems: 3, items: {type: string, minLength: 4}}}
+      responses: {"204": {description: ok}}
+  /labels:
+    post:
+      operationId: postLabels
+      parameters:
+        - {name: labels, in: body, schema: {type: object, minProperties: 1, additionalProperties: {type: string, maxLength: 7}}}
+      responses: {"204": {description: ok}}
+  /names:
+    post:
+      operationId: postName
+      parameters:
+        - {name: name, in: body, schema: {$ref: "#/definitions/NamedString"}}
+      responses: {"204": {description: ok}}
 definitions:
   NamedString:
     type: string
