@@ -56,6 +56,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"allof_single_ref_2956":            fixtureModelsProgram("2956", "fixture-2956.yaml", "models_test.go"),
 		"allof_inlined_members_2862":       fixtureModelsProgram("2862", "fixture-2862.yaml", "models_test.go"),
 		"allof_map_members_1880":           fixtureModelsProgram("1880", "fixture-1880.yaml", "models_test.go"),
+		"allof_strict_2269":                fixture2269(),
 		"nullable_headers_2249":            fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":     fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":               fixtureServerYamlpcImport1603(),
@@ -2132,6 +2133,21 @@ func fixtureModelsProgram(issue, spec, program string) generateFixture {
 			}
 		},
 	}
+}
+
+// fixture2269 builds compositions with --strict-additional-properties, and runs a test program in the models package.
+func fixture2269() generateFixture {
+	fixture := fixtureModelsProgram("2269", "fixture-2269.yaml", "models_test.go")
+	fixture.prepare = func(t *testing.T, spec, target string) *GenOpts {
+		t.Helper()
+
+		g := defaultServerOpts(t, spec, target)
+		g.StrictAdditionalProperties = true
+
+		return g
+	}
+
+	return fixture
 }
 
 // fixtureOperationsProgram runs a test program from testdata/bugs/{issue} in the operations package of the server.

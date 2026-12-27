@@ -55,9 +55,9 @@ A schema with no `type` stays `any`. Known limits, in both modes:
 
 - An object with `additionalProperties: false` and no properties stays `any`: it has no `Validate` method and accepts
   any JSON value, `{"a":1}`, `[]` or `"x"` alike.
-- In an `allOf`, a member without properties becomes a field: `any` by default, `AO1 map[string]any` with the flag.
-  The map holds every key of the JSON object, so `MarshalJSON` writes again the keys of the other members:
-  `{"name":"x","extra":"y","name":"x"}`. An `additionalProperties` member written by hand does the same.
+- In an `allOf`, a member with only `type: object` adds nothing by default: it is merged into the composed type. With
+  the flag, it becomes a field `AO1 map[string]any`. Like any `additionalProperties` member, the map receives only the
+  keys that the other members do not declare. When several members have a map, the first one keeps the unknown keys.
 - A subtype declares this map field, but does not fill it when it reads or writes JSON.
 
 ## Schemas that become structs

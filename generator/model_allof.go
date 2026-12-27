@@ -355,16 +355,21 @@ func (sg *schemaGenContext) liftedAllOfMember() (spec.Schema, bool, error) {
 	return *lifted, true, nil
 }
 
-// markKeyCapturingMembers marks the members of the composed type that keep the keys they do not declare. Without it,
-// such a member receives the properties of the other members: a map of integers fails to decode a string property, and
-// a map of any writes the property twice.
-//
-// The first such member keeps the keys that no member declares (SiblingKeys). The next ones receive only the keys
-// they declare (OwnKeysOnly), so that each key is held by one member.
+// allOfKeys holds the JSON names that the members of a composed type declare, and which members keep the keys they do
+// not declare.
+type allOfKeys struct {
+	built    []int                 // index in the spec allOf of each built member
+	declared []map[string]struct{} // JSON names declared by each built member
+	captures []bool                // the built member keeps unknown keys: a map
+	external []bool                // the built member is an external type: its JSON names are not known
+}
+
+// markMemberKeys tells each member of the composed type which keys it receives, and sets the strict check of the
+// composed type under --strict-additional-properties.
 //
 // members are the allOf members as written in the spec, before buildAllOf replaces some of them by a $ref to a new
 // type. The GenSchema of the composed type has one allOf member for each built member, in order.
-func (sg *schemaGenContext) markKeyCapturingMembers(members []spec.Schema) {
+func (sg *schemaGenContext) markMemberKeys(members []spec.Schema) {
 	objectAsMap := sg.TypeResolver.objectAsMap
 	built := builtAllOfMembers(&spec.Schema{SchemaProps: spec.SchemaProps{AllOf: members}}, objectAsMap)
 	if len(built) != len(sg.GenSchema.AllOf) {
@@ -372,22 +377,35 @@ func (sg *schemaGenContext) markKeyCapturingMembers(members []spec.Schema) {
 	}
 
 	root := sg.TypeResolver.Doc.Spec()
-	declared := make([]map[string]struct{}, len(built))
-	captures := make([]bool, len(built))
-	var anyCaptures bool
-	for position, i := range built {
-		declared[position] = make(map[string]struct{})
-		collectDeclaredKeys(root, &members[i], declared[position], make(map[string]struct{}))
-		captures[position] = capturesKeys(root, &members[i], objectAsMap, make(map[string]struct{}))
-		anyCaptures = anyCaptures || captures[position]
+	keys := allOfKeys{
+		built:    built,
+		declared: make([]map[string]struct{}, len(built)),
+		captures: make([]bool, len(built)),
+		external: make([]bool, len(built)),
 	}
-	if !anyCaptures {
-		return
+	for position, i := range built {
+		keys.declared[position] = make(map[string]struct{})
+		collectDeclaredKeys(root, &members[i], keys.declared[position], make(map[string]struct{}))
+		keys.captures[position] = capturesKeys(root, &members[i], objectAsMap, make(map[string]struct{}))
+		keys.external[position] = classifyAllOfMember(&members[i], objectAsMap) == allOfMemberExternal
 	}
 
+	sg.markCapturingMembers(keys)
+	if sg.StrictAdditionalProperties {
+		sg.markStrictMembers(keys, members)
+	}
+}
+
+// markCapturingMembers marks the members that keep the keys they do not declare. Without it, such a member receives
+// the properties of the other members: a map of integers fails to decode a string property, and a map of any writes
+// the property twice.
+//
+// The first such member keeps the keys that no member declares (SiblingKeys). The next ones receive only the keys
+// they declare (OwnKeysOnly), so that each key is held by one member.
+func (sg *schemaGenContext) markCapturingMembers(keys allOfKeys) {
 	var keeper bool // a member already keeps the keys that no member declares
-	for position := range built {
-		if !captures[position] {
+	for position := range keys.built {
+		if !keys.captures[position] {
 			continue
 		}
 
@@ -398,31 +416,106 @@ func (sg *schemaGenContext) markKeyCapturingMembers(members []spec.Schema) {
 			}
 			member.CapturesKeys = true
 			member.OwnKeysOnly = true
-			member.OwnKeys = slices.Sorted(maps.Keys(declared[position]))
+			member.OwnKeys = slices.Sorted(maps.Keys(keys.declared[position]))
 
 			continue
 		}
 		keeper = true
 
-		siblings := make(map[string]struct{}, len(sg.Schema.Properties))
-		for name := range sg.Schema.Properties {
-			siblings[name] = struct{}{}
-		}
-		for other := range built {
-			if other != position {
-				maps.Copy(siblings, declared[other])
-			}
-		}
-		for name := range declared[position] {
+		siblings := sg.declaredKeys(keys, position)
+		for name := range keys.declared[position] {
 			delete(siblings, name) // a property declared twice goes to both members
 		}
-
 		if len(siblings) == 0 {
 			continue // no other member declares a key: the member decodes the whole object
 		}
 		member.CapturesKeys = true
 		member.SiblingKeys = slices.Sorted(maps.Keys(siblings))
 	}
+}
+
+// markStrictMembers sets the strict check of the composed type, under --strict-additional-properties.
+//
+// The composed type rejects the keys that neither it nor a member declares: the union of the members' properties, as
+// unevaluatedProperties does in later JSON Schema drafts. A member decodes strictly too, so it receives only the keys
+// it declares.
+//
+// The composed type does not check keys when a member keeps unknown keys in a map, or when a member is an external
+// type, whose JSON names are not known.
+func (sg *schemaGenContext) markStrictMembers(keys allOfKeys, members []spec.Schema) {
+	strict := !slices.Contains(keys.captures, true) && !slices.Contains(keys.external, true)
+	if strict {
+		sg.GenSchema.StrictAllOf = true
+		sg.GenSchema.DeclaredKeys = slices.Sorted(maps.Keys(sg.declaredKeys(keys, -1)))
+		sg.warnStrictAllOf(members)
+	}
+
+	for position, i := range keys.built {
+		member := &sg.GenSchema.AllOf[position]
+		if member.CapturesKeys || keys.captures[position] {
+			continue // the map takes the keys it receives
+		}
+		switch classifyAllOfMember(&members[i], sg.TypeResolver.objectAsMap) {
+		case allOfMemberRef, allOfMemberNested:
+			// a generated type, which decodes strictly
+			member.OwnKeysOnly = true
+			member.OwnKeys = slices.Sorted(maps.Keys(keys.declared[position]))
+		default:
+			// an inline object decodes into a struct that ignores unknown keys; other members are not objects
+		}
+	}
+}
+
+// declaredKeys returns the JSON names that the composed schema and its members declare, except the member at
+// position. Use -1 for all members.
+func (sg *schemaGenContext) declaredKeys(keys allOfKeys, position int) map[string]struct{} {
+	union := make(map[string]struct{}, len(sg.Schema.Properties))
+	for name := range sg.Schema.Properties {
+		union[name] = struct{}{}
+	}
+	for other := range keys.built {
+		if other != position {
+			maps.Copy(union, keys.declared[other])
+		}
+	}
+
+	return union
+}
+
+// warnStrictAllOf warns about additionalProperties: false on the composed schema or on a member. In JSON Schema
+// draft 4, it rejects the properties that the other members declare: such a composition accepts no object with
+// properties from two members. The generated code checks the union of the members' properties instead.
+func (sg *schemaGenContext) warnStrictAllOf(members []spec.Schema) {
+	name := sg.Container
+	if name == "" {
+		name = sg.Name
+	}
+
+	if forbidsAdditionalProperties(&sg.Schema) {
+		sg.diagnostics.reportf(SeverityWarning, CodeAllOfAdditionalProperties, "",
+			"%q has additionalProperties: false next to its allOf: in JSON Schema, it rejects the properties of the "+
+				"allOf members; the generated code rejects only the keys that no member declares", name)
+	}
+
+	root := sg.TypeResolver.Doc.Spec()
+	for i := range members {
+		member := &members[i]
+		if target, ok := followRef(root, member, make(map[string]struct{})); ok {
+			member = target
+		}
+		if forbidsAdditionalProperties(member) {
+			sg.diagnostics.reportf(SeverityWarning, CodeAllOfAdditionalProperties, "",
+				"allOf[%d] in %q has additionalProperties: false: in JSON Schema, it rejects the properties of the "+
+					"other members; the generated code rejects only the keys that no member declares", i, name)
+		}
+	}
+}
+
+// forbidsAdditionalProperties tells if schema says additionalProperties: false.
+func forbidsAdditionalProperties(schema *spec.Schema) bool {
+	additional := schema.AdditionalProperties
+
+	return additional != nil && !additional.Allows && additional.Schema == nil
 }
 
 // collectDeclaredKeys adds to keys the JSON names of the properties that schema declares, following $ref and allOf.

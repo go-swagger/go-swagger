@@ -73,6 +73,10 @@ const (
 	// CodeAllOfRequired marks a required name in an allOf member that the generated code does not enforce: no inline
 	// member declares the property.
 	CodeAllOfRequired Code = "codegen.allof-required"
+	// CodeAllOfAdditionalProperties marks additionalProperties: false on an allOf or one of its members, with
+	// --strict-additional-properties. JSON Schema rejects the properties of the other members; the generated code
+	// rejects only the keys that no member declares.
+	CodeAllOfAdditionalProperties Code = "codegen.allof-additional-properties"
 	// CodeInvalidParameter marks a parameter the generator skipped: no name, or an invalid "in".
 	CodeInvalidParameter Code = "codegen.invalid-parameter"
 	// CodeOperationRenamed marks an operation the generator named after its method and path, at the hint level:

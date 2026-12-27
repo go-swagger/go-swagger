@@ -136,6 +136,13 @@ gives `{"x":1}` back.
 returns `json: unknown field "y"`. The flag changes both `Point` and `Label`: it treats a missing
 `additionalProperties` as `false`. `Validate` does not change. There is no extension to set this per definition.
 
+In an `allOf`, the flag checks the composed object once: it rejects the keys that no member declares, and accepts the
+properties of every member. JSON Schema reads `additionalProperties: false` differently: it rejects every property not
+declared next to it, so a member with `false` rejects the properties of the other members, and such a composition
+accepts no object with properties from two members. The generator warns about each `false` in an `allOf`
+(`codegen.allof-additional-properties`). A member with a map keeps the unknown keys: then the composed object rejects
+nothing.
+
 `minProperties` or `maxProperties` on an object with no `additionalProperties` adds a `map[string]any` field, which
 keeps unknown properties: see [JSON Schema support](json-schema-support.md).
 

@@ -1,18 +1,30 @@
 {{- $receiverName := .ReceiverName }}
 // UnmarshalJSON unmarshals this object from a JSON structure
 func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
-  {{- $capturing := false }}
-  {{- range .AllOf }}{{ if .CapturesKeys }}{{ $capturing = true }}{{ end }}{{ end }}
-  {{- if $capturing }}
-  // the members that keep unknown keys in a map do not receive the properties of the other members
+  {{- $filtering := .StrictAllOf }}
+  {{- range .AllOf }}{{ if or .CapturesKeys .OwnKeysOnly }}{{ $filtering = true }}{{ end }}{{ end }}
+  {{- if $filtering }}
+  // each member receives only the keys it takes
   var _keys map[string]json.RawMessage
   if err := jsonutils.ReadJSON(raw, &_keys); err != nil {
     return err
   }
   {{- end }}
+  {{- if .StrictAllOf }}
+  // reject the keys that no member declares
+  for k := range _keys {
+    {{- if .DeclaredKeys }}
+    switch k {
+    case {{ range $i, $k := .DeclaredKeys }}{{ if $i }}, {{ end }}{{ printf "%q" $k }}{{ end }}:
+      continue
+    }
+    {{- end }}
+    return fmt.Errorf("json: unknown field %q", k)
+  }
+  {{- end }}
   {{- range .AllOf }}
     // {{ .GoName }}
-    {{- if .CapturesKeys }}
+    {{- if or .CapturesKeys .OwnKeysOnly }}
   {{ template "allOfMemberKeys" . }}
     {{- end }}
     {{- if and .IsAnonymous .Properties }}{{/* unmarshalling properties in all of anonymous objects */}}
@@ -77,14 +89,14 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
       {{ end }}
     {{- else if .IsAnonymous }}
   var {{ varname .Name }} {{ .GoType }}
-  if err := {{ if .IsBaseType}}Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), &{{ varname .Name }}){{ else }} jsonutils.ReadJSON({{ if .CapturesKeys }}{{ varname .Name }}JSON{{ else }}raw{{ end }}, &{{ varname .Name }}){{ end }}; err != nil {
+  if err := {{ if .IsBaseType}}Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), &{{ varname .Name }}){{ else }} jsonutils.ReadJSON({{ if or .CapturesKeys .OwnKeysOnly }}{{ varname .Name }}JSON{{ else }}raw{{ end }}, &{{ varname .Name }}){{ end }}; err != nil {
     return err
   }
   {{ .ValueExpression }} = {{ varname .Name }}
     {{- end }}
     {{- if not .IsAnonymous }}{{/* unmarshalling allOf named objects */}}
   var {{ varname .Name }} {{ .GoType }}
-  if err := {{ if .IsBaseType}}Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), &{{ varname .Name }}){{ else }} jsonutils.ReadJSON({{ if .CapturesKeys }}{{ varname .Name }}JSON{{ else }}raw{{ end }}, &{{ varname .Name }}){{ end }}; err != nil {
+  if err := {{ if .IsBaseType}}Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), &{{ varname .Name }}){{ else }} jsonutils.ReadJSON({{ if or .CapturesKeys .OwnKeysOnly }}{{ varname .Name }}JSON{{ else }}raw{{ end }}, &{{ varname .Name }}){{ end }}; err != nil {
     return err
   }
   {{ .ReceiverName }}.{{ dropPackage .GoType }} = {{ varname .Name }}
