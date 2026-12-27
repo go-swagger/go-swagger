@@ -67,8 +67,16 @@ const (
 	CodeEmptySchema Code = "codegen.empty-schema"
 	// CodeRequiredDefault marks a required property with a default value or readOnly.
 	CodeRequiredDefault Code = "codegen.required-default"
-	// CodeAllOfConflict marks an allOf whose members define conflicting arrays, which cannot be serialized.
+	// CodeAllOfConflict marks an allOf whose members conflict: arrays, which cannot be serialized, or a value that
+	// an inlined member sets differently from the composed schema.
 	CodeAllOfConflict Code = "codegen.allof-conflict"
+	// CodeAllOfRequired marks a required name in an allOf member that the generated code does not enforce: no inline
+	// member declares the property.
+	CodeAllOfRequired Code = "codegen.allof-required"
+	// CodeAllOfAdditionalProperties marks additionalProperties: false on an allOf or one of its members, with
+	// --strict-additional-properties. JSON Schema rejects the properties of the other members; the generated code
+	// rejects only the keys that no member declares.
+	CodeAllOfAdditionalProperties Code = "codegen.allof-additional-properties"
 	// CodeInvalidParameter marks a parameter the generator skipped: no name, or an invalid "in".
 	CodeInvalidParameter Code = "codegen.invalid-parameter"
 	// CodeOperationRenamed marks an operation the generator named after its method and path, at the hint level:

@@ -1,0 +1,88 @@
+swagger: "2.0"
+info:
+  title: allOf members that keep unknown keys in a map
+  version: "1.0"
+paths:
+  /whole:
+    post:
+      operationId: postWhole
+      parameters:
+        - name: body
+          in: body
+          schema:
+            $ref: '#/definitions/WholeBody'
+      responses:
+        200:
+          description: the body
+          schema:
+            $ref: '#/definitions/WholeBody'
+definitions:
+  MainBody:
+    type: object
+    required: [name]
+    properties:
+      name:
+        type: string
+    additionalProperties: true
+  MainReadonly:
+    type: object
+    properties:
+      createdTime:
+        type: string
+  # #1880: MainBody used to keep createdTime in its map, and write it twice
+  WholeBody:
+    allOf:
+      - $ref: '#/definitions/MainBody'
+      - $ref: '#/definitions/MainReadonly'
+  # the map of an inline member used to stay empty
+  InlineMap:
+    allOf:
+      - $ref: '#/definitions/MainReadonly'
+      - type: object
+        properties:
+          name:
+            type: string
+        additionalProperties: true
+  Counters:
+    type: object
+    properties:
+      total:
+        type: integer
+    additionalProperties:
+      type: integer
+  Labelled:
+    type: object
+    properties:
+      label:
+        type: string
+  # a map of integers used to receive label, and fail
+  NamedTyped:
+    allOf:
+      - $ref: '#/definitions/Counters'
+      - $ref: '#/definitions/Labelled'
+  InlineTyped:
+    allOf:
+      - $ref: '#/definitions/Labelled'
+      - type: object
+        additionalProperties:
+          type: integer
+  Bag:
+    type: object
+    properties:
+      tag:
+        type: string
+    additionalProperties:
+      type: string
+  # two maps: the first one keeps the unknown keys
+  TwoMaps:
+    allOf:
+      - $ref: '#/definitions/Counters'
+      - $ref: '#/definitions/Bag'
+  NamedAndInline:
+    allOf:
+      - $ref: '#/definitions/Counters'
+      - type: object
+        properties:
+          note:
+            type: string
+        additionalProperties: true

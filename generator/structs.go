@@ -154,6 +154,23 @@ type GenSchema struct {
 	// IsFlatMember marks an allOf member of a root or an intermediate type that is not embedded in its interface: the
 	// impl struct holds its properties as private fields, with accessors.
 	IsFlatMember bool
+	// CapturesKeys marks an allOf member that keeps the JSON keys it does not declare, in a map. The composed type
+	// hands it only the keys outside SiblingKeys, or only OwnKeys.
+	CapturesKeys bool
+	// SiblingKeys are the JSON names that the composed schema and the other allOf members declare, and this member does
+	// not. Set on the first member that captures keys: it keeps the keys that no member declares.
+	SiblingKeys []string
+	// OwnKeysOnly marks a member that receives only OwnKeys, the JSON names it declares: a member that captures keys
+	// after the first one, so that a key is held by one member; or a member that decodes strictly, with
+	// --strict-additional-properties.
+	OwnKeysOnly bool
+	// OwnKeys are the JSON names that this member declares. Set when OwnKeysOnly is true.
+	OwnKeys []string
+	// StrictAllOf marks a composed type that rejects the JSON keys outside DeclaredKeys, with
+	// --strict-additional-properties.
+	StrictAllOf bool
+	// DeclaredKeys are the JSON names that a composed type and its allOf members declare. Set when StrictAllOf is true.
+	DeclaredKeys []string
 	// ChainProperties are the properties of a root or an intermediate type along its ancestor chain, root first:
 	// its impl struct holds them, with accessors, and a leaf child inherits them all.
 	ChainProperties GenSchemaList

@@ -1,0 +1,80 @@
+swagger: "2.0"
+info:
+  title: allOf with --strict-additional-properties
+  version: "1.0"
+paths:
+  /derived:
+    post:
+      operationId: postDerived
+      parameters:
+        - name: body
+          in: body
+          schema:
+            $ref: '#/definitions/DerivedProperty'
+      responses:
+        200:
+          description: the body
+definitions:
+  # #2269: as written, JSON Schema accepts only {} here (warnings); the generated code checks the union
+  BaseProperty:
+    type: object
+    properties:
+      name:
+        type: string
+    additionalProperties: false
+  DerivedProperty:
+    type: object
+    allOf:
+      - $ref: '#/definitions/BaseProperty'
+      - type: object
+        properties:
+          value:
+            type: string
+        additionalProperties: false
+    additionalProperties: false
+  # without additionalProperties: false, the flag made the $ref member reject the other member's keys
+  Base:
+    type: object
+    properties:
+      name:
+        type: string
+  Plain:
+    allOf:
+      - $ref: '#/definitions/Base'
+      - type: object
+        properties:
+          value:
+            type: string
+  OwnProperties:
+    type: object
+    properties:
+      own:
+        type: string
+    allOf:
+      - $ref: '#/definitions/Base'
+      - type: object
+        properties:
+          value:
+            type: string
+  Nested:
+    allOf:
+      - $ref: '#/definitions/Base'
+      - allOf:
+          - type: object
+            properties:
+              deep:
+                type: string
+  RefToComposite:
+    allOf:
+      - $ref: '#/definitions/Plain'
+      - type: object
+        properties:
+          top:
+            type: string
+  # a map member keeps the unknown keys: no strict check
+  WithMap:
+    allOf:
+      - $ref: '#/definitions/Base'
+      - type: object
+        additionalProperties:
+          type: integer

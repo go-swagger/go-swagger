@@ -1,8 +1,32 @@
 {{- $receiverName := .ReceiverName }}
 // UnmarshalJSON unmarshals this object from a JSON structure
 func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
+  {{- $filtering := .StrictAllOf }}
+  {{- range .AllOf }}{{ if or .CapturesKeys .OwnKeysOnly }}{{ $filtering = true }}{{ end }}{{ end }}
+  {{- if $filtering }}
+  // each member receives only the keys it takes
+  var _keys map[string]json.RawMessage
+  if err := jsonutils.ReadJSON(raw, &_keys); err != nil {
+    return err
+  }
+  {{- end }}
+  {{- if .StrictAllOf }}
+  // reject the keys that no member declares
+  for k := range _keys {
+    {{- if .DeclaredKeys }}
+    switch k {
+    case {{ range $i, $k := .DeclaredKeys }}{{ if $i }}, {{ end }}{{ printf "%q" $k }}{{ end }}:
+      continue
+    }
+    {{- end }}
+    return fmt.Errorf("json: unknown field %q", k)
+  }
+  {{- end }}
   {{- range .AllOf }}
     // {{ .GoName }}
+    {{- if or .CapturesKeys .OwnKeysOnly }}
+  {{ template "allOfMemberKeys" . }}
+    {{- end }}
     {{- if and .IsAnonymous .Properties }}{{/* unmarshalling properties in all of anonymous objects */}}
       {{- $part :=  .GoName }}
       var data{{ $part }} struct {
@@ -31,6 +55,24 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   if err := jsonutils.ReadJSON(raw, &data{{ $part }}); err != nil {
     return err
   }
+      {{- if and .CapturesKeys .IsExported .HasAdditionalProperties .AdditionalProperties }}
+  for k, v := range {{ varname .Name }}Keys {
+        {{- if .Properties }}
+    switch k {
+    case {{ range $i, $p := .Properties }}{{ if $i }}, {{ end }}{{ printf "%q" $p.Name }}{{ end }}:
+      continue // a property of this member
+    }
+        {{- end }}
+    var value {{ template "schemaType" .AdditionalProperties }}
+    if err := jsonutils.ReadJSON(v, &value); err != nil {
+      return err
+    }
+    if {{ $receiverName }}.{{ .AdditionalProperties.GoName }} == nil {
+      {{ $receiverName }}.{{ .AdditionalProperties.GoName }} = make(map[string]{{ template "schemaType" .AdditionalProperties }})
+    }
+    {{ $receiverName }}.{{ .AdditionalProperties.GoName }}[k] = value
+  }
+      {{- end }}
       {{ range .Properties }}
         {{- if and .PolyKind.IsContainer (not .IsBaseType) $.IsExported }}
   {
@@ -47,14 +89,14 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
       {{ end }}
     {{- else if .IsAnonymous }}
   var {{ varname .Name }} {{ .GoType }}
-  if err := {{ if .IsBaseType}}Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), &{{ varname .Name }}){{ else }} jsonutils.ReadJSON(raw, &{{ varname .Name }}){{ end }}; err != nil {
+  if err := {{ if .IsBaseType}}Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), &{{ varname .Name }}){{ else }} jsonutils.ReadJSON({{ if or .CapturesKeys .OwnKeysOnly }}{{ varname .Name }}JSON{{ else }}raw{{ end }}, &{{ varname .Name }}){{ end }}; err != nil {
     return err
   }
   {{ .ValueExpression }} = {{ varname .Name }}
     {{- end }}
     {{- if not .IsAnonymous }}{{/* unmarshalling allOf named objects */}}
   var {{ varname .Name }} {{ .GoType }}
-  if err := {{ if .IsBaseType}}Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), &{{ varname .Name }}){{ else }} jsonutils.ReadJSON(raw, &{{ varname .Name }}){{ end }}; err != nil {
+  if err := {{ if .IsBaseType}}Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), &{{ varname .Name }}){{ else }} jsonutils.ReadJSON({{ if or .CapturesKeys .OwnKeysOnly }}{{ varname .Name }}JSON{{ else }}raw{{ end }}, &{{ varname .Name }}){{ end }}; err != nil {
     return err
   }
   {{ .ReceiverName }}.{{ dropPackage .GoType }} = {{ varname .Name }}
@@ -146,6 +188,15 @@ func ({{.ReceiverName}} {{ .GoName }}) MarshalJSON() ([]byte, error) {
     return nil, err{{ $part }}
   }
   _parts = append(_parts, jsonData{{ $part }})
+      {{- if and .CapturesKeys .IsExported .HasAdditionalProperties .AdditionalProperties }}
+  if len({{ $receiverName }}.{{ .AdditionalProperties.GoName }}) > 0 {
+    jsonMap{{ $part }}, err := jsonutils.WriteJSON({{ $receiverName }}.{{ .AdditionalProperties.GoName }})
+    if err != nil {
+      return nil, err
+    }
+    _parts = append(_parts, jsonMap{{ $part }})
+  }
+      {{- end }}
     {{- else if .IsAnonymous }}{{/* unmarshalling anonymous type composition */}}
   {{ varname .Name }}, err := jsonutils.WriteJSON({{ .ValueExpression }})
   if err != nil {
@@ -198,3 +249,40 @@ func ({{.ReceiverName}} {{ .GoName }}) MarshalJSON() ([]byte, error) {
   {{- end }}
   return jsonutils.ConcatJSON(_parts...), nil
 }
+
+
+{{- define "allOfMemberKeys" }}
+  {{- /* the keys of a member that keeps unknown keys: all keys but those that the other members declare */}}
+  {{- if .OwnKeysOnly }}{{/* another member keeps the keys that no member declares */}}
+  {{ varname .Name }}Keys := make(map[string]json.RawMessage, {{ len .OwnKeys }})
+    {{- if .OwnKeys }}
+  for k, v := range _keys {
+    switch k {
+    case {{ range $i, $k := .OwnKeys }}{{ if $i }}, {{ end }}{{ printf "%q" $k }}{{ end }}:
+      {{ varname .Name }}Keys[k] = v
+    }
+  }
+    {{- end }}
+  {{- else }}
+  {{ varname .Name }}Keys := make(map[string]json.RawMessage, len(_keys))
+  for k, v := range _keys {
+    {{- if .SiblingKeys }}
+    switch k {
+    case {{ range $i, $k := .SiblingKeys }}{{ if $i }}, {{ end }}{{ printf "%q" $k }}{{ end }}:
+      continue
+    }
+    {{- end }}
+    {{ varname .Name }}Keys[k] = v
+  }
+  {{- end }}
+  {{- if and .IsAnonymous .Properties }}
+    {{- if not (and .IsExported .HasAdditionalProperties .AdditionalProperties) }}
+  _ = {{ varname .Name }}Keys // no map to fill
+    {{- end }}
+  {{- else }}{{/* the member decodes these keys alone */}}
+  {{ varname .Name }}JSON, err := jsonutils.WriteJSON({{ varname .Name }}Keys)
+  if err != nil {
+    return err
+  }
+  {{- end }}
+{{- end }}

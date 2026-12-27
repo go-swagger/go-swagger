@@ -212,7 +212,11 @@ func (t *typeResolver) ResolveSchema(schema *spec.Schema, isAnonymous, isRequire
 	}
 	var returns bool
 
-	guardValidations(t.diagnostics, tpe, schema, schema.Type...)
+	if ref := schema.Ref.String(); ref != "" && len(schema.Type) == 0 {
+		guardRefValidations(t.diagnostics, ref, tpe, schema)
+	} else {
+		guardValidations(t.diagnostics, tpe, schema, schema.Type...)
+	}
 
 	returns, result, err = t.resolveSchemaRef(schema, isRequired)
 
@@ -942,46 +946,63 @@ func warnSkipValidation(diagnostics *diagnostics, types any) func(string, any) {
 	}
 }
 
+// validatedSchema is a schema or simple schema with validations.
+type validatedSchema interface {
+	Validations() spec.SchemaValidations
+	SetValidations(validations spec.SchemaValidations)
+}
+
 // guardValidations removes (with a warning) validations that don't fit with the schema type.
 //
 // Notice that the "enum" validation is allowed on any type but file.
-func guardValidations(diagnostics *diagnostics, tpe string, schema interface {
-	Validations() spec.SchemaValidations
-	SetValidations(validations spec.SchemaValidations)
-}, types ...string,
-) {
-	v := schema.Validations()
+func guardValidations(diagnostics *diagnostics, tpe string, schema validatedSchema, types ...string) {
 	if len(types) == 0 {
 		types = []string{tpe}
 	}
+
+	guardValidationsWith(warnSkipValidation(diagnostics, types), tpe, schema)
+}
+
+// guardRefValidations removes (with a warning) the validations next to a $ref that don't fit the type of a schema
+// without type. The type of the $ref target is not known here.
+func guardRefValidations(diagnostics *diagnostics, ref, tpe string, schema validatedSchema) {
+	guardValidationsWith(func(validation string, value any) {
+		value = reflect.Indirect(reflect.ValueOf(value)).Interface()
+		diagnostics.reportf(SeverityWarning, CodeIncompatibleValidation, "",
+			"validation %s (value: %v) next to $ref %q is not supported: skipped", validation, value, ref)
+	}, tpe, schema)
+}
+
+func guardValidationsWith(warn func(string, any), tpe string, schema validatedSchema) {
+	v := schema.Validations()
 	defer func() {
 		schema.SetValidations(v)
 	}()
 
 	if tpe != array {
-		v.ClearArrayValidations(warnSkipValidation(diagnostics, types))
+		v.ClearArrayValidations(warn)
 	}
 
 	if tpe != str && tpe != file {
-		v.ClearStringValidations(warnSkipValidation(diagnostics, types))
+		v.ClearStringValidations(warn)
 	}
 
 	if tpe != object {
-		v.ClearObjectValidations(warnSkipValidation(diagnostics, types))
+		v.ClearObjectValidations(warn)
 	}
 
 	if tpe != number && tpe != integer {
-		v.ClearNumberValidations(warnSkipValidation(diagnostics, types))
+		v.ClearNumberValidations(warn)
 	}
 
 	if tpe == file {
 		// keep MinLength/MaxLength on file
 		if v.Pattern != "" {
-			warnSkipValidation(diagnostics, types)("pattern", v.Pattern)
+			warn("pattern", v.Pattern)
 			v.Pattern = ""
 		}
 		if v.HasEnum() {
-			warnSkipValidation(diagnostics, types)("enum", v.Enum)
+			warn("enum", v.Enum)
 			v.Enum = nil
 		}
 	}

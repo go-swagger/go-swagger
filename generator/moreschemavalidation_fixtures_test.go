@@ -8763,16 +8763,14 @@ func initFixture844Variations() {
 		noLines)
 
 	expandRun.AddExpectations("variation0.go", []string{
-		`type Variation0 struct {`,
-		`	Variation0AllOf0`,
-		`	Variation0AllOf1`,
-		`type Variation0AllOf0 any`,
-		`type Variation0AllOf1 any`,
-		// empty validation
-		"func (m *Variation0) Validate(_ strfmt.Registry) error {\n	return nil\n}",
+		// the expanded empty objects foo and bar are inlined: an allOf of empty objects is an empty object
+		`type Variation0 any`,
 	},
 		// not expected
-		todo,
+		[]string{
+			`Variation0AllOf0`,
+			`Variation0AllOf1`,
+		},
 		// output in log
 		noLines,
 		noLines)
@@ -8794,16 +8792,16 @@ func initFixture844Variations() {
 
 	expandRun.AddExpectations("variation1.go", []string{
 		`type Variation1 struct {`,
-		`	Variation1AllOf0`,
 		"	AO1 map[string]strfmt.Date `json:\"-\"`",
 		`func (m *Variation1) Validate(formats strfmt.Registry) error {`,
 		`	for k := range m.AO1 {`,
 		`		if err := validate.FormatOf(k, "body", "date", m.AO1[k].String(), formats); err != nil {`,
 		`		return errors.CompositeValidationError(res...`,
-		`type Variation1AllOf0 any`,
 	},
-		// not expected
-		todo,
+		// not expected: the expanded empty object foo is inlined
+		[]string{
+			`Variation1AllOf0`,
+		},
 		// output in log
 		noLines,
 		noLines)

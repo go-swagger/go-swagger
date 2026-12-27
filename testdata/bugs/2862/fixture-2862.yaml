@@ -1,0 +1,114 @@
+swagger: "2.0"
+info:
+  title: allOf members that only annotate or validate
+  version: "1.0"
+paths:
+  /described:
+    get:
+      operationId: getDescribed
+      responses:
+        200:
+          description: a documented reference
+          schema:
+            $ref: '#/definitions/Described'
+definitions:
+  Named:
+    type: object
+    properties:
+      a:
+        type: string
+  # a $ref with a description: used to render an empty struct
+  Described:
+    allOf:
+      - $ref: '#/definitions/Named'
+      - description: a documented reference
+  Nullable:
+    allOf:
+      - $ref: '#/definitions/Named'
+      - x-nullable: true
+  Extended:
+    allOf:
+      - $ref: '#/definitions/Named'
+      - x-custom-annotation: some value
+  # the $ref member declares "a": the generated code does not enforce it (warning)
+  RequiredOnRef:
+    allOf:
+      - $ref: '#/definitions/Named'
+      - required:
+          - a
+  # used to render as any
+  RequiredOnInline:
+    allOf:
+      - type: object
+        properties:
+          b:
+            type: string
+      - required:
+          - b
+  # used to drop its own properties and its members
+  OwnProperties:
+    type: object
+    properties:
+      c:
+        type: string
+    allOf:
+      - $ref: '#/definitions/Named'
+      - description: a documented composition
+  # #2862: the x-go-type member used to be dropped with the $ref member
+  External:
+    allOf:
+      - $ref: '#/definitions/Named'
+      - x-go-type:
+          type: URL
+          import:
+            package: net/url
+          hints:
+            noValidation: true
+  # every member is inlined: an object without properties
+  AllInlined:
+    allOf:
+      - type: object
+      - description: nothing but an object
+  Holder:
+    type: object
+    properties:
+      described:
+        allOf:
+          - $ref: '#/definitions/Named'
+          - description: a documented property
+  # a hierarchy with an inlined member in front of the base type
+  Pet:
+    type: object
+    discriminator: kind
+    required:
+      - kind
+    properties:
+      kind:
+        type: string
+  Cat:
+    allOf:
+      - description: a cat
+      - $ref: '#/definitions/Pet'
+      - type: object
+        properties:
+          meow:
+            type: string
+  # a root composed with allOf, with an inlined member in front
+  Vehicle:
+    discriminator: kind
+    required:
+      - kind
+    allOf:
+      - description: a vehicle
+      - $ref: '#/definitions/Named'
+      - type: object
+        properties:
+          kind:
+            type: string
+  Car:
+    allOf:
+      - $ref: '#/definitions/Vehicle'
+      - type: object
+        properties:
+          wheels:
+            type: integer
