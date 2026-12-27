@@ -353,6 +353,8 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		}
 	}
 
+	a.GenOpts.importCustomFormats(imports)
+
 	if err := pkgnames.EnsureDedupedImports(defaultImports, imports); err != nil {
 		// guard against internal dev errors
 		return GenApp{}, err

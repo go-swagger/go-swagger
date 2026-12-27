@@ -511,7 +511,7 @@ func (t *typeResolver) resolveFormat(schema *spec.Schema, isAnonymous bool, isRe
 			result.IsPrimitive = false
 			result.IsStream = true
 		}
-		result.IsBase64 = schFmt == b64
+		result.IsBase64 = result.isBase64Format(schFmt)
 		result.IsBinary = schFmt == binary && !result.IsStream
 		// propagate extensions in resolvedType
 		result.Extensions = schema.Extensions
@@ -1118,6 +1118,16 @@ func (rt resolvedType) IsStringFormat() bool {
 	return rt.goFormat != nil && rt.goFormat.Underlying == strfmt.UnderlyingString
 }
 
+// RegistryFormat returns the name of the format in the registry of the generated code. It differs from SwaggerFormat when the
+// spec uses an alias from the configuration file.
+func (rt resolvedType) RegistryFormat() string {
+	if rt.goFormat != nil {
+		return rt.goFormat.Format
+	}
+
+	return rt.SwaggerFormat
+}
+
 // ComparesEnumValues tells if the enum of a parameter compares Go values, decoded from the spec.
 //
 // The text of a value may differ from the one in the spec: the duration "1m" is written "1m0s".
@@ -1153,7 +1163,7 @@ func simpleResolvedType(diagnostics *diagnostics, formats goFormats, tn, fmt str
 			result.setFormat(goFormat)
 			result.IsScalar = isScalarGoType(tpe) || result.hasScalarFormat()
 			// special case of swagger format "byte", rendered as a strfmt.Base64 type: no validation
-			result.IsBase64 = fmt == b64
+			result.IsBase64 = result.isBase64Format(fmt)
 			result.IsBinary = fmt == binary
 			return result
 		}
@@ -1300,6 +1310,15 @@ func (rt resolvedType) ToString(value string) string {
 	}
 
 	return fmt.Sprintf("string(%s%s)", deref, value)
+}
+
+// isBase64Format tells if the format is "byte", or an alias of it. It is false if the configuration file replaces the Go type.
+func (rt resolvedType) isBase64Format(format string) bool {
+	if rt.goFormat != nil {
+		return rt.IsStrfmt() && rt.goFormat.Format == b64
+	}
+
+	return format == b64
 }
 
 // setFormat keeps the description of a format. Generated code parses its values with the format registry, and writes

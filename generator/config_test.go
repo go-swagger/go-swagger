@@ -33,7 +33,10 @@ func TestDefaultConfig(t *testing.T) {
 		var decoded LanguageDefinition
 		require.NoError(t, v.Unmarshal(&decoded, func(c *mapstructure.DecoderConfig) { c.ErrorUnused = true }))
 
-		assert.Equal(t, LanguageDefinition{Formatting: FormattingOpts{GoFumpt: GoFumptOpts{ExtraRules: []string{}}}}, decoded)
+		assert.Equal(t, LanguageDefinition{
+			Formatting: FormattingOpts{GoFumpt: GoFumptOpts{ExtraRules: []string{}}},
+			Formats:    []FormatOpts{},
+		}, decoded)
 	})
 }
 

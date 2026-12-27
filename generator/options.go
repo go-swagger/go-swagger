@@ -152,7 +152,8 @@ type GenOpts struct {
 	// Viper carries an optional configuration (typically a `.swagger.{yml,json}` file).
 	// Its `layout:` sections are applied as overrides on top of the default render plan during Prepare,
 	// its `formatting:` section replaces [GenOpts.Formatting], and its `naming:` and `templates:` sections may turn
-	// on [GenOpts.LegacyNaming], [GenOpts.TitleCaseCapsRuns] and [GenOpts.WithSprig].
+	// on [GenOpts.LegacyNaming], [GenOpts.TitleCaseCapsRuns] and [GenOpts.WithSprig]. Its `formats:` section adds formats, or
+	// replaces the Go type of a known one: see [FormatOpts].
 	Viper *viper.Viper
 
 	// OnDiagnostic receives the diagnostics of the generator: warnings about the spec, the summary of a run.

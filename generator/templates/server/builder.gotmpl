@@ -10,6 +10,9 @@ package {{.Package}}
 {{- range .SecurityDefinitions }}{{ if .IsClientCert }}{{ $hasClientCert = true }}{{ end }}{{ end }}
 
 import (
+{{- if and .GenOpts .GenOpts.CustomFormats }}
+  "reflect"
+{{- end }}
   "context"
   "crypto/x509"
   "fmt"
@@ -34,7 +37,7 @@ import (
 func New{{ pascalize .Name }}API(spec *loads.Document) *{{ pascalize .Name }}API {
   return &{{ pascalize .Name }}API{
     handlers:               make(map[string]map[string]http.Handler),
-    formats:                strfmt.Default,
+    formats:                {{ if and .GenOpts .GenOpts.CustomFormats }}registerFormats(strfmt.Default){{ else }}strfmt.Default{{ end }},
     defaultConsumes:        {{ printf "%q" .DefaultConsumes }},
     defaultProduces:        {{ printf "%q" .DefaultProduces }},
     customConsumers:        make(map[string]runtime.Consumer),
@@ -341,6 +344,16 @@ func ({{.ReceiverName}} *{{ pascalize .Name }}API) Formats() strfmt.Registry {
 func ({{.ReceiverName}} *{{ pascalize .Name }}API) RegisterFormat(name string, format strfmt.Format, validator strfmt.Validator) {
   {{.ReceiverName}}.formats.Add(name, format, validator)
 }
+
+// RegisterNumberFormat registers a custom format validator for a "number" or an "integer".
+//
+// It panics if the registry rejects the format.
+func ({{.ReceiverName}} *{{ pascalize .Name }}API) RegisterNumberFormat(swaggerType, name string, format strfmt.NumberFormat, validator strfmt.Validator) {
+  if err := {{.ReceiverName}}.formats.(strfmt.ExtendedRegistry).AddNumber(swaggerType, name, format, validator); err != nil {
+    panic(err)
+  }
+}
+{{- template "registerformats" . }}
 
 // Validate the registrations in the {{ pascalize .Name }}API
 func ({{.ReceiverName}} *{{ pascalize .Name }}API) Validate() error {

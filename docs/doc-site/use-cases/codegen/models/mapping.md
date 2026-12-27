@@ -282,6 +282,8 @@ value with `validate.FormatOf`:
 `uuid7`, `cidr`, `country`, `currency`, `duration-human` and `duration-iso8601` need go-openapi/strfmt v0.27.0 or later.
 Before v0.39.0, the generator did not map them: they were plain strings, and nothing checked them.
 
+To add your own format, or to use another Go type for one of these, see [Custom formats](custom-formats.md).
+
 ### How do I validate dates and times?
 
 Use `format: date` for an RFC 3339 full date (`2006-01-02`), and `format: date-time` for an RFC 3339 timestamp.

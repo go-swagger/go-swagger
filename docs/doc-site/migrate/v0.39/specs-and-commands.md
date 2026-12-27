@@ -25,6 +25,11 @@ See the codes on the pages of [flatten](../../usage/flatten.md#diagnostics), [mi
 with `type: integer`. The spec is still valid, and the exit code is unchanged. `swagger generate` ignores such a format, and logs an
 `info` diagnostic, `codegen.unknown-format`.
 
+## Custom formats
+
+The configuration file takes a `formats` section, to give a Go type to your own formats and to replace the Go type of a known
+one. See [Custom formats](../../use-cases/codegen/models/custom-formats.md).
+
 ## Response headers with an array of dates
 
 A generated client panicked when it read a response header declared as an array of a `strfmt` type, such as `date` or `uuid`.

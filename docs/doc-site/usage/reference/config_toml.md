@@ -1,9 +1,14 @@
 ```toml
+formats = []
+
 [formatting]
 [formatting.gofumpt]
 enabled = false
 extra_rules = []
 lang_version = ''
+
+[markdown]
+anchors = ''
 
 [naming]
 legacy = false

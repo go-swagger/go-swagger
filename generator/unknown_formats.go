@@ -12,6 +12,7 @@ import (
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/jsonpointer"
 	"github.com/go-openapi/spec"
+	"github.com/go-openapi/strfmt"
 
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 )
@@ -22,8 +23,10 @@ func reportUnknownFormats(opts *GenOpts, swagger *spec.Swagger, analyzed *analys
 		return
 	}
 
-	formats := goFormats{registry: opts.formatRegistry()}
 	found := analyzed.AllFormats()
+	reportUnusedFormats(opts, found)
+
+	formats := goFormats{registry: opts.formatRegistry()}
 	for _, pointer := range slices.Sorted(maps.Keys(found)) {
 		declared := found[pointer]
 		swaggerType := str // as in resolveFormat
@@ -49,6 +52,30 @@ func reportUnknownFormats(opts *GenOpts, swagger *spec.Swagger, analyzed *analys
 			Code:     CodeUnknownFormat,
 			Location: location,
 			Message:  unknownFormatMessage(declared),
+		})
+	}
+}
+
+// reportUnusedFormats reports the entries of the configuration file that the spec does not use, by name or by alias.
+func reportUnusedFormats(opts *GenOpts, found map[string]analysis.TypedFormat) {
+	used := make(map[string]struct{}, len(found))
+	for _, declared := range found {
+		used[strfmt.DefaultNameNormalizer(declared.Format)] = struct{}{}
+	}
+
+	for _, entry := range opts.config.Formats {
+		if slices.ContainsFunc(append([]string{entry.Format}, entry.Aliases...), func(name string) bool {
+			_, ok := used[strfmt.DefaultNameNormalizer(name)]
+
+			return ok
+		}) {
+			continue
+		}
+
+		opts.diagnostics.report(Diagnostic{
+			Severity: SeverityInfo,
+			Code:     CodeUnusedFormat,
+			Message:  fmt.Sprintf("format %q of the configuration file is not used in the spec", entry.Format),
 		})
 	}
 }

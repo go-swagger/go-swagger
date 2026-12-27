@@ -196,16 +196,17 @@ Originally from issue [#2721](https://github.com/go-swagger/go-swagger/issues/27
 _Use-Case_: I call `api.RegisterFormat("custom", customFormatter, customValidator)` and use `format: custom` in my
 spec, but the generated model ignores it. Is `RegisterFormat` only useful with `x-go-type`?
 
-**Answer**: the generator maps only the formats it knows from `go-openapi/strfmt`. A `format` it does not know gives a
+**Answer**: declare the format in the `formats` section of the configuration file, with its Go type. The generated code then
+uses this type, and registers the format with your validator. See
+[Custom formats](../../use-cases/codegen/models/custom-formats.md).
+
+Without it, the generator maps only the formats it knows from `go-openapi/strfmt`. A `format` it does not know gives a
 plain `string`, and `Validate` does not check it, so a validator registered for that name never runs.
 
 `RegisterFormat` adds the format to `strfmt.Default`, the registry the generated server passes to `Validate`. It works
 for a format the generator knows: registering `uuid` again replaces the `uuid` check for every `strfmt.UUID` field.
 
-For your own format, write a Go type with a `Validate` method, and point to it with `x-go-type`.
-
-See [Dates, UUIDs and other formats](../../use-cases/codegen/models/mapping.md#formatted-types) and
-[Use your own Go types](../../use-cases/codegen/models/external-types.md).
+See also [Dates, UUIDs and other formats](../../use-cases/codegen/models/mapping.md#formatted-types).
 
 Originally from issue [#2321](https://github.com/go-swagger/go-swagger/issues/2321).
 

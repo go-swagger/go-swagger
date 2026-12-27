@@ -101,6 +101,8 @@ const (
 	// CodeUnknownFormat marks a format the generator ignored, at the info level: the Go type is the one of the swagger
 	// type, e.g. string or int64.
 	CodeUnknownFormat Code = "codegen.unknown-format"
+	// CodeUnusedFormat marks a format of the configuration file that the spec does not use, at the info level.
+	CodeUnusedFormat Code = "codegen.unused-format"
 )
 
 // Diagnostic is an observation of the generator about the spec or the run.
