@@ -1,0 +1,37 @@
+swagger: "2.0"
+info:
+  title: cli-same-name
+  version: "1"
+paths:
+  /a/{id}:
+    post:
+      operationId: postA
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+        - name: id
+          in: query
+          type: array
+          items:
+            type: string
+        - name: id
+          in: header
+          type: integer
+        - name: id
+          in: body
+          schema:
+            $ref: "#/definitions/Item"
+        - name: page
+          in: query
+          type: integer
+      responses:
+        200:
+          description: ok
+definitions:
+  Item:
+    type: object
+    properties:
+      title:
+        type: string

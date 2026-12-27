@@ -12,7 +12,8 @@ This toolkit can generate a command line client to interact with your server.
 
 * auto-completion for bash, zsh, fish and powershell.
 * use config file to specify common flags.
-* each param and each field in body has a cli flag. etc.
+* each param and each field in body has a cli flag. When params of an operation have the same name in different
+  locations, their flags start with the location, e.g. `--path.id` and `--query.id`.
 
 ### Build a CLI
 
