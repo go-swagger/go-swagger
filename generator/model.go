@@ -1098,8 +1098,8 @@ func (sg *schemaGenContext) buildProperties() error {
 		}
 		sg.MergeResult(emprop, false)
 
-		// when discriminated, data is accessed via a getter func
-		if emprop.GenSchema.HasDiscriminator {
+		// when discriminated, data is accessed via a getter func, except in a tuple, where it is a public field
+		if emprop.GenSchema.HasDiscriminator && !sg.IsTuple {
 			emprop.GenSchema.ValueExpression += asMethod
 		}
 

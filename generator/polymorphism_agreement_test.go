@@ -28,7 +28,11 @@ var knownFlagDivergences = map[string]string{
 	"definition plain/own: HasBaseType=false": "a tuple of base types (A2) gets no HasBaseType; a composed type " +
 		"with a container of base types gets none either, on purpose: its allOf serializer decodes the container",
 	"definition polymorphic-value/own: HasBaseType=false": "a definition that aliases a root ($ref only)",
-	"schema plain/own: IsSubType=true":                    "a property that refers to a subtype gets IsSubType (model.go buildProperties)",
+	"definition plain/own: HasBaseType=true": "an inline tuple with a base-type element is built as an object " +
+		"whose property holds a base type: the tuple, then its owner, get HasBaseType (#3641 fixture)",
+	"schema plain/own: HasBaseType=true": "an inline tuple with a base-type element gets HasBaseType from its " +
+		"element (#3641 fixture)",
+	"schema plain/own: IsSubType=true": "a property that refers to a subtype gets IsSubType (model.go buildProperties)",
 	"schema plain/inherited-member: IsSubType=true": "an intermediate, rebuilt as the inherited member of its child, " +
 		"keeps its IsSubType: three-level hierarchies",
 	"schema polymorphic-value/own: HasBaseType=false": "HasBaseType marks a property that refers to a root, " +

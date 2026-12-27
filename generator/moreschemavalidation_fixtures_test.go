@@ -11724,17 +11724,18 @@ func initFixture1487BaseTypes() {
 
 	// load expectations for model: trivial_in_tuple.go
 	flattenRun.AddExpectations("trivial_in_tuple.go", []string{
-		`	p1Field TrivialBase`,
+		"	P1 TrivialBase `json:\"-\"`",
 		"	TrivialInTupleItems []TrivialBase `json:\"-\"`",
-		`func (m *TrivialInTuple) P1() TrivialBase {`,
-		`func (m *TrivialInTuple) SetP1(val TrivialBase) {`,
-		`		var dataP1 TrivialBase`,
+		`	m.P1 = dataP1`,
 		`			return UnmarshalTrivialBase(bytes.NewReader(raw), runtime.JSONConsumer())`,
 	},
 		// not expected
 		[]string{
 			`[]*TrivialBase`,
-			`p1Field *TrivialBase`,
+			`p1Field`,
+			`func (m *TrivialInTuple) P1() TrivialBase {`,
+			`func (m *TrivialInTuple) SetP1(val TrivialBase) {`,
+			`var dataP1 TrivialBase`,
 			`var toadd *TrivialBase`,
 		},
 		noLines,
@@ -11833,15 +11834,20 @@ func initFixture1487Polymorphism() {
 		noLines)
 
 	// load expectations for model: tuple_of_base_types.go
+	// a tuple element of a base type is a public field, decoded by the factory of the base type (#3641)
 	flattenRun.AddExpectations("tuple_of_base_types.go", []string{
-		`func (m *TupleOfBaseTypes) P2() MyBaseType {`,
-		`func (m *TupleOfBaseTypes) SetP2(val MyBaseType) {`,
-		`		var dataP2 MyBaseType`,
+		"	P2 MyBaseType `json:\"-\"`",
+		`			return UnmarshalMyBaseType(bytes.NewReader(raw), runtime.JSONConsumer())`,
+		`	m.P2 = dataP2`,
+		`	if m.P2 != nil {`,
 	},
 		// not expected
 		[]string{
+			`func (m *TupleOfBaseTypes) P2() MyBaseType {`,
+			`func (m *TupleOfBaseTypes) SetP2(val MyBaseType) {`,
+			`p2Field`,
+			`var dataP2 MyBaseType`,
 			`P2() *MyBaseType`,
-			`SetP2(val *MyBaseType)`,
 		},
 		noLines,
 		noLines)

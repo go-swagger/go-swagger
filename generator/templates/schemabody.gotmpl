@@ -44,8 +44,8 @@
       {{ if not (and $.IsBaseType .IsExported) }}{{ .GoType }} {{ .EmbeddedTags }}{{ end }}
     {{ end }}
   {{ end }}
-  {{range .Properties}}
-    {{ if or (not $.IsExported) ($.IsBaseType) (.IsBaseType) }}
+  {{range .Properties}}{{/* a polymorphic tuple element is a public field: a tuple implements no interface */}}
+    {{ if or (not $.IsExported) ($.IsBaseType) (and .IsBaseType (not $.IsTuple)) }}
       {{ if $.IsTuple }}{{ template "privtuplefield" . }}{{ else }}{{template "privstructfield" . }}{{ end }}{{ else }}{{ if $.IsTuple }}{{ template "tuplefield" . }}{{ else }}{{template "structfield" . }}{{ end }}{{ end}}
   {{ end }}
   {{- if .HasAdditionalProperties }}
