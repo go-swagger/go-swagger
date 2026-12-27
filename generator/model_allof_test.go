@@ -221,3 +221,50 @@ definitions:
 		assert.Empty(t, specDoc.Spec().Definitions["RequiredOnInline"].AllOf[0].Required)
 	})
 }
+
+func TestMarkKeyCapturingMembers(t *testing.T) {
+	t.Parallel()
+
+	specDoc, err := loads.Spec("../testdata/bugs/1880/fixture-1880.yaml")
+	require.NoError(t, err)
+
+	members := func(t *testing.T, name string) GenSchemaList {
+		t.Helper()
+
+		genModel, err := makeGenDefinition(name, "models", specDoc.Spec().Definitions[name], specDoc, opts(t))
+		require.NoError(t, err)
+		require.Len(t, genModel.AllOf, 2)
+
+		return genModel.AllOf
+	}
+
+	t.Run("a map member does not receive the keys of the other members", func(t *testing.T) {
+		t.Parallel()
+
+		allOf := members(t, "WholeBody")
+		assert.TrueT(t, allOf[0].CapturesKeys)
+		assert.Equal(t, []string{"createdTime"}, allOf[0].SiblingKeys)
+		assert.FalseT(t, allOf[0].OwnKeysOnly)
+		assert.FalseT(t, allOf[1].CapturesKeys)
+	})
+
+	t.Run("the second map member receives only its own keys", func(t *testing.T) {
+		t.Parallel()
+
+		allOf := members(t, "TwoMaps")
+		assert.TrueT(t, allOf[0].CapturesKeys)
+		assert.Equal(t, []string{"tag"}, allOf[0].SiblingKeys)
+		assert.TrueT(t, allOf[1].CapturesKeys)
+		assert.TrueT(t, allOf[1].OwnKeysOnly)
+		assert.Equal(t, []string{"tag"}, allOf[1].OwnKeys)
+	})
+
+	t.Run("an inline object member after a map member needs no filter", func(t *testing.T) {
+		t.Parallel()
+
+		allOf := members(t, "NamedAndInline")
+		assert.TrueT(t, allOf[0].CapturesKeys)
+		assert.Equal(t, []string{"note"}, allOf[0].SiblingKeys)
+		assert.FalseT(t, allOf[1].CapturesKeys)
+	})
+}

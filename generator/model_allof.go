@@ -354,3 +354,136 @@ func (sg *schemaGenContext) liftedAllOfMember() (spec.Schema, bool, error) {
 
 	return *lifted, true, nil
 }
+
+// markKeyCapturingMembers marks the members of the composed type that keep the keys they do not declare. Without it,
+// such a member receives the properties of the other members: a map of integers fails to decode a string property, and
+// a map of any writes the property twice.
+//
+// The first such member keeps the keys that no member declares (SiblingKeys). The next ones receive only the keys
+// they declare (OwnKeysOnly), so that each key is held by one member.
+//
+// members are the allOf members as written in the spec, before buildAllOf replaces some of them by a $ref to a new
+// type. The GenSchema of the composed type has one allOf member for each built member, in order.
+func (sg *schemaGenContext) markKeyCapturingMembers(members []spec.Schema) {
+	objectAsMap := sg.TypeResolver.objectAsMap
+	built := builtAllOfMembers(&spec.Schema{SchemaProps: spec.SchemaProps{AllOf: members}}, objectAsMap)
+	if len(built) != len(sg.GenSchema.AllOf) {
+		return
+	}
+
+	root := sg.TypeResolver.Doc.Spec()
+	declared := make([]map[string]struct{}, len(built))
+	captures := make([]bool, len(built))
+	var anyCaptures bool
+	for position, i := range built {
+		declared[position] = make(map[string]struct{})
+		collectDeclaredKeys(root, &members[i], declared[position], make(map[string]struct{}))
+		captures[position] = capturesKeys(root, &members[i], objectAsMap, make(map[string]struct{}))
+		anyCaptures = anyCaptures || captures[position]
+	}
+	if !anyCaptures {
+		return
+	}
+
+	var keeper bool // a member already keeps the keys that no member declares
+	for position := range built {
+		if !captures[position] {
+			continue
+		}
+
+		member := &sg.GenSchema.AllOf[position]
+		if keeper {
+			if member.IsAnonymous && len(member.Properties) > 0 {
+				continue // its struct ignores the keys it does not declare, and its map stays empty
+			}
+			member.CapturesKeys = true
+			member.OwnKeysOnly = true
+			member.OwnKeys = slices.Sorted(maps.Keys(declared[position]))
+
+			continue
+		}
+		keeper = true
+
+		siblings := make(map[string]struct{}, len(sg.Schema.Properties))
+		for name := range sg.Schema.Properties {
+			siblings[name] = struct{}{}
+		}
+		for other := range built {
+			if other != position {
+				maps.Copy(siblings, declared[other])
+			}
+		}
+		for name := range declared[position] {
+			delete(siblings, name) // a property declared twice goes to both members
+		}
+
+		if len(siblings) == 0 {
+			continue // no other member declares a key: the member decodes the whole object
+		}
+		member.CapturesKeys = true
+		member.SiblingKeys = slices.Sorted(maps.Keys(siblings))
+	}
+}
+
+// collectDeclaredKeys adds to keys the JSON names of the properties that schema declares, following $ref and allOf.
+// visited holds the $ref already followed.
+func collectDeclaredKeys(root *spec.Swagger, schema *spec.Schema, keys, visited map[string]struct{}) {
+	if target, ok := followRef(root, schema, visited); ok {
+		collectDeclaredKeys(root, target, keys, visited)
+
+		return
+	}
+
+	for name := range schema.Properties {
+		keys[name] = struct{}{}
+	}
+	for i := range schema.AllOf {
+		collectDeclaredKeys(root, &schema.AllOf[i], keys, visited)
+	}
+}
+
+// capturesKeys tells if schema keeps the JSON keys it does not declare: a map, or an allOf with a map member. An
+// external type (x-go-type) is not known: it does not capture keys.
+func capturesKeys(root *spec.Swagger, schema *spec.Schema, objectAsMap bool, visited map[string]struct{}) bool {
+	if target, ok := followRef(root, schema, visited); ok {
+		return capturesKeys(root, target, objectAsMap, visited)
+	}
+	if schema.Ref.String() != "" || hasExtension(schema, extensions.GoType) {
+		return false
+	}
+
+	if additional := schema.AdditionalProperties; additional != nil && (additional.Allows || additional.Schema != nil) {
+		return true
+	}
+	if wantsMap(schema, objectAsMap) {
+		return true
+	}
+	for i := range schema.AllOf {
+		member := &schema.AllOf[i]
+		if !classifyAllOfMember(member, objectAsMap).IsInlined() && capturesKeys(root, member, objectAsMap, visited) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// followRef returns the schema that the $ref of schema points to. It returns false when schema has no $ref, when the
+// $ref does not resolve, or when it was already followed.
+func followRef(root *spec.Swagger, schema *spec.Schema, visited map[string]struct{}) (*spec.Schema, bool) {
+	ref := schema.Ref.String()
+	if ref == "" {
+		return nil, false
+	}
+	if _, seen := visited[ref]; seen {
+		return nil, false
+	}
+	visited[ref] = struct{}{}
+
+	target, err := spec.ResolveRef(root, &schema.Ref)
+	if err != nil || target == nil {
+		return nil, false
+	}
+
+	return target, true
+}

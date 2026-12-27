@@ -1096,6 +1096,8 @@ func (sg *schemaGenContext) buildAllOf() error {
 	if sg.Container == "" {
 		sg.Container = sg.Name
 	}
+	members := slices.Clone(sg.Schema.AllOf) // the loop replaces some members by a $ref to a new type
+	defer sg.markKeyCapturingMembers(members)
 	for i, schema := range sg.Schema.AllOf {
 		sch := schema
 		if classifyAllOfMember(&sch, sg.TypeResolver.objectAsMap).IsInlined() {
