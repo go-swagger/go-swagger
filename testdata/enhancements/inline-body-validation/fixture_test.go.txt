@@ -32,6 +32,8 @@ func TestBodies(t *testing.T) {
 		{new(DatesParams), `["2026-01-02T03:04:05Z"]`, ""},
 		{new(NullableParams), `{"a": [1, null]}`, ""},
 		{new(NullableParams), `{"a": [1, null, 0]}`, "values.a.2"},
+		{new(WordsParams), `[["ab"], ["cd", "e"]]`, "values.1.1 in body should be at least 2 chars"},
+		{new(WordMapParams), `{"a": {"b": ["c", "d"]}}`, "values.a.b in body should have at most 1 items"},
 	} {
 		r, err := http.NewRequest(http.MethodPost, "/", strings.NewReader(tc.body))
 		if err != nil {

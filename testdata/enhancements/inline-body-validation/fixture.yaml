@@ -7,6 +7,8 @@ paths:
   /map: {post: {operationId: map, parameters: [{name: values, in: body, schema: {type: object, additionalProperties: {$ref: '#/definitions/Count'}}}], responses: {204: {description: ok}}}}
   /dates: {post: {operationId: dates, parameters: [{name: values, in: body, schema: {type: array, items: {$ref: '#/definitions/Date'}}}], responses: {204: {description: ok}}}}
   /nullable: {post: {operationId: nullable, parameters: [{name: values, in: body, schema: {type: object, additionalProperties: {type: array, items: {$ref: '#/definitions/NullableCount'}}}}], responses: {204: {description: ok}}}}
+  /words: {post: {operationId: words, parameters: [{name: values, in: body, schema: {type: array, items: {type: array, maxItems: 2, items: {type: string, minLength: 2}}}}], responses: {204: {description: ok}}}}
+  /wordMap: {post: {operationId: wordMap, parameters: [{name: values, in: body, schema: {type: object, additionalProperties: {type: object, additionalProperties: {type: array, maxItems: 1, items: {type: string}}}}}], responses: {204: {description: ok}}}}
 definitions:
   Count: {type: integer, minimum: 1}
   NullableCount: {type: integer, minimum: 1, x-nullable: true}

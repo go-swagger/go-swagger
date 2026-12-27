@@ -832,9 +832,9 @@ func (b *codeGenOpBuilder) MakeBodyParameterItemsAndMaps(res *GenParameter, it *
 		next.IndexVar = res.Schema.IndexVar + "i"
 		next.KeyVar = res.Schema.KeyVar + "k"
 		next.ValueExpression = itemVarName(mangler, res.Name)
-		next.Location = "body"
 
 		for it != nil {
+			next.Location = body
 			next.resolvedType = it.resolvedType
 			next.sharedValidations = it.sharedValidations
 			next.Formatter = stringFormatters[it.SwaggerFormat]
