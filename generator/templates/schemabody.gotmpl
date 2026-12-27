@@ -320,7 +320,9 @@
   {{ range .AllOf }}
     {{ if .IsBaseType }}
       {{ range .Properties }}
-        {{ if .IsExported }}
+        {{ if and .IsExported .PolyKind.HoldsPolymorphic }}
+          {{ .GoName }} json.RawMessage {{ jsonFieldTag .OriginalName (and (not .Required) .IsEmptyOmitted) .IsJSONString }}
+        {{ else if .IsExported }}
           {{ if .IsTuple }}
             {{ template "tuplefield" . }}
           {{ else }}

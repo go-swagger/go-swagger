@@ -529,4 +529,11 @@ func TestGenerateModel_IntermediateType(t *testing.T) {
 		assertInCode(t, `return "Dog"`, code)
 		assertInCode(t, "Legs int64 `json:\"legs,omitempty\"`", code)
 	})
+
+	t.Run("a leaf decodes an inherited polymorphic property with the factory", func(t *testing.T) {
+		code := render(t, "Dog")
+		assertInCode(t, "Friend json.RawMessage `json:\"friend,omitempty\"`", code)
+		assertInCode(t, "return UnmarshalAnimal(bytes.NewReader(raw), runtime.JSONConsumer())", code)
+		assertInCode(t, "result.friendField = decoded", code)
+	})
 }

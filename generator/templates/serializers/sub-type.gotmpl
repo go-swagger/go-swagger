@@ -78,7 +78,16 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
       {{- if $parent.IsBaseType }}
         {{ range $idx, $val := $parent.Properties }}
           {{- if ne $parent.DiscriminatorField $val.Name }}
-            {{- if $val.IsExported }}
+            {{- if and $val.IsExported $val.PolyKind.HoldsPolymorphic }}
+  {
+    decode := {{ template "polymorphicDecoder" $val }}
+    decoded, err := decode(base.{{ $val.GoName }})
+    if err != nil {
+      return err
+    }
+    result.{{ camelize $val.Name }}Field = decoded
+  }
+            {{- else if $val.IsExported }}
   result.{{ camelize $val.Name }}Field = base.{{ $val.GoName }}
             {{- else }}
   result.{{ camelize $val.Name }}Field = allOf{{ $val.GoName }}
@@ -105,7 +114,16 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
       {{- if and $parent.IsBaseType $parent.IsExported }}
         {{ range $idx, $val := $parent.Properties }}
           {{- if ne $parent.DiscriminatorField $val.Name }}
-            {{- if $val.IsExported }}
+            {{- if and $val.IsExported $val.PolyKind.HoldsPolymorphic }}
+  {
+    decode := {{ template "polymorphicDecoder" $val }}
+    decoded, err := decode(base.{{ $val.GoName }})
+    if err != nil {
+      return err
+    }
+    result.{{ camelize $val.Name }}Field = decoded
+  }
+            {{- else if $val.IsExported }}
   result.{{ camelize $val.Name }}Field = base.{{ $val.GoName }}
             {{ else }}
   result.{{ camelize $val.Name }}Field = allOf{{ $val.GoName }}
