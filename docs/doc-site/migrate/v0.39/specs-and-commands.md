@@ -19,6 +19,11 @@ format that `swagger generate` uses since v0.38.0. They take the same options: `
 See the codes on the pages of [flatten](../../usage/flatten.md#diagnostics), [mixin](../../usage/mixin.md#diagnostics) and
 [diff](../../usage/diff.md#diagnostics).
 
+## Warnings about unknown formats
+
+`swagger validate` warns about a `format` that go-swagger does not know for the declared `type`, such as `datetme`, or `date`
+with `type: integer`. The spec is still valid, and the exit code is unchanged.
+
 ## Deep copy of models
 
 `--with-deep-copy` adds the methods `DeepCopyInto` and `DeepCopy` to the models. See

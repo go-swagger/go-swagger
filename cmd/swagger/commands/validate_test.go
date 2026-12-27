@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"log"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/go-openapi/testify/v2/assert"
@@ -98,6 +99,34 @@ func TestCmd_Validate(t *testing.T) {
 		assert.StringNotContainsT(t, logs.String(), "#/definitions/Dog")
 		assert.StringNotContainsT(t, logs.String(), "#/definitions/Cat")
 		assert.StringContainsT(t, logs.String(), `definition "#/definitions/Orphan" is not used anywhere`)
+	})
+
+	t.Run("should warn about formats that strfmt does not know", func(t *testing.T) {
+		specDoc := filepath.Join(fixtureBase(), "enhancements", "unknown-formats", "swagger.yaml")
+		warnings := func(v ValidateSpec) []string {
+			var logs bytes.Buffer
+			previous := log.Writer()
+			log.SetOutput(&logs)
+			defer log.SetOutput(previous)
+			require.NoError(t, v.Execute([]string{specDoc}))
+
+			var found []string
+			for line := range strings.Lines(logs.String()) {
+				if _, warning, ok := strings.Cut(line, "- WARNING: "); ok {
+					found = append(found, strings.TrimSpace(warning))
+				}
+			}
+
+			return found
+		}
+
+		// no warning for the formats of strfmt, such as ObjectId or bigint, nor for the ones of a builtin Go type, such as uint8
+		assert.ElementsMatch(t, []string{
+			`format "made-up" in paths./things.get.parameters.1 is not known for type "string": values are not checked against it`,
+			`format "date" in paths./things.get.parameters.2.items is not known for type "integer": values are not checked against it`,
+			`format "datetme" in definitions.Thing.properties.typo is not known for type "string": values are not checked against it`,
+		}, warnings(ValidateSpec{}))
+		assert.Empty(t, warnings(ValidateSpec{SkipWarnings: true}))
 	})
 
 	t.Run("should detect valid spec", func(t *testing.T) {

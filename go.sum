@@ -19,8 +19,8 @@ github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHk
 github.com/frankban/quicktest v1.14.6/go.mod h1:4ptaffx2x8+WTWXmUCuVU6aPUX1/Mz7zb5vbUoiM6w0=
 github.com/fsnotify/fsnotify v1.10.1 h1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=
 github.com/fsnotify/fsnotify v1.10.1/go.mod h1:TLheqan6HD6GBK6PrDWyDPBaEV8LspOxvPSjC+bVfgo=
-github.com/go-openapi/analysis v1.0.5 h1:vai/CaYslAi6EeMRmAk+tJoZrhI9ZTMQwzS/SEzPKhw=
-github.com/go-openapi/analysis v1.0.5/go.mod h1:FLIbA5NOqvvHoZnQjW18MZe8ejrLwotKSmFvI+ouUzk=
+github.com/go-openapi/analysis v1.1.0 h1:i9grp9G14sKDGvTNeZuXH/tJBATphbQ3cCDDEkmR2nI=
+github.com/go-openapi/analysis v1.1.0/go.mod h1:M4OSlqKgNy+aplWzybCYm4rgoTe1yT48J65u34BQSb8=
 github.com/go-openapi/codegen v0.0.13 h1:F8D6A+l8IIKLJ7sAhDbIVVD0msp/o0bc+ennjQYNCDQ=
 github.com/go-openapi/codegen v0.0.13/go.mod h1:EFiBYrbs6xF6lJ0Bj0Ss8z/FHdcKplJYhA+pCuihLN4=
 github.com/go-openapi/codegen/formatting/enable/gofumpt v0.0.13 h1:KXDOGVz4ukaVVi/wVd629rvlzSsaipe7XT5dSdEX63c=
@@ -49,8 +49,8 @@ github.com/go-openapi/runtime/server-middleware v0.36.0 h1:aQsLpdcRwEwwDS2/Jca5E
 github.com/go-openapi/runtime/server-middleware v0.36.0/go.mod h1:29DxzFGnMpZEhHhntXJSf88RQkR1IvKwseaJitYfOPg=
 github.com/go-openapi/spec v1.0.4 h1:8fGP2xjBB/EGupD1HSHvrVoqQHv0pOY01sXwtA6Bhyk=
 github.com/go-openapi/spec v1.0.4/go.mod h1:GliF1QDqizupZUkuBeP6LvfUPlPBfSBtMvzqVbEhCPM=
-github.com/go-openapi/strfmt v0.28.2 h1:5xwIRqnxLqYSrO4MroFzy9wehE2B0WwQKEhVjA3xMJE=
-github.com/go-openapi/strfmt v0.28.2/go.mod h1:RF1LxGo529ZO490fwO9Dz0x+ofiIVF6LQOmV8sQzVSY=
+github.com/go-openapi/strfmt v0.29.0 h1:RnuBRtdO1cj36fH4qhBNv8p/iUv2/FJgXoHLp0e0s1Y=
+github.com/go-openapi/strfmt v0.29.0/go.mod h1:OE1cZb6IPsNVnOkbERXBpIVWSSpIAxfcAVNFY09egu0=
 github.com/go-openapi/swag/conv v0.31.0 h1:QLGtOhf92pJIiKinVcHLiXJlDCxuXM+5tKxzyYmRwCw=
 github.com/go-openapi/swag/conv v0.31.0/go.mod h1:Xi6Ldq13GYlZPVAWY0T4HkVJ838WWiSC7CKDn4Vx7T0=
 github.com/go-openapi/swag/fileutils v0.31.0 h1:zQWckjXB4/fVFiq7wxN4O1njbMPMGN0o8ZCAGiAl3rM=
@@ -79,8 +79,8 @@ github.com/go-openapi/testify/enable/yaml/v2 v2.9.0 h1:lmv2n0blEITzQJs2LUffNaJud
 github.com/go-openapi/testify/enable/yaml/v2 v2.9.0/go.mod h1:GUsr41e47ALQEnvyqNFyBsl4ZET27sdu0/RGqEELpk4=
 github.com/go-openapi/testify/v2 v2.9.1 h1:sbhEDmel9hAIuGkjuXpxxbdpZvRzaLmpN1YFer5/NPw=
 github.com/go-openapi/testify/v2 v2.9.1/go.mod h1:4gUN8jC+RqOE2qjW/vDmfyTvl5BCht4qL7oca0odrak=
-github.com/go-openapi/validate v1.1.0 h1:vGI/uQhFC4FhZUe+RXyqgtrACSD7EQginyUjeBZTJvY=
-github.com/go-openapi/validate v1.1.0/go.mod h1:1Ci5xOve+2KTliGc1zv75D3Fc09Fj6ktCzORb1Isk9U=
+github.com/go-openapi/validate v1.2.0 h1:3e6eQrdvQwB6Hw9+HkDySQ00WfT+Vnbw56R1pwbp77o=
+github.com/go-openapi/validate v1.2.0/go.mod h1:w++NVh2v5gwPkatobkrRjIUbzGnicmzwnu+nm2M+MJk=
 github.com/go-quicktest/qt v1.102.0 h1:HSQxCeh5YZH3EL3W39ixjtyaEhcWSXQHtHnMBzSs474=
 github.com/go-quicktest/qt v1.102.0/go.mod h1:p4lGIVX+8Wa6ZPNDvqcxq36XpUDLh42FLetFU7odllI=
 github.com/go-viper/mapstructure/v2 v2.6.0 h1:UMNJPL8AWYJALWOsrdHf90VZIHi0WB1ICFrIlbUrtWs=
