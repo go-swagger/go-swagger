@@ -1,0 +1,13 @@
+swagger: '2.0'
+info: {title: validation of inline bodies, version: 1.0.0}
+consumes: [application/json]
+paths:
+  /list: {post: {operationId: list, parameters: [{name: values, in: body, schema: {type: array, minItems: 1, items: {$ref: '#/definitions/Count'}}}], responses: {204: {description: ok}}}}
+  /nested: {post: {operationId: nested, parameters: [{name: values, in: body, schema: {type: array, items: {type: array, items: {$ref: '#/definitions/Count'}}}}], responses: {204: {description: ok}}}}
+  /map: {post: {operationId: map, parameters: [{name: values, in: body, schema: {type: object, additionalProperties: {$ref: '#/definitions/Count'}}}], responses: {204: {description: ok}}}}
+  /dates: {post: {operationId: dates, parameters: [{name: values, in: body, schema: {type: array, items: {$ref: '#/definitions/Date'}}}], responses: {204: {description: ok}}}}
+  /nullable: {post: {operationId: nullable, parameters: [{name: values, in: body, schema: {type: object, additionalProperties: {type: array, items: {$ref: '#/definitions/NullableCount'}}}}], responses: {204: {description: ok}}}}
+definitions:
+  Count: {type: integer, minimum: 1}
+  NullableCount: {type: integer, minimum: 1, x-nullable: true}
+  Date: {type: string, format: date-time}

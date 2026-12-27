@@ -218,6 +218,9 @@ if err := validate.EnumCase(
     {{ .ValueExpression }} := {{ .Typed (print "*(value.(*" .BaseGoType "))") }}
   {{- else if and .IsComplexObject .HasValidations }}{{/* dedicated to nested body params */}}
   {{ .ValueExpression }} := {{ .ValueExpression }}V
+    {{- if and .IsPrimitive .IsNullable }}{{/* a null element of a map of arrays */}}
+  if {{ .ValueExpression }} != nil {
+    {{- end }}
   if err := {{ .ValueExpression }}.Validate(formats) ; err != nil {
     ve := new(errors.Validation)
     if stderrors.As(err, &ve) {
@@ -230,6 +233,9 @@ if err := validate.EnumCase(
 
     return err
   }
+    {{- if and .IsPrimitive .IsNullable }}
+  }
+    {{- end }}
   {{- else }}
     {{ .ValueExpression }} := {{ .Typed (print .ValueExpression "V") }}
   {{- end }}

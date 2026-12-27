@@ -860,7 +860,7 @@ func (b *codeGenOpBuilder) MakeBodyParameterItemsAndMaps(res *GenParameter, it *
 
 			// found a complex or aliased thing
 			// hide details from the aliased type and stop recursing
-			if next.IsAliased || next.IsComplexObject {
+			if next.IsAliased || next.IsComplexObject || isPrimitiveModel(&next.resolvedType) {
 				next.IsArray = false
 				next.IsMap = false
 				next.IsCustomFormatter = false
@@ -904,7 +904,7 @@ func (b *codeGenOpBuilder) MakeBodyParameterItemsAndMaps(res *GenParameter, it *
 		var fixNullable func(child *GenItems) string
 		fixNullable = func(child *GenItems) string {
 			if !child.IsArray && !child.IsMap {
-				if child.IsComplexObject {
+				if child.IsComplexObject && !isPrimitiveModel(&child.resolvedType) { // a nullable primitive model is a pointer
 					return child.GoType
 				}
 				return ""
@@ -1070,23 +1070,22 @@ func (b *codeGenOpBuilder) setBodyParamValidation(p *GenParameter) {
 	s := p.Schema
 	if s != nil {
 		doNot := s.IsInterface || s.IsStream || s.IsBase64 || s.IsBinary
-		// composition of primitive fields must be properly identified: hack this through
-		_, isPrimitive := primitives[s.GoType]
-		isFormatter := s.isFormatType(s.GoType)
-		isComposedPrimitive := s.IsPrimitive && !isPrimitive && !isFormatter
+		isModel := func(t *GenSchema) bool {
+			return t.IsComplexObject || t.IsAliased || isPrimitiveModel(&t.resolvedType)
+		}
 
-		hasSimpleBodyParams = !s.IsComplexObject && !s.IsAliased && !isComposedPrimitive && !doNot
-		hasModelBodyParams = (s.IsComplexObject || s.IsAliased || isComposedPrimitive) && !doNot
+		hasSimpleBodyParams = !isModel(s) && !doNot
+		hasModelBodyParams = isModel(s) && !doNot
 
 		if s.IsArray && s.Items != nil {
 			it := s.Items
 			doNot = it.IsInterface || it.IsStream || it.IsBase64 || it.IsBinary
-			hasSimpleBodyItems = !it.IsComplexObject && !it.IsAliased && !doNot
-			hasModelBodyItems = (it.IsComplexObject || it.IsAliased) && !doNot
+			hasSimpleBodyItems = !isModel(it) && !doNot
+			hasModelBodyItems = isModel(it) && !doNot
 		}
 		if s.IsMap && s.AdditionalProperties != nil {
 			it := s.AdditionalProperties
-			hasSimpleBodyMap = !it.IsComplexObject && !it.IsAliased && !doNot
+			hasSimpleBodyMap = !isModel(it) && !doNot
 			hasModelBodyMap = !hasSimpleBodyMap && !doNot
 		}
 	}
@@ -1097,6 +1096,14 @@ func (b *codeGenOpBuilder) setBodyParamValidation(p *GenParameter) {
 	p.HasModelBodyItems = hasModelBodyItems
 	p.HasModelBodyMap = hasModelBodyMap
 	p.HasSimpleBodyMap = hasSimpleBodyMap
+}
+
+// isPrimitiveModel returns true for a $ref to a primitive definition, such as models.N with type N int64: its
+// Validate method checks the value.
+func isPrimitiveModel(t *resolvedType) bool {
+	_, isPrimitive := primitives[t.GoType]
+
+	return t.IsPrimitive && !isPrimitive && !t.isFormatType(t.GoType)
 }
 
 // makeSecuritySchemes produces a sorted list of security schemes for this operation.

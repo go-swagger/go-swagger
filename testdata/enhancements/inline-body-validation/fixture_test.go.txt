@@ -1,0 +1,46 @@
+package operations
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/go-openapi/runtime"
+	"github.com/go-openapi/runtime/middleware"
+	"github.com/go-openapi/strfmt"
+)
+
+func TestBodies(t *testing.T) {
+	type binder interface {
+		BindRequest(*http.Request, *middleware.MatchedRoute) error
+	}
+	route := &middleware.MatchedRoute{Consumer: runtime.JSONConsumer()}
+	route.Formats = strfmt.Default
+
+	for _, tc := range []struct {
+		params binder
+		body   string
+		want   string // part of the error, empty when the body is valid
+	}{
+		{new(ListParams), `[1, 2]`, ""},
+		{new(ListParams), `[]`, "at least 1 items"},
+		{new(ListParams), `[1, 0]`, "greater than or equal to 1"},
+		{new(NestedParams), `[[1], [2, 3]]`, ""},
+		{new(NestedParams), `[[1], [2, 0]]`, "values.1.1"},
+		{new(MapParams), `{"a": 1}`, ""},
+		{new(MapParams), `{"a": 0}`, "greater than or equal to 1"},
+		{new(DatesParams), `["2026-01-02T03:04:05Z"]`, ""},
+		{new(NullableParams), `{"a": [1, null]}`, ""},
+		{new(NullableParams), `{"a": [1, null, 0]}`, "values.a.2"},
+	} {
+		r, err := http.NewRequest(http.MethodPost, "/", strings.NewReader(tc.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("Content-Type", "application/json")
+		err = tc.params.BindRequest(r, route)
+		if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+			t.Errorf("%T with %s: got %v, want %q", tc.params, tc.body, err, tc.want)
+		}
+	}
+}
