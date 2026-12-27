@@ -1194,7 +1194,7 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 			sg.MergeResult(pg, false)
 			sg.ExtraSchemas[pg.Name] = pg.GenSchema
 
-			sg.Schema.AdditionalProperties.Schema = spec.RefProperty("#/definitions/" + pg.Name)
+			sg.Schema.AdditionalProperties = withAdditional(sg.Schema.AdditionalProperties, spec.RefProperty("#/definitions/"+pg.Name))
 			sg.IsVirtual = true
 
 			comprop := sg.NewAdditionalProperty(*sg.Schema.AdditionalProperties.Schema)
@@ -1385,7 +1385,7 @@ func (sg *schemaGenContext) buildArray() error {
 		if err != nil {
 			return err
 		}
-		sg.Schema.Items.Schema = field
+		sg.Schema.Items = withItems(sg.Schema.Items, field)
 
 		return sg.makeGenSchema()
 	}
@@ -1398,7 +1398,7 @@ func (sg *schemaGenContext) buildArray() error {
 		}
 		sg.MergeResult(pg, false)
 		sg.ExtraSchemas[pg.Name] = pg.GenSchema
-		sg.Schema.Items.Schema = spec.RefProperty("#/definitions/" + pg.Name)
+		sg.Schema.Items = withItems(sg.Schema.Items, spec.RefProperty("#/definitions/"+pg.Name))
 		sg.IsVirtual = true
 		return sg.makeGenSchema()
 	}
@@ -1597,7 +1597,7 @@ func (sg *schemaGenContext) buildAdditionalItems() error {
 			if err := pg.makeGenSchema(); err != nil {
 				return err
 			}
-			sg.Schema.AdditionalItems.Schema = spec.RefProperty("#/definitions/" + pg.Name)
+			sg.Schema.AdditionalItems = withAdditional(sg.Schema.AdditionalItems, spec.RefProperty("#/definitions/"+pg.Name))
 			pg.GenSchema.HasValidations = true
 			sg.MergeResult(pg, false)
 			sg.ExtraSchemas[pg.Name] = pg.GenSchema
@@ -2210,4 +2210,22 @@ func (sg *schemaGenContext) refUntypedEnumValidator(tpe resolvedType) string {
 	}
 
 	return untypedEnumValidator(tpe.GoType)
+}
+
+// withItems returns a copy of items with schema as its single schema. The schema being built shares its Items with the
+// spec: writing through the pointer would change the spec for every other definition that builds the same schema, so
+// that the first one to build it would hide its anonymous items from the others.
+func withItems(items *spec.SchemaOrArray, schema *spec.Schema) *spec.SchemaOrArray {
+	replaced := *items
+	replaced.Schema = schema
+
+	return &replaced
+}
+
+// withAdditional returns a copy of additional with schema, for the same reason as [withItems].
+func withAdditional(additional *spec.SchemaOrBool, schema *spec.Schema) *spec.SchemaOrBool {
+	replaced := *additional
+	replaced.Schema = schema
+
+	return &replaced
 }

@@ -104,3 +104,31 @@ func nestedAllOfSpec() *spec.Swagger {
 		Definitions: spec.Definitions{"Base": base, "Outer": outer},
 	}}
 }
+
+// TestModelBuild_DoesNotHideAnonymousItems checks that building a definition leaves the anonymous schemas of the spec
+// in place: a subtype built first used to replace the anonymous items of its base type by a $ref in the spec, and the
+// base type, built next, no longer hoisted them as a type of its own.
+func TestModelBuild_DoesNotHideAnonymousItems(t *testing.T) {
+	doc, err := loads.Spec("../testdata/bugs/1487/fixture-polymorphism.yaml")
+	require.NoError(t, err)
+	opts := opts(t)
+	opts.ValidateSpec = false
+	shared := newModelAnalysis(doc, analysis.New(doc.Spec()), opts)
+
+	// the subtype first: it builds the properties of its base type
+	_, err = makeGenDefinitionWithAnalysis("mySubType1", "models", doc.Spec().Definitions["mySubType1"], doc, opts, shared)
+	require.NoError(t, err)
+
+	resellers := doc.Spec().Definitions["myBaseType"].Properties["myObjectResellers"]
+	require.NotNil(t, resellers.Items)
+	require.NotNil(t, resellers.Items.Schema)
+	require.Empty(t, resellers.Items.Schema.Ref.String(), "the anonymous items of the spec were replaced by a $ref")
+
+	base, err := makeGenDefinitionWithAnalysis("myBaseType", "models", doc.Spec().Definitions["myBaseType"], doc, opts, shared)
+	require.NoError(t, err)
+	names := make([]string, 0, len(base.ExtraSchemas))
+	for _, extra := range base.ExtraSchemas {
+		names = append(names, extra.Name)
+	}
+	require.SliceContainsT(t, names, "MyBaseTypeMyObjectResellersItems0")
+}
