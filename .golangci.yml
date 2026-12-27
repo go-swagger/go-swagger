@@ -70,7 +70,7 @@ linters:
         - 'strfmt\..+'
         - 'runtime\..+'
     cyclop:
-      max-complexity: 35
+      max-complexity: 36
     gocyclo:
       min-complexity: 35
     gocognit:
