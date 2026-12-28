@@ -9,7 +9,7 @@
 
   A base type gets the methods on its private struct, and the function deepCopy<Base>.
 */ -}}
-{{- if .IsBaseType }}
+{{- if and .IsBaseType (not .PolyKind.IsContainer) }}
   {{- template "deepCopyBaseType" . }}
 {{- else }}
   {{- template "deepCopyMethods" . }}
@@ -116,7 +116,7 @@ func ({{ .Ctx.ReceiverName }} *{{ .Type }}) DeepCopy() *{{ .Type }} {
   {{- end }}
   {{- range $c.Properties }}
     {{- $name := .GoName }}
-    {{- if or (not $c.IsExported) $c.IsBaseType .IsBaseType }}
+    {{- if and (not $c.IsTuple) (or (not $c.IsExported) $c.IsBaseType .IsBaseType) }}
       {{- $name = printf "%sField" (camelize .Name) }}
     {{- end }}
     {{- template "deepCopyPlanned" (dict "P" (.DeepCopyPlan "") "S" . "In" (printf "%s.%s" $in $name) "Out" (printf "%s.%s" $out $name) "Sfx" $sfx) }}
@@ -160,6 +160,12 @@ func ({{ .Ctx.ReceiverName }} *{{ .Type }}) DeepCopy() *{{ .Type }} {
   {{- else if eq $p.Kind "pointer-value" }}
   if {{ .In }} != nil {
     c{{ $sfx }} := *{{ .In }}
+    {{ .Out }} = &c{{ $sfx }}
+  }
+  {{- else if eq $p.Kind "pointer-items" }}
+  if {{ .In }} != nil {
+    c{{ $sfx }} := *{{ .In }}
+    {{- template "deepCopyPlanned" (dict "P" (.S.DeepCopyPlan $p.Base) "S" .S "In" (printf "(*%s)" .In) "Out" (printf "c%s" $sfx) "Sfx" $sfx) }}
     {{ .Out }} = &c{{ $sfx }}
   }
   {{- else if eq $p.Kind "pointer-external" }}

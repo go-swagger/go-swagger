@@ -2275,7 +2275,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	//
 	// When this changes, check the names reserved for the properties in [schemaGenContext.typeMethods].
 	sg.GenSchema.WantsDeepCopy = sg.WantsDeepCopy && !gs.IsInterface && !gs.IsStream && !gs.IsSuperAlias && !gs.IsEmbedded &&
-		(gs.IsTuple || gs.IsComplexObject || gs.IsAdditionalProperties || gs.IsArray || gs.IsMap || gs.IsBaseType)
+		(gs.IsTuple || gs.IsComplexObject || gs.IsAdditionalProperties || gs.IsArray || gs.IsMap || gs.IsBaseType || gs.isBytes())
 
 	sg.GenSchema.IsEnumCI = (sg.WantsEnumCI && sg.Schema.Validations().HasEnum()) || tpe.IsEnumCI
 
