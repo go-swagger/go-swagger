@@ -1,0 +1,124 @@
+swagger: "2.0"
+info:
+  title: polymorphic types with additionalProperties
+  version: "1.0"
+paths:
+  /objects:
+    get:
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Holder'
+definitions:
+  # variant A: the base type allows additionalProperties
+  Object:
+    type: object
+    discriminator: type
+    required: [type]
+    additionalProperties: true
+    properties:
+      type:
+        type: string
+      id:
+        type: string
+  Component:
+    allOf:
+      - $ref: '#/definitions/Object'
+      - type: object
+        properties:
+          name:
+            type: string
+
+  # variant B: the inline allOf member of the subtype allows additionalProperties
+  Shape:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind:
+        type: string
+  Circle:
+    allOf:
+      - $ref: '#/definitions/Shape'
+      - type: object
+        additionalProperties:
+          type: integer
+        properties:
+          radius:
+            type: string
+
+  # the subtype and its inline member allow additionalProperties: the subtype keeps the keys
+  Square:
+    additionalProperties:
+      type: string
+    allOf:
+      - $ref: '#/definitions/Shape'
+      - type: object
+        additionalProperties:
+          type: integer
+        properties:
+          side:
+            type: integer
+
+  # variant C: the subtype allows additionalProperties, next to allOf
+  Event:
+    type: object
+    discriminator: eventType
+    required: [eventType]
+    properties:
+      eventType:
+        type: string
+  Click:
+    additionalProperties:
+      type: string
+    allOf:
+      - $ref: '#/definitions/Event'
+      - type: object
+        properties:
+          x:
+            type: integer
+
+  # the base type and the subtype both allow additionalProperties: the subtype owns the keys
+  Animal:
+    type: object
+    discriminator: species
+    required: [species]
+    additionalProperties: true
+    properties:
+      species:
+        type: string
+  Dog:
+    additionalProperties:
+      type: integer
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - type: object
+        properties:
+          bark:
+            type: string
+
+  # three levels: the leaf inherits the map of the root
+  Puppy:
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - type: object
+        properties:
+          age:
+            type: integer
+
+  Holder:
+    type: object
+    properties:
+      object:
+        $ref: '#/definitions/Object'
+      shapes:
+        type: array
+        items:
+          $ref: '#/definitions/Shape'
+      events:
+        type: object
+        additionalProperties:
+          $ref: '#/definitions/Event'
+      animal:
+        $ref: '#/definitions/Animal'

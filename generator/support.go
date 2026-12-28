@@ -326,7 +326,9 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 	sharedAnalysis := newModelAnalysis(a.SpecDoc, a.Analyzed, a.GenOpts)
 
 	genModels := make(GenDefinitions, 0, len(a.Models))
-	for mn, m := range a.Models {
+	// in a stable order: the types hoisted from anonymous schemas get unique names in this order
+	for _, mn := range slices.Sorted(maps.Keys(a.Models)) {
+		m := a.Models[mn]
 		model, errDef := makeGenDefinitionWithAnalysis(
 			mn,
 			a.ModelsPackage,

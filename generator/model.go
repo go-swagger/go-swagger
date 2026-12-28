@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
@@ -481,8 +482,78 @@ func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg st
 	}
 
 	dedupeAllOfProperties(pg.GenSchema.AllOf, knownProperties)
+	pg.GenSchema.ExtraKeys = extraKeysOf(&pg.GenSchema, specDoc.Spec(), &schema, builtAllOfMembers(&schema, opts.WantsObjectAsMap))
 
 	return nil
+}
+
+// extraKeysOf returns the map of the subtype gs that keeps the JSON keys that no type of its hierarchy declares, or
+// nil when no type of the hierarchy allows additionalProperties, or when a named allOf member keeps them. schema is
+// the definition of gs, and built the positions in schema.AllOf of the members of gs.
+//
+// The map of the subtype owns the keys, else the map of its first inline allOf member, else the map of its base
+// type. A member is a candidate when the struct of the subtype holds its map as an exported field.
+//
+// A named member that keeps keys (see [GenSchema.CapturesKeys]) decodes itself: it is an inline member hoisted to a
+// type. It owns the keys, unless the subtype has a map: it then receives only the keys it declares.
+func extraKeysOf(gs *GenSchema, root *spec.Swagger, schema *spec.Schema, built []int) *GenExtraKeys {
+	hasMap := func(s *GenSchema) bool {
+		return s.HasAdditionalProperties && s.AdditionalProperties != nil
+	}
+
+	for position := range gs.AllOf {
+		member := &gs.AllOf[position]
+		if member.IsAnonymous || member.IsBaseType || !member.CapturesKeys || member.OwnKeysOnly {
+			continue
+		}
+		if !hasMap(gs) {
+			return nil
+		}
+		if position >= len(built) {
+			continue
+		}
+		own := make(map[string]struct{})
+		collectDeclaredKeys(root, &schema.AllOf[built[position]], own, make(map[string]struct{}))
+		member.OwnKeysOnly = true
+		member.SiblingKeys = nil
+		member.OwnKeys = slices.Sorted(maps.Keys(own))
+	}
+
+	var owner *GenSchema
+	switch {
+	case hasMap(gs):
+		owner = gs
+	default:
+		for _, base := range []bool{false, true} {
+			for i := range gs.AllOf {
+				member := &gs.AllOf[i]
+				if member.IsBaseType != base || !hasMap(member) || !member.IsExported || member.IsSubType {
+					continue
+				}
+				if !base && !member.IsAnonymous {
+					continue // a named member decodes itself
+				}
+				owner = member
+
+				break
+			}
+			if owner != nil {
+				break
+			}
+		}
+	}
+	if owner == nil {
+		return nil
+	}
+
+	declared := make(map[string]struct{})
+	collectDeclaredKeys(root, schema, declared, make(map[string]struct{}))
+
+	return &GenExtraKeys{
+		Field:    owner.AdditionalProperties.GoName,
+		Value:    owner.AdditionalProperties,
+		Declared: slices.Sorted(maps.Keys(declared)),
+	}
 }
 
 // parentDefinition follows the $ref of an allOf member of a subtype. It returns the GenDefinition of the target when
@@ -927,8 +998,10 @@ func (sg *schemaGenContext) buildProperties() error {
 		return err
 	}
 
-	for k, v := range sg.Schema.Properties {
-		vv := v
+	// in a stable order: the types hoisted from the properties get unique names in this order
+	for _, k := range slices.Sorted(maps.Keys(sg.Schema.Properties)) {
+		vv := sg.Schema.Properties[k]
+		v := vv
 
 		// check if this requires de-anonymizing, if so lift this as a new struct and extra schema
 		tpe, err := sg.TypeResolver.ResolveSchema(&vv, true, sg.IsTuple || slices.Contains(sg.Schema.Required, k))
@@ -1098,8 +1171,8 @@ func (sg *schemaGenContext) buildProperties() error {
 		}
 		sg.MergeResult(emprop, false)
 
-		// when discriminated, data is accessed via a getter func
-		if emprop.GenSchema.HasDiscriminator {
+		// when discriminated, data is accessed via a getter func, except in a tuple, where it is a public field
+		if emprop.GenSchema.HasDiscriminator && !sg.IsTuple {
 			emprop.GenSchema.ValueExpression += asMethod
 		}
 
@@ -1194,7 +1267,7 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 			sg.MergeResult(pg, false)
 			sg.ExtraSchemas[pg.Name] = pg.GenSchema
 
-			sg.Schema.AdditionalProperties.Schema = spec.RefProperty("#/definitions/" + pg.Name)
+			sg.Schema.AdditionalProperties = withAdditional(sg.Schema.AdditionalProperties, spec.RefProperty("#/definitions/"+pg.Name))
 			sg.IsVirtual = true
 
 			comprop := sg.NewAdditionalProperty(*sg.Schema.AdditionalProperties.Schema)
@@ -1308,7 +1381,37 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 }
 
 func (sg *schemaGenContext) makeNewStruct(name string, schema spec.Schema) *schemaGenContext {
-	return sg.makeNewType(sg.newTypeName(name), schema)
+	return sg.makeNewType(sg.uniqueTypeName(sg.newTypeName(name), &schema), schema)
+}
+
+// uniqueTypeName returns name, or a new name when another definition of the spec already has it: a definition of the
+// spec, or a type hoisted from another anonymous schema, e.g. the items of a property blueprintInputs and the items
+// of the property inputs of a property blueprint. The new name is name with the suffix Alt, Alt2, ... and a
+// [CodeNameConflict] warning.
+//
+// A definition equal to schema keeps the name: the same anonymous schema, hoisted again when another definition
+// builds it, e.g. a subtype that builds the properties of its base type.
+func (sg *schemaGenContext) uniqueTypeName(name string, schema *spec.Schema) string {
+	definitions := sg.TypeResolver.Doc.Spec().Definitions
+	taken := func(candidate string) bool {
+		existing, ok := definitions[candidate]
+
+		return ok && !reflect.DeepEqual(existing, *schema)
+	}
+	if !taken(name) {
+		return name
+	}
+
+	const firstNumbered = 2
+	unique := name + "Alt"
+	for n := firstNumbered; taken(unique); n++ {
+		unique = name + "Alt" + strconv.Itoa(n)
+	}
+	sg.diagnostics.reportf(SeverityWarning, CodeNameConflict, "",
+		"the type %s for an anonymous schema of %s has the name of another type: it is renamed %s",
+		name, sg.TypeResolver.ModelName, unique)
+
+	return unique
 }
 
 // newTypeName returns the Go name of a type hoisted from an anonymous schema of sg: name, prefixed with the model
@@ -1385,7 +1488,7 @@ func (sg *schemaGenContext) buildArray() error {
 		if err != nil {
 			return err
 		}
-		sg.Schema.Items.Schema = field
+		sg.Schema.Items = withItems(sg.Schema.Items, field)
 
 		return sg.makeGenSchema()
 	}
@@ -1398,7 +1501,7 @@ func (sg *schemaGenContext) buildArray() error {
 		}
 		sg.MergeResult(pg, false)
 		sg.ExtraSchemas[pg.Name] = pg.GenSchema
-		sg.Schema.Items.Schema = spec.RefProperty("#/definitions/" + pg.Name)
+		sg.Schema.Items = withItems(sg.Schema.Items, spec.RefProperty("#/definitions/"+pg.Name))
 		sg.IsVirtual = true
 		return sg.makeGenSchema()
 	}
@@ -1597,7 +1700,7 @@ func (sg *schemaGenContext) buildAdditionalItems() error {
 			if err := pg.makeGenSchema(); err != nil {
 				return err
 			}
-			sg.Schema.AdditionalItems.Schema = spec.RefProperty("#/definitions/" + pg.Name)
+			sg.Schema.AdditionalItems = withAdditional(sg.Schema.AdditionalItems, spec.RefProperty("#/definitions/"+pg.Name))
 			pg.GenSchema.HasValidations = true
 			sg.MergeResult(pg, false)
 			sg.ExtraSchemas[pg.Name] = pg.GenSchema
@@ -1704,7 +1807,8 @@ func (sg *schemaGenContext) shortCircuitNamedRef() (bool, error) {
 
 		tpe.SwaggerType = tpx.SwaggerType
 		sch := spec.Schema{}
-		pg := sg.makeNewStruct(sg.Name, sch)
+		// the definition replaces its own schema: its name is taken by itself, so it keeps it
+		pg := sg.makeNewType(sg.newTypeName(sg.Name), sch)
 		if err := pg.makeGenSchema(); err != nil {
 			return true, err
 		}
@@ -2210,4 +2314,22 @@ func (sg *schemaGenContext) refUntypedEnumValidator(tpe resolvedType) string {
 	}
 
 	return untypedEnumValidator(tpe.GoType)
+}
+
+// withItems returns a copy of items with schema as its single schema. The schema being built shares its Items with the
+// spec: writing through the pointer would change the spec for every other definition that builds the same schema, so
+// that the first one to build it would hide its anonymous items from the others.
+func withItems(items *spec.SchemaOrArray, schema *spec.Schema) *spec.SchemaOrArray {
+	replaced := *items
+	replaced.Schema = schema
+
+	return &replaced
+}
+
+// withAdditional returns a copy of additional with schema, for the same reason as [withItems].
+func withAdditional(additional *spec.SchemaOrBool, schema *spec.Schema) *spec.SchemaOrBool {
+	replaced := *additional
+	replaced.Schema = schema
+
+	return &replaced
 }

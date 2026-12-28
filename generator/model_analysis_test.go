@@ -11,6 +11,7 @@ import (
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
+	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 )
 
@@ -103,4 +104,81 @@ func nestedAllOfSpec() *spec.Swagger {
 		Paths:       &spec.Paths{Paths: map[string]spec.PathItem{}},
 		Definitions: spec.Definitions{"Base": base, "Outer": outer},
 	}}
+}
+
+// TestModelBuild_DoesNotHideAnonymousItems checks that building a definition leaves the anonymous schemas of the spec
+// in place: a subtype built first used to replace the anonymous items of its base type by a $ref in the spec, and the
+// base type, built next, no longer hoisted them as a type of its own.
+func TestModelBuild_DoesNotHideAnonymousItems(t *testing.T) {
+	doc, err := loads.Spec("../testdata/bugs/1487/fixture-polymorphism.yaml")
+	require.NoError(t, err)
+	opts := opts(t)
+	opts.ValidateSpec = false
+	shared := newModelAnalysis(doc, analysis.New(doc.Spec()), opts)
+
+	// the subtype first: it builds the properties of its base type
+	_, err = makeGenDefinitionWithAnalysis("mySubType1", "models", doc.Spec().Definitions["mySubType1"], doc, opts, shared)
+	require.NoError(t, err)
+
+	resellers := doc.Spec().Definitions["myBaseType"].Properties["myObjectResellers"]
+	require.NotNil(t, resellers.Items)
+	require.NotNil(t, resellers.Items.Schema)
+	require.Empty(t, resellers.Items.Schema.Ref.String(), "the anonymous items of the spec were replaced by a $ref")
+
+	base, err := makeGenDefinitionWithAnalysis("myBaseType", "models", doc.Spec().Definitions["myBaseType"], doc, opts, shared)
+	require.NoError(t, err)
+	names := make([]string, 0, len(base.ExtraSchemas))
+	for _, extra := range base.ExtraSchemas {
+		names = append(names, extra.Name)
+	}
+	require.SliceContainsT(t, names, "MyBaseTypeMyObjectResellersItems0")
+}
+
+func TestModelBuild_HoistedTypeNames(t *testing.T) {
+	t.Parallel()
+
+	build := func(t *testing.T, name string) (*GenDefinition, string) {
+		t.Helper()
+
+		doc, err := loads.Spec("../testdata/codegen/hoisted-name-collision.yaml")
+		require.NoError(t, err)
+		opts := opts(t)
+		diagnostics := collectDiagnostics(opts)
+		genModel, err := makeGenDefinition(name, "models", doc.Spec().Definitions[name], doc, opts)
+		require.NoError(t, err)
+
+		return genModel, diagnostics.String()
+	}
+	itemType := func(t *testing.T, model *GenDefinition, property string) string {
+		t.Helper()
+
+		for _, p := range model.Properties {
+			if p.Name == property {
+				require.NotNil(t, p.Items)
+
+				return p.Items.GoType
+			}
+		}
+		t.Fatalf("no property %s in %s", property, model.Name)
+
+		return ""
+	}
+
+	t.Run("two anonymous schemas with the same name get two types", func(t *testing.T) {
+		t.Parallel()
+
+		cluster, diagnostics := build(t, "Cluster")
+		assert.EqualT(t, "ClusterBlueprintInputsItems0Alt", itemType(t, cluster, "blueprintInputs"))
+		assert.StringContainsT(t, diagnostics,
+			"the type ClusterBlueprintInputsItems0 for an anonymous schema of Cluster has the name of another type: "+
+				"it is renamed ClusterBlueprintInputsItems0Alt")
+	})
+
+	t.Run("an anonymous schema does not take the name of a definition", func(t *testing.T) {
+		t.Parallel()
+
+		holder, diagnostics := build(t, "Holder")
+		assert.EqualT(t, "HolderBarsItems0Alt", itemType(t, holder, "bars"))
+		assert.StringContainsT(t, diagnostics, "it is renamed HolderBarsItems0Alt")
+	})
 }

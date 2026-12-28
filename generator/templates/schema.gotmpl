@@ -25,7 +25,7 @@ func ({{ .ReceiverName }} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   {{- else if or .IsComplexObject .IsTuple .IsAdditionalProperties }}{{/* TODO(fred): handle case of subtype inheriting from base type with AdditionalProperties, issue #2220 */}}
 {{ if .Name }}type {{ if not .IsExported }}{{ .Name }}{{ else }}{{ .GoName }}{{ end }}{{ end }} {{ template "schemaBody" . }}
     {{- range .Properties }}
-      {{- if .IsBaseType }}
+      {{- if and .IsBaseType (not $.IsTuple) }}
         // {{ .GoName}} gets the {{ humanize .Name }} of this base type.{{/* all properties which are of a base type propagate its interface */}}
         func ({{ $.ReceiverName}} *{{ $.GoName}}) {{ .GoName}}() {{ template "schemaType" . }}{
           {{- if eq $.DiscriminatorField .Name }}
@@ -86,9 +86,6 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}
         {{- end }}
       {{- end }}{{/* TODO(fred): handle AdditionalProperties in base type */}}
     {{- end }}
-  {{- end }}
-  {{- if .IsSubType }}
-    {{ template "mapOrSliceGetter" . }}
   {{- end }}
   {{- template "serializersSchema" . }}
 {{- end }}

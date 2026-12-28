@@ -58,6 +58,8 @@ func generateServerFixtures() map[string]generateFixture {
 		"allof_inlined_members_2862":      fixtureModelsProgram("2862", "fixture-2862.yaml", "models_test.go"),
 		"allof_map_members_1880":          fixtureModelsProgram("1880", "fixture-1880.yaml", "models_test.go"),
 		"allof_strict_2269":               fixture2269(),
+		"polymorphic_tuple_element_3641":  fixture3641(),
+		"polymorphic_additional_3640":     fixtureModelsProgram("3640", "fixture-3640.yaml", "models_test.go"),
 		"nullable_headers_2249":           fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":    fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":              fixtureServerYamlpcImport1603(),
@@ -2313,4 +2315,20 @@ func fixture2249(prepare func(*testing.T, string, string) *GenOpts, program, pkg
 			}
 		},
 	}
+}
+
+// fixture3641 builds tuples with a polymorphic element, and runs a test program in the models package. Tuples need
+// --skip-validation.
+func fixture3641() generateFixture {
+	fixture := fixtureModelsProgram("3641", "fixture-3641.yaml", "models_test.go")
+	fixture.prepare = func(t *testing.T, spec, target string) *GenOpts {
+		t.Helper()
+
+		g := defaultServerOpts(t, spec, target)
+		g.ValidateSpec = false
+
+		return g
+	}
+
+	return fixture
 }

@@ -15,6 +15,14 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   var lastIndex int
   {{ end }}
   {{ range $idx, $val := .Properties }}if len(stage1) > {{ $idx }} {
+    {{- if .PolyKind.HoldsPolymorphic }}
+    decode{{ .GoName }} := {{ template "polymorphicDecoder" . }}
+    data{{ .GoName }}, err := decode{{ .GoName }}(stage1[{{ $idx }}])
+    if err != nil {
+      return err
+    }
+    {{ .ReceiverName }}.{{ .GoName }} = data{{ .GoName }}
+    {{- else }}
     var data{{ .GoName }} {{ template "dereffedSchemaType" . }}
     buf = bytes.NewBuffer(stage1[{{ $idx }}])
     dec := json.NewDecoder(buf)
@@ -23,6 +31,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
       return err
     }
     {{ .ReceiverName }}.{{ if .IsExported }}{{ .GoName }}{{ else }}{{ camelize .Name }}{{ end }} = {{ if .IsNullable }}&{{ end }}data{{ .GoName }}
+    {{- end }}
     {{ if $.AdditionalItems }}
     lastIndex = {{ $idx }}
     {{ end }}
