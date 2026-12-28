@@ -790,9 +790,8 @@ func (sg *schemaGenContext) NewStructBranch(name string, schema spec.Schema) *sc
 	pg.ValueExpr = pg.ValueExpr + "." + pg.goName
 	pg.Schema = schema
 	pg.IsProperty = true
-	if slices.Contains(sg.Schema.Required, name) {
-		pg.Required = true
-	}
+	// not the status of the parent: the context of an allOf member has the one of the property that holds the allOf
+	pg.Required = slices.Contains(sg.Schema.Required, name)
 	return pg
 }
 
