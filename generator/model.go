@@ -1876,6 +1876,9 @@ func (sg *schemaGenContext) shortCircuitNamedRef() (bool, error) {
 	branch.GenSchema.HasValidations = !tpx.IsInterface && !tpx.IsStream
 	sg.GenSchema.AllOf = append(sg.GenSchema.AllOf, branch.GenSchema)
 
+	// Promoted methods take and return the embedded type, so the wrapper needs its own DeepCopy and DeepCopyInto.
+	sg.GenSchema.WantsDeepCopy = branch.GenSchema.WantsDeepCopy
+
 	sg.markYAMLInline([]int{0}, []spec.Schema{sg.Schema})
 
 	return true, nil
