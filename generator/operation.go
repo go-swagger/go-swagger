@@ -1416,9 +1416,23 @@ func (b *codeGenOpBuilder) analyzeTags() (string, []string, bool) {
 	}
 
 	b.APIPackage = b.GenOpts.LanguageOpts.ManglePackageName(tag, b.APIPackage) // actual package name
-	b.APIPackageAlias = pkgnames.DeconflictTag(intersected, b.APIPackage)      // deconflicted import alias
+	b.APIPackageAlias = b.deconflictTagAlias(intersected)                      // deconflicted import alias
 
 	return tag, intersected, len(filter) == 0 || len(filter) > 0 && len(intersected) > 0
+}
+
+func (b *codeGenOpBuilder) deconflictTagAlias(tags []string) string {
+	if b.GenOpts == nil || !b.GenOpts.IsClient {
+		return pkgnames.DeconflictTag(tags, b.APIPackage)
+	}
+
+	lang := b.GenOpts.LanguageOpts
+
+	return pkgnames.DeconflictClientTag(tags, b.APIPackage, b.GenOpts.IncludeCLI,
+		lang.ManglePackageName(b.GenOpts.ModelPackage, defaultModelsTarget),
+		lang.ManglePackageName(b.GenOpts.ClientPackage, defaultClientTarget),
+		lang.ManglePackageName(b.GenOpts.CliPackage, defaultCliTarget),
+	)
 }
 
 var versionedPkgRex = regexp.MustCompile(`(?i)^(v)([0-9]+)$`)

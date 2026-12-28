@@ -1,0 +1,402 @@
+swagger: "2.0"
+info:
+  title: cli-tag-names
+  version: "1"
+definitions:
+  Thing:
+    type: object
+    properties:
+      name:
+        type: string
+paths:
+  /bytes:
+    post:
+      operationId: postBytes
+      tags: [bytes]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /cli:
+    post:
+      operationId: postCli
+      tags: [cli]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /client:
+    post:
+      operationId: postClient
+      tags: [client]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /cmd:
+    post:
+      operationId: postCmd
+      tags: [cmd]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /cobra:
+    post:
+      operationId: postCobra
+      tags: [cobra]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /codec:
+    post:
+      operationId: postCodec
+      tags: [codec]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /context:
+    post:
+      operationId: postContext
+      tags: [context]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /filepath:
+    post:
+      operationId: postFilepath
+      tags: [filepath]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /io:
+    post:
+      operationId: postIo
+      tags: [io]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /maps:
+    post:
+      operationId: postMaps
+      tags: [maps]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /models:
+    post:
+      operationId: postModels
+      tags: [models]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /multipart:
+    post:
+      operationId: postMultipart
+      tags: [multipart]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /os:
+    post:
+      operationId: postOs
+      tags: [os]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /path:
+    post:
+      operationId: postPath
+      tags: [path]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /stderrors:
+    post:
+      operationId: postStderrors
+      tags: [stderrors]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /url:
+    post:
+      operationId: postUrl
+      tags: [url]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /viper:
+    post:
+      operationId: postViper
+      tags: [viper]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /cr:
+    post:
+      operationId: postCr
+      tags: [cr]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /debug:
+    post:
+      operationId: postDebug
+      tags: [debug]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /slices:
+    post:
+      operationId: postSlices
+      tags: [slices]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /strconv:
+    post:
+      operationId: postStrconv
+      tags: [strconv]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /thing:
+    post:
+      operationId: postThing
+      tags: [thing]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /tools:
+    post:
+      operationId: postTools
+      tags: [tools]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
