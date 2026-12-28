@@ -994,6 +994,10 @@ func (sg *schemaGenContext) schemaValidations() sharedValidations {
 
 //nolint:gocognit,gocyclo,cyclop,maintidx // maintainers: refactor
 func (sg *schemaGenContext) buildProperties() error {
+	if sg.tupleLen > 0 {
+		sg.GenSchema.Properties = make(GenSchemaList, sg.tupleLen)
+	}
+
 	if err := sg.resolvePropertyNames(); err != nil {
 		return err
 	}
@@ -1188,9 +1192,17 @@ func (sg *schemaGenContext) buildProperties() error {
 					"%s extension on %q must be a string, got %v: skipped", extensions.GoCustomTag, sg.Name, customTag)
 			}
 		}
-		sg.GenSchema.Properties = append(sg.GenSchema.Properties, emprop.GenSchema)
+		if sg.tupleLen > 0 {
+			// buildItems gives each inline tuple element the key P<index>. Its position is independent of x-order.
+			index, _ := strconv.Atoi(strings.TrimPrefix(k, tupleElementPrefix))
+			sg.GenSchema.Properties[index] = emprop.GenSchema
+		} else {
+			sg.GenSchema.Properties = append(sg.GenSchema.Properties, emprop.GenSchema)
+		}
 	}
-	sort.Sort(sg.GenSchema.Properties)
+	if sg.tupleLen == 0 {
+		sort.Sort(sg.GenSchema.Properties)
+	}
 
 	return nil
 }
