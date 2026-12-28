@@ -1,0 +1,156 @@
+swagger: "2.0"
+info: {title: recursive inline allOf, version: "1"}
+paths:
+  /identifier:
+    get:
+      operationId: getIdentifier
+      responses:
+        200:
+          description: ok
+          schema: {$ref: '#/definitions/Identifier'}
+definitions:
+  Identifier:
+    type: object
+    properties:
+      value: {type: string, maxLength: 3}
+      assigner:
+        allOf:
+          - type: object
+            properties:
+              display: {type: string}
+              identifier:
+                allOf:
+                  - $ref: '#/definitions/Identifier'
+  Direct:
+    type: object
+    properties:
+      name: {type: string, maxLength: 3}
+      next:
+        allOf:
+          - $ref: '#/definitions/Direct'
+  Patient:
+    type: object
+    properties:
+      organization:
+        allOf:
+          - $ref: '#/definitions/Organization'
+  Organization:
+    type: object
+    properties:
+      contact:
+        allOf:
+          - $ref: '#/definitions/Patient'
+  NullableHead:
+    type: object
+    properties:
+      tail:
+        x-nullable: true
+        allOf:
+          - $ref: '#/definitions/NullableTail'
+  NullableTail:
+    type: object
+    properties:
+      head:
+        x-nullable: true
+        allOf:
+          - $ref: '#/definitions/NullableHead'
+  TypedNode:
+    type: object
+    properties:
+      next:
+        type: object
+        allOf:
+          - $ref: '#/definitions/TypedNode'
+  NestedNode:
+    type: object
+    properties:
+      next:
+        allOf:
+          - allOf:
+              - $ref: '#/definitions/NestedNode'
+  Encoded Node:
+    type: object
+    properties:
+      next:
+        allOf:
+          - $ref: '#/definitions/Encoded%20Node'
+  Envelope:
+    type: object
+    properties:
+      wrapper:
+        allOf:
+          - $ref: '#/definitions/Wrapper'
+  Wrapper:
+    type: object
+    properties:
+      shape:
+        allOf:
+          - $ref: '#/definitions/Shape'
+  Shape:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+      envelope:
+        allOf:
+          - $ref: '#/definitions/Envelope'
+  Holder:
+    type: object
+    properties:
+      dog:
+        allOf:
+          - $ref: '#/definitions/Dog'
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+      holder:
+        allOf:
+          - $ref: '#/definitions/Holder'
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - type: object
+        properties:
+          name: {type: string}
+  Node:
+    type: object
+    properties:
+      meta:
+        allOf:
+          - $ref: '#/definitions/Info'
+  Info:
+    type: object
+    properties:
+      origin:
+        allOf:
+          - $ref: '#/definitions/Node'
+        properties:
+          note: {type: string, maxLength: 3}
+  Order:
+    type: object
+    properties:
+      shipment:
+        allOf:
+          - $ref: '#/definitions/Shipment'
+  Shipment:
+    type: object
+    properties:
+      carrier:
+        allOf:
+          - $ref: '#/definitions/Party'
+          - type: object
+            properties:
+              note: {type: string, maxLength: 3}
+  Party:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+      order:
+        allOf:
+          - $ref: '#/definitions/Order'

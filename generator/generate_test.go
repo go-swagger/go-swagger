@@ -82,6 +82,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"nested_array_enum_params":        fixtureServerNestedArrayEnumParams(),
 		"polymorphic_inline_allof_3674":   fixtureServerValidateModels("3674"),
 		"required_any_3675":               fixtureServerValidateModels("3675"),
+		"recursive_inline_allof_3657":     fixtureServerValidateModels("3657"),
 		"required_inline_allof_3676":      fixtureServerValidateModels("3676"),
 		"inline_object_path_3677":         fixtureServerValidateModels("3677"),
 		"yaml_inline_3653": fixtureServerValidateModels("3653", func(o *GenOpts) {

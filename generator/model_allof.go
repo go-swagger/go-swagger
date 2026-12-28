@@ -732,9 +732,15 @@ func (sg *schemaGenContext) liftSingleRefAllOfItems() error {
 }
 
 // liftedSingleRefAllOf returns the schema that replaces child. It returns false when child is not an allOf with a
-// single $ref to a type that is not an object, or needs no change.
+// single $ref to a type that is not an object or that makes a property recursive, or needs no change.
 func (sg *schemaGenContext) liftedSingleRefAllOf(child *spec.Schema, isProperty bool) (spec.Schema, bool, error) {
 	ref, nullable, ok := singleRefAllOf(sg.TypeResolver, child)
+	if !ok && isProperty {
+		unwrapped := unwrapAllOf(child)
+		ref, nullable, ok = singleRefAllOf(sg.TypeResolver, &unwrapped)
+		ok = ok && sg.isRecursiveEmbed(&unwrapped, ref)
+		child = &unwrapped
+	}
 	if !ok {
 		return spec.Schema{}, false, nil
 	}
@@ -744,7 +750,8 @@ func (sg *schemaGenContext) liftedSingleRefAllOf(child *spec.Schema, isProperty 
 	if err != nil {
 		return spec.Schema{}, false, err
 	}
-	if tpe.IsBaseType || (tpe.IsComplexObject && !tpe.IsMap) {
+	keepsEmbed := !isProperty || !sg.isRecursiveEmbed(child, ref)
+	if tpe.IsBaseType || (tpe.IsComplexObject && !tpe.IsMap && keepsEmbed) {
 		return spec.Schema{}, false, nil
 	}
 
@@ -774,6 +781,100 @@ func (sg *schemaGenContext) liftedSingleRefAllOf(child *spec.Schema, isProperty 
 	}
 
 	return lifted, true, nil
+}
+
+func (sg *schemaGenContext) isRecursiveEmbed(child *spec.Schema, ref spec.Ref) bool {
+	const nullableForm = 2
+	target := spec.Schema{SchemaProps: spec.SchemaProps{Ref: ref}}
+
+	return len(child.AllOf) < nullableForm &&
+		sg.embedsType(&target, sg.TypeResolver.ModelName, false, false, make(map[string]bool))
+}
+
+func (sg *schemaGenContext) embedsType(schema *spec.Schema, name string, isMember, isProperty bool, visited map[string]bool) bool {
+	if hasExtension(schema, extensions.GoType) {
+		return false
+	}
+
+	if schema.Ref.String() != "" {
+		return sg.refEmbedsType(schema.Ref, name, isMember, visited)
+	}
+
+	return sg.allOfEmbedsType(schema, name, isProperty, visited) ||
+		sg.propertiesEmbedType(schema, name, visited)
+}
+
+func (sg *schemaGenContext) refEmbedsType(ref spec.Ref, name string, isMember bool, visited map[string]bool) bool {
+	const definitionTokens = 2
+	tokens := ref.GetPointer().DecodedTokens()
+	if len(tokens) != definitionTokens || tokens[0] != "definitions" {
+		return false
+	}
+	target := tokens[1]
+	definition, ok := sg.TypeResolver.Doc.Spec().Definitions[target]
+	if !ok || (!isMember && definition.Discriminator != "") {
+		return false
+	}
+	if target == name {
+		return true
+	}
+	if visited[target] {
+		return false
+	}
+	visited[target] = true
+
+	return sg.embedsType(&definition, name, false, false, visited)
+}
+
+func (sg *schemaGenContext) allOfEmbedsType(schema *spec.Schema, name string, isProperty bool, visited map[string]bool) bool {
+	for i := range schema.AllOf {
+		if sg.embedsType(&schema.AllOf[i], name, !isProperty, false, visited) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (sg *schemaGenContext) propertiesEmbedType(schema *spec.Schema, name string, visited map[string]bool) bool {
+	for _, property := range schema.Properties {
+		if len(property.AllOf) == 0 || hasOwnShape(&property) {
+			continue
+		}
+		wrapper := len(property.AllOf) == 1
+		if !wrapper && len(builtAllOfMembers(&property, sg.TypeResolver.objectAsMap)) < 2 {
+			continue
+		}
+		if sg.embedsType(&property, name, false, true, visited) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func unwrapAllOf(child *spec.Schema) spec.Schema {
+	unwrapped := *child
+	if isObjectType(unwrapped.Type) {
+		unwrapped.Type = nil
+	}
+
+	for len(unwrapped.AllOf) == 1 {
+		inner := unwrapped.AllOf[0]
+		if len(inner.AllOf) != 1 {
+			break
+		}
+		inner.AllOf = nil
+		if isObjectType(inner.Type) {
+			inner.Type = nil
+		}
+		if !isShapeless(&inner) {
+			break
+		}
+		unwrapped.AllOf = unwrapped.AllOf[0].AllOf
+	}
+
+	return unwrapped
 }
 
 // singleRefAllOf returns the $ref of a schema that is only an allOf with a single $ref, and members that only set
