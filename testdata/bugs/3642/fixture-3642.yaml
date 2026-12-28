@@ -1,0 +1,57 @@
+swagger: "2.0"
+info:
+  title: inline types hoisted from the properties of a polymorphic base type
+  version: "1"
+paths:
+  /pets:
+    get:
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Pet'
+definitions:
+  Pet:
+    type: object
+    discriminator: petType
+    required: [petType]
+    properties:
+      petType: {type: string}
+      # the spec of #3642: an array of inline objects
+      toys:
+        type: array
+        items:
+          type: object
+          properties:
+            label: {type: string, minLength: 2}
+      # a map of inline objects
+      bowls:
+        type: object
+        additionalProperties:
+          type: object
+          properties:
+            size: {type: integer, minimum: 1}
+      # an array of arrays of inline objects
+      shelves:
+        type: array
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              slot: {type: string}
+      # the same with a named item type: the workaround given in #3642
+      namedToys:
+        type: array
+        items:
+          $ref: '#/definitions/Toy'
+  Toy:
+    type: object
+    properties:
+      label: {type: string, minLength: 2}
+  Cat:
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - type: object
+        properties:
+          lives: {type: integer}
