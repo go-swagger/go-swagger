@@ -1,0 +1,30 @@
+swagger: "2.0"
+info: {title: YAML tags of allOf members, version: "1"}
+paths:
+  /config:
+    get:
+      operationId: getConfig
+      responses:
+        200:
+          description: ok
+          schema: {$ref: '#/definitions/Config'}
+definitions:
+  Config: {$ref: '#/definitions/Item'}
+  Named: {type: object, properties: {name: {type: string}}}
+  Dict: {type: object, additionalProperties: {type: string}}
+  Counts: {type: object, additionalProperties: {type: integer}}
+  Item: {allOf: [{$ref: '#/definitions/Named'}, {type: object, properties: {size: {type: integer}}}]}
+  Nested: {allOf: [{$ref: '#/definitions/Item'}, {type: object, properties: {deep: {type: integer}}}]}
+  Holder: {type: object, properties: {item: {allOf: [{$ref: '#/definitions/Named'}, {type: object, properties: {size: {type: integer}}}]}}}
+  WithDict: {allOf: [{$ref: '#/definitions/Dict'}, {type: object, properties: {size: {type: integer}}}]}
+  # yaml.v3 cannot inline members of these types: two maps, a map inside an inline struct, the same key twice, an array
+  TwoMaps: {allOf: [{$ref: '#/definitions/Dict'}, {$ref: '#/definitions/Counts'}]}
+  InDict: {allOf: [{$ref: '#/definitions/WithDict'}, {type: object, properties: {top: {type: integer}}}]}
+  SameKey: {allOf: [{$ref: '#/definitions/Named'}, {type: object, properties: {name: {type: string}}}]}
+  Open: {allOf: [{$ref: '#/definitions/Named'}, {type: object, properties: {a: {type: string}}, additionalProperties: {type: string}}]}
+  SameMap: {allOf: [{$ref: '#/definitions/Open'}, {type: object, properties: {b: {type: string}}, additionalProperties: {type: string}}]}
+  WithSameKey: {allOf: [{$ref: '#/definitions/SameKey'}, {$ref: '#/definitions/Named'}]}
+  Pair: {type: array, items: [{type: string}, {type: integer}]}
+  WithPair: {allOf: [{$ref: '#/definitions/Pair'}, {type: object, properties: {size: {type: integer}}}]}
+  List: {type: array, items: {type: string}}
+  WithList: {allOf: [{$ref: '#/definitions/List'}, {type: object, properties: {size: {type: integer}}}]}

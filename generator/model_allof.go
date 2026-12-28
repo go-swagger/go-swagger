@@ -393,6 +393,7 @@ func (sg *schemaGenContext) markMemberKeys(members []spec.Schema) {
 	}
 
 	sg.markCapturingMembers(keys)
+	sg.markYAMLInline(built, members)
 	if sg.StrictAdditionalProperties {
 		sg.markStrictMembers(keys, members)
 	}

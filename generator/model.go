@@ -27,7 +27,12 @@ import (
 	"github.com/go-swagger/go-swagger/generator/internal/pkgnames"
 )
 
-const asMethod = "()"
+const (
+	asMethod = "()"
+
+	// tupleElementPrefix starts the names of the properties that hold the elements of an inline tuple: P0, P1...
+	tupleElementPrefix = "P"
+)
 
 /*
 Rewrite specification document first:
@@ -689,6 +694,7 @@ type schemaGenContext struct {
 	// Name conflicts between properties and generated methods, see reserved_names.go.
 	stopOnNameConflict bool              // see [GenOpts.StopOnNameConflict]
 	goName             string            // Go name of a property, when its parent renamed it
+	tupleLen           int               // number of elements of an inline tuple, whose properties are P0, P1...
 	propertyGoNames    map[string]string // Go names of the properties, by spec name, set by buildProperties
 	ownerReserved      reservedNames     // for an inline member of allOf: the names reserved on the enclosing type
 }
@@ -735,7 +741,7 @@ func (sg *schemaGenContext) NewAdditionalItems(schema *spec.Schema) *schemaGenCo
 	pg := sg.shallowClone()
 	indexVar := pg.IndexVar
 	pg.Name = sg.Name + " items"
-	itemsLen := 0
+	itemsLen := sg.tupleLen
 	if sg.Schema.Items != nil {
 		itemsLen = sg.Schema.Items.Len()
 	}
@@ -776,10 +782,14 @@ func (sg *schemaGenContext) NewTupleElement(schema *spec.Schema, index int) *sch
 
 func (sg *schemaGenContext) NewStructBranch(name string, schema spec.Schema) *schemaGenContext {
 	pg := sg.shallowClone()
+	segment := name
+	if sg.tupleLen > 0 {
+		segment = strings.TrimPrefix(name, tupleElementPrefix) // the errors have the index of the element
+	}
 	if sg.Path == "" {
-		pg.Path = fmt.Sprintf("%q", name)
+		pg.Path = fmt.Sprintf("%q", segment)
 	} else {
-		pg.Path = pg.Path + "+\".\"+" + fmt.Sprintf("%q", name)
+		pg.Path = pg.Path + "+\".\"+" + fmt.Sprintf("%q", segment)
 	}
 	pg.Name = name
 	pg.typeName, pg.enumItemsPrefix = "", ""
@@ -870,6 +880,7 @@ func (sg *schemaGenContext) shallowClone() *schemaGenContext {
 	}
 	pg.GenSchema = GenSchema{StructTags: sg.StructTags}
 	pg.goName = ""
+	pg.tupleLen = 0
 	pg.propertyGoNames = nil
 	pg.ownerReserved = nil
 	pg.Dependencies = nil
@@ -1545,12 +1556,14 @@ func (sg *schemaGenContext) buildItems() error {
 	sch.Typed("object", "")
 	sch.Properties = make(map[string]spec.Schema, len(sg.Schema.Items.Schemas))
 	for i, v := range sg.Schema.Items.Schemas {
-		sch.Required = append(sch.Required, "P"+strconv.Itoa(i))
-		sch.Properties["P"+strconv.Itoa(i)] = v
+		name := tupleElementPrefix + strconv.Itoa(i)
+		sch.Required = append(sch.Required, name)
+		sch.Properties[name] = v
 	}
 	sch.AdditionalItems = sg.Schema.AdditionalItems
 	tup := sg.makeNewStruct(sg.GenSchema.Name+"Tuple"+strconv.Itoa(sg.Index), sch)
 	tup.IsTuple = true
+	tup.tupleLen = len(sg.Schema.Items.Schemas)
 	if err := tup.makeGenSchema(); err != nil {
 		return err
 	}
@@ -1746,6 +1759,8 @@ func (sg *schemaGenContext) shortCircuitNamedRef() (bool, error) {
 	// unless we can infer that no Validate() method will be present
 	branch.GenSchema.HasValidations = !tpx.IsInterface && !tpx.IsStream
 	sg.GenSchema.AllOf = append(sg.GenSchema.AllOf, branch.GenSchema)
+
+	sg.markYAMLInline([]int{0}, []spec.Schema{sg.Schema})
 
 	return true, nil
 }

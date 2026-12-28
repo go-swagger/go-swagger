@@ -58,6 +58,21 @@ Each extra tag copies the `json` tag, name and options. For `Person` above:
 The flag does not split on commas. `--struct-tags yaml,db` adds one tag named `yaml,db`, as in `yaml,db:"id"`. The
 code compiles and `go vet` passes, but no library reads that key.
 
+With `--struct-tags yaml`, a type composed with `allOf` embeds its `$ref` members with `yaml:",inline"`, so YAML writes
+their properties at the same level, as JSON does:
+
+```go
+type Item struct {
+	Named `yaml:",inline"`
+
+	Size int64 `json:"size,omitempty" yaml:"size,omitempty"`
+}
+```
+
+yaml.v3 cannot inline a second map, a struct composed with a map, or a member that has a field in common with the type
+or with another member. Such a member keeps no tag, and YAML writes it under its own key. The generator logs a
+`codegen.allof-conflict` warning.
+
 The `json` tag is always there: `--struct-tags json` adds nothing. Two tag names, `example` and `description`, take
 their value from the spec: see [Example and description tags](#example-and-description-tags).
 

@@ -369,7 +369,6 @@ func TestEnum_ObjectThing(t *testing.T) {
 
 			// small naming differences may be found between the expand and the flatten version of spec
 			namingDifference := "Tuple0"
-			pathDifference := "P"
 			if strings.Contains(fixture, "flattened") {
 				// when expanded, all defs are in the same template for AdditionalItems
 				schema := definitions["objectThingLions"]
@@ -384,18 +383,17 @@ func TestEnum_ObjectThing(t *testing.T) {
 
 				res = string(ff)
 				namingDifference = ""
-				pathDifference = ""
 			}
 			// now common check resumes
 			assertInCode(t, "var objectThingLions"+namingDifference+"TypeP0PropEnum = []string{", res)
 			assertInCode(t, "var objectThingLions"+namingDifference+"TypeP1PropEnum = []int64{", res)
 			assertInCode(t, "var objectThingLions"+namingDifference+"ItemsEnum = []float64{", res)
-			assertInCode(t, "m.validateP1Enum(\""+pathDifference+"1\", \"body\", *m.P1)", res)
-			assertInCode(t, "m.validateP0Enum(\""+pathDifference+"0\", \"body\", *m.P0)", res)
+			assertInCode(t, "m.validateP1Enum(\"1\", \"body\", *m.P1)", res)
+			assertInCode(t, "m.validateP0Enum(\"0\", \"body\", *m.P0)", res)
 			assertInCode(t, k+"Lions"+namingDifference+") validateObjectThingLions"+namingDifference+"ItemsEnum(path, location string, value float64)", res)
 
 			if namingDifference != "" {
-				assertInCode(t, "m.validateObjectThingLions"+namingDifference+"ItemsEnum(strconv.Itoa(i), \"body\", m.ObjectThingLions"+namingDifference+"Items[i])", res)
+				assertInCode(t, "m.validateObjectThingLions"+namingDifference+"ItemsEnum(strconv.Itoa(i+2), \"body\", m.ObjectThingLions"+namingDifference+"Items[i])", res)
 				assertInCode(t, "var objectThingTypeLionsPropEnum = []float64{", res)
 				assertInCode(t, k+") validateLionsEnum(path, location string, value float64)", res)
 			} else {

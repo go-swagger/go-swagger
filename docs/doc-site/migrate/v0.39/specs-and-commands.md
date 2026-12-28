@@ -78,6 +78,30 @@ member of it, makes a property a pointer.
 
 A `$ref` to an object, and a top-level definition, keep their struct: they marshal correctly.
 
+## YAML and allOf
+
+With `--struct-tags yaml`, the `$ref` member of an `allOf` now has the tag `yaml:",inline"`. `yaml.Marshal` used to write
+its properties under a key of their own:
+
+```yaml
+# before
+named:
+  name: box
+size: 2
+# now
+name: box
+size: 2
+```
+
+The new models do not read the old layout: `yaml.Unmarshal` ignores the key `named`. Convert the YAML files that you
+wrote from these models. See [Add more tags](../../use-cases/codegen/models/tags.md#add-more-tags---struct-tags).
+
+## Errors of inline tuples
+
+The validation errors of a tuple declared inline, such as a property `pair`, now have the index of the element:
+`pair.0 in body should be at most 3 chars long`, not `pair.P0`. The errors of a tuple definition already did. The index
+of an additional item now counts the elements of the tuple before it.
+
 ## Objects without properties
 
 `--with-object-as-map` renders an object without properties as `map[string]any` instead of `any`, and `x-go-map` sets

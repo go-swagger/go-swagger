@@ -41,7 +41,7 @@
         {{- end }} []{{ template "schemaType" .AdditionalItems }} `json:"-"`
       {{- end }}
     {{ else }}{{/* named type composition */}}
-      {{ if not (and $.IsBaseType .IsExported) }}{{ .GoType }}{{ end }}
+      {{ if not (and $.IsBaseType .IsExported) }}{{ .GoType }} {{ .EmbeddedTags }}{{ end }}
     {{ end }}
   {{ end }}
   {{range .Properties}}
@@ -107,7 +107,7 @@
       {{- end }}
     {{- else }}
       {{- if not (and .IsBaseType .IsExported) }}
-        {{ .GoType }}
+        {{ .GoType }} {{ .EmbeddedTags }}
       {{- end }}
     {{- end }}
   {{- end }}

@@ -81,8 +81,15 @@ func generateServerFixtures() map[string]generateFixture {
 		"required_any_3675":               fixtureServerValidateModels("3675"),
 		"required_inline_allof_3676":      fixtureServerValidateModels("3676"),
 		"inline_object_path_3677":         fixtureServerValidateModels("3677"),
-		"array_enum_params_3671":          fixtureServerArrayEnumParams3671(),
-		"nested_inline_enum_3648":         fixtureServerNestedInlineEnum3648(defaultServerOpts),
+		"yaml_inline_3653": fixtureServerValidateModels("3653", func(o *GenOpts) {
+			o.StructTags = []string{"yaml"}
+			o.ValidateSpec = false // a property declared twice is not valid
+		}),
+		"inline_tuple_path_3680": fixtureServerValidateModels("3680", func(o *GenOpts) {
+			o.ValidateSpec = false // additionalItems is not valid in Swagger 2.0
+		}),
+		"array_enum_params_3671":  fixtureServerArrayEnumParams3671(),
+		"nested_inline_enum_3648": fixtureServerNestedInlineEnum3648(defaultServerOpts),
 		"nested_inline_enum_3648_expand": fixtureServerNestedInlineEnum3648(func(t *testing.T, spec, target string) *GenOpts {
 			t.Helper()
 
@@ -958,12 +965,22 @@ func fixtureServerNestedInlineEnum3648(prepare func(t *testing.T, spec, target s
 }
 
 // fixtureServerValidateModels generates the fixture of an issue, and runs its validate_test.go in the models.
-func fixtureServerValidateModels(issue string) generateFixture {
+// options change the default server options.
+func fixtureServerValidateModels(issue string, options ...func(*GenOpts)) generateFixture {
 	fixtures := filepath.Join("..", "testdata", "bugs", issue)
 
 	return generateFixture{
-		spec:    filepath.Join(fixtures, "fixture-"+issue+".yaml"),
-		prepare: defaultServerOpts,
+		spec: filepath.Join(fixtures, "fixture-"+issue+".yaml"),
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			opts := defaultServerOpts(t, spec, target)
+			for _, apply := range options {
+				apply(opts)
+			}
+
+			return opts
+		},
 		verify: func(target string) func(*testing.T) {
 			return func(t *testing.T) {
 				input, err := os.ReadFile(filepath.Join(fixtures, "validate_test.go"))
