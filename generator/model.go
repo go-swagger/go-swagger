@@ -336,7 +336,8 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 	}
 
 	if member := pg.polymorphismMember(name); member != nil && member.Role.IsPolymorphic() {
-		pg.GenSchema.PolyCases = polyCases(member, pg.mangler.CamelName(name))
+		// the unexported struct is named after the Go name, as the template does: x-go-name may change it
+		pg.GenSchema.PolyCases = polyCases(member, pg.mangler.CamelName(pg.GenSchema.Name))
 		pg.GenSchema.ChainProperties = chainPropertiesOf(&pg.GenSchema)
 	}
 
@@ -1032,8 +1033,10 @@ func (sg *schemaGenContext) buildProperties() error {
 			}
 			vv = *field
 			hasValidation = true
-		case tpe.IsComplexObject && tpe.IsAnonymous && len(v.Properties) > 0:
-			// this is an anonymous complex construct: build a new type for it
+		case tpe.IsComplexObject && tpe.IsAnonymous &&
+			(len(v.Properties) > 0 || embedsRefMember(&v, sg.TypeResolver.objectAsMap) || sg.composesPolymorphicProperty(&v)):
+			// this is an anonymous complex construct: build a new type for it. An inline allOf that embeds a $ref
+			// member, or has a polymorphic property, needs JSON methods, which an anonymous struct cannot declare.
 			pg := sg.makeNewStruct(sg.makeRefName()+sg.mangler.GoName(k), v)
 			// pg.Path stays empty: the validator of sg adds the path of the property to the errors of the new type
 			pg.IsTuple = sg.IsTuple

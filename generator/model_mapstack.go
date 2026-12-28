@@ -38,7 +38,7 @@ func newMapStack(context *schemaGenContext) (first, last *mapStack, err error) {
 				sch := spec.RefProperty("#/definitions/" + nw.Name)
 				l.NewObj = nw
 
-				l.Type.AdditionalProperties.Schema = sch
+				l.replaceValue(sch)
 				l.ValueRef = l.Context.NewAdditionalProperty(*sch)
 			}
 
@@ -239,4 +239,20 @@ func (mt *mapStack) buildSingle() error {
 	}
 
 	return nil
+}
+
+// replaceValue replaces the schema of the map values. The schemas of the nested levels are shared with the spec, which
+// other definitions build too: replaceValue writes to copies of them, up to the top level, which is a copy already.
+func (mt *mapStack) replaceValue(value *spec.Schema) {
+	level := mt
+	for level.Previous != nil {
+		replaced := *level.Type
+		replaced.AdditionalProperties = withAdditional(replaced.AdditionalProperties, value)
+		level.Type = &replaced
+		level.Context.Schema.AdditionalProperties = replaced.AdditionalProperties
+		value = &replaced
+		level = level.Previous
+	}
+
+	level.Type.AdditionalProperties = withAdditional(level.Type.AdditionalProperties, value)
 }

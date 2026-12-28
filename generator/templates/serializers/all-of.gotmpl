@@ -88,17 +88,31 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
         {{- end }}
       {{ end }}
     {{- else if .IsAnonymous }}
-  var {{ varname .Name }} {{ .GoType }}
-  if err := {{ if .IsBaseType}}Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), &{{ varname .Name }}){{ else }} jsonutils.ReadJSON({{ if or .CapturesKeys .OwnKeysOnly }}{{ varname .Name }}JSON{{ else }}raw{{ end }}, &{{ varname .Name }}){{ end }}; err != nil {
+  {{- if .IsBaseType }}
+  {{ varname .Name }}, err := Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), runtime.JSONConsumer())
+  if err != nil {
     return err
   }
+  {{- else }}
+  var {{ varname .Name }} {{ .GoType }}
+  if err := jsonutils.ReadJSON({{ if or .CapturesKeys .OwnKeysOnly }}{{ varname .Name }}JSON{{ else }}raw{{ end }}, &{{ varname .Name }}); err != nil {
+    return err
+  }
+  {{- end }}
   {{ .ValueExpression }} = {{ varname .Name }}
     {{- end }}
     {{- if not .IsAnonymous }}{{/* unmarshalling allOf named objects */}}
-  var {{ varname .Name }} {{ .GoType }}
-  if err := {{ if .IsBaseType}}Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), &{{ varname .Name }}){{ else }} jsonutils.ReadJSON({{ if or .CapturesKeys .OwnKeysOnly }}{{ varname .Name }}JSON{{ else }}raw{{ end }}, &{{ varname .Name }}){{ end }}; err != nil {
+  {{- if .IsBaseType }}
+  {{ varname .Name }}, err := Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), runtime.JSONConsumer())
+  if err != nil {
     return err
   }
+  {{- else }}
+  var {{ varname .Name }} {{ .GoType }}
+  if err := jsonutils.ReadJSON({{ if or .CapturesKeys .OwnKeysOnly }}{{ varname .Name }}JSON{{ else }}raw{{ end }}, &{{ varname .Name }}); err != nil {
+    return err
+  }
+  {{- end }}
   {{ .ReceiverName }}.{{ dropPackage .GoType }} = {{ varname .Name }}
     {{ end }}
   {{ end }}

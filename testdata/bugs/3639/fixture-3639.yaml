@@ -1,0 +1,81 @@
+swagger: "2.0"
+info:
+  title: payloads whose discriminator names the base type or an intermediate type
+  version: "1"
+paths:
+  /zoos:
+    get:
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Zoo'
+definitions:
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind, name]
+    properties:
+      kind: {type: string}
+      name: {type: string, minLength: 2}
+      nick: {type: string, x-go-name: Nickname}
+      age: {type: integer, x-nullable: true}
+      friend: {$ref: '#/definitions/Animal'}
+      pack: {type: array, items: {$ref: '#/definitions/Animal'}}
+      byName: {type: object, additionalProperties: {$ref: '#/definitions/Animal'}}
+      tags: {type: array, items: {type: string}}
+  Mammal:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - type: object
+        properties:
+          legs: {type: integer, maximum: 4}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+      - type: object
+        properties:
+          bark: {type: string}
+  Zoo:
+    type: object
+    properties:
+      star: {$ref: '#/definitions/Animal'}
+      all: {type: array, items: {$ref: '#/definitions/Animal'}}
+      byPen: {type: object, additionalProperties: {$ref: '#/definitions/Animal'}}
+  Pens:
+    type: object
+    additionalProperties: {$ref: '#/definitions/Animal'}
+  # a base type with additionalProperties, and a tuple with a polymorphic element
+  Shape:
+    type: object
+    discriminator: shapeType
+    required: [shapeType]
+    properties:
+      shapeType: {type: string}
+      label: {type: string}
+    additionalProperties: {type: string}
+  Square:
+    allOf:
+      - $ref: '#/definitions/Shape'
+      - properties: {side: {type: integer}}
+  Labelled:
+    type: array
+    items:
+      - $ref: '#/definitions/Animal'
+      - {type: string}
+  # the discriminator is a named string type
+  VehicleType:
+    type: string
+    enum: [Vehicle, Car]
+  Vehicle:
+    type: object
+    discriminator: vehicleType
+    required: [vehicleType]
+    properties:
+      vehicleType: {$ref: '#/definitions/VehicleType'}
+      wheels: {type: integer}
+  Car:
+    allOf:
+      - $ref: '#/definitions/Vehicle'
+      - properties: {seats: {type: integer}}

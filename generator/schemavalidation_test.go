@@ -748,13 +748,14 @@ func TestAdditionalProperties_Simple(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NotNil(t, fsm.Type)
-	assert.Equal(t, &schema, fsm.Type)
+	assert.EqualT(t, &sg.Schema, fsm.Type)
 	assert.Equal(t, fsm, lsm)
 	require.NotNil(t, fsm.Type.AdditionalProperties)
 	require.NotNil(t, fsm.Type.AdditionalProperties.Schema)
 	assert.NotNil(t, fsm.NewObj)
 	assert.Nil(t, fsm.Next)
 	assert.EqualT(t, "#/definitions/NamedMapComplexAnon", fsm.Type.AdditionalProperties.Schema.Ref.GetURL().String())
+	assert.Empty(t, schema.AdditionalProperties.Schema.Ref.String(), "the schema of the spec keeps its inline values")
 
 	require.NoError(t, lsm.Build())
 }
@@ -790,7 +791,7 @@ func TestAdditionalProperties_Nested(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.NotNil(t, fsm.Type)
-	assert.Equal(t, &schema, fsm.Type)
+	assert.EqualT(t, &sg.Schema, fsm.Type)
 	assert.Empty(t, fsm.Context.Path)
 	assert.NotNil(t, schema.AdditionalProperties.Schema)
 
@@ -798,7 +799,7 @@ func TestAdditionalProperties_Nested(t *testing.T) {
 	require.Nil(t, fsm.Previous)
 
 	assert.NotNil(t, fsm.Type)
-	assert.Equal(t, &schema, fsm.Type)
+	assert.EqualT(t, &sg.Schema, fsm.Type)
 	assert.NotEqual(t, fsm, lsm)
 	require.NotNil(t, fsm.Type.AdditionalProperties)
 	require.NotNil(t, fsm.Type.AdditionalProperties.Schema)
@@ -810,6 +811,8 @@ func TestAdditionalProperties_Nested(t *testing.T) {
 	assert.NotNil(t, fsm.Next.Next.ValueRef)
 	assert.Nil(t, fsm.Next.Next.Next)
 	assert.Equal(t, fsm.Next.Next, lsm)
+	inner := schema.AdditionalProperties.Schema.AdditionalProperties.Schema.AdditionalProperties.Schema
+	assert.Empty(t, inner.Ref.String(), "the schema of the spec keeps its inline values")
 	require.NoError(t, lsm.Build())
 }
 
