@@ -53,8 +53,8 @@ github.com/go-openapi/jsonreference v1.0.4 h1:JQX4DkuQE12tqha53+oNxQczmHtVWHhd73
 github.com/go-openapi/jsonreference v1.0.4/go.mod h1:ajEi5opRM/RuQ2SnbUeyAdO5GUdpGRudLxinKVrUWG8=
 github.com/go-openapi/loads v0.27.0 h1:EX7u5tG/hEAw/3KUkm1Y6WiPOLREvUxDvG7RmqOt6bk=
 github.com/go-openapi/loads v0.27.0/go.mod h1:DeQkXma4BkkrEtxhPQ8up4Pc/4CMoMqnTTRmyzRNsGw=
-github.com/go-openapi/playground v0.2.0 h1:IDw1GNgHw4eWvrUcRMn8UqdtxkycKmuQOzdJ3AGbjIc=
-github.com/go-openapi/playground v0.2.0/go.mod h1:LqErpG/zA+MFdJ7iYf8wUKX/CtQFo3DktLfvRcrEA8E=
+github.com/go-openapi/playground v0.2.1 h1:KKI71pRXPLbBdXhWhcUIv4A5BFwAAm2glKlw5RNnahs=
+github.com/go-openapi/playground v0.2.1/go.mod h1:LqErpG/zA+MFdJ7iYf8wUKX/CtQFo3DktLfvRcrEA8E=
 github.com/go-openapi/runtime v0.36.0 h1:xnH5P52flA82xpRt2wZPhm2BallySu26IfKQ7rz3Abs=
 github.com/go-openapi/runtime v0.36.0/go.mod h1:ObgGwgNsfEsZAVw3hbnj9A930+5RqHRWhAS80QFqi9g=
 github.com/go-openapi/runtime/server-middleware v0.36.0 h1:aQsLpdcRwEwwDS2/Jca5EmJSPWyBCLEW4pNPDr1zxgQ=
