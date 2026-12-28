@@ -841,7 +841,9 @@ func (sg *schemaGenContext) buildAllOf() error {
 	if sg.Container == "" {
 		sg.Container = sg.Name
 	}
-	members := slices.Clone(sg.Schema.AllOf) // the loop replaces some members by a $ref to a new type
+	members := slices.Clone(sg.Schema.AllOf)
+	// the loop replaces some members by a $ref to a new type: work on a copy, since the slice is shared with the spec
+	sg.Schema.AllOf = slices.Clone(sg.Schema.AllOf)
 	defer sg.markMemberKeys(members)
 	for i, schema := range sg.Schema.AllOf {
 		sch := schema

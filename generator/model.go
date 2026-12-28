@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
@@ -927,8 +928,10 @@ func (sg *schemaGenContext) buildProperties() error {
 		return err
 	}
 
-	for k, v := range sg.Schema.Properties {
-		vv := v
+	// in a stable order: the types hoisted from the properties get unique names in this order
+	for _, k := range slices.Sorted(maps.Keys(sg.Schema.Properties)) {
+		vv := sg.Schema.Properties[k]
+		v := vv
 
 		// check if this requires de-anonymizing, if so lift this as a new struct and extra schema
 		tpe, err := sg.TypeResolver.ResolveSchema(&vv, true, sg.IsTuple || slices.Contains(sg.Schema.Required, k))
@@ -1308,7 +1311,37 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 }
 
 func (sg *schemaGenContext) makeNewStruct(name string, schema spec.Schema) *schemaGenContext {
-	return sg.makeNewType(sg.newTypeName(name), schema)
+	return sg.makeNewType(sg.uniqueTypeName(sg.newTypeName(name), &schema), schema)
+}
+
+// uniqueTypeName returns name, or a new name when another definition of the spec already has it: a definition of the
+// spec, or a type hoisted from another anonymous schema, e.g. the items of a property blueprintInputs and the items
+// of the property inputs of a property blueprint. The new name is name with the suffix Alt, Alt2, ... and a
+// [CodeNameConflict] warning.
+//
+// A definition equal to schema keeps the name: the same anonymous schema, hoisted again when another definition
+// builds it, e.g. a subtype that builds the properties of its base type.
+func (sg *schemaGenContext) uniqueTypeName(name string, schema *spec.Schema) string {
+	definitions := sg.TypeResolver.Doc.Spec().Definitions
+	taken := func(candidate string) bool {
+		existing, ok := definitions[candidate]
+
+		return ok && !reflect.DeepEqual(existing, *schema)
+	}
+	if !taken(name) {
+		return name
+	}
+
+	const firstNumbered = 2
+	unique := name + "Alt"
+	for n := firstNumbered; taken(unique); n++ {
+		unique = name + "Alt" + strconv.Itoa(n)
+	}
+	sg.diagnostics.reportf(SeverityWarning, CodeNameConflict, "",
+		"the type %s for an anonymous schema of %s has the name of another type: it is renamed %s",
+		name, sg.TypeResolver.ModelName, unique)
+
+	return unique
 }
 
 // newTypeName returns the Go name of a type hoisted from an anonymous schema of sg: name, prefixed with the model
@@ -1704,7 +1737,8 @@ func (sg *schemaGenContext) shortCircuitNamedRef() (bool, error) {
 
 		tpe.SwaggerType = tpx.SwaggerType
 		sch := spec.Schema{}
-		pg := sg.makeNewStruct(sg.Name, sch)
+		// the definition replaces its own schema: its name is taken by itself, so it keeps it
+		pg := sg.makeNewType(sg.newTypeName(sg.Name), sch)
 		if err := pg.makeGenSchema(); err != nil {
 			return true, err
 		}

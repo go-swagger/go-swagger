@@ -11,6 +11,7 @@ import (
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
+	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 )
 
@@ -131,4 +132,53 @@ func TestModelBuild_DoesNotHideAnonymousItems(t *testing.T) {
 		names = append(names, extra.Name)
 	}
 	require.SliceContainsT(t, names, "MyBaseTypeMyObjectResellersItems0")
+}
+
+func TestModelBuild_HoistedTypeNames(t *testing.T) {
+	t.Parallel()
+
+	build := func(t *testing.T, name string) (*GenDefinition, string) {
+		t.Helper()
+
+		doc, err := loads.Spec("../testdata/codegen/hoisted-name-collision.yaml")
+		require.NoError(t, err)
+		opts := opts(t)
+		diagnostics := collectDiagnostics(opts)
+		genModel, err := makeGenDefinition(name, "models", doc.Spec().Definitions[name], doc, opts)
+		require.NoError(t, err)
+
+		return genModel, diagnostics.String()
+	}
+	itemType := func(t *testing.T, model *GenDefinition, property string) string {
+		t.Helper()
+
+		for _, p := range model.Properties {
+			if p.Name == property {
+				require.NotNil(t, p.Items)
+
+				return p.Items.GoType
+			}
+		}
+		t.Fatalf("no property %s in %s", property, model.Name)
+
+		return ""
+	}
+
+	t.Run("two anonymous schemas with the same name get two types", func(t *testing.T) {
+		t.Parallel()
+
+		cluster, diagnostics := build(t, "Cluster")
+		assert.EqualT(t, "ClusterBlueprintInputsItems0Alt", itemType(t, cluster, "blueprintInputs"))
+		assert.StringContainsT(t, diagnostics,
+			"the type ClusterBlueprintInputsItems0 for an anonymous schema of Cluster has the name of another type: "+
+				"it is renamed ClusterBlueprintInputsItems0Alt")
+	})
+
+	t.Run("an anonymous schema does not take the name of a definition", func(t *testing.T) {
+		t.Parallel()
+
+		holder, diagnostics := build(t, "Holder")
+		assert.EqualT(t, "HolderBarsItems0Alt", itemType(t, holder, "bars"))
+		assert.StringContainsT(t, diagnostics, "it is renamed HolderBarsItems0Alt")
+	})
 }
