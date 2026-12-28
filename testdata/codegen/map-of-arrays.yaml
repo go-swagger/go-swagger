@@ -1,0 +1,98 @@
+swagger: "2.0"
+info:
+  title: maps of arrays, with named and anonymous items
+  version: "1.0"
+paths: {}
+definitions:
+  Pet:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind:
+        type: string
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - properties:
+          bark:
+            type: string
+  Plain:
+    type: object
+    properties:
+      a:
+        type: string
+  # anonymous items become a new type, named after the model: the type of the map must name it
+  Holder:
+    type: object
+    properties:
+      inlinePoly:
+        type: object
+        additionalProperties:
+          type: array
+          items:
+            type: object
+            discriminator: kind
+            required: [kind]
+            properties:
+              kind:
+                type: string
+      refPoly:
+        type: object
+        additionalProperties:
+          type: array
+          items:
+            $ref: '#/definitions/Pet'
+      inlinePlain:
+        type: object
+        additionalProperties:
+          type: array
+          items:
+            type: object
+            properties:
+              a:
+                type: string
+      refPlain:
+        type: object
+        additionalProperties:
+          type: array
+          items:
+            $ref: '#/definitions/Plain'
+      nestedInlinePoly:
+        type: object
+        additionalProperties:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              discriminator: kind
+              required: [kind]
+              properties:
+                kind:
+                  type: string
+      nestedRefPoly:
+        type: object
+        additionalProperties:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/definitions/Pet'
+  TopInlinePoly:
+    type: object
+    additionalProperties:
+      type: array
+      items:
+        type: object
+        discriminator: kind
+        required: [kind]
+        properties:
+          kind:
+            type: string
+  TopRefPoly:
+    type: object
+    additionalProperties:
+      type: array
+      items:
+        $ref: '#/definitions/Pet'
