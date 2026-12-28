@@ -118,12 +118,14 @@ type GenSchema struct {
 	// A $ref schema holds its sibling extensions only, not those of the definition it refers to.
 	Extensions spec.Extensions
 
-	// GenEnum holds the generated names for the Enum of this schema. It is nil when the schema has no enum,
-	// or when no template declares one for it: validators then call the method name they used to build,
-	// which may be undeclared (nested allOf properties of an expanded spec).
+	// GenEnum holds the generated names for the Enum of this schema. It is nil when the schema has no enum, or when the
+	// rendered type has no validators.
 	GenEnum *GenEnum
 	// ItemsGenEnum holds the generated names for ItemsEnum. It is the GenEnum of ItemsEnumSchema.
 	ItemsGenEnum *GenEnum
+	// NestedEnums lists the enums of the schemas rendered inline below the properties of the type, such as an inline allOf:
+	// the type declares them. [planEnums] sets it on the top schema only.
+	NestedEnums []*GenEnum
 	// UntypedEnumValidator is the function that checks a value of this schema, a $ref to a definition that is an
 	// interface (any) with an enum, such as ValidateAnything: see [untypedEnumValidator]. An interface type has no
 	// Validate method.
@@ -702,9 +704,14 @@ func (g *GenParameter) IsFileParam() bool {
 	return g.SwaggerType == file
 }
 
+// ComparesJSONEnum tells if the enum of this array parameter compares decoded JSON: see [GenItems.ComparesJSONEnum].
+func (g GenParameter) ComparesJSONEnum() bool {
+	return g.Child != nil && g.Child.ComparesJSONEnum()
+}
+
 // ItemsDepth returns a string "items.items..." with as many items as the level of nesting of the array.
 // For a parameter object, it always returns "".
-func (g *GenParameter) ItemsDepth() string {
+func (g GenParameter) ItemsDepth() string {
 	// NOTE: this is currently used by templates to generate explicit comments in nested structures
 	return ""
 }
@@ -787,6 +794,19 @@ type GenItems struct {
 
 	// Extensions holds the vendor extensions of these items, as written in the spec.
 	Extensions spec.Extensions
+}
+
+// ComparesJSONEnum tells if an enum of arrays of these items compares decoded JSON, not Go values: the innermost items are
+// interface values, of any type or of a polymorphic type.
+//
+// The enum in the spec cannot be decoded into a polymorphic type, and a number in a value of any may be a json.Number.
+func (g *GenItems) ComparesJSONEnum() bool {
+	inner := g
+	for inner.Child != nil {
+		inner = inner.Child
+	}
+
+	return inner.IsInterface || inner.IsBaseType
 }
 
 // ItemsDepth returns a string "items.items..." with as many items as the level of nesting of the array.

@@ -140,7 +140,37 @@
   {{- end }}
 {{- end }}
 
+{{ define "sliceparamenumvalidator" }}{{/* .Param is an array parameter or array items with an enum, .Slice the Go expression of the array, of type .Param.GoType */}}
+  {{- $slice := .Slice }}
+  {{- with .Param }}
+
+// {{ .ItemsDepth }}Enum: {{ escapeDoubleQuoted (printf "%v" .Enum) }}
+{
+    {{- if .ComparesJSONEnum }}
+  // the array holds interface values: compare the decoded JSON
+  var (
+    value any
+    values []any
+  )
+  if err := jsonutils.FromDynamicJSON({{ $slice }}, &value); err != nil {
+    return err
+  }
+    {{- else }}
+  var values []{{ .GoType }}
+    {{- end }}
+  if err := json.Unmarshal([]byte({{ printf "%q" (json .Enum) }}), &values); err != nil {
+    return err
+  }
+  if err := validate.EnumCase({{ .Path }}, {{ printf "%q" .Location }}, {{ if .ComparesJSONEnum }}value{{ else }}{{ $slice }}{{ end }}, values, true); err != nil {
+    return err
+  }
+}
+  {{- end }}
+{{- end }}
+
 {{ define "sliceparamvalidator"}}
+  {{- $nested := and .Child (not (hasPrefix .ValueExpression "o.")) }}
+  {{- $raw := and $nested (not .SkipParse) }}{{/* the strings split from the parameter */}}
   {{- if or .MinItems .MaxItems }}
 
     {{ camelize .Name }}Size := int64(len({{ if and (not .IsArray) (not .HasDiscriminator) (not .IsInterface) (not .IsStream) .IsNullable }}*{{ end }}{{ if and .Child (not (hasPrefix .ValueExpression "o.")) }}{{ .Child.ValueExpression }}C{{ else }}{{ .ValueExpression }}{{ end }}))
@@ -162,7 +192,6 @@ if err := validate.MaxItems({{ .Path }}, {{ printf "%q" .Location }}, {{ cameliz
   {{- if .UniqueItems }}
 
 // {{ .ItemsDepth }}uniqueItems: true
-    {{- $raw := and .Child (not ( hasPrefix .ValueExpression "o." )) (not .SkipParse) }}{{/* the strings split from the parameter */}}
     {{- $unique := "UniqueItems" }}
     {{- if or $raw (and .ElemType .ElemType.IsScalar) }}
       {{- $unique = "UniqueScalarItems" }}
@@ -182,23 +211,13 @@ if err := validate.{{ $unique }}({{ .Path }}, {{ printf "%q" .Location }}, {{ if
   return err
 }
  {{- end }}
- {{- if .Enum }}
-
-// {{ .ItemsDepth }}Enum: {{ escapeDoubleQuoted (printf "%v" .Enum) }}
-if err := validate.EnumCase(
-  {{- .Path }}, {{ printf "%q" .Location }},
-  {{- if and (not .IsArray) (not .HasDiscriminator) (not .IsInterface) (not .IsStream) .IsNullable }}*{{ end -}}
-  {{- if .Child -}}
-    {{- if not ( hasPrefix .ValueExpression "o." ) -}}
-    {{- .Child.ValueExpression }}C{{- if .IsCustomFormatter }}.String(){{ end -}}
-    {{- else -}}
-      {{- .ValueExpression -}}{{- if .Child.IsCustomFormatter }}.String(){{ end -}}
-    {{- end -}}
-  {{- end -}},
-  {{- printGoLiteral .Enum -}}, {{ if .IsEnumCI }}false{{ else }}true{{ end }}); err != nil {
-  return err
-  }
-  {{- end }}
+ {{- if and .Enum (not $raw) }}{{/* the enum of raw items is checked once they are parsed: see sliceparambinder */}}
+    {{- $slice := .ValueExpression }}
+    {{- if $nested }}
+      {{- $slice = print .Child.ValueExpression "C" }}
+    {{- end }}
+    {{- template "sliceparamenumvalidator" (dict "Param" . "Slice" $slice) }}
+ {{- end }}
 {{- end }}
 
 {{- define "childvalidator" }}
@@ -331,8 +350,14 @@ for {{ if .Child.NeedsIndex }}{{ .IndexVar }}{{ else }}_{{ end }}, {{ .Child.Val
     {{- if .Child.HasSliceValidations }}
       {{- template "sliceparamvalidator" .Child }}
     {{- end }}
+    {{- if and .Child.Enum (not .Child.SkipParse) }}{{/* an empty array is dropped, but checked first */}}
+    {{ template "sliceparambinder" .Child }}
+    {{- template "sliceparamenumvalidator" (dict "Param" .Child "Slice" (print .Child.Child.ValueExpression "R")) }}
+  if len({{ .Child.Child.ValueExpression }}C) > 0 {
+    {{- else }}
   if len({{ .Child.Child.ValueExpression }}C) > 0 {
     {{ template "sliceparambinder" .Child }}
+    {{- end }}
     {{ .Child.ValueExpression }}R = append({{ .Child.ValueExpression }}R, {{ .Child.ValueExpression }}{{ if or .Child.IsArray .Child.IsMap }}IR{{end}})
   }
   {{- else if .Child.IsMap }}{{/* simple map in items (possible with body params)*/}}

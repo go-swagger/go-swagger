@@ -501,11 +501,11 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
             {{- else }}{{/* validation of anonymous objects */}}
               {{ range .AllOf }}
                 {{ range .Properties }}
-                  {{ template "propertyvalidator" . }}
+                  {{ template "inlinepropertyvalidator" . }}
                 {{ end }}
               {{- end }}
               {{ range .Properties }}
-                {{ template "propertyvalidator" . }}
+                {{ template "inlinepropertyvalidator" . }}
               {{ end }}
             {{- end }}
             {{ if and .IsTuple .AdditionalItems }}
@@ -565,11 +565,11 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
           {{- else }}
             {{ range .AllOf }}
               {{ range .Properties }}
-                {{ template "propertyvalidator" . }}
+                {{ template "inlinepropertyvalidator" . }}
               {{ end }}
             {{- end }}
             {{ range .Properties }}
-              {{ template "propertyvalidator" . }}
+              {{ template "inlinepropertyvalidator" . }}
             {{- end }}
           {{- end }}
           {{ if and .IsTuple .AdditionalItems }}
@@ -770,11 +770,11 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
     {{ template "minmaxProperties" .}}
     {{ range .AllOf }}
       {{ range .Properties }}
-        {{ template "propertyvalidator" . }}
+        {{ template "inlinepropertyvalidator" . }}
       {{ end }}
     {{ end }}
     {{ range .Properties }}
-      {{ template "propertyvalidator" . }}
+      {{ template "inlinepropertyvalidator" . }}
     {{ end }}
   {{- end }}
   {{- if and .IsTuple .AdditionalItems }}
@@ -814,6 +814,19 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
 
 {{end}}
 
+{{ define "inlinepropertyvalidator" }}{{/* validates a property of an anonymous struct, in the validator of the type that holds it: the enum of an optional property applies only when it is set */}}
+  {{- if and .Enum .GenEnum (not .Required) }}
+    {{- if .IsInterface }}
+  if {{ .ValueExpression }} != nil {
+    {{- else }}
+  if !typeutils.IsZero({{ .ValueExpression }}) {
+    {{- end }}
+    {{ template "propertyvalidator" . }}
+  }
+  {{- else }}
+    {{ template "propertyvalidator" . }}
+  {{- end }}
+{{ end }}
 {{define "propertyvalidator" }}
   {{- if and .IsInterface .Required (or (and .Enum .GenEnum) .UntypedEnumValidator) }}
   if {{ .ValueExpression }} == nil {
@@ -1143,4 +1156,6 @@ func ({{.ReceiverName }} *{{ .GoName }}) validate{{ .GoName }}Items(formats strf
   return nil
 }
   {{ end }}
+
+  {{- range .NestedEnums }}{{ template "enumDeclarations" . }}{{ end }}
 {{ end }}

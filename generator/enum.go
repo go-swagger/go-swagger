@@ -204,7 +204,8 @@ func enumValueString(value any) string {
 //
 // It follows the declarations in schemavalidator.gotmpl, site by site: the enum of the type itself, of its items, of
 // its additionalProperties and additionalItems, and those of its properties, including the properties of allOf
-// members. Names are built from the type (top) and the schema that holds the enum, as the templates did inline.
+// members. The enums of the schemas rendered inline below those come last, in top.NestedEnums: see planNested.
+// Names are built from the type (top) and the schema that holds the enum, as the templates did inline.
 //
 // location is the JSON pointer of top in the spec, or empty when top has none (an extra schema). The planner reports
 // invalid names extensions at it.
@@ -234,6 +235,8 @@ func planEnums(mangler naming.Mangler, d *diagnostics, location string, top *Gen
 			}
 		}
 	}
+
+	p.planNested()
 
 	for _, enum := range p.enums {
 		enum.SwitchExpr, enum.Cases = switchCases(enum)
@@ -965,6 +968,81 @@ func (p *enumPlanner) planProperty(prop *GenSchema, location string, withConsts 
 		enum.Receiver = p.memberReceiver(ap.ReceiverName)
 		enum.Consts = p.consts(schemaHolder(ap), enum.owner, apLocation, "", ap.Enum, false)
 		ap.GenEnum = enum
+	}
+}
+
+// planNested plans the enums that the validators of the type check inline, below its properties, items and additional
+// properties: those of an anonymous struct, such as an inline allOf, and of the arrays and maps that hold one.
+//
+// These schemas have no Validate method, so the type declares their enums. It follows the calls to propertyvalidator in
+// schemavalidator.gotmpl.
+func (p *enumPlanner) planNested() {
+	top := p.top
+	declared := len(p.enums)
+
+	p.planInlineProperties(top, "", p.location, func(prop *GenSchema, isMember bool) bool {
+		return (prop.Required || prop.HasValidations) && (!isMember || prop.Name != top.DiscriminatorField)
+	})
+	if top.Items != nil {
+		p.planInline(top.Items, "Items", p.locate("items"))
+	}
+	if top.AdditionalProperties != nil {
+		p.planInline(top.AdditionalProperties, "Value", p.locate("additionalProperties"))
+	}
+
+	top.NestedEnums = p.enums[declared:]
+}
+
+// planInlineProperties calls planInline on the properties of schema and of its allOf members that validates accepts.
+func (p *enumPlanner) planInlineProperties(schema *GenSchema, path, location string, validates func(prop *GenSchema, isMember bool) bool) {
+	for i := range schema.AllOf {
+		member := &schema.AllOf[i]
+		for j := range member.Properties {
+			prop := &member.Properties[j]
+			if validates(prop, true) {
+				p.planInline(prop, path+prop.GoName, locateUnder(location, "allOf", strconv.Itoa(i), "properties", prop.Name))
+			}
+		}
+	}
+
+	for i := range schema.Properties {
+		prop := &schema.Properties[i]
+		if validates(prop, false) {
+			p.planInline(prop, path+prop.GoName, locateUnder(location, "properties", prop.Name))
+		}
+	}
+}
+
+// planInline plans the enum of schema, unless it has one planned, then those of the schemas rendered inline in it.
+//
+// path is the Go name of schema below the type: the names of the properties that lead to it, with "Items" for the items
+// of an array and "Value" for the values of a map. The names of the enum are built from it, so two properties with the
+// same name do not share a validator. Like those of allOf members, these enums get no constants by default.
+func (p *enumPlanner) planInline(schema *GenSchema, path, location string) {
+	if schema.IsAliased && !schema.IsAnonymous {
+		return // a named type validates itself
+	}
+
+	if len(schema.Enum) > 0 && schema.GenEnum == nil {
+		top := p.top
+		enum := p.add(newEnum(schema.Enum, schema, schema.IsEnumCI), top.Name+"."+path, location)
+		enum.SliceVar = p.mangler.CamelName(top.Name) + "Type" + path + "PropEnum"
+		enum.ValidateFunc = "validate" + path + "Enum"
+		enum.ValuesFunc = top.GoName + path + "EnumValues"
+		enum.ValuePointer = takesPointer(schema)
+		enum.Receiver = p.memberReceiver(schema.ReceiverName)
+		enum.Consts = p.consts(schemaHolder(schema), enum.owner, location, "", schema.Enum, false)
+		schema.GenEnum = enum
+	}
+
+	switch {
+	case schema.IsArray && schema.Items != nil:
+		p.planInline(schema.Items, path+"Items", locateUnder(location, "items"))
+	case schema.IsMap && schema.AdditionalProperties != nil:
+		p.planInline(schema.AdditionalProperties, path+"Value", locateUnder(location, "additionalProperties"))
+	case schema.IsAnonymous:
+		// objectvalidator renders all of them
+		p.planInlineProperties(schema, path, location, func(*GenSchema, bool) bool { return true })
 	}
 }
 
