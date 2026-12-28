@@ -66,6 +66,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"renamed_polymorphic_3643":        fixtureModelsProgram("3643", "fixture-3643.yaml", "models_test.go"),
 		"polymorphic_inline_allof_3679":   fixtureModelsProgram("3679", "fixture-3679.yaml", "models_test.go"),
 		"base_type_hoisting_3642":         fixtureModelsProgram("3642", "fixture-3642.yaml", "models_test.go"),
+		"base_name_payload_3639":          fixtureModelsProgram("3639", "fixture-3639.yaml", "models_test.go"),
 		"nullable_headers_2249":           fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":    fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":              fixtureServerYamlpcImport1603(),
