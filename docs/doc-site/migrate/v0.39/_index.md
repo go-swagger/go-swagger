@@ -13,6 +13,7 @@ Some changes can break your scripts:
 | Generated code calls `validate.UniqueScalarItems` | your project requires `github.com/go-openapi/validate` older than v1.1.0 | [Specs and commands](specs-and-commands.md#uniqueitems-on-scalars) |
 | A response header with `x-nullable: true` is a pointer | your spec already sets `x-nullable` on a response header | [Specs and commands](specs-and-commands.md#nullable-response-headers) |
 | A property `allOf: [$ref]` to a type that is not an object is that type, not a struct | your code reads the embedded field, such as `h.Status.Status` | [Specs and commands](specs-and-commands.md#allof-with-a-single-ref) |
+| With `--struct-tags yaml`, YAML writes the `$ref` members of an `allOf` inline | you store YAML written from these models | [Specs and commands](specs-and-commands.md#yaml-and-allof) |
 | Validation errors of an inline tuple name the element `pair.0`, not `pair.P0` | a program or a test reads the text of these errors | [Specs and commands](specs-and-commands.md#errors-of-inline-tuples) |
 | A layout `target` outside `--target` fails the run | your config layout writes files outside `--target` | [Generated files](generated-files.md#files-stay-under-the-target) |
 | A symbolic link that leads out of `--target` fails the run | you generate into a folder that is a link to another place | [Generated files](generated-files.md#symbolic-links) |

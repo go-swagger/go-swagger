@@ -1760,6 +1760,8 @@ func (sg *schemaGenContext) shortCircuitNamedRef() (bool, error) {
 	branch.GenSchema.HasValidations = !tpx.IsInterface && !tpx.IsStream
 	sg.GenSchema.AllOf = append(sg.GenSchema.AllOf, branch.GenSchema)
 
+	sg.markYAMLInline([]int{0}, []spec.Schema{sg.Schema})
+
 	return true, nil
 }
 

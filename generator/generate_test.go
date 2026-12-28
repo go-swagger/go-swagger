@@ -81,6 +81,10 @@ func generateServerFixtures() map[string]generateFixture {
 		"required_any_3675":               fixtureServerValidateModels("3675"),
 		"required_inline_allof_3676":      fixtureServerValidateModels("3676"),
 		"inline_object_path_3677":         fixtureServerValidateModels("3677"),
+		"yaml_inline_3653": fixtureServerValidateModels("3653", func(o *GenOpts) {
+			o.StructTags = []string{"yaml"}
+			o.ValidateSpec = false // a property declared twice is not valid
+		}),
 		"inline_tuple_path_3680": fixtureServerValidateModels("3680", func(o *GenOpts) {
 			o.ValidateSpec = false // additionalItems is not valid in Swagger 2.0
 		}),

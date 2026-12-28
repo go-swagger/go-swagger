@@ -156,6 +156,8 @@ type GenSchema struct {
 	// IsFlatMember marks an allOf member of a root or an intermediate type that is not embedded in its interface: the
 	// impl struct holds its properties as private fields, with accessors.
 	IsFlatMember bool
+	// IsYAMLInline marks an embedded allOf member that needs the tag yaml:",inline".
+	IsYAMLInline bool
 	// CapturesKeys marks an allOf member that keeps the JSON keys it does not declare, in a map. The composed type
 	// hands it only the keys outside SiblingKeys, or only OwnKeys.
 	CapturesKeys bool

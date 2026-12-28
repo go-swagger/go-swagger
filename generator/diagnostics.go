@@ -67,8 +67,8 @@ const (
 	CodeEmptySchema Code = "codegen.empty-schema"
 	// CodeRequiredDefault marks a required property with a default value or readOnly.
 	CodeRequiredDefault Code = "codegen.required-default"
-	// CodeAllOfConflict marks an allOf whose members conflict: arrays, which cannot be serialized, or a value that
-	// an inlined member sets differently from the composed schema.
+	// CodeAllOfConflict marks an allOf whose members conflict: arrays, which cannot be serialized, a value that
+	// an inlined member sets differently from the composed schema, or a member that YAML cannot inline.
 	CodeAllOfConflict Code = "codegen.allof-conflict"
 	// CodeAllOfRequired marks a required name in an allOf member that the generated code does not enforce: no inline
 	// member declares the property.
