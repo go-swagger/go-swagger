@@ -87,9 +87,6 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}
       {{- end }}{{/* TODO(fred): handle AdditionalProperties in base type */}}
     {{- end }}
   {{- end }}
-  {{- if .IsSubType }}
-    {{ template "mapOrSliceGetter" . }}
-  {{- end }}
   {{- template "serializersSchema" . }}
 {{- end }}
 {{- if and .IncludeValidator (not .IsSuperAlias) (not .IsEmbedded) }}{{/* aliased types type A = B do not redefine methods */}}

@@ -52,7 +52,7 @@
     {{- if .AdditionalProperties }}
     {{ template "docstring" (dict "Ctx" .AdditionalProperties) }}
     {{- template "validationStructfield" .AdditionalProperties }}
-      {{- if and .IsExported (not .IsSubType) }}
+      {{- if .IsExported }}
         {{- .AdditionalProperties.GoName }}
       {{- else }}
         {{- .AdditionalProperties.GoName }}Field
@@ -188,7 +188,7 @@
         {{ if .IsExported }}{{ .AdditionalItems.GoName }}{{ else }}{{ .AdditionalItems.Name }}{{ end }} []{{ template "schemaType" .AdditionalItems }} `json:"-"`
       {{ end }}
     {{ else }}
-      {{ if not (and .IsBaseType .IsExported) }}
+      {{ if and .IsBaseType (not .IsExported) }}{{/* another named member decodes alone: embedded, its UnmarshalJSON would decode the whole struct */}}
         {{ .GoType }}
       {{ end }}
     {{ end }}

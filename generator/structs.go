@@ -178,6 +178,22 @@ type GenSchema struct {
 	// ChainProperties are the properties of a root or an intermediate type along its ancestor chain, root first:
 	// its impl struct holds them, with accessors, and a leaf child inherits them all.
 	ChainProperties GenSchemaList
+	// ExtraKeys is the map of a subtype that keeps the JSON keys that no type of its hierarchy declares. Nil when no
+	// type of the hierarchy allows additionalProperties.
+	ExtraKeys *GenExtraKeys
+}
+
+// GenExtraKeys is the map of a subtype that keeps the JSON keys that no type of its hierarchy declares.
+//
+// One map owns these keys: the map of the subtype, else the map of one of its inline allOf members, else the map of
+// its base type. Another map of the hierarchy stays empty.
+type GenExtraKeys struct {
+	// Field is the name of the map field in the struct of the subtype.
+	Field string
+	// Value is the schema of the values of the map.
+	Value *GenSchema
+	// Declared are the JSON names that the subtype, its allOf members and its base types declare.
+	Declared []string
 }
 
 // GenEnum holds the names and constants that templates render for one enum.

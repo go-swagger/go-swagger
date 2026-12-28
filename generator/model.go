@@ -482,8 +482,78 @@ func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg st
 	}
 
 	dedupeAllOfProperties(pg.GenSchema.AllOf, knownProperties)
+	pg.GenSchema.ExtraKeys = extraKeysOf(&pg.GenSchema, specDoc.Spec(), &schema, builtAllOfMembers(&schema, opts.WantsObjectAsMap))
 
 	return nil
+}
+
+// extraKeysOf returns the map of the subtype gs that keeps the JSON keys that no type of its hierarchy declares, or
+// nil when no type of the hierarchy allows additionalProperties, or when a named allOf member keeps them. schema is
+// the definition of gs, and built the positions in schema.AllOf of the members of gs.
+//
+// The map of the subtype owns the keys, else the map of its first inline allOf member, else the map of its base
+// type. A member is a candidate when the struct of the subtype holds its map as an exported field.
+//
+// A named member that keeps keys (see [GenSchema.CapturesKeys]) decodes itself: it is an inline member hoisted to a
+// type. It owns the keys, unless the subtype has a map: it then receives only the keys it declares.
+func extraKeysOf(gs *GenSchema, root *spec.Swagger, schema *spec.Schema, built []int) *GenExtraKeys {
+	hasMap := func(s *GenSchema) bool {
+		return s.HasAdditionalProperties && s.AdditionalProperties != nil
+	}
+
+	for position := range gs.AllOf {
+		member := &gs.AllOf[position]
+		if member.IsAnonymous || member.IsBaseType || !member.CapturesKeys || member.OwnKeysOnly {
+			continue
+		}
+		if !hasMap(gs) {
+			return nil
+		}
+		if position >= len(built) {
+			continue
+		}
+		own := make(map[string]struct{})
+		collectDeclaredKeys(root, &schema.AllOf[built[position]], own, make(map[string]struct{}))
+		member.OwnKeysOnly = true
+		member.SiblingKeys = nil
+		member.OwnKeys = slices.Sorted(maps.Keys(own))
+	}
+
+	var owner *GenSchema
+	switch {
+	case hasMap(gs):
+		owner = gs
+	default:
+		for _, base := range []bool{false, true} {
+			for i := range gs.AllOf {
+				member := &gs.AllOf[i]
+				if member.IsBaseType != base || !hasMap(member) || !member.IsExported || member.IsSubType {
+					continue
+				}
+				if !base && !member.IsAnonymous {
+					continue // a named member decodes itself
+				}
+				owner = member
+
+				break
+			}
+			if owner != nil {
+				break
+			}
+		}
+	}
+	if owner == nil {
+		return nil
+	}
+
+	declared := make(map[string]struct{})
+	collectDeclaredKeys(root, schema, declared, make(map[string]struct{}))
+
+	return &GenExtraKeys{
+		Field:    owner.AdditionalProperties.GoName,
+		Value:    owner.AdditionalProperties,
+		Declared: slices.Sorted(maps.Keys(declared)),
+	}
 }
 
 // parentDefinition follows the $ref of an allOf member of a subtype. It returns the GenDefinition of the target when
