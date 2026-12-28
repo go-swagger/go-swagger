@@ -182,3 +182,47 @@ func TestModelBuild_HoistedTypeNames(t *testing.T) {
 		assert.StringContainsT(t, diagnostics, "it is renamed HolderBarsItems0Alt")
 	})
 }
+
+func TestModelBuild_MapOfArrays(t *testing.T) {
+	t.Parallel()
+
+	doc, err := loads.Spec("../testdata/codegen/map-of-arrays.yaml")
+	require.NoError(t, err)
+
+	t.Run("properties of a model", func(t *testing.T) {
+		genModel, err := makeGenDefinition("Holder", "models", doc.Spec().Definitions["Holder"], doc, opts(t))
+		require.NoError(t, err)
+
+		for _, tc := range []struct {
+			property string
+			goType   string
+		}{
+			{"inlinePoly", "map[string][]HolderInlinePolyItems0"},
+			{"refPoly", "map[string][]Pet"},
+			{"inlinePlain", "map[string][]HolderInlinePlainItems0"},
+			{"refPlain", "map[string][]Plain"},
+			{"nestedInlinePoly", "map[string]map[string][]HolderNestedInlinePolyItems0"},
+			{"nestedRefPoly", "map[string]map[string][]Pet"},
+		} {
+			t.Run(tc.property, func(t *testing.T) {
+				prop := findProperty(t, genModel.Properties, tc.property)
+				assert.EqualT(t, tc.goType, prop.GoType)
+			})
+		}
+	})
+
+	for _, tc := range []struct {
+		name        string
+		valueGoType string
+	}{
+		{"TopInlinePoly", "[]TopInlinePolyItems0"},
+		{"TopRefPoly", "[]Pet"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			genModel, err := makeGenDefinition(tc.name, "models", doc.Spec().Definitions[tc.name], doc, opts(t))
+			require.NoError(t, err)
+			require.NotNil(t, genModel.AdditionalProperties)
+			assert.EqualT(t, tc.valueGoType, genModel.AdditionalProperties.GoType)
+		})
+	}
+}
