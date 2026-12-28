@@ -91,6 +91,8 @@ func generateServerFixtures() map[string]generateFixture {
 		"inline_tuple_path_3680": fixtureServerValidateModels("3680", func(o *GenOpts) {
 			o.ValidateSpec = false // additionalItems is not valid in Swagger 2.0
 		}),
+		"named_ref_alias_3690":     fixtureServerValidateModels("3690"),
+		"named_ref_deep_copy_3690": fixtureDeepCopy3690(),
 		"inline_tuple_order_3682": fixtureServerValidateModels("3682", func(o *GenOpts) {
 			o.ValidateSpec = false // additionalItems is not valid in Swagger 2.0
 			o.WantsDeepCopy = true
@@ -2258,6 +2260,20 @@ func fixtureModelsProgram(issue, spec, program string) generateFixture {
 			}
 		},
 	}
+}
+
+func fixtureDeepCopy3690() generateFixture {
+	fixture := fixtureModelsProgram("3690", "deep-copy.yaml", "deep_copy_test.go")
+	fixture.prepare = func(t *testing.T, spec, target string) *GenOpts {
+		t.Helper()
+
+		g := defaultServerOpts(t, spec, target)
+		g.WantsDeepCopy = true
+
+		return g
+	}
+
+	return fixture
 }
 
 // fixture2269 builds compositions with --strict-additional-properties, and runs a test program in the models package.

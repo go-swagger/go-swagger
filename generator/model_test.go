@@ -857,6 +857,61 @@ func TestGenerateModel_JustRef(t *testing.T) {
 	assertInCode(t, "Notable", res)
 }
 
+func TestGenerateModel_NamedRefAlias3690(t *testing.T) {
+	t.Parallel()
+
+	t.Run("generation order", func(t *testing.T) {
+		doc, err := loads.Spec("../testdata/bugs/3690/fixture-3690.yaml")
+		require.NoError(t, err)
+		o := opts(t)
+		build := func(name string) *GenDefinition {
+			t.Helper()
+
+			model, err := makeGenDefinition(name, "models", doc.Spec().Definitions[name], doc, o)
+			require.NoError(t, err)
+
+			return model
+		}
+
+		// Plan Config in both orders, keeping the names identical for a full schema comparison.
+		before := build("Config")
+		for _, name := range []string{"AChainedAlias", "AliasOfLabels", "AliasOfName", "AliasOfTags"} {
+			original := doc.Spec().Definitions[name]
+			require.NotEmpty(t, original.Ref.String())
+			alias := build(name)
+			assert.TrueT(t, alias.IsSuperAlias, name)
+			assert.Empty(t, alias.ExtraSchemas, name)
+			assert.Equal(t, original, doc.Spec().Definitions[name], name)
+		}
+		after := build("Config")
+		assert.Equal(t, before.GenSchema, after.GenSchema)
+	})
+
+	t.Run("alias of a polymorphic base type", func(t *testing.T) {
+		doc, err := loads.Analyzed([]byte(`{
+			"swagger": "2.0",
+			"info": {"title": "Pet alias", "version": "1"},
+			"paths": {},
+			"definitions": {
+				"Pet": {
+					"type": "object", "discriminator": "kind", "required": ["kind"],
+					"properties": {"kind": {"type": "string"}}
+				},
+				"AliasOfPet": {"$ref": "#/definitions/Pet"}
+			}
+		}`), "2.0")
+		require.NoError(t, err)
+
+		original := doc.Spec().Definitions["AliasOfPet"]
+		alias, err := makeGenDefinition("AliasOfPet", "models", original, doc, opts(t))
+		require.NoError(t, err)
+		assert.TrueT(t, alias.IsSuperAlias)
+		assert.TrueT(t, alias.IsBaseType)
+		assert.Empty(t, alias.ExtraSchemas)
+		assert.Equal(t, original, doc.Spec().Definitions["AliasOfPet"])
+	})
+}
+
 func TestGenerateModel_WithRef(t *testing.T) {
 	opts := opts(t)
 	tpl := opts.templates.MustGet("schema")

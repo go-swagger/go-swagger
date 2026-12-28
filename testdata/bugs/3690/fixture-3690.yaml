@@ -1,0 +1,49 @@
+swagger: "2.0"
+info: {title: named reference aliases, version: "1"}
+paths:
+  /config:
+    get:
+      operationId: getConfig
+      responses:
+        200:
+          description: ok
+          schema: {$ref: '#/definitions/Config'}
+definitions:
+  Name:
+    type: string
+    minLength: 3
+  Tags:
+    type: array
+    minItems: 2
+    items: {type: string, enum: [a, b]}
+  Labels:
+    type: object
+    minProperties: 1
+    additionalProperties: {type: string, minLength: 2}
+  AliasOfName: {$ref: '#/definitions/Name'}
+  AliasOfTags: {$ref: '#/definitions/Tags'}
+  AliasOfLabels: {$ref: '#/definitions/Labels'}
+  AChainedAlias: {$ref: '#/definitions/AliasOfName'}
+  Config:
+    type: object
+    required: [name, tags]
+    properties:
+      name: {$ref: '#/definitions/AliasOfName'}
+      optionalName: {$ref: '#/definitions/AliasOfName'}
+      tags: {$ref: '#/definitions/AliasOfTags'}
+      labels: {$ref: '#/definitions/AliasOfLabels'}
+      chained: {$ref: '#/definitions/AChainedAlias'}
+  # The same properties, with aliases that sort after the model that uses them.
+  LateConfig:
+    type: object
+    required: [name, tags]
+    properties:
+      name: {$ref: '#/definitions/ZAliasOfName'}
+      optionalName: {$ref: '#/definitions/ZAliasOfName'}
+      tags: {$ref: '#/definitions/ZAliasOfTags'}
+      labels: {$ref: '#/definitions/ZAliasOfLabels'}
+      chained: {$ref: '#/definitions/ZChainedAlias'}
+  ZAliasOfName: {$ref: '#/definitions/Name'}
+  ZAliasOfTags: {$ref: '#/definitions/Tags'}
+  ZAliasOfLabels: {$ref: '#/definitions/Labels'}
+  ZChainedAlias: {$ref: '#/definitions/ZAliasOfName'}

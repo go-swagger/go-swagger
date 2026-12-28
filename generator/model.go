@@ -1462,6 +1462,15 @@ func (sg *schemaGenContext) makeNewType(name string, schema spec.Schema) *schema
 	}
 	sp.Definitions[name] = schema
 	sg.polymorphism.addHoisted(name, schema)
+
+	pg := sg.newNamedContext(name, schema)
+	sg.ExtraSchemas[name] = pg.GenSchema
+
+	return pg
+}
+
+// newNamedContext builds a context for a named type without registering a new definition.
+func (sg *schemaGenContext) newNamedContext(name string, schema spec.Schema) *schemaGenContext {
 	pg := schemaGenContext{
 		diagnostics:                sg.diagnostics,
 		Path:                       "",
@@ -1492,7 +1501,6 @@ func (sg *schemaGenContext) makeNewType(name string, schema spec.Schema) *schema
 	}
 	pg.GenSchema.IsVirtual = true
 
-	sg.ExtraSchemas[name] = pg.GenSchema
 	return &pg
 }
 
@@ -1834,9 +1842,8 @@ func (sg *schemaGenContext) shortCircuitNamedRef() (bool, error) {
 		tpe.IsEmbedded = tpx.IsEmbedded
 
 		tpe.SwaggerType = tpx.SwaggerType
-		sch := spec.Schema{}
-		// the definition replaces its own schema: its name is taken by itself, so it keeps it
-		pg := sg.makeNewType(sg.newTypeName(sg.Name), sch)
+		// The empty schema builds the alias only. Other models still need its original $ref.
+		pg := sg.newNamedContext(sg.newTypeName(sg.Name), spec.Schema{})
 		if err := pg.makeGenSchema(); err != nil {
 			return true, err
 		}

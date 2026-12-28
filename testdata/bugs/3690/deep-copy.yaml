@@ -1,0 +1,25 @@
+swagger: "2.0"
+info: {title: deep copy of named collection aliases, version: "1"}
+paths:
+  /config:
+    get:
+      operationId: getConfig
+      responses:
+        200:
+          description: ok
+          schema: {$ref: '#/definitions/Config'}
+definitions:
+  Tags:
+    type: array
+    items: {type: string}
+  Labels:
+    type: object
+    additionalProperties: {type: string}
+  AliasOfTags: {$ref: '#/definitions/Tags'}
+  AliasOfLabels: {$ref: '#/definitions/Labels'}
+  Config:
+    type: object
+    required: [tags]
+    properties:
+      tags: {$ref: '#/definitions/AliasOfTags'}
+      labels: {$ref: '#/definitions/AliasOfLabels'}
