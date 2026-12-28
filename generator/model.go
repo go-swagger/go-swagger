@@ -539,10 +539,41 @@ func dedupeAllOfProperties(allOf GenSchemaList, knownProperties map[string]struc
 // addAsMethod makes the value expression of each property call the accessor method of a polymorphic type.
 func addAsMethod(properties GenSchemaList) {
 	for j := range properties {
-		if !strings.HasSuffix(properties[j].ValueExpression, asMethod) {
-			properties[j].ValueExpression += asMethod
+		field := properties[j].ValueExpression
+		if strings.HasSuffix(field, asMethod) {
+			continue
 		}
+
+		properties[j] = *readWithAccessor(&properties[j], field)
+		properties[j].ValueExpression = field + asMethod
 	}
+}
+
+// readWithAccessor returns a copy of schema that reads the values below field, such as m.Host.Name or m.Tags[i], from
+// the result of its accessor method: m.Host().Name. The copy shares no nested schema with the original, which another
+// type may render with plain fields.
+func readWithAccessor(schema *GenSchema, field string) *GenSchema {
+	if schema == nil {
+		return nil
+	}
+
+	clone := *schema
+	if below, ok := strings.CutPrefix(clone.ValueExpression, field); ok && !strings.HasPrefix(below, asMethod) {
+		clone.ValueExpression = field + asMethod + below
+	}
+	clone.Items = readWithAccessor(schema.Items, field)
+	clone.AdditionalItems = readWithAccessor(schema.AdditionalItems, field)
+	clone.AdditionalProperties = readWithAccessor(schema.AdditionalProperties, field)
+	clone.Properties = slices.Clone(schema.Properties)
+	for i := range clone.Properties {
+		clone.Properties[i] = *readWithAccessor(&clone.Properties[i], field)
+	}
+	clone.AllOf = slices.Clone(schema.AllOf)
+	for i := range clone.AllOf {
+		clone.AllOf[i] = *readWithAccessor(&clone.AllOf[i], field)
+	}
+
+	return &clone
 }
 
 func findImports(sch *GenSchema) map[string]string {
@@ -676,7 +707,9 @@ func (sg *schemaGenContext) NewSliceBranch(schema *spec.Schema) *schemaGenContex
 		// the private field holds the array only when the array is a property of its owner: an array in a map or in
 		// another array is reached through its container
 		isOwnProperty := sg.IsProperty && !sg.IsElem
-		if (pg.IndexVar == "i" && rewriteValueExpr) || (sg.GenSchema.ElemType.IsBaseType && isOwnProperty) {
+		// nor is it a private field below another property: in an inline allOf, or in a map
+		isNested := sg.ValueExpr != sg.Receiver && sg.ValueExpr != sg.Receiver+"."+sg.goName
+		if !isNested && ((pg.IndexVar == "i" && rewriteValueExpr) || (sg.GenSchema.ElemType.IsBaseType && isOwnProperty)) {
 			if !sg.GenSchema.IsAliased {
 				pg.ValueExpr = sg.Receiver + "." + sg.mangler.CamelName(sg.GenSchema.Name) + "Field"
 			} else {

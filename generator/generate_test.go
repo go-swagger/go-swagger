@@ -77,6 +77,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"binary_format_1863":              fixtureServerBinaryFormat1863(),
 		"nested_array_enum":               fixtureServerNestedArrayEnum(),
 		"nested_array_enum_params":        fixtureServerNestedArrayEnumParams(),
+		"polymorphic_inline_allof_3674":   fixtureServerValidateModels("3674"),
 		"array_enum_params_3671":          fixtureServerArrayEnumParams3671(),
 		"nested_inline_enum_3648":         fixtureServerNestedInlineEnum3648(defaultServerOpts),
 		"nested_inline_enum_3648_expand": fixtureServerNestedInlineEnum3648(func(t *testing.T, spec, target string) *GenOpts {
@@ -948,6 +949,31 @@ func fixtureServerNestedInlineEnum3648(prepare func(t *testing.T, spec, target s
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should validate nested enums", gentest.GoExecInDir(modelsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerValidateModels generates the fixture of an issue, and runs its validate_test.go in the models.
+func fixtureServerValidateModels(issue string) generateFixture {
+	fixtures := filepath.Join("..", "testdata", "bugs", issue)
+
+	return generateFixture{
+		spec:    filepath.Join(fixtures, "fixture-"+issue+".yaml"),
+		prepare: defaultServerOpts,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				input, err := os.ReadFile(filepath.Join(fixtures, "validate_test.go"))
+				require.NoError(t, err)
+				modelsTarget := filepath.Join(target, defaultModelsTarget)
+				require.NoError(t, os.WriteFile( //nolint:gosec // G703 false positive: target is a test temp directory
+					filepath.Join(modelsTarget, "validate_test.go"),
+					removeBuildTags(input),
+					0o600,
+				))
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should validate the models", gentest.GoExecInDir(modelsTarget, "test", "."))
 			}
 		},
 	}
