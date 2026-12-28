@@ -119,17 +119,29 @@ func TestCLISameNameParameters(t *testing.T) {
 }
 
 func TestCLIBuildTagNamedAfterImport(t *testing.T) {
-	for _, cli := range []bool{true, false} {
-		t.Run(fmt.Sprintf("with cli %t", cli), func(t *testing.T) {
+	for _, tc := range []struct {
+		cli                       bool
+		clientPackage, cliPackage string
+	}{
+		{cli: true},
+		{cli: false},
+		{cli: true, clientPackage: "thing", cliPackage: "tools"},
+	} {
+		t.Run(fmt.Sprintf("with cli %t %s %s", tc.cli, tc.clientPackage, tc.cliPackage), func(t *testing.T) {
 			target := t.TempDir()
 			gentest.GoModInit(target)(t)
 			options := []Option{WithSpec("../testdata/bugs/3668/fixture-3668.yaml"), WithTarget(target)}
-			if cli {
+			if tc.cli {
 				options = append(options, ForCli())
 			} else {
 				options = append(options, ForClient())
 			}
-			require.NoError(t, GenerateClient("cli-tag-names", nil, nil, NewGenOpts(options...)))
+			opts := NewGenOpts(options...)
+			if tc.clientPackage != "" {
+				opts.ClientPackage = tc.clientPackage
+				opts.CliPackage = tc.cliPackage
+			}
+			require.NoError(t, GenerateClient("cli-tag-names", nil, nil, opts))
 
 			t.Run("should tidy go mod", gentest.GoModTidy(target))
 			t.Run("should build the client", gentest.GoExecInDir(target, "build", "./..."))

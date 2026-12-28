@@ -4,6 +4,7 @@
 package pkgnames
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/go-openapi/swag/stringutils"
@@ -15,15 +16,24 @@ func DeconflictTag(seenTags []string, pkg string) string {
 	return Deconflict(pkg, func(pkg string) string { return RenameOperation(seenTags, pkg) })
 }
 
-func DeconflictClientTag(seenTags []string, pkg string, withCLI bool, modelsPkg string) string {
+// DeconflictClientTag is [DeconflictTag] for client generation: it also renames tag packages
+// named after a package that the generated client imports.
+//
+// With a CLI, the packages imported by the CLI are reserved too, as well as generatedPkgs:
+// the names of the models, client and CLI packages.
+func DeconflictClientTag(seenTags []string, pkg string, withCLI bool, generatedPkgs ...string) string {
 	switch pkg {
-	case "cli", "context", "io", "maps", "stderrors":
+	case "cli", "context", "cr", "io", "maps", "stderrors":
 		return RenameOperation(seenTags, pkg)
 	}
 
 	if withCLI {
 		switch pkg {
-		case "bytes", "client", "cmd", "cobra", "codec", "filepath", "multipart", "os", "path", "url", "viper", modelsPkg:
+		case "bytes", "client", "cmd", "cobra", "codec", "debug", "filepath", "multipart", "os", "path", "slices", "strconv", "url", "viper":
+			return RenameOperation(seenTags, pkg)
+		}
+
+		if slices.Contains(generatedPkgs, pkg) {
 			return RenameOperation(seenTags, pkg)
 		}
 	}

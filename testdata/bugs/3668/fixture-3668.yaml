@@ -298,3 +298,105 @@ paths:
           description: ok
           schema:
             type: string
+  /cr:
+    post:
+      operationId: postCr
+      tags: [cr]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /debug:
+    post:
+      operationId: postDebug
+      tags: [debug]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /slices:
+    post:
+      operationId: postSlices
+      tags: [slices]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /strconv:
+    post:
+      operationId: postStrconv
+      tags: [strconv]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /thing:
+    post:
+      operationId: postThing
+      tags: [thing]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string
+  /tools:
+    post:
+      operationId: postTools
+      tags: [tools]
+      parameters:
+        - name: body
+          in: body
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+      responses:
+        200:
+          description: ok
+          schema:
+            type: string

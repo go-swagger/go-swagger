@@ -1426,9 +1426,13 @@ func (b *codeGenOpBuilder) deconflictTagAlias(tags []string) string {
 		return pkgnames.DeconflictTag(tags, b.APIPackage)
 	}
 
-	modelsPkg := b.GenOpts.LanguageOpts.ManglePackageName(b.GenOpts.ModelPackage, defaultModelsTarget)
+	lang := b.GenOpts.LanguageOpts
 
-	return pkgnames.DeconflictClientTag(tags, b.APIPackage, b.GenOpts.IncludeCLI, modelsPkg)
+	return pkgnames.DeconflictClientTag(tags, b.APIPackage, b.GenOpts.IncludeCLI,
+		lang.ManglePackageName(b.GenOpts.ModelPackage, defaultModelsTarget),
+		lang.ManglePackageName(b.GenOpts.ClientPackage, defaultClientTarget),
+		lang.ManglePackageName(b.GenOpts.CliPackage, defaultCliTarget),
+	)
 }
 
 var versionedPkgRex = regexp.MustCompile(`(?i)^(v)([0-9]+)$`)
