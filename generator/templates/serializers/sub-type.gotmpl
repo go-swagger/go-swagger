@@ -99,7 +99,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
     {{- if $parent.IsAnonymous }}
       {{- if $parent.IsBaseType }}
         {{ range $idx, $val := $parent.Properties }}
-          {{- if ne $parent.DiscriminatorField $val.Name }}
+          {{- if ne $parent.DiscriminatorField $val.OriginalName }}
             {{- if and $val.IsExported $val.PolyKind.HoldsPolymorphic }}
   {
     decode := {{ template "polymorphicDecoder" $val }}
@@ -117,7 +117,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
           {{- else }}
   if base.{{ $val.GoName }} != result.{{ $val.GoName }}() {
     /* Not the type we're looking for. */
-    return errors.New(422, "invalid {{ escapeDoubleQuoted $val.Name }} value: %q", base.{{ $val.GoName }})
+    return errors.New(422, "invalid {{ escapeDoubleQuoted $val.OriginalName }} value: %q", base.{{ $val.GoName }})
   }
           {{- end }}
         {{- end }}
@@ -135,7 +135,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
     {{- else }}
       {{- if and $parent.IsBaseType $parent.IsExported }}
         {{ range $idx, $val := $parent.Properties }}
-          {{- if ne $parent.DiscriminatorField $val.Name }}
+          {{- if ne $parent.DiscriminatorField $val.OriginalName }}
             {{- if and $val.IsExported $val.PolyKind.HoldsPolymorphic }}
   {
     decode := {{ template "polymorphicDecoder" $val }}
@@ -153,7 +153,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
           {{- else }}
   if base.{{ $val.GoName }} != result.{{ $val.GoName }}() {
     /* Not the type we're looking for. */
-    return errors.New(422, "invalid {{ escapeDoubleQuoted $val.Name }} value: %q", base.{{ $val.GoName }})
+    return errors.New(422, "invalid {{ escapeDoubleQuoted $val.OriginalName }} value: %q", base.{{ $val.GoName }})
   }
           {{- end }}
         {{- end }}

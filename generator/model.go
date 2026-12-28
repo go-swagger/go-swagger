@@ -232,7 +232,7 @@ func shallowValidationLookup(sch GenSchema) bool {
 	for _, p := range sch.Properties {
 		// Using a base type within another structure triggers validation of the base type.
 		// The discriminator property in the base type definition itself does not.
-		if (p.HasValidations || p.Required) && (!sch.IsBaseType || p.Name != sch.DiscriminatorField) || (p.IsAliased || p.IsComplexObject) && !p.IsInterface && !p.IsStream {
+		if (p.HasValidations || p.Required) && (!sch.IsBaseType || p.OriginalName != sch.DiscriminatorField) || (p.IsAliased || p.IsComplexObject) && !p.IsInterface && !p.IsStream {
 			return true
 		}
 	}

@@ -28,7 +28,7 @@ func ({{ .ReceiverName }} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
       {{- if and .IsBaseType (not $.IsTuple) }}
         // {{ .GoName}} gets the {{ humanize .Name }} of this base type.{{/* all properties which are of a base type propagate its interface */}}
         func ({{ $.ReceiverName}} *{{ $.GoName}}) {{ .GoName}}() {{ template "schemaType" . }}{
-          {{- if eq $.DiscriminatorField .Name }}
+          {{- if eq $.DiscriminatorField .OriginalName }}
             return {{ printf "%q" $.DiscriminatorValue }}
           {{- else }}
             return {{ $.ReceiverName }}.{{camelize .Name}}Field
@@ -37,7 +37,7 @@ func ({{ .ReceiverName }} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
 
         // Set{{ .GoName}} sets the {{ humanize .Name }} of this base type.
         func ({{ $.ReceiverName}} *{{ $.GoName}}) Set{{ .GoName}}(val {{ template "schemaType" . }}) {
-          {{- if ne $.DiscriminatorField .Name }}
+          {{- if ne $.DiscriminatorField .OriginalName }}
             {{ $.ReceiverName }}.{{camelize .Name}}Field = val
           {{- end }}
         }
@@ -70,7 +70,7 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}
 
         // {{ .GoName}} gets the {{ humanize .Name }} of this subtype.
         func ({{$.ReceiverName}} *{{ $.GoName}}) {{ .GoName}}() {{ template "schemaType" . }}{
-          {{- if eq $.DiscriminatorField .Name }}
+          {{- if eq $.DiscriminatorField .OriginalName }}
             return {{ printf "%q" $.DiscriminatorValue }}
           {{- else }}
             return {{ $.ReceiverName }}.{{camelize .Name}}Field
@@ -79,7 +79,7 @@ type {{ .GoName }} {{ template "typeSchemaType" . }}
 
         // Set{{ .GoName}} sets the {{ humanize .Name }} of this subtype.
         func ({{$.ReceiverName}} *{{ $.GoName}}) Set{{ .GoName}}(val {{ template "schemaType" . }}) {
-          {{- if ne $.DiscriminatorField .Name }}
+          {{- if ne $.DiscriminatorField .OriginalName }}
             {{ $.ReceiverName }}.{{camelize .Name}}Field = val
           {{- end }}
         }

@@ -1,0 +1,106 @@
+swagger: "2.0"
+info:
+  title: properties of a polymorphic type renamed with x-go-name
+  version: "1.0"
+paths:
+  /pets:
+    get:
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Holder'
+definitions:
+  # the discriminator and a property of the base type have an x-go-name
+  Pet:
+    type: object
+    discriminator: petType
+    required: [petType, name]
+    properties:
+      petType:
+        type: string
+        x-go-name: PetKind
+      name:
+        type: string
+        minLength: 1
+        x-go-name: PetName
+      # anonymous objects in a base type
+      owner:
+        type: object
+        required: [ownerName]
+        properties:
+          ownerName:
+            type: string
+            minLength: 1
+            x-go-name: OwnerName
+      tags:
+        type: array
+        x-omitempty: true
+        items:
+          type: object
+          properties:
+            label:
+              type: string
+              x-go-name: TagLabel
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - type: object
+        properties:
+          bark:
+            type: string
+            x-go-name: DogBark
+          # an anonymous object in the member of a subtype
+          collar:
+            type: object
+            properties:
+              size:
+                type: integer
+                x-go-name: CollarSize
+  # an intermediate type with a renamed property of its own
+  Mammal:
+    discriminator: petType
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - type: object
+        properties:
+          fur:
+            type: string
+            x-go-name: MammalFur
+  Cat:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+      - type: object
+        properties:
+          lives:
+            type: integer
+  Holder:
+    type: object
+    properties:
+      pet:
+        $ref: '#/definitions/Pet'
+      pets:
+        type: array
+        x-omitempty: true
+        items:
+          $ref: '#/definitions/Pet'
+      # anonymous objects holding a polymorphic type
+      slot:
+        type: object
+        properties:
+          slotName:
+            type: string
+            x-go-name: SlotName
+          pet:
+            $ref: '#/definitions/Pet'
+      entries:
+        type: array
+        x-omitempty: true
+        items:
+          type: object
+          properties:
+            rank:
+              type: integer
+              x-go-name: EntryRank
+            pet:
+              $ref: '#/definitions/Pet'

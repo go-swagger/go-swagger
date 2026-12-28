@@ -35,7 +35,7 @@ type {{ .GoName }} interface {
 
     // {{ .GoName}} gets the {{ humanize .Name }} of this polymorphic type
     func ({{ $.ReceiverName}} *{{ camelize $.Name}}) {{ .GoName}}() {{ template "schemaType" . }}{
-      {{- if eq $.DiscriminatorField .Name }}
+      {{- if eq $.DiscriminatorField .OriginalName }}
         return {{ printf "%q" $.DiscriminatorValue }}
       {{- else }}
         return {{ $.ReceiverName }}.{{camelize .Name}}Field
@@ -44,7 +44,7 @@ type {{ .GoName }} interface {
 
     // Set{{ .GoName}} sets the {{ humanize .Name }} of this polymorphic type
     func ({{ $.ReceiverName}} *{{ camelize $.Name}}) Set{{ .GoName}}(val {{ template "schemaType" . }}) {
-      {{- if ne $.DiscriminatorField .Name }}
+      {{- if ne $.DiscriminatorField .OriginalName }}
         {{ $.ReceiverName }}.{{camelize .Name}}Field = val
       {{- end }}
     }

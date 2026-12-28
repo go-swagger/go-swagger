@@ -85,7 +85,7 @@ func ({{ .Ctx.ReceiverName }} *{{ .Type }}) DeepCopy() *{{ .Type }} {
   {{- range $c.AllOf }}
     {{- if or (and $c.IsSubType .IsBaseType .IsExported) .IsAnonymous }}
       {{- range .Properties }}
-        {{- if ne $c.DiscriminatorField .Name }}
+        {{- if ne $c.DiscriminatorField .OriginalName }}
           {{- $name := .GoName }}
           {{- if or (not $c.IsExported) (and $c.IsSubType .IsBaseType) .IsBaseType }}
             {{- $name = printf "%sField" (camelize .Name) }}
