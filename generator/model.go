@@ -1194,7 +1194,10 @@ func (sg *schemaGenContext) buildProperties() error {
 		}
 		if sg.tupleLen > 0 {
 			// buildItems gives each inline tuple element the key P<index>. Its position is independent of x-order.
-			index, _ := strconv.Atoi(strings.TrimPrefix(k, tupleElementPrefix))
+			index, err := tupleElementIndex(k, sg.tupleLen)
+			if err != nil {
+				return err
+			}
 			sg.GenSchema.Properties[index] = emprop.GenSchema
 		} else {
 			sg.GenSchema.Properties = append(sg.GenSchema.Properties, emprop.GenSchema)
@@ -1205,6 +1208,19 @@ func (sg *schemaGenContext) buildProperties() error {
 	}
 
 	return nil
+}
+
+func tupleElementIndex(key string, tupleLen int) (int, error) {
+	suffix, ok := strings.CutPrefix(key, tupleElementPrefix)
+	index, err := strconv.Atoi(suffix)
+	if !ok || err != nil || suffix != strconv.Itoa(index) {
+		return 0, fmt.Errorf("unexpected tuple property key %q", key)
+	}
+	if index < 0 || index >= tupleLen {
+		return 0, fmt.Errorf("tuple property key %q out of range for length %d", key, tupleLen)
+	}
+
+	return index, nil
 }
 
 //nolint:gocognit,gocyclo,cyclop,maintidx // maintainers: refactor
