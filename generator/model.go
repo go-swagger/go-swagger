@@ -947,12 +947,8 @@ func (sg *schemaGenContext) buildProperties() error {
 		case tpe.IsComplexObject && tpe.IsAnonymous && len(v.Properties) > 0:
 			// this is an anonymous complex construct: build a new type for it
 			pg := sg.makeNewStruct(sg.makeRefName()+sg.mangler.GoName(k), v)
+			// pg.Path stays empty: the validator of sg adds the path of the property to the errors of the new type
 			pg.IsTuple = sg.IsTuple
-			if sg.Path != "" {
-				pg.Path = sg.Path + "+ \".\"+" + fmt.Sprintf("%q", k)
-			} else {
-				pg.Path = fmt.Sprintf("%q", k)
-			}
 			if err := pg.makeGenSchema(); err != nil {
 				return err
 			}

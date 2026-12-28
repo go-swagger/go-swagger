@@ -1,0 +1,28 @@
+swagger: "2.0"
+info: {title: inline objects, version: "1"}
+paths:
+  /config:
+    get:
+      operationId: getConfig
+      responses:
+        200:
+          description: ok
+          schema: {$ref: '#/definitions/Config'}
+definitions:
+  Config:
+    type: object
+    properties:
+      deep:
+        type: object
+        properties:
+          inner:
+            type: object
+            properties:
+              name: {type: string, maxLength: 3}
+              tags: {type: array, items: {type: string, maxLength: 3}}
+      byName:
+        type: object
+        additionalProperties:
+          type: object
+          properties:
+            sub: {type: object, properties: {name: {type: string, maxLength: 3}}}

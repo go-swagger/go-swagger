@@ -80,6 +80,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"polymorphic_inline_allof_3674":   fixtureServerValidateModels("3674"),
 		"required_any_3675":               fixtureServerValidateModels("3675"),
 		"required_inline_allof_3676":      fixtureServerValidateModels("3676"),
+		"inline_object_path_3677":         fixtureServerValidateModels("3677"),
 		"array_enum_params_3671":          fixtureServerArrayEnumParams3671(),
 		"nested_inline_enum_3648":         fixtureServerNestedInlineEnum3648(defaultServerOpts),
 		"nested_inline_enum_3648_expand": fixtureServerNestedInlineEnum3648(func(t *testing.T, spec, target string) *GenOpts {
