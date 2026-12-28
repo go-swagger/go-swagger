@@ -1,0 +1,58 @@
+swagger: "2.0"
+info: {title: allOf properties with $ref members, version: "1"}
+paths:
+  /owners:
+    get:
+      responses:
+        200:
+          description: an owner
+          schema: {$ref: '#/definitions/Owner'}
+definitions:
+  Pet:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - properties: {bark: {type: string}}
+  Plain:
+    type: object
+    properties: {a: {type: string}}
+  Holder:
+    type: object
+    properties: {one: {$ref: '#/definitions/Pet'}}
+  Composed:
+    allOf:
+      - $ref: '#/definitions/Plain'
+      - properties: {b: {type: string}}
+  Extra:
+    type: object
+    properties: {a: {type: string}}
+    additionalProperties: {type: integer}
+  Pair:
+    type: array
+    items:
+      - {type: string}
+      - {type: integer}
+  # each property of Owner is an inline allOf with $ref members: the types of the members have their own UnmarshalJSON
+  Owner:
+    type: object
+    properties:
+      plain:    {allOf: [{$ref: '#/definitions/Plain'}]}
+      holder:   {allOf: [{$ref: '#/definitions/Holder'}]}
+      composed: {allOf: [{$ref: '#/definitions/Composed'}]}
+      extra:    {allOf: [{$ref: '#/definitions/Extra'}]}
+      dog:      {allOf: [{$ref: '#/definitions/Dog'}]}
+      pair:     {allOf: [{$ref: '#/definitions/Pair'}]}
+      two:      {allOf: [{$ref: '#/definitions/Plain'}, {$ref: '#/definitions/Extra'}]}
+      pet:      {allOf: [{$ref: '#/definitions/Pet'}]}
+      nullable: {allOf: [{$ref: '#/definitions/Holder'}, {x-nullable: true}]}
+      nested:   {allOf: [{allOf: [{$ref: '#/definitions/Plain'}, {$ref: '#/definitions/Extra'}]}]}
+      mixed:    {allOf: [{$ref: '#/definitions/Extra'}, {properties: {c: {type: string}}}]}
+  # a definition with the name of the type hoisted for Owner.two: the hoisted type is renamed OwnerTwoAlt
+  OwnerTwo:
+    type: object
+    properties: {z: {type: string}}

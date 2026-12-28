@@ -13,7 +13,8 @@ import (
 	"github.com/go-openapi/strfmt"
 )
 
-// TestSingleRefAllOf checks that a child allOf with a single $ref to a type that is not an object renders as the type.
+// TestSingleRefAllOf checks that a child allOf with a single $ref renders as the type. An object property becomes a
+// pointer to the type, as a plain $ref property.
 func TestSingleRefAllOf(t *testing.T) {
 	// the fields have the referenced types: this does not compile if they are structs
 	var holder Holder
@@ -28,7 +29,7 @@ func TestSingleRefAllOf(t *testing.T) {
 	holder.Bounded = Bounded(3)
 	holder.List = List{"a"}
 	holder.Dict = Dict{"a": 1}
-	holder.Object.Name = "x" // an object keeps its struct
+	holder.Object = &Object{Name: "x"}
 	holder.Items = []Enum{EnumOneDashTwo}
 	holder.Values = map[string]Enum{"a": EnumOneDashTwo}
 	value := EnumTwoDashThree

@@ -87,7 +87,7 @@ definitions:
           - type: object
             properties:
               note: {type: string}
-      # these already worked: they keep their Go type
+      # a single $ref renders as the $ref; an inline member embeds nothing and keeps its anonymous struct
       namedMember:
         allOf:
           - $ref: '#/definitions/StockNamed'

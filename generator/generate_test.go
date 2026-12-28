@@ -68,6 +68,8 @@ func generateServerFixtures() map[string]generateFixture {
 		"base_type_hoisting_3642":         fixtureModelsProgram("3642", "fixture-3642.yaml", "models_test.go"),
 		"base_name_payload_3639":          fixtureModelsProgram("3639", "fixture-3639.yaml", "models_test.go"),
 		"deep_copy_intermediate":          fixtureDeepCopyIntermediate(),
+		"allof_ref_member":                fixtureModelsProgram("allof-ref-member", "fixture-allof-ref-member.yaml", "models_test.go"),
+		"allof_ref_member_strict":         fixtureAllOfRefMemberStrict(),
 		"nullable_headers_2249":           fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":    fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":              fixtureServerYamlpcImport1603(),
@@ -89,6 +91,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"nested_array_enum_params":        fixtureServerNestedArrayEnumParams(),
 		"polymorphic_inline_allof_3674":   fixtureServerValidateModels("3674"),
 		"required_any_3675":               fixtureServerValidateModels("3675"),
+		"recursive_inline_allof_3657":     fixtureServerValidateModels("3657"),
 		"required_inline_allof_3676":      fixtureServerValidateModels("3676"),
 		"inline_object_path_3677":         fixtureServerValidateModels("3677"),
 		"yaml_inline_3653": fixtureServerValidateModels("3653", func(o *GenOpts) {
@@ -2265,6 +2268,21 @@ func fixtureModelsProgram(issue, spec, program string) generateFixture {
 			}
 		},
 	}
+}
+
+// fixtureAllOfRefMemberStrict decodes allOf properties with $ref members, with --strict-additional-properties.
+func fixtureAllOfRefMemberStrict() generateFixture {
+	fixture := fixtureModelsProgram("allof-ref-member", "fixture-allof-ref-member.yaml", "models_test.go")
+	fixture.prepare = func(t *testing.T, spec, target string) *GenOpts {
+		t.Helper()
+
+		g := defaultServerOpts(t, spec, target)
+		g.StrictAdditionalProperties = true
+
+		return g
+	}
+
+	return fixture
 }
 
 // fixtureDeepCopyIntermediate copies the values of a hierarchy with an intermediate type, with --with-deep-copy.

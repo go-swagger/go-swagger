@@ -634,12 +634,17 @@ func TestGenerateModel_PolymorphicInInlineAllOf(t *testing.T) {
 		}
 	})
 
-	t.Run("other inline allOf properties keep their anonymous struct", func(t *testing.T) {
-		for _, name := range []string{"namedMember", "plainInline"} {
-			property := findProperty(t, gm.Properties, name)
-			assert.TrueT(t, property.IsAnonymous, name)
-			assert.FalseT(t, extra["Shop"+strings.ToUpper(name[:1])+name[1:]], name)
-		}
+	t.Run("a single $ref member renders as the $ref", func(t *testing.T) {
+		property := findProperty(t, gm.Properties, "namedMember")
+		assert.EqualT(t, "StockNamed", property.GoType)
+		assert.FalseT(t, property.IsAnonymous)
+		assert.FalseT(t, extra["ShopNamedMember"])
+	})
+
+	t.Run("an inline member keeps its anonymous struct", func(t *testing.T) {
+		property := findProperty(t, gm.Properties, "plainInline")
+		assert.TrueT(t, property.IsAnonymous)
+		assert.FalseT(t, extra["ShopPlainInline"])
 	})
 }
 

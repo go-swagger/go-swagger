@@ -1033,9 +1033,10 @@ func (sg *schemaGenContext) buildProperties() error {
 			}
 			vv = *field
 			hasValidation = true
-		case tpe.IsComplexObject && tpe.IsAnonymous && (len(v.Properties) > 0 || sg.composesPolymorphicProperty(&v)):
-			// this is an anonymous complex construct: build a new type for it. An inline allOf with a polymorphic
-			// property needs accessors and JSON methods, which an anonymous struct cannot declare.
+		case tpe.IsComplexObject && tpe.IsAnonymous &&
+			(len(v.Properties) > 0 || embedsRefMember(&v, sg.TypeResolver.objectAsMap) || sg.composesPolymorphicProperty(&v)):
+			// this is an anonymous complex construct: build a new type for it. An inline allOf that embeds a $ref
+			// member, or has a polymorphic property, needs JSON methods, which an anonymous struct cannot declare.
 			pg := sg.makeNewStruct(sg.makeRefName()+sg.mangler.GoName(k), v)
 			// pg.Path stays empty: the validator of sg adds the path of the property to the errors of the new type
 			pg.IsTuple = sg.IsTuple

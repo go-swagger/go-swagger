@@ -96,9 +96,9 @@ func TestPolymorphicInInlineAllOf(t *testing.T) {
 		}
 	})
 
-	t.Run("keeps the anonymous struct of properties without polymorphic values", func(t *testing.T) {
+	t.Run("renders a single $ref as the $ref, and keeps the anonymous struct of an inline member", func(t *testing.T) {
 		shop := reflect.TypeOf(Shop{})
-		for _, name := range []string{"NamedMember", "PlainInline"} {
+		for name, want := range map[string]string{"NamedMember": "StockNamed", "PlainInline": ""} {
 			field, ok := shop.FieldByName(name)
 			if !ok {
 				t.Fatalf("no field %s", name)
@@ -107,8 +107,8 @@ func TestPolymorphicInInlineAllOf(t *testing.T) {
 			if tpe.Kind() == reflect.Pointer {
 				tpe = tpe.Elem()
 			}
-			if tpe.Name() != "" {
-				t.Fatalf("%s: want an anonymous struct, got %s", name, tpe.Name())
+			if tpe.Name() != want {
+				t.Fatalf("%s: want the type %q, got %q", name, want, tpe.Name())
 			}
 		}
 	})
