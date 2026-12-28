@@ -78,6 +78,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"nested_array_enum":               fixtureServerNestedArrayEnum(),
 		"nested_array_enum_params":        fixtureServerNestedArrayEnumParams(),
 		"polymorphic_inline_allof_3674":   fixtureServerValidateModels("3674"),
+		"required_any_3675":               fixtureServerValidateModels("3675"),
 		"array_enum_params_3671":          fixtureServerArrayEnumParams3671(),
 		"nested_inline_enum_3648":         fixtureServerNestedInlineEnum3648(defaultServerOpts),
 		"nested_inline_enum_3648_expand": fixtureServerNestedInlineEnum3648(func(t *testing.T, spec, target string) *GenOpts {

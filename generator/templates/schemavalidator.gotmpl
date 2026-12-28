@@ -314,7 +314,7 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
 {{ define "mapcontextvalidator" }}
   {{- if and .Required }}
     {{- if or .IsNullable .IsInterface }}
-    if {{ .ReceiverName }}.{{ .GoName }} == nil {
+    if {{ .ValueExpression }} == nil {
       return errors.Required({{ .ErrPath }}, {{ printf "%q" .Location }}, nil)
     }
     {{- else }}
@@ -438,7 +438,7 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
 {{ define "mapvalidator" }}{{/* validates additionalProperties */}}
   {{- if and .Required }}
     {{- if or .IsNullable .IsInterface }}
-    if {{ .ReceiverName }}.{{ .GoName }} == nil {
+    if {{ .ValueExpression }} == nil {
       return errors.Required({{ .ErrPath }}, {{ printf "%q" .Location }}, nil)
     }
     {{- else }}
