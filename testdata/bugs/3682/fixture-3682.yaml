@@ -1,0 +1,38 @@
+swagger: "2.0"
+info: {title: inline tuple order, version: "1"}
+paths:
+  /config:
+    get:
+      operationId: getConfig
+      responses:
+        200:
+          description: ok
+          schema: {$ref: '#/definitions/Config'}
+definitions:
+  Config:
+    type: object
+    properties:
+      row:
+        type: array
+        items:
+          - {type: integer}
+          - {type: integer}
+          - {type: integer}
+          - {type: integer}
+          - {type: integer}
+          - {type: integer}
+          - {type: integer}
+          - {type: integer}
+          - {type: integer}
+          - {type: integer}
+          - {type: integer, minimum: 10}
+        additionalItems: {type: string, maxLength: 3}
+      mixed:
+        type: array
+        items:
+          - type: object
+            properties:
+              P2: {type: integer}
+              P10: {type: integer}
+              z: {type: integer, x-order: 1}
+          - {type: string, x-order: 1}

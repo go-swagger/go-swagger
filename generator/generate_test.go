@@ -90,6 +90,10 @@ func generateServerFixtures() map[string]generateFixture {
 		"inline_tuple_path_3680": fixtureServerValidateModels("3680", func(o *GenOpts) {
 			o.ValidateSpec = false // additionalItems is not valid in Swagger 2.0
 		}),
+		"inline_tuple_order_3682": fixtureServerValidateModels("3682", func(o *GenOpts) {
+			o.ValidateSpec = false // additionalItems is not valid in Swagger 2.0
+			o.WantsDeepCopy = true
+		}),
 		"array_enum_params_3671":  fixtureServerArrayEnumParams3671(),
 		"nested_inline_enum_3648": fixtureServerNestedInlineEnum3648(defaultServerOpts),
 		"nested_inline_enum_3648_expand": fixtureServerNestedInlineEnum3648(func(t *testing.T, spec, target string) *GenOpts {
