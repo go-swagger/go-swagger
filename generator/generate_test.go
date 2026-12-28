@@ -67,6 +67,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"polymorphic_inline_allof_3679":   fixtureModelsProgram("3679", "fixture-3679.yaml", "models_test.go"),
 		"base_type_hoisting_3642":         fixtureModelsProgram("3642", "fixture-3642.yaml", "models_test.go"),
 		"base_name_payload_3639":          fixtureModelsProgram("3639", "fixture-3639.yaml", "models_test.go"),
+		"deep_copy_intermediate":          fixtureDeepCopyIntermediate(),
 		"nullable_headers_2249":           fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":    fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":              fixtureServerYamlpcImport1603(),
@@ -2264,6 +2265,21 @@ func fixtureModelsProgram(issue, spec, program string) generateFixture {
 			}
 		},
 	}
+}
+
+// fixtureDeepCopyIntermediate copies the values of a hierarchy with an intermediate type, with --with-deep-copy.
+func fixtureDeepCopyIntermediate() generateFixture {
+	fixture := fixtureModelsProgram("deep-copy-intermediate", "fixture-deep-copy-intermediate.yaml", "models_test.go")
+	fixture.prepare = func(t *testing.T, spec, target string) *GenOpts {
+		t.Helper()
+
+		g := defaultServerOpts(t, spec, target)
+		g.WantsDeepCopy = true
+
+		return g
+	}
+
+	return fixture
 }
 
 // fixture2269 builds compositions with --strict-additional-properties, and runs a test program in the models package.

@@ -44,7 +44,19 @@ func ({{ .ReceiverName }} {{ .GoName }}) DeepCopy() {{ .GoName }} {
 // deepCopy{{ pascalize .GoName }} returns a deep copy of a {{ .GoName }}, with the DeepCopy method of its subtypes.
 // It returns other implementations of {{ .GoName }} as they are.
 func deepCopy{{ pascalize .GoName }}(in {{ .GoName }}) {{ .GoName }} {
-  {{- if .DiscriminatedTypes }}
+  {{- if .PolyCases }}
+  switch v := in.(type) {
+    {{- range .PolyCases }}
+      {{- if .Factory }}{{/* an intermediate type is an interface: its own deep copy dispatches to its subtypes */}}
+  case {{ .GoType }}:
+    return deepCopy{{ pascalize .GoType }}(v)
+      {{- else }}
+  case *{{ .GoType }}:
+    return v.DeepCopy()
+      {{- end }}
+    {{- end }}
+  }
+  {{- else if .DiscriminatedTypes }}{{/* a type out of the role analysis (e.g. a cycle) */}}
   switch v := in.(type) {
     {{- range .DiscriminatedTypes }}
   case *{{ if eq (upper $.GoName) (upper .) }}{{ camelize $.Name }}{{ else }}{{ . }}{{ end }}:
@@ -87,7 +99,7 @@ func ({{ .Ctx.ReceiverName }} *{{ .Type }}) DeepCopy() *{{ .Type }} {
       {{- range .Properties }}
         {{- if ne $c.DiscriminatorField .OriginalName }}
           {{- $name := .GoName }}
-          {{- if or (not $c.IsExported) (and $c.IsSubType .IsBaseType) .IsBaseType }}
+          {{- if or (not $c.IsExported) $c.IsBaseType (and $c.IsSubType .IsBaseType) .IsBaseType }}
             {{- $name = printf "%sField" (camelize .Name) }}
           {{- end }}
           {{- template "deepCopyPlanned" (dict "P" (.DeepCopyPlan "") "S" . "In" (printf "%s.%s" $in $name) "Out" (printf "%s.%s" $out $name) "Sfx" $sfx) }}

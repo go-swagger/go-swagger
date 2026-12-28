@@ -1,0 +1,46 @@
+swagger: "2.0"
+info:
+  title: deep copy of a hierarchy with an intermediate type
+  version: "1"
+paths:
+  /zoos:
+    get:
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Zoo'
+definitions:
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+      tags: {type: array, items: {type: string}}
+  # an intermediate type repeats the discriminator
+  Mammal:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - type: object
+        properties:
+          legs: {type: array, items: {type: integer}}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+      - type: object
+        properties:
+          bark: {type: string}
+  Bird:
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - type: object
+        properties:
+          wings: {type: integer}
+  Zoo:
+    type: object
+    properties:
+      star: {$ref: '#/definitions/Animal'}
+      all: {type: array, items: {$ref: '#/definitions/Animal'}}
+      mammals: {type: array, items: {$ref: '#/definitions/Mammal'}}
