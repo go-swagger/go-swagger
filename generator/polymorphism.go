@@ -660,3 +660,41 @@ func polyFactoryName(goType string) string {
 
 	return "Unmarshal" + goType
 }
+
+// composesPolymorphicProperty tells if an inline member of the allOf of sch has a property that holds polymorphic
+// values.
+func (sg *schemaGenContext) composesPolymorphicProperty(sch *spec.Schema) bool {
+	for i := range sch.AllOf {
+		member := &sch.AllOf[i]
+		if member.Ref.String() == "" && (sg.holdsPolymorphicProperty(member) || sg.composesPolymorphicProperty(member)) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// holdsPolymorphicProperty tells if a property of sch holds polymorphic values: a $ref to a root or an intermediate
+// type, or an array or a map of them at any depth.
+func (sg *schemaGenContext) holdsPolymorphicProperty(sch *spec.Schema) bool {
+	for _, prop := range sch.Properties {
+		if sg.holdsPolymorphic(&prop) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (sg *schemaGenContext) holdsPolymorphic(sch *spec.Schema) bool {
+	switch {
+	case sch.Ref.String() != "":
+		return sg.polymorphism.RoleOfRef(sch.Ref).IsPolymorphic()
+	case sch.Items != nil && sch.Items.Schema != nil:
+		return sg.holdsPolymorphic(sch.Items.Schema)
+	case sch.AdditionalProperties != nil && sch.AdditionalProperties.Schema != nil:
+		return sg.holdsPolymorphic(sch.AdditionalProperties.Schema)
+	default:
+		return false
+	}
+}

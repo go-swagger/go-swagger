@@ -607,3 +607,38 @@ func TestGenerateModel_IntermediateType(t *testing.T) {
 		assertInCode(t, "result.friendField = decoded", code)
 	})
 }
+
+func TestGenerateModel_PolymorphicInInlineAllOf(t *testing.T) {
+	t.Parallel()
+
+	doc, err := loads.Spec("../testdata/bugs/3679/fixture-3679.yaml")
+	require.NoError(t, err)
+	o := opts(t)
+	gm, err := makeGenDefinition("Shop", "models", doc.Spec().Definitions["Shop"], doc, o)
+	require.NoError(t, err)
+
+	extra := make(map[string]bool, len(gm.ExtraSchemas))
+	for _, sch := range gm.ExtraSchemas {
+		extra[sch.Name] = true
+	}
+
+	t.Run("a property with an inline member holding polymorphic values becomes a new type", func(t *testing.T) {
+		for _, name := range []string{
+			"stock", "inlineOne", "inlineMany", "inlineMap", "inlineGrid", "inlineRequired", "inlineNested", "inlineMixed",
+		} {
+			typeName := "Shop" + strings.ToUpper(name[:1]) + name[1:]
+			property := findProperty(t, gm.Properties, name)
+			assert.EqualT(t, typeName, property.GoType, name)
+			assert.TrueT(t, extra[typeName], name)
+			assert.FalseT(t, property.IsAnonymous, name)
+		}
+	})
+
+	t.Run("other inline allOf properties keep their anonymous struct", func(t *testing.T) {
+		for _, name := range []string{"namedMember", "plainInline"} {
+			property := findProperty(t, gm.Properties, name)
+			assert.TrueT(t, property.IsAnonymous, name)
+			assert.FalseT(t, extra["Shop"+strings.ToUpper(name[:1])+name[1:]], name)
+		}
+	})
+}

@@ -1,0 +1,124 @@
+swagger: "2.0"
+info:
+  title: polymorphic properties inside an inline allOf
+  version: "1"
+paths:
+  /shops:
+    get:
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Shop'
+definitions:
+  Pet:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - properties:
+          bark: {type: string, minLength: 2}
+  Plain:
+    type: object
+    properties:
+      label: {type: string}
+  StockNamed:
+    type: object
+    properties:
+      one: {$ref: '#/definitions/Pet'}
+      many: {type: array, items: {$ref: '#/definitions/Pet'}}
+      byName: {type: object, additionalProperties: {$ref: '#/definitions/Pet'}}
+      grid: {type: array, items: {type: array, items: {$ref: '#/definitions/Pet'}}}
+  Shop:
+    type: object
+    properties:
+      # the spec of #3679
+      stock:
+        allOf:
+          - type: object
+            properties:
+              pets: {type: array, items: {$ref: '#/definitions/Pet'}}
+      # an inline member holds a polymorphic value, an array, a map or an array of arrays of them
+      inlineOne:
+        allOf:
+          - type: object
+            properties:
+              one: {$ref: '#/definitions/Pet'}
+      inlineMany:
+        allOf:
+          - type: object
+            properties:
+              many: {type: array, items: {$ref: '#/definitions/Pet'}}
+      inlineMap:
+        allOf:
+          - type: object
+            properties:
+              byName: {type: object, additionalProperties: {$ref: '#/definitions/Pet'}}
+      inlineGrid:
+        allOf:
+          - type: object
+            properties:
+              grid: {type: array, items: {type: array, items: {$ref: '#/definitions/Pet'}}}
+      # a required polymorphic value
+      inlineRequired:
+        allOf:
+          - type: object
+            required: [one]
+            properties:
+              one: {$ref: '#/definitions/Pet'}
+      # the polymorphic value sits in a nested inline allOf
+      inlineNested:
+        allOf:
+          - allOf:
+              - type: object
+                properties:
+                  many: {type: array, items: {$ref: '#/definitions/Pet'}}
+      # a $ref member, a polymorphic inline member and a plain inline member
+      inlineMixed:
+        allOf:
+          - $ref: '#/definitions/Plain'
+          - type: object
+            properties:
+              many: {type: array, items: {$ref: '#/definitions/Pet'}}
+          - type: object
+            properties:
+              note: {type: string}
+      # these already worked: they keep their Go type
+      namedMember:
+        allOf:
+          - $ref: '#/definitions/StockNamed'
+      plainInline:
+        allOf:
+          - type: object
+            properties:
+              label: {type: string}
+      inlineInItems:
+        type: array
+        items:
+          allOf:
+            - type: object
+              properties:
+                many: {type: array, items: {$ref: '#/definitions/Pet'}}
+      inlineInMap:
+        type: object
+        additionalProperties:
+          allOf:
+            - type: object
+              properties:
+                many: {type: array, items: {$ref: '#/definitions/Pet'}}
+  TopInline:
+    allOf:
+      - type: object
+        properties:
+          many: {type: array, items: {$ref: '#/definitions/Pet'}}
+          one: {$ref: '#/definitions/Pet'}
+  TopMixed:
+    allOf:
+      - $ref: '#/definitions/StockNamed'
+      - type: object
+        properties:
+          more: {type: array, items: {$ref: '#/definitions/Pet'}}
