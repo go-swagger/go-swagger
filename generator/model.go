@@ -1497,6 +1497,14 @@ func (sg *schemaGenContext) makeNewType(name string, schema spec.Schema) *schema
 }
 
 func (sg *schemaGenContext) buildArray() error {
+	if len(sg.Schema.Type) > 0 && sg.Schema.Type[0] != "" && sg.Schema.Type[0] != array {
+		name := sg.Name
+		if model := sg.TypeResolver.ModelName; model != "" && model != name {
+			name = model + "." + name
+		}
+		return fmt.Errorf("schema %q: items requires type: array, got type %q", name, sg.Schema.Type[0])
+	}
+
 	tpe, err := sg.TypeResolver.ResolveSchema(sg.Schema.Items.Schema, true, false)
 	if err != nil {
 		return err
