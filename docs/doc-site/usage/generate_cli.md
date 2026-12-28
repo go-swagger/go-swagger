@@ -64,7 +64,7 @@ Help Options:
           --module-path=                                                                     module path for --init-module (default: target dir name)
           --tidy                                                                             run go mod tidy in the module of the target after generation (needs go)
           --stop-on-name-conflict                                                            fail on a name that takes a generated method or field, instead of renaming it
-      -p, --template-plugin=                                                                 the template plugin to use
+      -p, --template-plugin=                                                                 a Go plugin that adds template functions or registers formats
 
     Diagnostics:
       -q, --quiet                                                                            mute diagnostics on stderr

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"go/token"
 	"go/types"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -148,8 +149,12 @@ func (g *GenOpts) importCustomFormats(imports map[string]string) {
 	}
 }
 
-// resolveFormats puts the formats of the configuration file on top of the default ones.
+// resolveFormats registers the formats of the plugin, then puts the formats of the configuration file on top.
 func (g *GenOpts) resolveFormats() error {
+	if err := g.resolvePluginFormats(); err != nil {
+		return err
+	}
+
 	if len(g.config.Formats) == 0 {
 		return nil
 	}
@@ -224,13 +229,34 @@ func isReservedImport(name string) bool {
 
 // configRegistry describes the formats of the configuration file, on top of the ones of another registry.
 //
-// It only describes Go types: the generator does not have them, so the validation of the spec ignores these formats.
+// The configuration file only names Go types. Validation checks a format when the registry underneath holds its Go type,
+// which a plugin can register.
 type configRegistry struct {
 	strfmt.ExtendedRegistry
 
 	formats    map[string]strfmt.GoFormat // by normalized name
 	aliases    map[string]string          // normalized alias to the name of the format
 	registered []GenFormat                // in the order of the configuration file
+}
+
+// ContainsName reports whether the registry underneath knows the format, or the format an alias stands for.
+func (r *configRegistry) ContainsName(name string) bool {
+	return r.ExtendedRegistry.ContainsName(r.formatName(name))
+}
+
+// Validates checks a value against the format, or against the format an alias stands for.
+func (r *configRegistry) Validates(name, data string) bool {
+	return r.ExtendedRegistry.Validates(r.formatName(name), data)
+}
+
+// FormatType returns the Go type of the format, or of the format an alias stands for.
+func (r *configRegistry) FormatType(swaggerType, format string) (reflect.Type, bool) {
+	return r.ExtendedRegistry.FormatType(swaggerType, r.formatName(format))
+}
+
+// Parse reads a value of the format, or of the format an alias stands for.
+func (r *configRegistry) Parse(name, data string) (any, error) {
+	return r.ExtendedRegistry.Parse(r.formatName(name), data)
 }
 
 // GoFormat describes the Go type of a format. For an alias, the description holds the name of the format, since
@@ -256,6 +282,15 @@ func (r *configRegistry) GoFormat(swaggerType, format string) (strfmt.GoFormat, 
 	}
 
 	return strfmt.GoFormat{Format: name, SwaggerType: swaggerType, GoType: goType}, true
+}
+
+// formatName returns the name a plugin registers, for an alias of the configuration file.
+func (r *configRegistry) formatName(format string) string {
+	if name, ok := r.aliases[strfmt.DefaultNameNormalizer(format)]; ok {
+		return name
+	}
+
+	return format
 }
 
 func newConfigRegistry(

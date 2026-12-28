@@ -3,7 +3,11 @@
 
 package plugins
 
-import "text/template"
+import (
+	"text/template"
+
+	"github.com/go-openapi/strfmt"
+)
 
 // LoadFuncMap returns the functions a go plugin adds to the ones templates may call.
 //
@@ -18,4 +22,18 @@ import "text/template"
 // contributes is known, and merged deliberately.
 func LoadFuncMap(pluginPath string) (template.FuncMap, error) {
 	return loadFuncMapPlugin(pluginPath)
+}
+
+// ApplyFormats lets a plugin register the Go types of its formats in registry.
+//
+// The plugin has to export:
+//
+//	func RegisterFormats(registry strfmt.ExtendedRegistry) error
+//
+// which adds each format with [strfmt.Registry.Add] or [strfmt.ExtendedRegistry.AddNumber].
+// The registry then checks the default values and the examples of those formats.
+//
+// ApplyFormats returns false when the plugin exports no RegisterFormats.
+func ApplyFormats(pluginPath string, registry strfmt.ExtendedRegistry) (bool, error) {
+	return applyFormatsPlugin(pluginPath, registry)
 }

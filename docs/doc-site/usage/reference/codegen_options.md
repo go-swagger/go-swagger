@@ -201,7 +201,7 @@ Options to injecct a custom principal type to the authorizer.
 * `--config-file`: configuration file to use for overriding template options
 * `--dump-data`: the json data model consumed by templates (for debugging or authoring templates)
 * `--template-dir`: alternative template override directory
-* `--template-plugin`: the template plugin to use
+* `--template-plugin`: a Go plugin that adds template functions or registers formats
 * `--template=[stratoscale]`: load contributed templates
 * `--with-sprig`: add the [sprig](https://masterminds.github.io/sprig/) functions to the templates
 

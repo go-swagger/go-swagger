@@ -77,7 +77,7 @@ type GenOpts struct {
 	WithXML                bool
 	TemplateDir            string
 	Template               string // use registered contrib template
-	TemplatePlugin         string // TemplatePlugin names an optional Go plugin contributing template functions (not available on windows).
+	TemplatePlugin         string // TemplatePlugin names an optional Go plugin contributing template functions or formats (not available on windows).
 	RegenerateConfigureAPI bool
 	Operations             []string
 	Models                 []string
@@ -236,8 +236,9 @@ func WithViper(cfg *viper.Viper) Option {
 	return func(g *GenOpts) { g.Viper = cfg }
 }
 
-// WithTemplatePlugin sets a Go plugin providing extra template functions.
+// WithTemplatePlugin sets a Go plugin providing extra template functions, formats, or both.
 //
+// A plugin registers formats by exporting RegisterFormats. See [RegistryWithPlugin].
 // Go plugins are not supported on Windows, where the option is ignored.
 func WithTemplatePlugin(pluginPath string) Option {
 	return func(g *GenOpts) { g.TemplatePlugin = pluginPath }

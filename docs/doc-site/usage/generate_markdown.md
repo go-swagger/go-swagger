@@ -46,7 +46,7 @@ Help Options:
                                                                                              ACMEType
           --with-sprig                                                                       add the sprig functions to the templates
           --parallel=                                                                        number of parallel generation routines (1 is sequential) (default: 1)
-      -p, --template-plugin=                                                                 the template plugin to use
+      -p, --template-plugin=                                                                 a Go plugin that adds template functions or registers formats
 
     Diagnostics:
       -q, --quiet                                                                            mute diagnostics on stderr
