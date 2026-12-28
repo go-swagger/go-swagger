@@ -1,0 +1,51 @@
+swagger: "2.0"
+info: {title: deep copy of referenced definitions, version: "1"}
+paths:
+  /item:
+    get:
+      operationId: getItem
+      responses:
+        200:
+          description: ok
+          schema: {$ref: '#/definitions/Item'}
+definitions:
+  Named:
+    type: object
+    properties:
+      name: {type: string, x-nullable: true}
+      tags: {type: array, items: {type: string}}
+      labels: {type: object, additionalProperties: {type: string}}
+      child: {type: object, properties: {value: {type: string}}}
+  Aliased:
+    $ref: '#/definitions/Named'
+  Chain:
+    $ref: '#/definitions/Aliased'
+  Pair:
+    type: array
+    items:
+      - {type: string}
+      - {type: array, items: {type: string}}
+  PairAlias:
+    $ref: '#/definitions/Pair'
+  # An embedded external type has no generated DeepCopyInto method to call.
+  Wrapped:
+    type: object
+    properties:
+      scheme: {type: string}
+    x-go-type:
+      type: URL
+      import: {package: net/url}
+      embedded: true
+  WrappedAlias:
+    $ref: '#/definitions/Wrapped'
+  Item:
+    allOf:
+      - $ref: '#/definitions/Aliased'
+      - type: object
+        properties:
+          size: {type: integer}
+          direct: {$ref: '#/definitions/Aliased'}
+          list: {type: array, items: {$ref: '#/definitions/Aliased'}}
+          byName: {type: object, additionalProperties: {$ref: '#/definitions/Aliased'}}
+          chain: {$ref: '#/definitions/Chain'}
+          deepCopyInto: {type: string}
