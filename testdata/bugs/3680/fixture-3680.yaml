@@ -1,0 +1,22 @@
+swagger: "2.0"
+info: {title: inline tuples, version: "1"}
+paths:
+  /config:
+    get:
+      operationId: getConfig
+      responses:
+        200:
+          description: ok
+          schema: {$ref: '#/definitions/Config'}
+definitions:
+  Config:
+    type: object
+    properties:
+      pair:
+        type: array
+        items:
+          - {type: string, maxLength: 3}
+          - {type: object, properties: {P0: {type: string, maxLength: 3}}}
+          - {type: array, items: {type: string, maxLength: 3}}
+          - {type: array, items: [{type: string, maxLength: 3}]}
+        additionalItems: {type: string, maxLength: 3}

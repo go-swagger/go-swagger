@@ -78,6 +78,12 @@ member of it, makes a property a pointer.
 
 A `$ref` to an object, and a top-level definition, keep their struct: they marshal correctly.
 
+## Errors of inline tuples
+
+The validation errors of a tuple declared inline, such as a property `pair`, now have the index of the element:
+`pair.0 in body should be at most 3 chars long`, not `pair.P0`. The errors of a tuple definition already did. The index
+of an additional item now counts the elements of the tuple before it.
+
 ## Objects without properties
 
 `--with-object-as-map` renders an object without properties as `map[string]any` instead of `any`, and `x-go-map` sets
