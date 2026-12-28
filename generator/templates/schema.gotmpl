@@ -144,7 +144,7 @@ func ({{.ReceiverName}} {{ if or .IsTuple .IsComplexObject .IsAdditionalProperti
 {{- if .WantsStringer }}
   {{ template "serializersStringer" . }}
 {{- end }}
-{{- if and .WantsDeepCopy (not .IsBaseType) }}
+{{- if and .WantsDeepCopy (or (not .IsBaseType) .PolyKind.IsContainer) }}
   {{ template "serializersDeepCopy" . }}
 {{- end }}
 

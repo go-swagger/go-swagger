@@ -1337,8 +1337,16 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 		sg.GenSchema.AdditionalProperties = &comprop.GenSchema
 		sg.GenSchema.AdditionalProperties.ValueExpression = sg.GenSchema.ValueExpression + "[" + comprop.KeyVar + "]"
 
+		values := sg.GenSchema.AdditionalProperties
+		isNamedContainer := addp.Schema.Ref.String() != "" && (values.IsArray || values.IsMap) && !values.IsInterface
+		if isNamedContainer {
+			// a $ref to a named array or map: call its Validate method, its elements are not known here
+			values.IsAliased = true
+			values.HasValidations = true
+		}
+
 		// rewrite value expression for arrays and arrays of arrays in maps (rendered as map[string][][]...)
-		if sg.GenSchema.AdditionalProperties.IsArray {
+		if values.IsArray && !isNamedContainer {
 			// maps of slices are where an override may take effect
 			if sg.GenSchema.AdditionalProperties.Items == nil {
 				return fmt.Errorf("items schema not defined for additional property in %q", sg.Name)
@@ -1846,8 +1854,14 @@ func (sg *schemaGenContext) shortCircuitNamedRef() (bool, error) {
 
 		tpe.SwaggerType = tpx.SwaggerType
 		sch := spec.Schema{}
-		// the definition replaces its own schema: its name is taken by itself, so it keeps it
-		pg := sg.makeNewType(sg.newTypeName(sg.Name), sch)
+		name := sg.newTypeName(sg.Name)
+		definitions := sg.TypeResolver.Doc.Spec().Definitions
+		definition, isDefinition := definitions[name]
+		pg := sg.makeNewType(name, sch)
+		if isDefinition {
+			// makeNewType wrote the empty schema over the definition: the types planned next resolve their $ref to it
+			definitions[name] = definition
+		}
 		if err := pg.makeGenSchema(); err != nil {
 			return true, err
 		}
@@ -2261,7 +2275,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	//
 	// When this changes, check the names reserved for the properties in [schemaGenContext.typeMethods].
 	sg.GenSchema.WantsDeepCopy = sg.WantsDeepCopy && !gs.IsInterface && !gs.IsStream && !gs.IsSuperAlias && !gs.IsEmbedded &&
-		(gs.IsTuple || gs.IsComplexObject || gs.IsAdditionalProperties || gs.IsArray || gs.IsMap || gs.IsBaseType)
+		(gs.IsTuple || gs.IsComplexObject || gs.IsAdditionalProperties || gs.IsArray || gs.IsMap || gs.IsBaseType || gs.isBytes())
 
 	sg.GenSchema.IsEnumCI = (sg.WantsEnumCI && sg.Schema.Validations().HasEnum()) || tpe.IsEnumCI
 

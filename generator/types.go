@@ -442,12 +442,21 @@ func (t *typeResolver) resolveSchemaRef(schema *spec.Schema, isRequired bool) (r
 		result.SkipExternalValidation = conv.Value(extType.Hints.NoValidation)
 	}
 
-	res, er := t.ResolveSchema(ref, false, isRequired)
+	var res resolvedType
+	if _, isExternal := t.resolveExternalType(ref.Extensions); ref.Ref.String() != "" && !isExternal {
+		// a $ref to a $ref is an alias: it keeps the kind of its target. ResolveSchema would resolve it as a struct.
+		_, res, er = t.resolveSchemaRef(ref, isRequired)
+	} else {
+		res, er = t.ResolveSchema(ref, false, isRequired)
+	}
 	if er != nil {
 		err = er
 		return returns, result, err
 	}
 	result = res
+	if ref.Ref.String() != "" && result.aliasedGoType == "" {
+		result.aliasedGoType = res.GoType
+	}
 
 	tn := filepath.Base(schema.Ref.GetURL().Fragment)
 	tpe, pkg, alias := t.knownDefGoType(tn, *ref, t.goTypeName)
@@ -1082,6 +1091,9 @@ type resolvedType struct {
 	SwaggerType   string
 	SwaggerFormat string
 	Extensions    spec.Extensions
+
+	// aliasedGoType is the Go type of the definition at the end of a chain of $ref, when GoType is an alias of it.
+	aliasedGoType string
 
 	// The type of the element in a slice or map
 	ElemType *resolvedType

@@ -78,6 +78,24 @@ member of it, makes a property a pointer.
 
 A `$ref` to an object, and a top-level definition, keep their struct: they marshal correctly.
 
+## Aliases of definitions
+
+A definition that is a `$ref` to a string, an array or a map is an alias of that type:
+
+```yaml
+definitions:
+  Name: {type: string, minLength: 3}
+  AliasOfName: {$ref: '#/definitions/Name'}
+```
+
+A model that refers to `AliasOfName` used to skip `minLength` when the name of the alias sorted before the name of the model. The
+alias now gives the same code as a `$ref` to `Name`, whatever its name:
+
+* the property is validated, so `Validate` may reject values that it used to accept;
+* a required property is a pointer, as in `*AliasOfName`, when the target is a string, a number or a boolean. This code
+  did not build before;
+* the payload of a response that refers to an alias of an array is the array, not a pointer to it.
+
 ## YAML and allOf
 
 With `--struct-tags yaml`, the `$ref` member of an `allOf` now has the tag `yaml:",inline"`. `yaml.Marshal` used to write

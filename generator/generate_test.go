@@ -44,6 +44,8 @@ func generateServerFixtures() map[string]generateFixture {
 		"name_conflicts_1857":             fixtureServerNameConflicts1857(),
 		"name_conflicts_options_1857":     fixtureServerNameConflictsOptions1857(),
 		"deep_copy_2129":                  fixtureServerDeepCopy2129(),
+		"alias_3690":                      fixtureServerValidateModels("3690"),
+		"deep_copy_matrix":                fixtureServerDeepCopyMatrix(),
 		"deep_copy_ref_3683":              fixtureServerValidateModels("3683", func(o *GenOpts) { o.WantsDeepCopy = true }),
 		"vendor_extensions_839":           fixtureServerVendorExtensions839(),
 		"unique_items":                    fixtureServerUniqueItems(),

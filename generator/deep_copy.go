@@ -16,6 +16,7 @@ const (
 	deepCopyStruct          = "struct"           // an inline struct: copy its fields
 	deepCopyPointerMethod   = "pointer-method"   // a pointer to a model or a strfmt type: its DeepCopy method
 	deepCopyPointerValue    = "pointer-value"    // a pointer to a value: a new pointer to a copy
+	deepCopyPointerItems    = "pointer-items"    // a pointer to a slice or a map: a new pointer to a deep copy
 	deepCopyPointerExternal = "pointer-external" // a pointer to an external type: its DeepCopyInto or DeepCopy, if any
 	deepCopySlice           = "slice"            // a slice: a new slice, each element copied
 	deepCopyMap             = "map"              // a map: a new map, each value copied
@@ -68,24 +69,30 @@ func (g GenSchema) DeepCopyPlan(goType string) DeepCopyPlan {
 	isStrfmt := strings.HasPrefix(base, strfmtPackagePrefix)
 	isExternal := strings.Contains(base, ".") && !isStrfmt
 	isModel := !isExternal && !isStrfmt && (g.IsComplexObject || g.IsTuple || g.IsAdditionalProperties)
+	isNamedContainer := g.IsArray || g.IsMap || g.isBytes()
 
 	switch {
 	case g.IsStream:
 		// a stream cannot be copied
 	case goType == "":
 		plan.Kind = deepCopyStruct
-	case isUntyped(base):
+	case isUntyped(base), g.IsInterface && !isExternal && !isContainer(base):
 		plan.Kind = deepCopyJSON
 	case g.IsInterface:
 		// an interface from another package: its value cannot be built here
-	case g.HasDiscriminator && !strings.HasPrefix(base, slicePrefix) && !strings.HasPrefix(base, mapPrefix):
+	case g.HasDiscriminator && !isContainer(base):
 		if !isExternal {
 			plan.Kind = deepCopyPolymorphic
+			if g.aliasedGoType != "" {
+				plan.Base = g.aliasedGoType // an alias has no deepCopy function of its own
+			}
 		}
 	case isPointer && isExternal:
 		plan.Kind = deepCopyPointerExternal
 	case isPointer && (isModel || isStrfmt):
 		plan.Kind = deepCopyPointerMethod
+	case isPointer && (isContainer(base) || isNamedContainer):
+		plan.Kind = deepCopyPointerItems
 	case isPointer:
 		plan.Kind = deepCopyPointerValue
 	case strings.HasPrefix(base, slicePrefix):
@@ -98,7 +105,7 @@ func (g GenSchema) DeepCopyPlan(goType string) DeepCopyPlan {
 		plan.Elem = g.AdditionalProperties
 	case isExternal:
 		plan.Kind = deepCopyExternal
-	case isStrfmt && (g.IsBinary || g.IsBase64), isModel, g.IsArray, g.IsMap:
+	case isModel, isNamedContainer:
 		// a model, a named slice or map, strfmt.Binary or strfmt.Base64
 		plan.Kind = deepCopyMethod
 	}
@@ -121,6 +128,11 @@ func (g GenSchema) DeepCopyUnderlying() DeepCopyPlan {
 	underlying := g.GoType
 	if g.AliasedType != "" {
 		underlying = g.AliasedType
+	}
+
+	if g.isBytes() {
+		// strfmt.Binary and strfmt.Base64 are slices of bytes, and a type defined from them has none of their methods
+		return DeepCopyPlan{Kind: deepCopySlice, Type: "[]byte", Base: "[]byte", ElemType: "byte"}
 	}
 
 	plan := g.DeepCopyPlan(underlying)
@@ -182,6 +194,19 @@ func deepCopyContainer(prefix string, elem *GenSchema) DeepCopyPlan {
 	}
 
 	return container.DeepCopyPlan(container.GoType)
+}
+
+// isBytes tells whether the Go type is strfmt.Binary, strfmt.Base64, or a type defined from them.
+//
+// The format alone does not tell: "format": "byte" on an integer is an int64, and the configuration may map a format to
+// a type from another package.
+func (rt resolvedType) isBytes() bool {
+	return (rt.IsBinary || rt.IsBase64) && rt.IsStrfmt()
+}
+
+// isContainer tells whether goType is written as a slice or a map, without a name.
+func isContainer(goType string) bool {
+	return strings.HasPrefix(goType, slicePrefix) || strings.HasPrefix(goType, mapPrefix)
 }
 
 func isUntyped(goType string) bool {
