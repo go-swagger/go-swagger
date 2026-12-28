@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/go-openapi/loads"
+	"github.com/go-openapi/spec"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 	"github.com/go-swagger/go-swagger/generator/internal/goident"
@@ -1178,6 +1179,52 @@ func TestGenerateModel_WithComplexAdditional(t *testing.T) {
 	assertInCode(t, "Tags *WithComplexAdditionalTagsTuple0 `json:\"tags,omitempty\"`", res)
 	assertInCode(t, "P0 *string `json:\"-\"`", res)
 	assertInCode(t, "WithComplexAdditionalTagsTuple0Items []*WithComplexAdditionalTagsItems `json:\"-\"`", res)
+}
+
+func TestBuildProperties_Tuple(t *testing.T) {
+	t.Parallel()
+
+	opts := opts(t)
+	doc, err := loads.Analyzed([]byte(`{}`), "2.0")
+	require.NoError(t, err)
+
+	newTuple := func(n int) *schemaGenContext {
+		sg := &schemaGenContext{
+			IsTuple:      true,
+			tupleLen:     n,
+			TypeResolver: newTypeResolver("", doc, opts),
+			mangler:      opts.LanguageOpts.Mangler,
+		}
+		for i := range n {
+			prop := spec.StringProperty()
+			prop.AddExtension("x-order", float64(n-1-i))
+			sg.Schema.SetProperty("P"+strconv.Itoa(i), *prop)
+		}
+
+		return sg
+	}
+
+	t.Run("position ignores x-order", func(t *testing.T) {
+		sg := newTuple(11)
+		require.NoError(t, sg.buildProperties())
+		require.Len(t, sg.GenSchema.Properties, 11)
+		for i, prop := range sg.GenSchema.Properties {
+			assert.EqualT(t, "P"+strconv.Itoa(i), prop.OriginalName)
+		}
+	})
+
+	for _, key := range []string{
+		"foo", "p0", "x0", "0",
+		"P", "Pabc",
+		"P+0", "P-0", "P00", "P01",
+		"P-1", "P2", "P99999999999999999999",
+	} {
+		t.Run(key, func(t *testing.T) {
+			sg := newTuple(2)
+			sg.Schema.SetProperty(key, *spec.StringProperty())
+			require.ErrorContains(t, sg.buildProperties(), strconv.Quote(key))
+		})
+	}
 }
 
 func TestGenerateModel_SimpleTuple(t *testing.T) {
