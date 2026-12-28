@@ -461,6 +461,7 @@ func TestTypeResolver_TupleTypes(t *testing.T) {
 
 	assert.FalseT(t, rt.IsArray)
 	assert.TrueT(t, rt.IsTuple)
+	assert.TrueT(t, rt.IsAnonymous)
 }
 
 func TestTypeResolver_AnonymousStructs(t *testing.T) {

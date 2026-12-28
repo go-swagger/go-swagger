@@ -32,8 +32,8 @@ func newMapStack(context *schemaGenContext) (first, last *mapStack, err error) {
 
 		if !tpe.IsMap {
 			// reached the end of the rabbit hole
-			if tpe.IsComplexObject && tpe.IsAnonymous {
-				// found an anonymous object: create the struct from a newly created definition
+			if tpe.IsAnonymous && (tpe.IsComplexObject || tpe.IsTuple) {
+				// The map needs a named value type when it is resolved again.
 				nw := l.Context.makeNewStruct(l.Context.makeRefName()+" Anon", *l.Type.AdditionalProperties.Schema)
 				sch := spec.RefProperty("#/definitions/" + nw.Name)
 				l.NewObj = nw

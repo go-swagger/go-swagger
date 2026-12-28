@@ -1,0 +1,47 @@
+swagger: "2.0"
+info: {title: maps of inline tuples, version: "1"}
+paths:
+  /config:
+    get:
+      operationId: getConfig
+      responses:
+        200:
+          description: ok
+          schema: {$ref: '#/definitions/Config'}
+definitions:
+  Config:
+    type: object
+    properties:
+      pairs:
+        type: object
+        additionalProperties:
+          type: array
+          items:
+            - {type: string}
+            - {type: integer}
+      sets:
+        type: object
+        additionalProperties:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              - {type: string}
+              - {type: integer, minimum: 1}
+  PairMap:
+    type: object
+    additionalProperties:
+      type: array
+      items:
+        - {type: string, minLength: 2}
+        - {type: integer, minimum: 1}
+      additionalItems: {type: string, maxLength: 3}
+  Mixed:
+    type: object
+    properties:
+      name: {type: string}
+    additionalProperties:
+      type: array
+      items:
+        - {type: string, minLength: 2}
+        - {type: integer}
