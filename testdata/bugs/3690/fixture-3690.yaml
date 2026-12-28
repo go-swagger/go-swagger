@@ -1,0 +1,63 @@
+swagger: "2.0"
+info: {title: aliases of definitions, version: "1"}
+paths:
+  /config:
+    get:
+      operationId: getConfig
+      responses:
+        200:
+          description: ok
+          schema: {$ref: '#/definitions/Config'}
+# Each alias comes twice: its name sorts before, then after, the definitions that use it.
+definitions:
+  Name: {type: string, minLength: 3}
+  Tags: {type: array, minItems: 2, items: {type: string}}
+  Labels: {type: object, maxProperties: 1, additionalProperties: {type: string}}
+  Anything: {}
+  AliasOfName: {$ref: '#/definitions/Name'}
+  AliasOfTags: {$ref: '#/definitions/Tags'}
+  AliasOfLabels: {$ref: '#/definitions/Labels'}
+  AliasOfAnything: {$ref: '#/definitions/Anything'}
+  ZName: {$ref: '#/definitions/Name'}
+  ZTags: {$ref: '#/definitions/Tags'}
+  ZLabels: {$ref: '#/definitions/Labels'}
+  ZAnything: {$ref: '#/definitions/Anything'}
+  ZZName: {$ref: '#/definitions/ZName'}
+  Config:
+    type: object
+    required: [name, tags, any]
+    properties:
+      name: {$ref: '#/definitions/AliasOfName'}
+      tags: {$ref: '#/definitions/AliasOfTags'}
+      any: {$ref: '#/definitions/AliasOfAnything'}
+      optional: {$ref: '#/definitions/AliasOfName'}
+      labels: {$ref: '#/definitions/AliasOfLabels'}
+      list: {type: array, items: {$ref: '#/definitions/AliasOfName'}}
+      byName: {type: object, additionalProperties: {$ref: '#/definitions/AliasOfTags'}}
+  Late:
+    type: object
+    required: [name, tags, any]
+    properties:
+      name: {$ref: '#/definitions/ZName'}
+      tags: {$ref: '#/definitions/ZTags'}
+      any: {$ref: '#/definitions/ZAnything'}
+      optional: {$ref: '#/definitions/ZZName'}
+      labels: {$ref: '#/definitions/ZLabels'}
+      list: {type: array, items: {$ref: '#/definitions/ZName'}}
+      byName: {type: object, additionalProperties: {$ref: '#/definitions/ZTags'}}
+  MoreTags:
+    type: object
+    properties: {n: {type: string}}
+    additionalProperties: {$ref: '#/definitions/Tags'}
+  MoreTagsAlias:
+    type: object
+    properties: {n: {type: string}}
+    additionalProperties: {$ref: '#/definitions/AliasOfTags'}
+  MoreLabels:
+    type: object
+    properties: {n: {type: string}}
+    additionalProperties: {$ref: '#/definitions/Labels'}
+  MoreLabelsAlias:
+    type: object
+    properties: {n: {type: string}}
+    additionalProperties: {$ref: '#/definitions/ZLabels'}

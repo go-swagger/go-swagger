@@ -442,7 +442,13 @@ func (t *typeResolver) resolveSchemaRef(schema *spec.Schema, isRequired bool) (r
 		result.SkipExternalValidation = conv.Value(extType.Hints.NoValidation)
 	}
 
-	res, er := t.ResolveSchema(ref, false, isRequired)
+	var res resolvedType
+	if _, isExternal := t.resolveExternalType(ref.Extensions); ref.Ref.String() != "" && !isExternal {
+		// a $ref to a $ref is an alias: it keeps the kind of its target. ResolveSchema would resolve it as a struct.
+		_, res, er = t.resolveSchemaRef(ref, isRequired)
+	} else {
+		res, er = t.ResolveSchema(ref, false, isRequired)
+	}
 	if er != nil {
 		err = er
 		return returns, result, err
