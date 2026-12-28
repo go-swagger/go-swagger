@@ -42,6 +42,14 @@ func TestGenerateModelsItemsOnNonArray(t *testing.T) {
 			wantError: true,
 		},
 		{
+			name: "missing type",
+			definitions: `
+  Tags:
+    items: {type: string}
+`,
+			wantError: true,
+		},
+		{
 			name: "string definition",
 			definitions: `
   Tags:
