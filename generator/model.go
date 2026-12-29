@@ -4,6 +4,7 @@
 package generator
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -767,8 +768,10 @@ type schemaGenContext struct {
 	stopOnNameConflict bool              // see [GenOpts.StopOnNameConflict]
 	goName             string            // Go name of a property, when its parent renamed it
 	tupleLen           int               // number of elements of an inline tuple, whose properties are P0, P1...
+	specName           string            // name of a property in the spec, when Name is another one: see [schemaGenContext.NewStructBranch]
 	propertyGoNames    map[string]string // Go names of the properties, by spec name, set by buildProperties
-	ownerReserved      reservedNames     // for an inline member of allOf: the names reserved on the enclosing type
+	propertyNumbered   map[string]bool   // properties whose Go name got a number, by spec name, set by buildProperties
+	structNames        *structNames      // names of the fields of the type, which its inline allOf members share
 }
 
 func (sg *schemaGenContext) NewSliceBranch(schema *spec.Schema) *schemaGenContext {
@@ -852,6 +855,10 @@ func (sg *schemaGenContext) NewTupleElement(schema *spec.Schema, index int) *sch
 	return pg
 }
 
+// NewStructBranch returns the context that builds the property name.
+//
+// A property whose Go name got a number, such as MyProp2, is built under this name: the names derived from it (private
+// field, hoisted types, enum constants) are distinct from those of the property MyProp.
 func (sg *schemaGenContext) NewStructBranch(name string, schema spec.Schema) *schemaGenContext {
 	pg := sg.shallowClone()
 	segment := name
@@ -868,6 +875,9 @@ func (sg *schemaGenContext) NewStructBranch(name string, schema spec.Schema) *sc
 	pg.goName = goident.SchemaName(&schema, name, sg.mangler)
 	if renamed, ok := sg.propertyGoNames[name]; ok {
 		pg.goName = renamed
+	}
+	if sg.propertyNumbered[name] {
+		pg.Name, pg.specName = pg.goName, name
 	}
 	pg.ValueExpr = pg.ValueExpr + "." + pg.goName
 	pg.Schema = schema
@@ -953,8 +963,10 @@ func (sg *schemaGenContext) shallowClone() *schemaGenContext {
 	pg.GenSchema = GenSchema{StructTags: sg.StructTags}
 	pg.goName = ""
 	pg.tupleLen = 0
+	pg.specName = ""
 	pg.propertyGoNames = nil
-	pg.ownerReserved = nil
+	pg.propertyNumbered = nil
+	pg.structNames = nil
 	pg.Dependencies = nil
 	pg.Named = false
 	pg.isComposition = false
@@ -1018,7 +1030,11 @@ func (sg *schemaGenContext) buildProperties() error {
 		}
 
 		var hasValidation bool
-		inferred := sg.ownerTypeName() + sg.mangler.ExportedName(k) // the prefix of the constants of an inline enum
+		typeSuffix := k // names the types hoisted from the property
+		if sg.propertyNumbered[k] {
+			typeSuffix = sg.propertyGoNames[k]
+		}
+		inferred := sg.ownerTypeName() + sg.mangler.ExportedName(typeSuffix) // the prefix of the constants of an inline enum
 		enumType, isEnumType, err := sg.enumTypeName(&vv, &tpe, sg.Name+"."+k, inferred)
 		if err != nil {
 			return err
@@ -1037,7 +1053,7 @@ func (sg *schemaGenContext) buildProperties() error {
 			(len(v.Properties) > 0 || embedsRefMember(&v, sg.TypeResolver.objectAsMap) || sg.composesPolymorphicProperty(&v)):
 			// this is an anonymous complex construct: build a new type for it. An inline allOf that embeds a $ref
 			// member, or has a polymorphic property, needs JSON methods, which an anonymous struct cannot declare.
-			pg := sg.makeNewStruct(sg.makeRefName()+sg.mangler.GoName(k), v)
+			pg := sg.makeNewStruct(sg.makeRefName()+sg.mangler.GoName(typeSuffix), v)
 			// pg.Path stays empty: the validator of sg adds the path of the property to the errors of the new type
 			pg.IsTuple = sg.IsTuple
 			if err := pg.makeGenSchema(); err != nil {
@@ -1787,7 +1803,7 @@ func (sg *schemaGenContext) buildXMLNameWithTags() error {
 	// - struct tags CLI option contains xml
 	// - XML object present in spec for this schema
 	if sg.WithXML || slices.Contains(sg.StructTags, "xml") || sg.Schema.XML != nil {
-		sg.GenSchema.XMLName = sg.Name
+		sg.GenSchema.XMLName = cmp.Or(sg.specName, sg.Name)
 
 		if sg.Schema.XML != nil {
 			if sg.Schema.XML.Name != "" {
@@ -2072,7 +2088,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	sg.GenSchema.IndexVar = sg.IndexVar
 	sg.GenSchema.Location = body
 	sg.GenSchema.KeyVar = sg.KeyVar
-	sg.GenSchema.OriginalName = sg.Name
+	sg.GenSchema.OriginalName = cmp.Or(sg.specName, sg.Name)
 	sg.GenSchema.Name = sg.GoName()
 	sg.GenSchema.Title = sg.Schema.Title
 	sg.GenSchema.Description = trimBOM(sg.Schema.Description)

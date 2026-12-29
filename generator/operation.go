@@ -280,6 +280,10 @@ type codeGenOpBuilder struct {
 	SecurityDefinitions map[string]spec.SecurityScheme
 	ExtraSchemas        map[string]GenSchema
 	GenOpts             *GenOpts
+
+	// numbered holds the parameters and the headers of the current response whose Go name got a number, by member: see
+	// [memberNames.numbered]
+	numbered map[string]bool
 }
 
 func (b *codeGenOpBuilder) MakeOperation() (GenOperation, error) {
@@ -550,7 +554,8 @@ func (b *codeGenOpBuilder) MakeHeader(receiver, name, goName string, hdr spec.He
 
 	hasChildValidations := false
 	if hdr.Items != nil {
-		pi, err := b.MakeHeaderItem(receiver, name+" "+res.IndexVar, res.IndexVar+"i", "fmt.Sprintf(\"%s.%v\", \"header\", "+res.IndexVar+")", itemVarName(b.GenOpts.LanguageOpts.Mangler, res.Name), hdr.Items, nil)
+		itemsName, varName := b.itemNames(responseHeaderKey(name), name, id, hdr.Extensions)
+		pi, err := b.MakeHeaderItem(receiver, itemsName+" "+res.IndexVar, res.IndexVar+"i", "fmt.Sprintf(\"%s.%v\", \"header\", "+res.IndexVar+")", varName, hdr.Items, nil)
 		if err != nil {
 			return GenHeader{}, err
 		}
@@ -737,7 +742,8 @@ func (b *codeGenOpBuilder) MakeParameter(receiver string, resolver *typeResolver
 		hasChildValidations := false
 		if param.Items != nil {
 			// Follow Items definition for array parameters
-			pi, err := b.MakeParameterItem(receiver, param.Name+" "+res.IndexVar, res.IndexVar+"i", "fmt.Sprintf(\"%s.%v\", "+res.Path+", "+res.IndexVar+")", itemVarName(b.GenOpts.LanguageOpts.Mangler, res.Name), param.In, resolver, param.Items, nil)
+			itemsName, varName := b.itemNames(parameterKey(param.In, param.Name), param.Name, id, param.Extensions)
+			pi, err := b.MakeParameterItem(receiver, itemsName+" "+res.IndexVar, res.IndexVar+"i", "fmt.Sprintf(\"%s.%v\", "+res.Path+", "+res.IndexVar+")", varName, param.In, resolver, param.Items, nil)
 			if err != nil {
 				return GenParameter{}, err
 			}
@@ -921,6 +927,24 @@ func (b *codeGenOpBuilder) MakeBodyParameterItemsAndMaps(res *GenParameter, it *
 	}
 
 	return items
+}
+
+// itemNames returns the names for the items of an array parameter or header: the name their enum constants derive from,
+// and their variable name.
+//
+// Both derive from name, its name in the spec. A member that was renamed uses its Go name for the variable, which is
+// local. It uses it for the constants, which are exported, only when it got a number: another member has the same names.
+func (b *codeGenOpBuilder) itemNames(member, name, goName string, ext spec.Extensions) (itemsName, varName string) {
+	mangler := b.GenOpts.LanguageOpts.Mangler
+	itemsName, varName = name, itemVarName(mangler, name)
+	if goName != goident.ExtensionName(ext, name, mangler) {
+		varName = itemVarName(mangler, goName)
+	}
+	if b.numbered[member] {
+		itemsName = goName
+	}
+
+	return itemsName, varName
 }
 
 // simpleResolvedType resolves the type of a header, of a parameter outside the body, or of their items.

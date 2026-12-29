@@ -70,36 +70,44 @@ func generateServerFixtures() map[string]generateFixture {
 		"deep_copy_intermediate":          fixtureDeepCopyIntermediate(),
 		"allof_ref_member":                fixtureModelsProgram("allof-ref-member", "fixture-allof-ref-member.yaml", "models_test.go"),
 		"allof_ref_member_strict":         fixtureAllOfRefMemberStrict(),
-		"operation_names_3651":            fixtureServerProgram("3651", "routes_test.go", nil),
-		"scheme_names_with_auth_3652":     fixtureServerProgram("3652", "schemes_test.go", func(g *GenOpts) { g.WithAuth = true }),
-		"scheme_names_3652":               fixtureServerBuild3652(nil),
-		"scheme_names_context_3652":       fixtureServerBuild3652(func(g *GenOpts) { g.WithAuthContext = true }),
-		"scheme_names_request_3652":       fixtureServerBuild3652(func(g *GenOpts) { g.WithAuthRequest = true }),
-		"scheme_names_stratoscale_3652":   fixtureServerBuild3652(func(g *GenOpts) { g.Template, g.ExcludeSpec = "stratoscale", false }),
-		"nullable_headers_2249":           fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
-		"go_run_generate_default_3000":    fixtureServerGoRunGenerateDefault3000(),
-		"yamlpc_import_1603":              fixtureServerYamlpcImport1603(),
-		"issue 1943":                      fixtureServer1943(),
-		"issue 3139":                      fixtureServerPolymorphicResponse3139(),
-		"issue 2382":                      fixtureServerNullArrayItems2382(),
-		"issue 3278":                      fixtureServerContextValidationArrayItem3278(),
-		"runtime_panics":                  fixtureServerRuntimePanics(),
-		"external_novalidation_format":    fixtureServerExternalNoValidationFormat(),
-		"integer_bounds_2755":             fixtureServerIntegerBounds2755(),
-		"required_map_values_2635":        fixtureServerRequiredMapValues2635(),
-		"empty_param_values_2670":         fixtureServerEmptyParamValues2670(),
-		"multi_file_spec_2469":            fixtureServerMultiFileSpec2469(),
-		"custom_served_spec":              fixtureServerCustomServedSpec(),
-		"exclude_spec_multi_file_2469":    fixtureServerExcludeSpecMultiFile2469(),
-		"x_go_type_builtin_1863":          fixtureServerXGoTypeBuiltin1863(),
-		"binary_format_1863":              fixtureServerBinaryFormat1863(),
-		"nested_array_enum":               fixtureServerNestedArrayEnum(),
-		"nested_array_enum_params":        fixtureServerNestedArrayEnumParams(),
-		"polymorphic_inline_allof_3674":   fixtureServerValidateModels("3674"),
-		"required_any_3675":               fixtureServerValidateModels("3675"),
-		"recursive_inline_allof_3657":     fixtureServerValidateModels("3657"),
-		"required_inline_allof_3676":      fixtureServerValidateModels("3676"),
-		"inline_object_path_3677":         fixtureServerValidateModels("3677"),
+		"namesakes":                       fixtureNamesakes(nil),
+		"namesakes_strict":                fixtureNamesakes(func(o *GenOpts) { o.StrictAdditionalProperties = true }),
+		"namesakes_options": fixtureNamesakes(func(o *GenOpts) {
+			o.WantsDeepCopy = true
+			o.WantsGetters = true
+			o.StructTags = []string{"xml"}
+		}),
+		"namesakes_build":               fixtureNamesakesBuild(defaultServerOpts),
+		"operation_names_3651":          fixtureServerProgram("3651", "routes_test.go", nil),
+		"scheme_names_with_auth_3652":   fixtureServerProgram("3652", "schemes_test.go", func(g *GenOpts) { g.WithAuth = true }),
+		"scheme_names_3652":             fixtureServerBuild3652(nil),
+		"scheme_names_context_3652":     fixtureServerBuild3652(func(g *GenOpts) { g.WithAuthContext = true }),
+		"scheme_names_request_3652":     fixtureServerBuild3652(func(g *GenOpts) { g.WithAuthRequest = true }),
+		"scheme_names_stratoscale_3652": fixtureServerBuild3652(func(g *GenOpts) { g.Template, g.ExcludeSpec = "stratoscale", false }),
+		"nullable_headers_2249":         fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
+		"go_run_generate_default_3000":  fixtureServerGoRunGenerateDefault3000(),
+		"yamlpc_import_1603":            fixtureServerYamlpcImport1603(),
+		"issue 1943":                    fixtureServer1943(),
+		"issue 3139":                    fixtureServerPolymorphicResponse3139(),
+		"issue 2382":                    fixtureServerNullArrayItems2382(),
+		"issue 3278":                    fixtureServerContextValidationArrayItem3278(),
+		"runtime_panics":                fixtureServerRuntimePanics(),
+		"external_novalidation_format":  fixtureServerExternalNoValidationFormat(),
+		"integer_bounds_2755":           fixtureServerIntegerBounds2755(),
+		"required_map_values_2635":      fixtureServerRequiredMapValues2635(),
+		"empty_param_values_2670":       fixtureServerEmptyParamValues2670(),
+		"multi_file_spec_2469":          fixtureServerMultiFileSpec2469(),
+		"custom_served_spec":            fixtureServerCustomServedSpec(),
+		"exclude_spec_multi_file_2469":  fixtureServerExcludeSpecMultiFile2469(),
+		"x_go_type_builtin_1863":        fixtureServerXGoTypeBuiltin1863(),
+		"binary_format_1863":            fixtureServerBinaryFormat1863(),
+		"nested_array_enum":             fixtureServerNestedArrayEnum(),
+		"nested_array_enum_params":      fixtureServerNestedArrayEnumParams(),
+		"polymorphic_inline_allof_3674": fixtureServerValidateModels("3674"),
+		"required_any_3675":             fixtureServerValidateModels("3675"),
+		"recursive_inline_allof_3657":   fixtureServerValidateModels("3657"),
+		"required_inline_allof_3676":    fixtureServerValidateModels("3676"),
+		"inline_object_path_3677":       fixtureServerValidateModels("3677"),
 		"yaml_inline_3653": fixtureServerValidateModels("3653", func(o *GenOpts) {
 			o.StructTags = []string{"yaml"}
 			o.ValidateSpec = false // a property declared twice is not valid
@@ -175,6 +183,7 @@ func generateServerFixtures() map[string]generateFixture {
 
 func generateClientFixtures() map[string]generateFixture {
 	return map[string]generateFixture{
+		"namesakes_build":                 fixtureNamesakesBuild(defaultClientOpts),
 		"issue1083":                       fixtureClientRoundTrip1083(),
 		"name_conflicts_1857":             fixtureClientNameConflicts1857(),
 		"name_conflicts_options_1857":     fixtureClientNameConflictsOptions1857(),
@@ -2248,6 +2257,37 @@ func fixture1450(prepare func(*testing.T, string, string) *GenOpts, objectAsMap 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
 				t.Run("should render objects without properties", gentest.GoExecInDir(modelsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureNamesakes round-trips models whose properties have the same Go names.
+func fixtureNamesakes(configure func(*GenOpts)) generateFixture {
+	fixture := fixtureModelsProgram("namesakes", "fixture-namesakes.yaml", "models_test.go")
+	fixture.prepare = func(t *testing.T, spec, target string) *GenOpts {
+		t.Helper()
+
+		g := defaultServerOpts(t, spec, target)
+		if configure != nil {
+			configure(g)
+		}
+
+		return g
+	}
+
+	return fixture
+}
+
+// fixtureNamesakesBuild builds a server or a client whose parameters, headers and properties have the same Go names.
+func fixtureNamesakesBuild(defaults optionsBuilder) generateFixture {
+	return generateFixture{
+		spec:    "../testdata/bugs/namesakes/fixture-namesakes.yaml",
+		prepare: defaults,
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
 			}
 		},
 	}

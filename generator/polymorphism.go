@@ -4,6 +4,7 @@
 package generator
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -541,7 +542,7 @@ func (sg *schemaGenContext) setOwnerAndKind(outer GenOwner) {
 		gs.PolyOrigin = originOwn
 	case sg.isComposition && sg.Schema.Ref.String() != "" && sg.polymorphism.RoleOfRef(sg.Schema.Ref) != rolePlain:
 		gs.PolyOrigin = originComposedMember // a subtype replaces the member of its parent: see [markInheritedMember]
-	case sg.IsProperty && !sg.IsElem && outer.Hierarchy != nil && sg.Name == outer.Hierarchy.DiscriminatorField:
+	case sg.IsProperty && !sg.IsElem && outer.Hierarchy != nil && cmp.Or(sg.specName, sg.Name) == outer.Hierarchy.DiscriminatorField:
 		gs.PolyOrigin = originDiscriminator
 	default:
 		gs.PolyOrigin = originOwn
