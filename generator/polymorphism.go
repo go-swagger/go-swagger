@@ -5,6 +5,7 @@ package generator
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -272,6 +273,74 @@ func polymorphismOf(sp *spec.Swagger, opts *GenOpts) *polyAnalysis {
 	}
 
 	return result
+}
+
+// inheritDiscriminators makes an intermediate type of each subtype that another definition extends: it sets the
+// discriminator that the subtype inherits from its parent, as if the spec repeated it. It returns true when it
+// changed the spec.
+//
+// Swagger 2.0 allows as a discriminator value "the name of this schema or any schema that inherits it": a subtype of
+// a subtype inherits from the root too. Without its own discriminator, the middle type would be a struct, and the
+// root could not reach the types below it.
+//
+// Run it once, on the flattened spec, before analysis and before the definitions are copied (specs.GatherModels).
+func inheritDiscriminators(sp *spec.Swagger, opts *GenOpts) bool {
+	if sp == nil || len(sp.Definitions) == 0 {
+		return false
+	}
+
+	names := slices.Sorted(maps.Keys(sp.Definitions))
+	extended := make(map[string]bool, len(names))
+	for _, name := range names {
+		for _, member := range sp.Definitions[name].AllOf {
+			if target, ok := localDefinitionName(member.Ref); ok && target != name {
+				extended[target] = true
+			}
+		}
+	}
+
+	var changed bool
+	for progress := true; progress; { // repeat: a deeper subtype inherits once its parent has the discriminator
+		progress = false
+		for _, name := range names {
+			sch := sp.Definitions[name]
+			if sch.Discriminator != "" || !extended[name] {
+				continue
+			}
+			parent, field := polyParentOf(sp, &sch)
+			if field == "" {
+				continue
+			}
+
+			sch.Discriminator = field
+			sp.Definitions[name] = sch
+			progress, changed = true, true
+			opts.diagnostics.reportf(SeverityInfo, CodePolymorphism, pointerTo("definitions", name),
+				"%q extends %q and is extended in turn: it is an intermediate type, with the discriminator %q it inherits",
+				name, parent, field)
+		}
+	}
+
+	return changed
+}
+
+// polyParentOf returns the only allOf $ref member of sch whose definition declares a discriminator, and that
+// discriminator. It returns empty strings when there is none, or more than one ([polyParents] warns about these).
+func polyParentOf(sp *spec.Swagger, sch *spec.Schema) (parent, field string) {
+	for _, member := range sch.AllOf {
+		target, ok := localDefinitionName(member.Ref)
+		if !ok {
+			continue
+		}
+		if t, known := sp.Definitions[target]; known && t.Discriminator != "" {
+			if parent != "" {
+				return "", ""
+			}
+			parent, field = target, t.Discriminator
+		}
+	}
+
+	return parent, field
 }
 
 // polyParents returns the parent of each definition: the target of its allOf $ref member that declares a

@@ -41,3 +41,20 @@ definitions:
       - type: object
         properties:
           label: {type: string}
+  # an implicit intermediate type (bitbucket.json: page, paginated_*)
+  Page:
+    allOf:
+      - $ref: '#/definitions/Object'
+      - type: object
+        additionalProperties: true
+        properties:
+          next: {type: string}
+  PagedItems:
+    allOf:
+      - $ref: '#/definitions/Page'
+      - type: object
+        additionalProperties: true
+        properties:
+          values:
+            type: array
+            items: {type: string}

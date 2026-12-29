@@ -77,6 +77,7 @@ func GenerateDefinition(modelNames []string, opts *GenOpts) error {
 	if err != nil {
 		return err
 	}
+	analyzed = prepareHierarchies(specDoc, analyzed, opts)
 
 	sharedAnalysis := newModelAnalysis(specDoc, analyzed, opts)
 
@@ -162,7 +163,8 @@ type modelAnalysis struct {
 }
 
 func newModelAnalysis(specDoc *loads.Document, analyzed *analysis.Spec, opts *GenOpts) *modelAnalysis {
-	if analyzed == nil {
+	// the generators have prepared the hierarchies already: this is for a spec loaded by the caller, e.g. a test
+	if inheritDiscriminators(specDoc.Spec(), opts) || analyzed == nil {
 		analyzed = analysis.New(specDoc.Spec())
 	}
 
@@ -392,8 +394,9 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg strin
 	if pg.GenSchema.Discriminates == nil {
 		pg.GenSchema.Discriminates = make(map[string]string)
 	}
-	pg.GenSchema.Discriminates[name] = dsi.GoType
-	pg.GenSchema.DiscriminatorValue = name
+	value := discriminatorValueOf(name, schema) // x-discriminator-value or x-class, as for a subtype
+	pg.GenSchema.Discriminates[value] = dsi.GoType
+	pg.GenSchema.DiscriminatorValue = value
 	pg.GenSchema.DiscriminatorUndeclared = !declaresProperty(specDoc.Spec(), &schema, dsi.FieldName, make(map[string]struct{}))
 
 	for _, v := range dsi.Children {
@@ -444,10 +447,7 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg strin
 func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg string, dse discee, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) error {
 	pg.GenSchema.DiscriminatorField = dse.FieldName
 	pg.GenSchema.DiscriminatorValue = dse.FieldValue
-	// a subtype extended by a type that does not repeat the discriminator writes nothing: the struct of the extending
-	// type embeds it, and would marshal with the value of this subtype
-	pg.GenSchema.DiscriminatorUndeclared = !declaresProperty(specDoc.Spec(), &schema, dse.FieldName, make(map[string]struct{})) &&
-		!extendedWithoutDiscriminator(specDoc.Spec(), name)
+	pg.GenSchema.DiscriminatorUndeclared = !declaresProperty(specDoc.Spec(), &schema, dse.FieldName, make(map[string]struct{}))
 	pg.GenSchema.IsSubType = true
 	knownProperties := make(map[string]struct{})
 
@@ -620,6 +620,7 @@ func parentDefinition(memberRef spec.Ref, pkg, container string, specDoc *loads.
 		}
 		gs.IsBaseType = true
 		gs.IsExported = true
+		gs.IsSubType = false // an intermediate type is a base type to its subtypes, with or without properties
 		if len(gs.ChainProperties) > 0 {
 			// the parent passes on the properties of its whole chain: a leaf of an intermediate type sees
 			// its parent as flat as a root, with the map of its base type
@@ -627,7 +628,6 @@ func parentDefinition(memberRef spec.Ref, pkg, container string, specDoc *loads.
 			fromMember := keys != nil && memberMap(gs, keys.Field)
 			gs.Properties = slices.Clone(gs.ChainProperties)
 			gs.AllOf = nil
-			gs.IsSubType = false
 			if keys != nil && !gs.HasAdditionalProperties {
 				field := keys.Field
 				if fromMember {
@@ -1175,11 +1175,11 @@ func (sg *schemaGenContext) buildProperties() error {
 
 			if emprop.Discrimination != nil {
 				if _, ok := emprop.Discrimination.Discriminators[emprop.Schema.Ref.String()]; ok {
+					// a root or an intermediate type: the property holds a polymorphic value
 					emprop.GenSchema.IsBaseType = true
 					emprop.GenSchema.IsNullable = false
 					emprop.GenSchema.HasBaseType = true
-				}
-				if _, ok := emprop.Discrimination.Discriminated[emprop.Schema.Ref.String()]; ok {
+				} else if _, ok := emprop.Discrimination.Discriminated[emprop.Schema.Ref.String()]; ok {
 					emprop.GenSchema.IsSubType = true
 				}
 			}

@@ -65,6 +65,17 @@ func analyzeSpec(opts *GenOpts) (*loads.Document, *analysis.Spec, error) {
 	return specDoc, analyzed, nil
 }
 
+// prepareHierarchies makes intermediate types of the subtypes that other definitions extend ([inheritDiscriminators]),
+// and analyzes the spec again when it changed. Call it after the flattened spec is marshaled for the server, and
+// before the definitions are copied.
+func prepareHierarchies(specDoc *loads.Document, analyzed *analysis.Spec, opts *GenOpts) *analysis.Spec {
+	if inheritDiscriminators(specDoc.Spec(), opts) {
+		return analysis.New(specDoc.Spec())
+	}
+
+	return analyzed
+}
+
 // XOrderLoader returns a document loader that adds an x-order extension to every property schema of the YAML and JSON
 // documents it loads, to the position of the property in the document.
 //

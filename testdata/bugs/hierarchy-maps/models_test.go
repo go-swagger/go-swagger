@@ -23,6 +23,7 @@ import (
 func TestHierarchyMaps(t *testing.T) {
 	object := func(d []byte) (any, error) { return UnmarshalObject(bytes.NewReader(d), runtime.JSONConsumer()) }
 	base := func(d []byte) (any, error) { return UnmarshalBase(bytes.NewReader(d), runtime.JSONConsumer()) }
+	page := func(d []byte) (any, error) { return UnmarshalPage(bytes.NewReader(d), runtime.JSONConsumer()) }
 
 	for _, c := range []struct {
 		input     string
@@ -33,6 +34,8 @@ func TestHierarchyMaps(t *testing.T) {
 		{`{"type":"Base","hash":"h","x":"e"}`, "*models.base", map[string]func([]byte) (any, error){"Object": object, "Base": base}},
 		{`{"type":"Commit","hash":"h","repo":"r","x":"e"}`, "*models.Commit", map[string]func([]byte) (any, error){"Object": object, "Base": base}},
 		{`{"type":"Tag","hash":"h","label":"l","x":"e"}`, "*models.Tag", map[string]func([]byte) (any, error){"Object": object, "Base": base}},
+		{`{"type":"Page","next":"n","x":"e"}`, "*models.page", map[string]func([]byte) (any, error){"Object": object, "Page": page}},
+		{`{"type":"PagedItems","next":"n","values":["v"],"x":"e"}`, "*models.PagedItems", map[string]func([]byte) (any, error){"Object": object, "Page": page}},
 	} {
 		for name, decode := range c.factories {
 			t.Run(fmt.Sprintf("%s through %s", c.input, name), func(t *testing.T) {

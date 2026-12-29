@@ -1,0 +1,82 @@
+swagger: "2.0"
+info:
+  title: a subtype extended by another definition is an intermediate type, with the discriminator it inherits
+  version: "1.0"
+paths:
+  /zoo:
+    get:
+      responses:
+        200:
+          description: a zoo
+          schema: {$ref: '#/definitions/Zoo'}
+definitions:
+  # three implicit levels: Mammal and Dog do not repeat the discriminator
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+      name: {type: string}
+  Mammal:
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - properties:
+          legs: {type: integer}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+      - properties:
+          bark: {type: string}
+  Puppy:
+    allOf:
+      - $ref: '#/definitions/Dog'
+      - properties:
+          age: {type: integer}
+  Cat:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+      - properties:
+          lives: {type: integer}
+
+  # values from x-discriminator-value and x-class, at the root too; an implicit level under an explicit one;
+  # a Go name from x-go-name on an intermediate type
+  Shape:
+    type: object
+    discriminator: type
+    required: [type]
+    x-discriminator-value: shape
+    properties:
+      type: {type: string}
+  Polygon:
+    discriminator: type
+    x-discriminator-value: polygon
+    allOf:
+      - $ref: '#/definitions/Shape'
+      - properties:
+          sides: {type: integer}
+  Quad:
+    x-class: quad.Class
+    x-go-name: Quadrilateral
+    allOf:
+      - $ref: '#/definitions/Polygon'
+      - properties:
+          right: {type: boolean}
+  Square:
+    x-discriminator-value: square
+    allOf:
+      - $ref: '#/definitions/Quad'
+      - properties:
+          side: {type: integer}
+
+  # properties typed with an intermediate type
+  Zoo:
+    type: object
+    properties:
+      mammal: {$ref: '#/definitions/Mammal'}
+      dogs:
+        type: array
+        items: {$ref: '#/definitions/Dog'}
+      quads:
+        type: object
+        additionalProperties: {$ref: '#/definitions/Quad'}

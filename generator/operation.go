@@ -77,6 +77,7 @@ func GenerateServerOperation(operationNames []string, opts *GenOpts) error {
 	if err != nil {
 		return err
 	}
+	analyzed = prepareHierarchies(specDoc, analyzed, opts)
 
 	ops := gatherOperations(opts, analyzed, operationNames)
 	if len(ops) == 0 {

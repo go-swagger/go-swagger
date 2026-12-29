@@ -96,6 +96,7 @@ func newAppGenerator(name string, modelNames, operationIDs []string, opts *GenOp
 	if err != nil {
 		return nil, err
 	}
+	analyzed = prepareHierarchies(specDoc, analyzed, opts) // the served spec stays as written
 
 	models, err := specs.GatherModels(specDoc, modelNames)
 	if err != nil {

@@ -409,9 +409,15 @@ func TestGenerateModel_Issue541(t *testing.T) {
 	b, err := opts.LanguageOpts.FormatContent("lion.go", buf.Bytes())
 	require.NoErrorf(t, err, buf.String())
 
+	// Lion extends Cat, which extends Pet: Cat is an intermediate type, and Lion a subtype that holds the
+	// properties of both
 	res := string(b)
-	assertInCode(t, "Cat", res)
-	assertInCode(t, "m.Cat.Validate(formats)", res)
+	assertInCode(t, "type Lion struct {", res)
+	assertInCode(t, "nameField *string", res)
+	assertInCode(t, "huntingSkillField *string", res)
+	assertInCode(t, "func (m *Lion) PetType() string {\n\treturn \"Lion\"", res)
+	assertInCode(t, "m.validateHuntingSkill(formats)", res)
+	assertNotInCode(t, "m.Cat.Validate(formats)", res)
 }
 
 func TestGenerateModel_Issue436(t *testing.T) {
@@ -484,15 +490,14 @@ func TestGenerateModel_Issue743(t *testing.T) {
 	b, err := opts.LanguageOpts.FormatContent("awol.go", buf.Bytes())
 	require.NoErrorf(t, err, buf.String())
 
+	// Awol extends Foo, which extends Id: Foo is an intermediate type, and Awol a subtype that holds the property
+	// of Id and embeds Bar
 	res := string(b)
-	assertInCode(t, "Foo", res)
-	assertInCode(t, "Bar", res)
-	assertInCode(t, "m.Foo.Validate(formats)", res)
+	assertInCode(t, "idField *int64", res)
+	assertInCode(t, "\tBar\n}", res)
+	assertInCode(t, "func (m *Awol) Type() string {\n\treturn \"Awol\"", res)
 	assertInCode(t, "m.Bar.Validate(formats)", res)
-	assertInCode(t, "jsonutils.WriteJSON(m.Foo)", res)
-	assertInCode(t, "jsonutils.WriteJSON(m.Bar)", res)
-	assertInCode(t, "jsonutils.ReadJSON(raw, &ao0)", res)
 	assertInCode(t, "jsonutils.ReadJSON(raw, &ao1)", res)
-	assertInCode(t, "m.Foo = ao0", res)
-	assertInCode(t, "m.Bar = ao1", res)
+	assertInCode(t, "result.Bar = ao1", res)
+	assertNotInCode(t, "m.Foo.Validate(formats)", res)
 }

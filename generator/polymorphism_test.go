@@ -229,6 +229,151 @@ B [kind]
 	}
 }
 
+func TestInheritDiscriminators(t *testing.T) {
+	t.Parallel()
+
+	const root = `
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+`
+	for _, tc := range []struct {
+		name        string
+		definitions string
+		inherited   string // the definitions the pass changed, with their discriminator
+		hierarchies string // as polymorphismOf builds them after the pass
+		infos       int
+	}{
+		{
+			name: "subtypes of subtypes, at any depth",
+			definitions: root + `
+  Mammal:
+    allOf:
+      - $ref: '#/definitions/Animal'
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+  Puppy:
+    allOf:
+      - $ref: '#/definitions/Dog'
+  Zoo:
+    type: object
+    properties:
+      star: {$ref: '#/definitions/Puppy'}
+`,
+			inherited: "Dog=kind Mammal=kind",
+			hierarchies: `Animal [kind]
+  Animal: root value="Animal" descendants=Dog,Mammal,Puppy
+  Dog: intermediate value="Dog" ancestors=Animal,Mammal descendants=Puppy
+  Mammal: intermediate value="Mammal" ancestors=Animal descendants=Dog,Puppy
+  Puppy: leaf value="Puppy" ancestors=Animal,Mammal,Dog
+`,
+			infos: 2,
+		},
+		{
+			name: "a subtype that nothing extends stays a subtype",
+			definitions: root + `
+  Cat:
+    allOf:
+      - $ref: '#/definitions/Animal'
+`,
+			hierarchies: `Animal [kind]
+  Animal: root value="Animal" descendants=Cat
+  Cat: leaf value="Cat" ancestors=Animal
+`,
+		},
+		{
+			name: "the nearest discriminator, under a type that switches field",
+			definitions: root + `
+  Sub:
+    discriminator: sort
+    allOf:
+      - $ref: '#/definitions/Animal'
+  Mid:
+    allOf:
+      - $ref: '#/definitions/Sub'
+  Leaf:
+    allOf:
+      - $ref: '#/definitions/Mid'
+`,
+			inherited: "Mid=sort",
+			hierarchies: `Animal [kind]
+  Animal: root value="Animal"
+`,
+			infos: 1,
+		},
+		{
+			name: "two polymorphic parents",
+			definitions: root + `
+  Other:
+    type: object
+    discriminator: kind
+    properties:
+      kind: {type: string}
+  Both:
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - $ref: '#/definitions/Other'
+  Leaf:
+    allOf:
+      - $ref: '#/definitions/Both'
+`,
+			hierarchies: `Animal [kind]
+  Animal: root value="Animal"
+Other [kind]
+  Other: root value="Other"
+`,
+		},
+		{
+			name: "plain allOf, with a cycle",
+			definitions: `
+  A:
+    allOf:
+      - $ref: '#/definitions/B'
+  B:
+    allOf:
+      - $ref: '#/definitions/A'
+`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			doc := loadPolySpec(t, tc.definitions)
+			before := maps.Clone(doc.Spec().Definitions)
+			o := opts(t)
+			c := collectDiagnostics(o)
+
+			changed := inheritDiscriminators(doc.Spec(), o)
+
+			var inherited []string
+			for _, name := range slices.Sorted(maps.Keys(doc.Spec().Definitions)) {
+				if field := doc.Spec().Definitions[name].Discriminator; field != before[name].Discriminator {
+					inherited = append(inherited, name+"="+field)
+				}
+			}
+			assert.EqualT(t, tc.inherited, strings.Join(inherited, " "))
+			assert.EqualT(t, tc.inherited != "", changed)
+
+			diags := c.String()
+			assert.EqualT(t, tc.infos, strings.Count(diags, ": info: "), diags)
+			if tc.infos > 0 {
+				assert.Contains(t, diags, "it is an intermediate type, with the discriminator")
+			}
+
+			poly := polymorphismOf(doc.Spec(), o)
+			var got strings.Builder
+			for _, name := range slices.Sorted(maps.Keys(poly.Hierarchies)) {
+				got.WriteString(poly.Hierarchies[name].String())
+			}
+			assert.EqualT(t, tc.hierarchies, got.String())
+		})
+	}
+}
+
 // TestPolymorphismOf_AgreesWithDiscriminatorInfo checks the new analysis against discriminatorInfo, on the specs where
 // discriminatorInfo is right: two levels, one parent.
 func TestPolymorphismOf_AgreesWithDiscriminatorInfo(t *testing.T) {
@@ -399,7 +544,7 @@ extra ZooKeeper: plain/own owner=ZooKeeper
 `,
 		},
 		{
-			name: "a definition composed of a subtype (#541)",
+			name: "a subtype of a subtype (#541)",
 			doc: func(t *testing.T) *loads.Document {
 				t.Helper()
 				doc, err := loads.Spec("../testdata/bugs/541/swagger.json")
@@ -408,14 +553,17 @@ extra ZooKeeper: plain/own owner=ZooKeeper
 				return doc
 			},
 			defs: []string{"Cat", "Lion"},
-			want: `Cat: plain/own owner=Cat/leaf
-  allOf[0]: plain/inherited-member owner=Cat/leaf
+			want: `Cat: plain/own owner=Cat/intermediate
+  allOf[0]: plain/inherited-member owner=Cat/intermediate
     name: plain/inherited owner=Pet/root
     petType: plain/discriminator owner=Pet/root
-  allOf[1]: plain/own owner=Cat/leaf
-    huntingSkill: plain/own owner=Cat/leaf
-Lion: plain/own owner=Lion
-  allOf[0]: plain/composed-member owner=Lion
+  allOf[1]: plain/own owner=Cat/intermediate
+    huntingSkill: plain/own owner=Cat/intermediate
+Lion: plain/own owner=Lion/leaf
+  allOf[0]: plain/inherited-member owner=Lion/leaf
+    name: plain/inherited owner=Pet/root
+    petType: plain/discriminator owner=Pet/root
+    huntingSkill: plain/inherited owner=Cat/intermediate
 `,
 		},
 	} {

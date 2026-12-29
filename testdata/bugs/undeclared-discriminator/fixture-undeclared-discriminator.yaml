@@ -19,7 +19,7 @@ definitions:
       - $ref: '#/definitions/Expression'
       - properties:
           value: {type: integer}
-  # a subtype that Sum extends without repeating the discriminator
+  # an intermediate type: Sum extends it, and it inherits the discriminator of Expression
   Constant:
     allOf:
       - $ref: '#/definitions/Expression'
