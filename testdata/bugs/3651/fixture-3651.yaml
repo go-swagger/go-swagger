@@ -1,0 +1,24 @@
+# operations without an operationId, whose name built from the method and path is already taken
+swagger: "2.0"
+info: {title: operation names, version: "1"}
+produces: [application/json]
+paths:
+  /a:
+    get:
+      operationId: GetItems
+      responses:
+        200: {description: from /a, schema: {type: string}}
+  /items:
+    get:
+      responses:
+        200: {description: from /items, schema: {type: string}}
+  /users/id:
+    get:
+      responses:
+        200: {description: from /users/id, schema: {type: string}}
+  /users/{id}:
+    get:
+      parameters:
+        - {name: id, in: path, type: string, required: true}
+      responses:
+        200: {description: 'from /users/{id}', schema: {type: string}}

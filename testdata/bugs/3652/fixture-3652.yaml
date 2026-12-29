@@ -1,0 +1,38 @@
+# security schemes with the same Go name, MyKey, next to one named MyKey2
+swagger: "2.0"
+info: {title: scheme names, version: "1"}
+produces: [application/json]
+securityDefinitions:
+  my-key: {type: apiKey, in: header, name: X-Key-A}
+  my_key: {type: apiKey, in: header, name: X-Key-B}
+  myKey2: {type: basic}
+  my.key: {type: oauth2, flow: application, tokenUrl: 'https://example.com/token', scopes: {read: read}}
+  # no operation requires these two
+  un-used: {type: basic}
+  un_used: {type: basic}
+security:
+  - my-key: []
+paths:
+  /a:
+    get:
+      operationId: getA
+      responses:
+        200: {description: ok, schema: {type: string}}
+  /b:
+    get:
+      operationId: getB
+      security: [{my_key: []}]
+      responses:
+        200: {description: ok, schema: {type: string}}
+  /c:
+    get:
+      operationId: getC
+      security: [{myKey2: []}]
+      responses:
+        200: {description: ok, schema: {type: string}}
+  /d:
+    get:
+      operationId: getD
+      security: [{my.key: [read]}]
+      responses:
+        200: {description: ok, schema: {type: string}}

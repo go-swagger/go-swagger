@@ -186,3 +186,14 @@ A property, a parameter or a header named like a method or a field that go-swagg
 A name from `x-go-name` is kept as written, with the same warning when it conflicts.
 Use `--stop-on-name-conflict` to make it an error. See
 [Diagnostics](../../usage/reference/codegen_options.md#diagnostics).
+
+## Operations and security schemes with the same name
+
+An operation without an `operationId` is named after its method and path. When another operation had that name, one of
+them was missing from the generated code, e.g. `GET /items` next to `operationId: GetItems`, or `GET /users/id` next to
+`GET /users/{id}`. The generator now adds a number (`GetItems2`) and writes a `codegen.operation-renamed` warning. The
+operation that was missing is a new handler to implement, and may take the name that the other one had: check your
+handlers. Set a unique `operationId` to choose the name.
+
+Security schemes with the same Go name, such as `my-key` and `my_key`, gave code that did not compile. The second one is
+now `MyKey2`, with a `codegen.name-conflict` warning.

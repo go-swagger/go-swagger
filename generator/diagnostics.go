@@ -80,7 +80,7 @@ const (
 	// CodeInvalidParameter marks a parameter the generator skipped: no name, or an invalid "in".
 	CodeInvalidParameter Code = "codegen.invalid-parameter"
 	// CodeOperationRenamed marks an operation the generator named after its method and path, at the hint level:
-	// another operation has the same operationId.
+	// another operation has the same operationId. It is a warning when that name is taken too, and gets a number.
 	CodeOperationRenamed Code = "codegen.operation-renamed"
 	// CodeParameterRenamed marks a name the generator changed to tell apart the parameters of an operation, at the hint
 	// level: two parameters with the same name in different locations, or a parameter that takes the name of a field
@@ -88,7 +88,7 @@ const (
 	CodeParameterRenamed Code = "codegen.parameter-renamed"
 	// CodeNameConflict marks a property, a parameter or a header that the generator renamed: its Go name is the name
 	// of a method or a field that the templates generate on the same type, e.g. a property validate and the method
-	// Validate. With [GenOpts.StopOnNameConflict], the conflict is an error.
+	// Validate. It also marks a security scheme renamed because another scheme has the same Go name. With [GenOpts.StopOnNameConflict], the conflict is an error.
 	CodeNameConflict Code = "codegen.name-conflict"
 	// CodeUndecodableMedia marks a body or response schema that no media type of the operation can decode.
 	CodeUndecodableMedia Code = "codegen.undecodable-media"
