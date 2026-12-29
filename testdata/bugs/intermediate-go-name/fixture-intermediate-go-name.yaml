@@ -1,0 +1,47 @@
+swagger: "2.0"
+info:
+  title: x-go-name on an intermediate type with an intermediate child
+  version: "1.0"
+paths:
+  /roots:
+    get:
+      responses:
+        200:
+          description: a root
+          schema: {$ref: '#/definitions/Root'}
+definitions:
+  Root:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties: {kind: {type: string}}
+  # explicit intermediate types: Mid repeats the discriminator
+  I1:
+    discriminator: kind
+    x-go-name: Mid
+    allOf:
+      - $ref: '#/definitions/Root'
+      - {type: object, properties: {i1: {type: string}}}
+  I2:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/I1'
+      - {type: object, properties: {i2: {type: string}}}
+  Leaf:
+    allOf:
+      - $ref: '#/definitions/I2'
+      - {type: object, properties: {l: {type: string}}}
+  # implicit intermediate types: they inherit the discriminator
+  J1:
+    x-go-name: Junction
+    allOf:
+      - $ref: '#/definitions/Root'
+      - {type: object, properties: {j1: {type: string}}}
+  J2:
+    allOf:
+      - $ref: '#/definitions/J1'
+      - {type: object, properties: {j2: {type: string}}}
+  End:
+    allOf:
+      - $ref: '#/definitions/J2'
+      - {type: object, properties: {e: {type: string}}}

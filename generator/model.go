@@ -641,6 +641,12 @@ func parentDefinition(memberRef spec.Ref, pkg, container string, specDoc *loads.
 		gs.IsBaseType = true
 		gs.IsExported = true
 		gs.IsSubType = false // an intermediate type is a base type to its subtypes, with or without properties
+		// the interface of an intermediate subtype embeds its parent by the Go name, which x-go-name may set
+		if i := strings.LastIndexByte(gs.GoType, '.'); i >= 0 {
+			gs.GoType = gs.GoType[:i+1] + gs.GoName
+		} else {
+			gs.GoType = gs.GoName
+		}
 		if len(gs.ChainProperties) > 0 {
 			// the parent passes on the properties of its whole chain: a leaf of an intermediate type sees
 			// its parent as flat as a root, with the map of its base type

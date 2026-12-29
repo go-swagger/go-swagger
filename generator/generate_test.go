@@ -119,6 +119,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"switched_maps_3656_strict":               withModelOpts(fixtureModelsProgram("3656", "fixture-3656-maps.yaml", "maps_test.go"), func(o *GenOpts) { o.StrictAdditionalProperties = true }),
 		"switched_maps_3656_objmap":               withModelOpts(fixtureModelsProgram("3656", "fixture-3656-maps.yaml", "maps_test.go"), func(o *GenOpts) { o.WantsObjectAsMap = true }),
 		"switched_maps_3656_deep_copy":            withModelOpts(fixtureModelsProgram("3656", "fixture-3656-maps.yaml", "maps_test.go"), func(o *GenOpts) { o.WantsDeepCopy = true }),
+		"intermediate_go_name":                    fixtureModelsProgram("intermediate-go-name", "fixture-intermediate-go-name.yaml", "models_test.go"),
 		"nullable_headers_2249":                   fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":            fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":                      fixtureServerYamlpcImport1603(),
