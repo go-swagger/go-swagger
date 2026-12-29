@@ -165,7 +165,9 @@ type GenSchema struct {
 	// hands it only the keys outside SiblingKeys, or only OwnKeys.
 	CapturesKeys bool
 	// SiblingKeys are the JSON names that the composed schema and the other allOf members declare, and this member does
-	// not. Set on the first member that captures keys: it keeps the keys that no member declares.
+	// not. Set on the first member that captures keys: it keeps the keys that no member declares. Also set on a
+	// polymorphic member (IsBaseType) under --strict-additional-properties: the factory of its base type receives the
+	// other keys, and rejects those that the subtype does not declare.
 	SiblingKeys []string
 	// OwnKeysOnly marks a member that receives only OwnKeys, the JSON names it declares: a member that captures keys
 	// after the first one, so that a key is held by one member; or a member that decodes strictly, with

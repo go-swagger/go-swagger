@@ -26,6 +26,13 @@ func decodeOwner(data string) (any, error) {
 	return &owner, err
 }
 
+func decodeShipment(data string) (any, error) {
+	var shipment Shipment
+	err := json.Unmarshal([]byte(data), &shipment)
+
+	return &shipment, err
+}
+
 func decodeConstant(data string) (any, error) {
 	var constant Constant
 	err := json.Unmarshal([]byte(data), &constant)
@@ -63,6 +70,8 @@ func TestStrictPolymorphic(t *testing.T) {
 		{"Constant", decodeExpression, `{"__type":"Constant","value":1}`},
 		{"Constant alone", decodeConstant, `{"__type":"Constant","value":1}`},
 		{"Sum alone", decodeSum, `{"__type":"Sum","value":1,"other":2}`},
+		{"Shipment.carrier", decodeShipment, `{"carrier":{"kind":"Animal","note":"n"}}`},
+		{"Shipment.carrier with a subtype", decodeShipment, `{"carrier":{"kind":"Dog","bark":"w","note":"n"}}`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if _, err := c.decode(c.valid); err != nil {
@@ -80,6 +89,21 @@ func TestStrictPolymorphic(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("Shipment.carrier fills both members", func(t *testing.T) {
+		value, err := decodeShipment(`{"carrier":{"kind":"Dog","bark":"w","note":"n"}}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		carrier := value.(*Shipment).Carrier
+		if carrier == nil || carrier.Note != "n" {
+			t.Fatalf("note: got %+v", carrier)
+		}
+		dog, ok := carrier.Animal.(*Dog)
+		if !ok || dog.Bark != "w" {
+			t.Fatalf("animal: got %#v, want a *Dog with bark", carrier.Animal)
+		}
+	})
 
 	t.Run("Bird keeps the unknown keys in its map", func(t *testing.T) {
 		input := `{"kind":"Bird","wings":2,"extra":"e"}`

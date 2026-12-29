@@ -363,9 +363,17 @@ definitions:
 		require.Len(t, genModel.AllOf, 2)
 		require.TrueT(t, genModel.AllOf[0].IsBaseType)
 
-		// the member keeps unknown keys, but no filter applies: Unmarshal<Base> reads the whole object
+		// the member keeps unknown keys, but Unmarshal<Base> decodes the object: it is not a capturing member
 		assert.FalseT(t, genModel.AllOf[0].CapturesKeys)
 		assert.FalseT(t, genModel.AllOf[0].OwnKeysOnly)
-		assert.Empty(t, genModel.AllOf[0].SiblingKeys)
+		if !strict {
+			assert.Empty(t, genModel.AllOf[0].SiblingKeys)
+
+			continue
+		}
+
+		// under strict, Unmarshal<Base> receives all keys but those of the other member, and rejects the leftovers
+		assert.Equal(t, []string{"name"}, genModel.AllOf[0].SiblingKeys)
+		assert.Nil(t, genModel.UndeclaredKeys)
 	}
 }

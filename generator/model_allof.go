@@ -464,8 +464,13 @@ func (sg *schemaGenContext) markCapturingMembers(keys allOfKeys, ownMap bool) {
 //
 // The composed type does not check keys when it or a member keeps unknown keys in a map (ownMap), or when a member
 // is an external type, whose JSON names are not known.
+//
+// Nor does it check keys when a member is polymorphic: the keys of each subtype are not known here. Such a member
+// receives all keys but those that only the other members declare (SiblingKeys), and the factory of its base type
+// rejects the keys that the subtype does not declare.
 func (sg *schemaGenContext) markStrictMembers(keys allOfKeys, members []spec.Schema, ownMap bool) {
-	strict := !ownMap && !slices.Contains(keys.captures, true) && !slices.Contains(keys.external, true)
+	strict := !ownMap && !slices.Contains(keys.captures, true) && !slices.Contains(keys.external, true) &&
+		!slices.Contains(keys.whole, true)
 	if strict {
 		sg.GenSchema.UndeclaredKeys = &GenUndeclaredKeys{
 			Declared: slices.Sorted(maps.Keys(sg.declaredKeys(keys, -1))),
@@ -476,8 +481,17 @@ func (sg *schemaGenContext) markStrictMembers(keys allOfKeys, members []spec.Sch
 
 	for position, i := range keys.built {
 		member := &sg.GenSchema.AllOf[position]
-		if member.CapturesKeys || keys.captures[position] || keys.whole[position] {
-			continue // the map takes the keys it receives; a polymorphic member takes the whole object
+		if keys.whole[position] {
+			siblings := sg.declaredKeys(keys, position)
+			for name := range keys.declared[position] {
+				delete(siblings, name)
+			}
+			member.SiblingKeys = slices.Sorted(maps.Keys(siblings))
+
+			continue
+		}
+		if member.CapturesKeys || keys.captures[position] {
+			continue // the map takes the keys it receives
 		}
 		switch classifyAllOfMember(&members[i], sg.TypeResolver.objectAsMap) {
 		case allOfMemberRef, allOfMemberNested:

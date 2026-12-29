@@ -2,7 +2,7 @@
 // UnmarshalJSON unmarshals this object from a JSON structure
 func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   {{- $filtering := and .UndeclaredKeys .UndeclaredKeys.Reject }}
-  {{- range .AllOf }}{{ if or .CapturesKeys .OwnKeysOnly }}{{ $filtering = true }}{{ end }}{{ end }}
+  {{- range .AllOf }}{{ if or .CapturesKeys .OwnKeysOnly (and .IsBaseType .SiblingKeys) }}{{ $filtering = true }}{{ end }}{{ end }}
   {{- if .UndeclaredKeysMap }}{{ $filtering = true }}{{ end }}
   {{- if $filtering }}
   // each member receives only the keys it takes
@@ -16,7 +16,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   {{- end }}
   {{- range .AllOf }}
     // {{ .GoName }}
-    {{- if or .CapturesKeys .OwnKeysOnly }}
+    {{- if or .CapturesKeys .OwnKeysOnly (and .IsBaseType .SiblingKeys) }}
   {{ template "allOfMemberKeys" . }}
     {{- end }}
     {{- if and .IsAnonymous .Properties }}{{/* unmarshalling properties in all of anonymous objects */}}
@@ -81,7 +81,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
       {{ end }}
     {{- else if .IsAnonymous }}
   {{- if .IsBaseType }}
-  {{ varname .Name }}, err := Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), runtime.JSONConsumer())
+  {{ varname .Name }}, err := Unmarshal{{ .GoType }}(bytes.NewBuffer({{ if .SiblingKeys }}{{ varname .Name }}JSON{{ else }}raw{{ end }}), runtime.JSONConsumer())
   if err != nil {
     return err
   }
@@ -95,7 +95,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
     {{- end }}
     {{- if not .IsAnonymous }}{{/* unmarshalling allOf named objects */}}
   {{- if .IsBaseType }}
-  {{ varname .Name }}, err := Unmarshal{{ .GoType }}(bytes.NewBuffer(raw), runtime.JSONConsumer())
+  {{ varname .Name }}, err := Unmarshal{{ .GoType }}(bytes.NewBuffer({{ if .SiblingKeys }}{{ varname .Name }}JSON{{ else }}raw{{ end }}), runtime.JSONConsumer())
   if err != nil {
     return err
   }

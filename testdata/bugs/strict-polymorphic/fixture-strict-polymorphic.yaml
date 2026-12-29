@@ -55,6 +55,16 @@ definitions:
     properties:
       pet: {$ref: '#/definitions/Animal'}
       since: {type: string}
+  # a property composed of a base type and an inline member: the factory receives all keys but note
+  Shipment:
+    type: object
+    properties:
+      carrier:
+        allOf:
+          - $ref: '#/definitions/Animal'
+          - type: object
+            properties:
+              note: {type: string}
   # a base type whose discriminator is not one of its properties
   Expression:
     type: object
