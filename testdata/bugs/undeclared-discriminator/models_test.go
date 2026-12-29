@@ -20,14 +20,16 @@ func decodeExpression(data []byte) (Expression, error) {
 	return UnmarshalExpression(bytes.NewReader(data), runtime.JSONConsumer())
 }
 
-// TestUndeclaredDiscriminator checks that a type writes its discriminator once when it is not a property, so that
-// the value decodes back through its base type.
+// TestUndeclaredDiscriminator checks that a type writes each of its discriminators once when it is not a property, so
+// that the value decodes back through its base type.
 func TestUndeclaredDiscriminator(t *testing.T) {
 	for _, input := range []string{
 		`{"__type":"Expression"}`,
 		`{"__type":"Literal","value":1}`,
 		`{"__type":"Constant","value":1}`,
 		`{"__type":"Sum","value":1,"other":2}`,
+		`{"__type":"Binary","__op":"Binary","left":1}`,
+		`{"__type":"Plus","__op":"Plus","left":1,"right":2}`,
 	} {
 		t.Run("round trip "+input, func(t *testing.T) {
 			value, err := decodeExpression([]byte(input))
@@ -38,8 +40,10 @@ func TestUndeclaredDiscriminator(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if n := strings.Count(string(output), `"__type"`); n != 1 {
-				t.Fatalf("got %s: %d discriminators, want 1", output, n)
+			for _, field := range []string{`"__type"`, `"__op"`} {
+				if want := strings.Count(input, field); strings.Count(string(output), field) != want {
+					t.Fatalf("got %s: want %s %d times", output, field, want)
+				}
 			}
 			var want, got map[string]any
 			if err := json.Unmarshal([]byte(input), &want); err != nil {

@@ -1,0 +1,43 @@
+swagger: "2.0"
+info:
+  title: maps at several levels, under an intermediate type with a discriminator of its own (#3656)
+  version: "1.0"
+paths:
+  /objects:
+    get:
+      responses:
+        200:
+          description: an object
+          schema: {$ref: '#/definitions/Object'}
+definitions:
+  Object:
+    type: object
+    discriminator: kind
+    required: [kind]
+    additionalProperties: true
+    properties:
+      kind: {type: string}
+  Named:
+    discriminator: name
+    allOf:
+      - $ref: '#/definitions/Object'
+      - type: object
+        required: [name]
+        additionalProperties: true
+        properties:
+          name: {type: string}
+  # a leaf with a typed map of its own
+  Labels:
+    allOf:
+      - $ref: '#/definitions/Named'
+      - type: object
+        additionalProperties: {type: string}
+        properties:
+          count: {type: integer}
+  # a leaf without a map: it keeps the map of Named
+  Plain:
+    allOf:
+      - $ref: '#/definitions/Named'
+      - type: object
+        properties:
+          label: {type: string}

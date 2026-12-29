@@ -2,7 +2,7 @@
   {{ range .AllOf }}
     {{ if or (and $.IsSubType .IsBaseType .IsExported) .IsAnonymous .IsFlatMember }}
       {{ range .Properties }}
-        {{ if ne $.DiscriminatorField .OriginalName }}
+        {{ if not ($.IsDiscriminator .OriginalName) }}
           {{ if or (not $.IsExported) (and $.IsSubType .IsBaseType) .IsBaseType $.PolyRole.IsPolymorphic }}
             {{ if $.IsTuple }}
               {{ template "privtuplefield" . }}
@@ -286,7 +286,7 @@
     {{ range .Properties }}
      {{ if .IsBaseType }}
        {{ .GoName }}:
-       {{ if ne .DiscriminatorField .OriginalName }}
+       {{ if not (.IsDiscriminator .OriginalName) }}
          {{ .ReceiverName }}.{{ if .IsSubType}}{{ camelize .Name }}Field{{ else }}{{ .GoName }}(){{ end }},
        {{ else }}
          {{ .ReceiverName }}.{{.GoName}}(),
@@ -304,7 +304,7 @@
 {{ define "withoutAdditionalBody" }}struct {
   {{ range .AllOf }}
   {{ if or (and $.IsSubType .IsBaseType .IsExported) .IsAnonymous }}{{ range .Properties }}
-  {{ if ne $.DiscriminatorField .OriginalName }}{{ if or (not $.IsExported) (and $.IsSubType .IsBaseType) }}{{ if $.IsTuple }}{{ template "privtuplefield" . }}{{ else }}{{template "privstructfield" . }}{{ end }}{{ else }}{{ if $.IsTuple }}{{ template "tuplefield" . }}{{ else }}{{template "structfield" . }}{{ end }}{{ end}}{{ end }}
+  {{ if not ($.IsDiscriminator .OriginalName) }}{{ if or (not $.IsExported) (and $.IsSubType .IsBaseType) }}{{ if $.IsTuple }}{{ template "privtuplefield" . }}{{ else }}{{template "privstructfield" . }}{{ end }}{{ else }}{{ if $.IsTuple }}{{ template "tuplefield" . }}{{ else }}{{template "structfield" . }}{{ end }}{{ end}}{{ end }}
   {{ end }}
   {{ else }}
   {{ if not (and .IsBaseType .IsExported) }}{{ .GoType }}{{ end }}{{ end }}

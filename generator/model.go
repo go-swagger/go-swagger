@@ -235,7 +235,7 @@ func shallowValidationLookup(sch GenSchema) bool {
 	for _, p := range sch.Properties {
 		// Using a base type within another structure triggers validation of the base type.
 		// The discriminator property in the base type definition itself does not.
-		if (p.HasValidations || p.Required) && (!sch.IsBaseType || p.OriginalName != sch.DiscriminatorField) || (p.IsAliased || p.IsComplexObject) && !p.IsInterface && !p.IsStream {
+		if (p.HasValidations || p.Required) && (!sch.IsBaseType || !sch.IsDiscriminator(p.OriginalName)) || (p.IsAliased || p.IsComplexObject) && !p.IsInterface && !p.IsStream {
 			return true
 		}
 	}
@@ -397,7 +397,7 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg strin
 	value := discriminatorValueOf(name, schema) // x-discriminator-value or x-class, as for a subtype
 	pg.GenSchema.Discriminates[value] = dsi.GoType
 	pg.GenSchema.DiscriminatorValue = value
-	pg.GenSchema.DiscriminatorUndeclared = !declaresProperty(specDoc.Spec(), &schema, dsi.FieldName, make(map[string]struct{}))
+	setDiscriminators(&pg.GenSchema, pg.polymorphismMember(name), &schema, specDoc.Spec())
 
 	for _, v := range dsi.Children {
 		pg.GenSchema.Discriminates[v.FieldValue] = v.GoType
@@ -442,12 +442,32 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg strin
 	return nil
 }
 
+// setDiscriminators sets the discriminators of gs, the type of member, and those that schema, its definition, does not
+// declare as a property.
+func setDiscriminators(gs *GenSchema, member *polyMember, schema *spec.Schema, root *spec.Swagger) {
+	fields := []string{gs.DiscriminatorField}
+	if member != nil && len(member.DiscriminatorFields) > 0 {
+		fields = member.DiscriminatorFields
+	}
+	gs.DiscriminatorFields = fields
+	gs.UndeclaredDiscriminators = nil
+	for _, field := range fields {
+		if !declaresProperty(root, schema, field, make(map[string]struct{})) {
+			gs.UndeclaredDiscriminators = append(gs.UndeclaredDiscriminators, field)
+		}
+	}
+	gs.DiscriminatorUndeclared = len(gs.UndeclaredDiscriminators) > 0
+}
+
 // makeSubTypeHierarchy completes the GenSchema of a subtype: it replaces each allOf $ref to a parent with the
 // GenSchema of that parent, then removes the properties declared more than once.
 func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg string, dse discee, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) error {
-	pg.GenSchema.DiscriminatorField = dse.FieldName
+	if !pg.GenSchema.IsBaseType {
+		// an intermediate type keeps the discriminator its factory switches on
+		pg.GenSchema.DiscriminatorField = dse.FieldName
+	}
 	pg.GenSchema.DiscriminatorValue = dse.FieldValue
-	pg.GenSchema.DiscriminatorUndeclared = !declaresProperty(specDoc.Spec(), &schema, dse.FieldName, make(map[string]struct{}))
+	setDiscriminators(&pg.GenSchema, pg.polymorphismMember(name), &schema, specDoc.Spec())
 	pg.GenSchema.IsSubType = true
 	knownProperties := make(map[string]struct{})
 

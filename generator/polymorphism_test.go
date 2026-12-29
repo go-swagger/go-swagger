@@ -45,7 +45,7 @@ func TestPolymorphismOf(t *testing.T) {
 		name        string
 		definitions string
 		want        string // hierarchies, sorted by root
-		warnings    []string
+		diagnostics []string
 	}{
 		{
 			name: "three levels, the intermediate repeats the discriminator",
@@ -151,10 +151,10 @@ func TestPolymorphismOf(t *testing.T) {
 B [kind]
   B: root value="B"
 `,
-			warnings: []string{`/definitions/C/allOf: warning: "C" has 2 polymorphic parents (A, B)`},
+			diagnostics: []string{`/definitions/C/allOf: warning: "C" has 2 polymorphic parents (A, B)`},
 		},
 		{
-			name: "another discriminator than the root",
+			name: "an intermediate type with a discriminator of its own (#3656)",
 			definitions: `
   A:
     type: object
@@ -172,9 +172,11 @@ B [kind]
       - $ref: '#/definitions/B'
 `,
 			want: `A [kind]
-  A: root value="A"
+  A: root value="A" descendants=B,C
+  B: intermediate value="B" fields=kind,sort ancestors=A descendants=C
+  C: leaf value="C" fields=kind,sort ancestors=A,B
 `,
-			warnings: []string{`/definitions/B/discriminator: warning: "B" declares the discriminator "sort", but its root "A" declares "kind"`},
+			diagnostics: []string{`/definitions/B/discriminator: info: "B" declares the discriminator "sort" for its subtree, below "kind" of "A": its descendants carry kind, sort`},
 		},
 		{
 			name: "a cycle",
@@ -190,7 +192,7 @@ B [kind]
     allOf:
       - $ref: '#/definitions/A'
 `,
-			warnings: []string{`/definitions/A/allOf: warning: "A" is its own ancestor (A -> B -> A): A, B left out`},
+			diagnostics: []string{`/definitions/A/allOf: warning: "A" is its own ancestor (A -> B -> A): A, B left out`},
 		},
 		{
 			name: "plain allOf",
@@ -221,8 +223,8 @@ B [kind]
 			assert.EqualT(t, tc.want, got.String())
 
 			diags := c.String()
-			assert.EqualT(t, len(tc.warnings), strings.Count(diags, "\n"), diags)
-			for _, w := range tc.warnings {
+			assert.EqualT(t, len(tc.diagnostics), strings.Count(diags, "\n"), diags)
+			for _, w := range tc.diagnostics {
 				assert.Contains(t, diags, w)
 			}
 		})
@@ -301,7 +303,10 @@ func TestInheritDiscriminators(t *testing.T) {
 `,
 			inherited: "Mid=sort",
 			hierarchies: `Animal [kind]
-  Animal: root value="Animal"
+  Animal: root value="Animal" descendants=Leaf,Mid,Sub
+  Leaf: leaf value="Leaf" fields=kind,sort ancestors=Animal,Sub,Mid
+  Mid: intermediate value="Mid" fields=kind,sort ancestors=Animal,Sub descendants=Leaf
+  Sub: intermediate value="Sub" fields=kind,sort ancestors=Animal descendants=Leaf,Mid
 `,
 			infos: 1,
 		},
