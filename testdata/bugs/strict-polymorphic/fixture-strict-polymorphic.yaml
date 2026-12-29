@@ -1,0 +1,66 @@
+swagger: "2.0"
+info:
+  title: --strict-additional-properties rejects unknown keys in a polymorphic hierarchy
+  version: "1.0"
+paths:
+  /animals:
+    get:
+      responses:
+        200:
+          description: an owner
+          schema: {$ref: '#/definitions/Owner'}
+definitions:
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+      name: {type: string}
+  # a leaf of the base type
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - properties:
+          bark: {type: string}
+  # an intermediate type, and a leaf under it
+  Mammal:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - properties:
+          legs: {type: integer}
+  Cat:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+      - properties:
+          lives: {type: integer}
+  # a leaf that says additionalProperties: false
+  Fish:
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - properties:
+          fins: {type: integer}
+        additionalProperties: false
+  # a leaf with a map: it keeps the unknown keys
+  Bird:
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - properties:
+          wings: {type: integer}
+        additionalProperties: {type: string}
+  # a type with a polymorphic property
+  Owner:
+    type: object
+    properties:
+      pet: {$ref: '#/definitions/Animal'}
+      since: {type: string}
+  # a base type whose discriminator is not one of its properties
+  Expression:
+    type: object
+    discriminator: __type
+  Constant:
+    allOf:
+      - $ref: '#/definitions/Expression'
+      - properties:
+          value: {type: integer}

@@ -92,6 +92,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"intermediate_map":              fixtureModelsProgram("intermediate-map", "fixture-intermediate-map.yaml", "models_test.go"),
 		"intermediate_map_strict":       withModelOpts(fixtureModelsProgram("intermediate-map", "fixture-intermediate-map.yaml", "models_test.go"), func(o *GenOpts) { o.StrictAdditionalProperties = true }),
 		"intermediate_map_deep_copy":    withModelOpts(fixtureModelsProgram("intermediate-map", "fixture-intermediate-map.yaml", "models_test.go"), func(o *GenOpts) { o.WantsDeepCopy = true }),
+		"strict_polymorphic":            withModelOpts(fixtureModelsProgram("strict-polymorphic", "fixture-strict-polymorphic.yaml", "models_test.go"), func(o *GenOpts) { o.StrictAdditionalProperties = true }),
 		"nullable_headers_2249":         fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":  fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":            fixtureServerYamlpcImport1603(),

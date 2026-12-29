@@ -256,19 +256,6 @@ func ({{.ReceiverName}} {{ .GoName }}) MarshalJSON() ([]byte, error) {
 }
 
 
-{{- define "undeclaredKeysRejected" }}{{/* a GenUndeclaredKeys with Reject, after the keys are read in _keys */}}
-  // reject the keys that no member declares
-  for k := range _keys {
-    {{- if .Declared }}
-    switch k {
-    case {{ range $i, $k := .Declared }}{{ if $i }}, {{ end }}{{ printf "%q" $k }}{{ end }}:
-      continue
-    }
-    {{- end }}
-    return fmt.Errorf("json: unknown field %q", k)
-  }
-{{- end }}
-
 {{- define "allOfMemberKeys" }}
   {{- /* the keys of a member that keeps unknown keys: all keys but those that the other members declare */}}
   {{- if .OwnKeysOnly }}{{/* another member keeps the keys that no member declares */}}

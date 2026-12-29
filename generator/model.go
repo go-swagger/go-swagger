@@ -342,6 +342,10 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		pg.GenSchema.ChainProperties = chainPropertiesOf(&pg.GenSchema)
 	}
 
+	if opts.StrictAdditionalProperties {
+		rejectUndeclaredKeys(&pg.GenSchema, specDoc.Spec(), &schema, opts.WantsObjectAsMap)
+	}
+
 	defaultImports := map[string]string{
 		"errors":      "github.com/go-openapi/errors",
 		"runtime":     "github.com/go-openapi/runtime",
@@ -556,6 +560,39 @@ func undeclaredKeysOf(gs *GenSchema, root *spec.Swagger, schema *spec.Schema, bu
 		Value:    owner.AdditionalProperties,
 		Declared: slices.Sorted(maps.Keys(declared)),
 	}
+}
+
+// rejectUndeclaredKeys sets the decoder of gs to reject the JSON keys that no type of its composition declares, under
+// --strict-additional-properties. gs is a definition decoded by serializers/sub-type.gotmpl (a subtype, or a type
+// with polymorphic properties) or by the unexported struct of a base or an intermediate type. schema is its
+// definition.
+//
+// As for a plain allOf (see [schemaGenContext.markStrictMembers]), gs rejects nothing when a map keeps the keys, or
+// when a member is an external type, whose JSON names are not known.
+func rejectUndeclaredKeys(gs *GenSchema, root *spec.Swagger, schema *spec.Schema, objectAsMap bool) {
+	if gs.UndeclaredKeys != nil || (!gs.IsSubType && !gs.HasBaseType && !gs.IsBaseType) {
+		return
+	}
+	if gs.HasAdditionalProperties && gs.AdditionalProperties != nil {
+		return
+	}
+	for i := range gs.AllOf {
+		if gs.AllOf[i].CapturesKeys {
+			return
+		}
+	}
+	for i := range schema.AllOf {
+		if classifyAllOfMember(&schema.AllOf[i], objectAsMap) == allOfMemberExternal {
+			return
+		}
+	}
+
+	declared := make(map[string]struct{})
+	collectDeclaredKeys(root, schema, declared, make(map[string]struct{}))
+	if gs.DiscriminatorField != "" {
+		declared[gs.DiscriminatorField] = struct{}{} // a hierarchy may name a discriminator that no type declares
+	}
+	gs.UndeclaredKeys = &GenUndeclaredKeys{Declared: slices.Sorted(maps.Keys(declared)), Reject: true}
 }
 
 // parentDefinition follows the $ref of an allOf member of a subtype. It returns the GenDefinition of the target when

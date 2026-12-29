@@ -56,6 +56,19 @@ type {{ .GoName }} interface {
   {{ template "serializersPolymorphic" . }}
 {{- end }}
 
+{{- define "undeclaredKeysRejected" }}{{/* a GenUndeclaredKeys with Reject, after the keys are read in _keys */}}
+  // reject the keys that no member declares
+  for k := range _keys {
+    {{- if .Declared }}
+    switch k {
+    case {{ range $i, $k := .Declared }}{{ if $i }}, {{ end }}{{ printf "%q" $k }}{{ end }}:
+      continue
+    }
+    {{- end }}
+    return fmt.Errorf("json: unknown field %q", k)
+  }
+{{- end }}
+
 {{- define "polymorphicDecoder" }}
   {{- /*
     polymorphicDecoder renders a function literal that decodes a JSON value into a polymorphic value, or into an array
@@ -130,6 +143,14 @@ func(raw json.RawMessage) ({{ .GoType }}, error) {
   {{- $impl := camelize .Name }}
 // UnmarshalJSON unmarshals a {{ $impl }} from a JSON value whose {{ escapeDoubleQuoted .DiscriminatorField }} is {{ printf "%q" .DiscriminatorValue }}
 func ({{ .ReceiverName }} *{{ $impl }}) UnmarshalJSON(raw []byte) error {
+  {{- if and .UndeclaredKeys .UndeclaredKeys.Reject }}
+  var _keys map[string]json.RawMessage
+  if err := json.Unmarshal(raw, &_keys); err != nil {
+    return err
+  }
+    {{- template "undeclaredKeysRejected" .UndeclaredKeys }}
+
+  {{- end }}
   var data struct {
   {{- range (or .ChainProperties .Properties) }}
     {{- if eq $.DiscriminatorField .OriginalName }}

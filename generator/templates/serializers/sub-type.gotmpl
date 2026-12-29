@@ -21,12 +21,18 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
 
   {{- $filtering := false }}
   {{- range .AllOf }}{{ if and (not .IsAnonymous) (not .IsBaseType) (or .CapturesKeys .OwnKeysOnly) }}{{ $filtering = true }}{{ end }}{{ end }}
-  {{- if $filtering }}
+  {{- $reject := and .UndeclaredKeys .UndeclaredKeys.Reject }}
+  {{- if or $filtering $reject }}
+    {{- if $filtering }}
   // each named member receives only the keys it takes
+    {{- end }}
   var _keys map[string]json.RawMessage
   if err := jsonutils.ReadJSON(raw, &_keys); err != nil {
     return err
   }
+  {{- end }}
+  {{- if $reject }}
+    {{- template "undeclaredKeysRejected" .UndeclaredKeys }}
   {{- end }}
   {{- range .AllOf }}
     {{- if and (not .IsAnonymous) (not .IsBaseType) }}
