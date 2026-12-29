@@ -1,7 +1,7 @@
 ---
 title: "serve"
 description: "serve spec and docs"
-weight: 34
+weight: 35
 ---
 
 ## serve

@@ -1,7 +1,7 @@
 ---
 title: "generate server"
 description: "generate all the files for a server application"
-weight: 21
+weight: 22
 ---
 
 ## generate server

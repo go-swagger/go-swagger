@@ -1,7 +1,7 @@
 ---
 title: "generate cli"
 description: "generate a command line client tool from the swagger spec"
-weight: 8
+weight: 9
 ---
 
 ## generate cli

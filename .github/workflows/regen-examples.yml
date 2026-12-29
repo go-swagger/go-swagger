@@ -130,6 +130,9 @@ jobs:
           persist-credentials: false
       -
         name: Regenerate examples
+        env:
+          # swagger build can't download the commit of a pull request from a fork
+          SWAGGER_SOURCE: ${{ github.workspace }}
         run: |
           cd _examples
           cd hack/tools

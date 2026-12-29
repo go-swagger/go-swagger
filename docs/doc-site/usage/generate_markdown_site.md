@@ -1,7 +1,7 @@
 ---
 title: "generate markdown site"
 description: "generate a folder of markdown pages for Hugo from the swagger spec"
-weight: 14
+weight: 15
 ---
 
 ## generate markdown site

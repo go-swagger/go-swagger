@@ -155,6 +155,13 @@ func TestRegistryWithPlugin(t *testing.T) {
 	assert.ErrorContains(t, err, "exports no RegisterFormats")
 }
 
+func TestCheckPlugin(t *testing.T) {
+	require.NoError(t, CheckPlugin(gentest.BuildPlugin(t, pluginFixture)), "a plugin with functions only")
+	require.NoError(t, CheckPlugin(gentest.BuildPlugin(t, netPluginFixture)), "a plugin with formats only")
+	require.ErrorIs(t, CheckPlugin(gentest.BuildPlugin(t, formatPluginFixture)), errPluginFormat)
+	require.ErrorContains(t, CheckPlugin(filepath.Join(t.TempDir(), "nowhere.so")), "nowhere.so")
+}
+
 // TestPluginFormats_PackageMain checks that a plugin with declarations that generated code can't import fails when it is loaded.
 func TestPluginFormats_PackageMain(t *testing.T) {
 	for name, tc := range map[string]struct {

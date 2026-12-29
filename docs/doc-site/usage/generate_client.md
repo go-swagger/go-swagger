@@ -1,7 +1,7 @@
 ---
 title: "generate client"
 description: "generate all the files for a client library"
-weight: 10
+weight: 11
 ---
 
 ## generate client

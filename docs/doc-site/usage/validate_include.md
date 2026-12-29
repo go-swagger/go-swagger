@@ -84,7 +84,8 @@ checked, and known defects.
   [How does go-swagger read YAML specs?](../faq/faq_swagger.md#how-does-go-swagger-read-yaml-specs)
 * `-p`, `--template-plugin` loads a Go plugin that registers formats. Validation then checks the `default` and `example`
   values of those formats. See [Custom formats](../use-cases/codegen/models/custom-formats.md#check-defaults-with-a-plugin).
-  Go plugins need cgo, and do not load on Windows. The released binaries and the docker images cannot load a plugin.
+  Go plugins need cgo, and do not load on Windows. The released binaries and the docker images cannot load a plugin: use
+  [swagger build](build.md) to make a `swagger` that has your formats.
 
 ### Reading the messages
 

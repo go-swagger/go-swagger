@@ -1,7 +1,7 @@
 ---
 title: "generate model"
 description: "generate one or more models from the swagger spec"
-weight: 17
+weight: 18
 ---
 
 ## generate model

@@ -125,6 +125,16 @@ func RegistryWithPlugin(pluginPath string, register ...func(strfmt.ExtendedRegis
 	return recorder.ExtendedRegistry, nil
 }
 
+// CheckPlugin loads a plugin, and returns an error if it does not load or if generated code can't use one of its formats.
+func CheckPlugin(pluginPath string) error {
+	if _, err := plugins.LoadFuncMap(pluginPath); err != nil {
+		return err
+	}
+	_, _, err := registerFormats(pluginPath, nil)
+
+	return err
+}
+
 // loadFormats returns the registry to put the formats of the configuration file on, and the formats that [WithFormats] and
 // the plugin added to it.
 //

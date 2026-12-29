@@ -1,7 +1,7 @@
 ---
 title: "generate support"
 description: "generate supporting files like the http server and the api builder"
-weight: 25
+weight: 26
 ---
 
 ## generate support

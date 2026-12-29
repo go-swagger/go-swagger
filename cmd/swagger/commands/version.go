@@ -11,7 +11,14 @@ import (
 	"path/filepath"
 	"runtime/debug"
 
+	"github.com/go-swagger/go-swagger/cmd/swagger/internal/linked"
 	"github.com/go-swagger/go-swagger/cmd/swagger/internal/selfupdate"
+)
+
+const (
+	swaggerModule = "github.com/go-swagger/go-swagger"
+
+	customUpgradeHint = "this binary was built by swagger build: install the new release, then run its swagger build again"
 )
 
 var (
@@ -47,6 +54,10 @@ func (p *PrintVersion) Execute(_ []string) error {
 	default:
 		// built from source, local repo
 		fmt.Fprintln(out, "dev")
+	}
+
+	for _, pkg := range linked.Packages() {
+		fmt.Fprintln(out, "package:", pkg.Path)
 	}
 
 	if !p.Check {
@@ -89,6 +100,12 @@ func (p *PrintVersion) check(ctx context.Context, out io.Writer) error {
 }
 
 func printUpgrade(out io.Writer, install selfupdate.Install) {
+	if len(linked.Packages()) > 0 {
+		fmt.Fprintln(out, customUpgradeHint)
+
+		return
+	}
+
 	if install == selfupdate.InstallFile {
 		fmt.Fprintln(out, "run swagger self-update to install it")
 
@@ -116,31 +133,49 @@ func runningVersion() string {
 	return moduleVersion()
 }
 
-func buildInfo() *debug.BuildInfo {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return nil
+// buildModule returns the module of go-swagger in the running binary, or nil if it is unknown.
+//
+// It is a dependency in a binary that swagger build made. It has no version when it comes from a directory.
+func buildModule(info *debug.BuildInfo) *debug.Module {
+	if info.Main.Path == swaggerModule {
+		return &info.Main
 	}
 
-	return info
+	for _, dep := range info.Deps {
+		if dep.Path == swaggerModule && dep.Replace == nil {
+			return dep
+		}
+	}
+
+	return nil
 }
 
 func moduleVersion() string {
-	info := buildInfo()
-	if info == nil || info.Main.Version == "(devel)" {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
 		return ""
 	}
 
-	return info.Main.Version
+	module := buildModule(info)
+	if module == nil || module.Version == "(devel)" {
+		return ""
+	}
+
+	return module.Version
 }
 
 func moduleSum() string {
-	info := buildInfo()
-	if info == nil {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
 		return ""
 	}
 
-	return info.Main.Sum
+	module := buildModule(info)
+	if module == nil {
+		return ""
+	}
+
+	return module.Sum
 }
 
 func updaterOrDefault(u *selfupdate.Updater) *selfupdate.Updater {

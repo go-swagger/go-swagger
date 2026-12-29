@@ -162,55 +162,77 @@ program does not undo your validator.
 
 `strfmt.Default` is shared by the whole program: two APIs can't use one format name with two Go types.
 
-## Check defaults with a plugin
+## Build a swagger with your formats
 
-The configuration file names a Go type. It does not load that type, so validation cannot use it.
-
-A Go plugin can load the type and register it. The plugin exports:
+The configuration file names a Go type. It does not load that type, so validation cannot use it. Build a `swagger` that has your
+types, with [swagger build](../../../usage/build.md). Export this function in the package of the types, or in another one:
 
 ```go
 func RegisterFormats(registry strfmt.ExtendedRegistry) error {
-	registry.Add("sku", new(custom.SKU), func(text string) bool {
-		return len(text) > 0 && text[0] == 'K'
-	})
+	registry.Add("sku", new(SKU), IsSKU)
 
-	return registry.AddNumber("number", "decimal", new(custom.Decimal), custom.IsDecimal)
+	return registry.AddNumber("number", "decimal", new(Decimal), IsDecimal)
 }
 ```
 
-Build it with `go build -buildmode=plugin`, then pass the file:
+```cmd
+swagger build --with ./custom -o ./swagger-shop
+./swagger-shop validate swagger.yaml
+./swagger-shop generate server -f swagger.yaml
+```
+
+Validation then checks the `default` values and the `example` values of those formats. An alias in the configuration file is
+checked with the format it stands for, once that format is registered. If nothing has registered the target, the alias keeps
+its own name, so an alias such as `date` is still validated as `date`.
+
+The [custom-formats example](https://goswagger.io/examples/guides/customizing-codegen/custom-formats/) does this for a string format and
+a number format, with a server and a client.
+
+You don't need the configuration file for a registered format: generated code uses its Go type and its validator. The constructors of
+the server and the clients register both, so they accept the same values as `swagger validate`:
+
+```go
+registry.Add("sku", new(custom.SKU), custom.IsSKU)
+```
+
+Generated code must be able to name what you register:
+
+  - the Go type is exported, and not generic;
+  - the validator is an exported function, not a closure, a method or a generic function. It may be in another package than the Go type;
+  - neither is in a `main` package.
+
+Otherwise `swagger build` stops with an error, and does not write the new `swagger`.
+
+An entry of the configuration file for the same format wins over the registered one. Write one to set `alias` for a package, when
+`swagger generate` stops because two packages have the same name. Without `validator`, an entry with the same Go type keeps the
+registered validator.
+
+## Check defaults with a plugin
+
+A Go plugin can register the formats of a `swagger` that you built with cgo. The released binaries and the docker images are built
+without cgo, so they cannot load a plugin. Go plugins do not load on Windows.
+
+The package is the same as above, and `swagger build --plugin` builds it for the `swagger` that runs the command:
 
 ```cmd
+swagger build --with ./custom --plugin -o formats.so
 swagger validate -p formats.so swagger.yaml
 swagger generate server -f swagger.yaml -C config.yaml -p formats.so
 ```
 
-Validation then checks the `default` values and the `example` values of those formats. An alias in the configuration file is
-checked with the format it stands for, once the plugin has registered that format. If nothing has registered the target, the
-alias keeps its own name, so an alias such as `date` is still validated as `date`.
-
-A format may come from the configuration file, from the plugin, or from both. The configuration file wins. When only the plugin
-registers a format, generated code uses its Go type and registers the format in the constructors of the server and the clients.
-Generated code must be able to import the Go type. If the plugin declares it in its `main` package, `swagger generate` stops with
-an error, unless the configuration file gives another Go type for this format.
-
-If two Go types come from packages with the same name, `swagger generate` stops with an error too: declare one of the formats in
-the configuration file, with an `alias` for its package.
-
-The validator of the plugin checks the spec. Generated code uses the `validator` of the configuration file, or accepts any value
-the Go type can read.
-
-The plugin and the `swagger` binary must be built with the same Go version, the same build flags, and the same version of every
-package they share, not only `go-openapi/strfmt`. Go plugins need cgo. The released binaries and the docker images are built
-without cgo, so they cannot load a plugin. Build `swagger` from source to load one. Go plugins do not load on Windows.
+You can also write a `main` package that exports `RegisterFormats`, and build it with `go build -buildmode=plugin`. The plugin
+and the `swagger` binary must then be built with the same Go version, the same build flags, and the same version of every
+package they share, not only `go-openapi/strfmt`. Declare the Go types and the validators in another package, which generated code can
+import: with any of them in its `main` package, the plugin does not load.
 
 ## Limits
 
-Without a plugin, the generator does not run your Go code, so it can't check a `default` or an `enum` value of your formats.
+An official `swagger`, without a plugin, does not run your Go code, so it can't check a `default` or an `enum` value of your formats.
 `swagger validate` does not read the configuration file, and warns that it does not know them.
 
 If your type can't read one of these values, the generated code panics: at startup for an `enum` in a model, and when it sets the
 default values for a parameter. A type with `underlying: string` takes its `default` as is.
 
-Without a plugin, the spec is still validated against `strfmt` for a format that you replace. If a `default` is valid for your
-type only, `swagger generate` stops with an error: use `--skip-validation`, or pass a plugin that registers the new type.
+It also validates the spec against `strfmt` for a format that you replace. If a `default` is valid for your type only,
+`swagger generate` stops with an error: use `--skip-validation`, or [build a swagger](#build-a-swagger-with-your-formats) that
+has the new type.
