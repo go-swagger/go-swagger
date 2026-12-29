@@ -176,6 +176,9 @@ definitions:
 `Call.Validate` then skips `request` and `at`. A server that takes `Request` as a body parameter, or an array or map
 of them, skips it too.
 
+The types of the `go-openapi` packages that every model imports, such as `strfmt.DateTime`, get
+`noValidation: true` unless the spec gives another value.
+
 `noValidation` also skips the `format` check. With `format: date-time` on `at`, `Validate` checks only that a
 required `at` is set.
 
@@ -296,7 +299,11 @@ definitions:
 
 The generator adds `ext` to the name of a standard-library package, and of a package whose name clashes with one the
 generated code imports, such as `errors` (`github.com/go-openapi/errors`). Set `import.alias` to choose the name
-yourself.
+yourself. The generator stops with an error if the alias is the name of another package that the models import, such as
+`alias: strfmt` for `example.com/doc/custom`.
+
+The `go-openapi` packages that every model imports keep their name: `errors`, `runtime`, `strfmt`, `validate`, and
+`conv`, `jsonutils`, `netutils`, `stringutils` and `typeutils` from `swag`. A type of `strfmt` is `strfmt.DateTime`.
 
 The generator does not tell apart two external packages with the same name: with `example.com/doc/custom` and
 `example.com/doc/other/custom`, it imports only one, and the models do not compile. Set `import.alias` on one of them.

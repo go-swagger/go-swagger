@@ -1,0 +1,103 @@
+swagger: "2.0"
+info:
+  title: external types of packages that generated code imports
+  description: |
+    x-go-type names types of strfmt, errors and runtime, without hints. Models import these packages already.
+    A type of these packages keeps the name of the import, unless the spec sets an alias.
+  version: "1.0"
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /events/{id}:
+    post:
+      operationId: createEvent
+      parameters:
+      - {in: path, name: id, type: string, required: true}
+      - in: body
+        name: at
+        required: true
+        schema: &at
+          type: string
+          x-go-type:
+            type: DateTime
+            import:
+              package: github.com/go-openapi/strfmt
+      responses:
+        200:
+          description: an inline type of errors, which some server files import from the standard library
+          schema: &failure
+            type: object
+            x-go-type:
+              type: Validation
+              import:
+                package: github.com/go-openapi/errors
+        default:
+          description: list
+          schema:
+            type: array
+            items:
+              $ref: '#/definitions/Moment'
+  /moments:
+    post:
+      operationId: createMoment
+      parameters:
+      - in: body
+        name: moment
+        required: true
+        schema:
+          $ref: '#/definitions/Moment'
+      - {in: query, name: since, type: string, format: date-time}
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Event'
+definitions:
+  Moment: *at
+  Wrapped:
+    type: string
+    x-go-type:
+      type: DateTime
+      import:
+        package: github.com/go-openapi/strfmt
+      embedded: true
+  Event:
+    type: object
+    required: [start]
+    properties:
+      start: *at
+      at: *at
+      sameAlias:
+        type: string
+        x-go-type:
+          type: DateTime
+          import:
+            package: github.com/go-openapi/strfmt
+            alias: strfmt
+      otherAlias:
+        type: string
+        x-go-type:
+          type: DateTime
+          import:
+            package: github.com/go-openapi/strfmt
+            alias: formats
+      moment:
+        $ref: '#/definitions/Moment'
+      wrapped:
+        $ref: '#/definitions/Wrapped'
+      list:
+        type: array
+        items: *at
+      byName:
+        type: object
+        additionalProperties: *at
+      native:
+        type: string
+        format: date-time
+      failure: *failure
+      file:
+        type: object
+        x-go-type:
+          type: File
+          import:
+            package: github.com/go-openapi/runtime

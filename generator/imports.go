@@ -77,6 +77,32 @@ func (g *importsBuilder) initImports(operationsPackage string) (map[string]strin
 	return imports, nil
 }
 
+// modelDefaultImports returns the go-openapi packages that every generated model imports, keyed by import name.
+func modelDefaultImports() map[string]string {
+	return map[string]string{
+		"errors":      "github.com/go-openapi/errors",
+		"runtime":     "github.com/go-openapi/runtime",
+		"strfmt":      strfmtPkgPath,
+		"conv":        "github.com/go-openapi/swag/conv",
+		"jsonutils":   "github.com/go-openapi/swag/jsonutils",
+		"netutils":    "github.com/go-openapi/swag/netutils",
+		"stringutils": "github.com/go-openapi/swag/stringutils",
+		"typeutils":   "github.com/go-openapi/swag/typeutils",
+		"validate":    "github.com/go-openapi/validate",
+	}
+}
+
+// isModelDefaultImport tells if every generated model imports the package pkg.
+func isModelDefaultImport(pkg string) bool {
+	for _, defaultPkg := range modelDefaultImports() {
+		if pkg == defaultPkg {
+			return true
+		}
+	}
+
+	return false
+}
+
 func errTarget(target string, err error) error {
 	return fmt.Errorf("could not determine import path for target %q. All generated source must reside within a single target tree under GOPATH or a module: %w", target, err)
 }

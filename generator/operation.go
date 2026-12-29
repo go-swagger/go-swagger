@@ -211,8 +211,7 @@ func (o *operationGenerator) Build() (GenOperation, error) {
 	}
 
 	if err = pkgnames.EnsureDedupedImports(defaultImports, imports); err != nil {
-		// check the imports map against internal mistakes, e.g. 2 aliases pointing to the same package, same alias
-		// pointing to different package. Errors detected here are necessarily go-swagger bugs.
+		// no import comes from the spec yet: an error here is a go-swagger bug
 		return GenOperation{}, err
 	}
 

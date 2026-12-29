@@ -53,6 +53,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"x_go_type_allof_1879":            fixture1879("fixture-1879.yaml", defaultServerOpts),
 		"x_go_type_allof_operations_1879": fixture1879("fixture-1879-operations.yaml", defaultServerOpts),
 		"novalidation_body_2724":          fixture2724(defaultServerOpts),
+		"external_default_imports_3649":   fixture3649(defaultServerOpts),
 		"object_any_1450":                 fixture1450(defaultServerOpts, false),
 		"object_as_map_1450":              fixture1450(defaultServerOpts, true),
 		"payload_value_1457":              fixtureOperationsProgram("1457", "fixture-1457.yaml", "server_payload_value_test.go"),
@@ -218,6 +219,7 @@ func generateClientFixtures() map[string]generateFixture {
 		"x_go_type_allof_1879":            fixture1879("fixture-1879.yaml", defaultClientOpts),
 		"x_go_type_allof_operations_1879": fixture1879("fixture-1879-operations.yaml", defaultClientOpts),
 		"novalidation_body_2724":          fixture2724(defaultClientOpts),
+		"external_default_imports_3649":   fixture3649(defaultClientOpts),
 		"object_as_map_1450":              fixture1450(defaultClientOpts, true),
 		"nullable_headers_2249":           fixture2249(defaultClientOpts, "client_nullable_headers_test.go", defaultClientTarget),
 	}
@@ -2240,6 +2242,22 @@ func fixture2724(prepare func(*testing.T, string, string) *GenOpts) generateFixt
 			}
 		},
 	}
+}
+
+// fixture3649 uses x-go-type with types of the packages that generated code imports. It builds all the generated packages
+// and runs a test program in the models package.
+func fixture3649(prepare func(*testing.T, string, string) *GenOpts) generateFixture {
+	fixture := fixtureModelsProgram("3649", "fixture-3649.yaml", "models_test.go")
+	fixture.prepare = prepare
+	runProgram := fixture.verify
+	fixture.verify = func(target string) func(*testing.T) {
+		return func(t *testing.T) {
+			runProgram(target)(t)
+			t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
+		}
+	}
+
+	return fixture
 }
 
 // fixture1450 builds objects without properties, as any or with --with-object-as-map, and runs a test program in the
