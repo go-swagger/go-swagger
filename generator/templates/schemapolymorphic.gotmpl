@@ -15,7 +15,9 @@ type {{ .GoName }} interface {
       {{ range .Properties }}
         {{ if $.IsTuple }}{{ template "tuplefieldIface" . }}{{ else }}{{template "iface" . }}{{ end }}
       {{- end }}
-      {{ template "mapOrSliceGetter" . }}
+      {{- if not .HasAdditionalProperties }}{{/* the impl holds the map as an exported field: no getter */}}
+        {{ template "mapOrSliceGetter" . }}
+      {{- end }}
     {{- else }}
       {{ .GoType }}
     {{- end }}

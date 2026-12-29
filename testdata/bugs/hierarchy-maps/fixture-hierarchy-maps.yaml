@@ -1,0 +1,43 @@
+swagger: "2.0"
+info:
+  title: additionalProperties at several levels of a polymorphic hierarchy
+  version: "1.0"
+paths:
+  /objects:
+    get:
+      responses:
+        200:
+          description: an object
+          schema: {$ref: '#/definitions/Object'}
+definitions:
+  Object:
+    type: object
+    discriminator: type
+    required: [type]
+    additionalProperties: true
+    properties:
+      type: {type: string}
+  # an explicit intermediate type, with a map in its own allOf member
+  Base:
+    discriminator: type
+    allOf:
+      - $ref: '#/definitions/Object'
+      - type: object
+        additionalProperties: true
+        properties:
+          hash: {type: string}
+  # a leaf with a typed map of its own
+  Commit:
+    allOf:
+      - $ref: '#/definitions/Base'
+      - type: object
+        additionalProperties: {type: string}
+        properties:
+          repo: {type: string}
+  # a leaf without a map: it keeps the map of Base
+  Tag:
+    allOf:
+      - $ref: '#/definitions/Base'
+      - type: object
+        properties:
+          label: {type: string}

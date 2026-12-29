@@ -585,6 +585,17 @@ func rejectUndeclaredKeys(gs *GenSchema, root *spec.Swagger, schema *spec.Schema
 	gs.UndeclaredKeys = &GenUndeclaredKeys{Declared: slices.Sorted(maps.Keys(declared)), Reject: true}
 }
 
+// memberMap tells if field is the map of an inline allOf member of gs.
+func memberMap(gs *GenDefinition, field string) bool {
+	for i := range gs.AllOf {
+		if member := &gs.AllOf[i]; member.IsAnonymous && member.MapField == field {
+			return true
+		}
+	}
+
+	return false
+}
+
 // parentDefinition follows the $ref of an allOf member of a subtype. It returns the GenDefinition of the target when
 // the target declares a discriminator, and nil otherwise.
 func parentDefinition(memberRef spec.Ref, pkg, container string, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) (*GenDefinition, error) {
@@ -602,7 +613,8 @@ func parentDefinition(memberRef spec.Ref, pkg, container string, specDoc *loads.
 			return nil, nil //nolint:nilnil // a member without a discriminator is a composition, not a parent
 		}
 
-		gs, err := makeGenDefinitionHierarchy(strings.TrimPrefix(memberRef.String(), "#/definitions/"), pkg, container, *rsch, specDoc, opts, sharedAnalysis)
+		parent := strings.TrimPrefix(memberRef.String(), "#/definitions/")
+		gs, err := makeGenDefinitionHierarchy(parent, pkg, container, *rsch, specDoc, opts, sharedAnalysis)
 		if err != nil {
 			return nil, err
 		}
@@ -611,14 +623,22 @@ func parentDefinition(memberRef spec.Ref, pkg, container string, specDoc *loads.
 		if len(gs.ChainProperties) > 0 {
 			// the parent passes on the properties of its whole chain: a leaf of an intermediate type sees
 			// its parent as flat as a root, with the map of its base type
+			keys := gs.UndeclaredKeysMap()
+			fromMember := keys != nil && memberMap(gs, keys.Field)
 			gs.Properties = slices.Clone(gs.ChainProperties)
 			gs.AllOf = nil
 			gs.IsSubType = false
-			if keys := gs.UndeclaredKeysMap(); keys != nil && !gs.HasAdditionalProperties {
+			if keys != nil && !gs.HasAdditionalProperties {
+				field := keys.Field
+				if fromMember {
+					// the map of an inline allOf member of the parent is named after the member
+					// (AO1AdditionalProperties), as a map of a member of the subtype may be: name it after the parent
+					field = opts.LanguageOpts.Mangler.GoName(parent + " additionalProperties")
+				}
 				gs.HasAdditionalProperties = true
 				gs.AdditionalProperties = keys.Value
-				gs.MapField = keys.Field
-				gs.ValueExpression += "." + keys.Field // as buildAdditionalProperties does for the root
+				gs.MapField = field
+				gs.ValueExpression += "." + field // as buildAdditionalProperties does for the root
 			}
 		}
 
