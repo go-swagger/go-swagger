@@ -200,3 +200,14 @@ now `MyKey2`, with a `codegen.name-conflict` warning.
 
 The same goes for properties such as `my-prop` and `my_prop`, the headers of a response, and parameters in different
 locations: the second one is now `MyProp2`. Set `x-go-name` to choose the name.
+
+When two parameters in the same location had the same Go name, such as the query parameters `my-key` and `my_key`, one of
+them was missing from the generated code, without a warning. The code now has both, as `MyKey` and `MyKey2`: check that
+your code uses the right one.
+
+## Duplicate header names
+
+HTTP header names are not case-sensitive. `swagger validate` and `swagger generate` now reject a spec that declares both
+`X-Request-Id` and `x-request-id` in the parameters of an operation, in the parameters of a path, or in the headers of a
+response. They also reject a path that declares the same parameter twice. Remove one of the two. An operation can still
+replace a parameter of its path.

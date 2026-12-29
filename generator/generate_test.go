@@ -79,6 +79,7 @@ func generateServerFixtures() map[string]generateFixture {
 		}),
 		"namesakes_build":                         fixtureNamesakesBuild(defaultServerOpts),
 		"operation_names_3651":                    fixtureServerProgram("3651", "routes_test.go", nil),
+		"parameter_names":                         fixtureServerProgram("parameter-names", "params_test.go", nil),
 		"scheme_names_with_auth_3652":             fixtureServerProgram("3652", "schemes_test.go", func(g *GenOpts) { g.WithAuth = true }),
 		"scheme_names_3652":                       fixtureServerBuild3652(nil),
 		"scheme_names_context_3652":               fixtureServerBuild3652(func(g *GenOpts) { g.WithAuthContext = true }),

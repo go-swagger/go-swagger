@@ -597,14 +597,14 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}Params) BindRequest(r *http.Requ
   {{- if not .IsArray }}
     {{- if .IsQueryParam }}
 
-  q{{ pascalize .Name }}, qhk{{ pascalize .Name }}, _ := qs.GetOK({{ .Path }})
-  if err := {{ .ReceiverName }}.bind{{ .ID }}(q{{ pascalize .Name }}, qhk{{ pascalize .Name }}, route.Formats); err != nil {
+  q{{ .ID }}, qhk{{ .ID }}, _ := qs.GetOK({{ .Path }})
+  if err := {{ .ReceiverName }}.bind{{ .ID }}(q{{ .ID }}, qhk{{ .ID }}, route.Formats); err != nil {
     res = append(res, err)
   }
     {{- else if .IsPathParam }}
 
-  r{{ pascalize .Name }}, rhk{{ pascalize .Name }}, _ := route.Params.GetOK({{ .Path }})
-  if err := {{ .ReceiverName }}.bind{{ .ID }}(r{{ pascalize .Name }}, rhk{{ pascalize .Name }}, route.Formats); err != nil {
+  r{{ .ID }}, rhk{{ .ID }}, _ := route.Params.GetOK({{ .Path }})
+  if err := {{ .ReceiverName }}.bind{{ .ID }}(r{{ .ID }}, rhk{{ .ID }}, route.Formats); err != nil {
     res = append(res, err)
   }
     {{- else if .IsHeaderParam }}
@@ -613,22 +613,22 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}Params) BindRequest(r *http.Requ
     res = append(res, err)
   }
     {{- else if and .IsFormParam (not .IsFileParam) }}
-  fd{{ pascalize .Name }}, fdhk{{ pascalize .Name }}, _ := fds.GetOK({{ .Path }})
-  if err := {{ .ReceiverName }}.bind{{ .ID }}(fd{{ pascalize .Name }}, fdhk{{ pascalize .Name }}, route.Formats); err != nil {
+  fd{{ .ID }}, fdhk{{ .ID }}, _ := fds.GetOK({{ .Path }})
+  if err := {{ .ReceiverName }}.bind{{ .ID }}(fd{{ .ID }}, fdhk{{ .ID }}, route.Formats); err != nil {
     res = append(res, err)
   }
     {{- end }}
   {{- else if .IsArray }}
     {{- if .IsQueryParam }}
 
-  q{{ pascalize .Name }}, qhk{{ pascalize .Name }}, _ := qs.GetOK({{ .Path }})
-  if err := {{ .ReceiverName }}.bind{{ .ID }}(q{{ pascalize .Name }}, qhk{{ pascalize .Name }}, route.Formats); err != nil {
+  q{{ .ID }}, qhk{{ .ID }}, _ := qs.GetOK({{ .Path }})
+  if err := {{ .ReceiverName }}.bind{{ .ID }}(q{{ .ID }}, qhk{{ .ID }}, route.Formats); err != nil {
     res = append(res, err)
   }
     {{- else if .IsPathParam }}
 
-  r{{ pascalize .Name }}, rhk{{ pascalize .Name }}, _ := route.Params.GetOK({{ .Path }})
-  if err := {{ .ReceiverName }}.bind{{ .ID }}(r{{ pascalize .Name }}, rhk{{ pascalize .Name }}, route.Formats); err != nil {
+  r{{ .ID }}, rhk{{ .ID }}, _ := route.Params.GetOK({{ .Path }})
+  if err := {{ .ReceiverName }}.bind{{ .ID }}(r{{ .ID }}, rhk{{ .ID }}, route.Formats); err != nil {
     res = append(res, err)
   }
     {{- else if .IsHeaderParam }}
@@ -638,8 +638,8 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}Params) BindRequest(r *http.Requ
   }
     {{- else if and .IsFormParam }}
 
-  fd{{ pascalize .Name }}, fdhk{{ pascalize .Name }}, _ := fds.GetOK({{ .Path }})
-  if err := {{ .ReceiverName }}.bind{{ .ID }}(fd{{ pascalize .Name }}, fdhk{{ pascalize .Name }}, route.Formats); err != nil {
+  fd{{ .ID }}, fdhk{{ .ID }}, _ := fds.GetOK({{ .Path }})
+  if err := {{ .ReceiverName }}.bind{{ .ID }}(fd{{ .ID }}, fdhk{{ .ID }}, route.Formats); err != nil {
     res = append(res, err)
   }
     {{- end }}

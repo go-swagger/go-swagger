@@ -1,0 +1,51 @@
+swagger: '2.0'
+info:
+  title: parameter names
+  description: Parameters in the same location, with the same Go name.
+  version: '1.0'
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /items/{p-a}/{p_a}/{p-l}/{p_l}:
+    parameters:
+      - {name: X-Request-ID, in: header, type: string}
+      - {name: q-a, in: query, type: string}
+    get:
+      operationId: getItem
+      parameters:
+        - {name: x-request-id, in: header, type: integer} # replaces X-Request-ID
+        - {name: p-a, in: path, required: true, type: string}
+        - {name: p_a, in: path, required: true, type: integer}
+        - {name: p-l, in: path, required: true, type: array, items: {type: string}}
+        - {name: p_l, in: path, required: true, type: array, items: {type: integer}}
+        - {name: q_a, in: query, type: integer, minimum: 1}
+        - {name: q-l, in: query, type: array, minItems: 1, items: {type: array, minItems: 1, collectionFormat: pipes, items: {type: string, enum: [a, b]}}}
+        - {name: q_l, in: query, type: array, minItems: 1, items: {type: array, minItems: 1, collectionFormat: pipes, items: {type: string, enum: [c]}}}
+        - {name: q-m, in: query, type: array, collectionFormat: multi, items: {type: integer}}
+        - {name: q_m, in: query, type: array, collectionFormat: multi, items: {type: string}}
+        - {name: H-a, in: header, type: string}
+        - {name: H_a, in: header, type: integer}
+        - {name: H-l, in: header, type: array, items: {type: string}}
+        - {name: H_l, in: header, type: array, items: {type: integer}}
+      responses:
+        204: {description: ok}
+  /forms:
+    post:
+      operationId: postForm
+      consumes: [application/x-www-form-urlencoded]
+      parameters:
+        - {name: f-a, in: formData, type: string}
+        - {name: f_a, in: formData, type: integer}
+        - {name: f-l, in: formData, type: array, items: {type: string}}
+        - {name: f_l, in: formData, type: array, items: {type: integer}}
+      responses:
+        204: {description: ok}
+  /files:
+    post:
+      operationId: postFiles
+      consumes: [multipart/form-data]
+      parameters:
+        - {name: f-a, in: formData, type: file, required: true}
+        - {name: f_a, in: formData, type: file}
+      responses:
+        204: {description: ok}

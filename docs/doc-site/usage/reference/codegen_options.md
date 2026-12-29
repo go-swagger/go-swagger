@@ -161,8 +161,7 @@ field names with other options.
 
 Two properties of a model such as `my-prop` and `my_prop` have the same Go name. The first one in sorted order keeps it,
 and the other gets a number, `MyProp2`, with the same warning. A property with `x-go-name` always keeps its name, and so
-does a discriminator. The same goes for the headers of a response, and for the parameters of an operation in different
-locations.
+does a discriminator. The same goes for the headers of a response and for the parameters of an operation.
 
 Two security schemes such as `my-key` and `my_key` also have the same Go name. The first one in sorted order keeps it,
 the other becomes `MyKey2`, with the same warning. Rename one of the schemes in the spec to choose the names.
