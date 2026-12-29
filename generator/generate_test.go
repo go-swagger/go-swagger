@@ -71,6 +71,11 @@ func generateServerFixtures() map[string]generateFixture {
 		"allof_ref_member":                fixtureModelsProgram("allof-ref-member", "fixture-allof-ref-member.yaml", "models_test.go"),
 		"allof_ref_member_strict":         fixtureAllOfRefMemberStrict(),
 		"operation_names_3651":            fixtureServerProgram("3651", "routes_test.go", nil),
+		"scheme_names_with_auth_3652":     fixtureServerProgram("3652", "schemes_test.go", func(g *GenOpts) { g.WithAuth = true }),
+		"scheme_names_3652":               fixtureServerBuild3652(nil),
+		"scheme_names_context_3652":       fixtureServerBuild3652(func(g *GenOpts) { g.WithAuthContext = true }),
+		"scheme_names_request_3652":       fixtureServerBuild3652(func(g *GenOpts) { g.WithAuthRequest = true }),
+		"scheme_names_stratoscale_3652":   fixtureServerBuild3652(func(g *GenOpts) { g.Template, g.ExcludeSpec = "stratoscale", false }),
 		"nullable_headers_2249":           fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":    fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":              fixtureServerYamlpcImport1603(),
@@ -2371,6 +2376,30 @@ func fixtureServerProgram(issue, program string, configure func(*GenOpts)) gener
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should build the client", gentest.GoExecInDir(target, "build", "./client/..."))
 				t.Run("should run "+program, gentest.GoExecInDir(serverTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerBuild3652 builds a server whose security schemes have the same Go name, for each
+// variant of the authentication functions.
+func fixtureServerBuild3652(configure func(*GenOpts)) generateFixture {
+	return generateFixture{
+		spec: "../testdata/bugs/3652/fixture-3652.yaml",
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			if configure != nil {
+				configure(g)
+			}
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should build", gentest.GoExecInDir(target, "build", "./..."))
 			}
 		},
 	}

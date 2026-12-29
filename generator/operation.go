@@ -1108,7 +1108,12 @@ func isPrimitiveModel(t *resolvedType) bool {
 
 // makeSecuritySchemes produces a sorted list of security schemes for this operation.
 func (b *codeGenOpBuilder) makeSecuritySchemes(receiver string) (GenSecuritySchemes, error) {
-	return gatherSecuritySchemes(b.SecurityDefinitions, b.Name, b.Principal, receiver, pkgnames.PrincipalIsNullable(b.GenOpts.Principal, b.GenOpts.PrincipalCustomIface))
+	goNames, err := securitySchemeNames(b.GenOpts, b.Analyzed, b.Doc.Spec().SecurityDefinitions)
+	if err != nil {
+		return nil, err
+	}
+
+	return gatherSecuritySchemes(b.SecurityDefinitions, goNames, b.Name, b.Principal, receiver, pkgnames.PrincipalIsNullable(b.GenOpts.Principal, b.GenOpts.PrincipalCustomIface))
 }
 
 // makeSecurityRequirements produces a sorted list of security requirements for this operation.

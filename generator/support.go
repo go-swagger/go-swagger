@@ -270,7 +270,13 @@ func (a *appGenerator) makeSecuritySchemes() (GenSecuritySchemes, error) {
 			requiredSecuritySchemes[scheme] = *req
 		}
 	}
-	return gatherSecuritySchemes(requiredSecuritySchemes, a.Name, a.Principal, a.Receiver, pkgnames.PrincipalIsNullable(a.GenOpts.Principal, a.GenOpts.PrincipalCustomIface))
+
+	goNames, err := securitySchemeNames(a.GenOpts, a.Analyzed, a.SpecDoc.Spec().SecurityDefinitions)
+	if err != nil {
+		return nil, err
+	}
+
+	return gatherSecuritySchemes(requiredSecuritySchemes, goNames, a.Name, a.Principal, a.Receiver, pkgnames.PrincipalIsNullable(a.GenOpts.Principal, a.GenOpts.PrincipalCustomIface))
 }
 
 //nolint:gocognit,gocyclo,cyclop,maintidx // maintainers: refactor

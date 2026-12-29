@@ -15,7 +15,7 @@ func TestGatherSecuritySchemes_GoCookie(t *testing.T) {
 	gather := func(scheme *spec.SecurityScheme, cookie any) (GenSecuritySchemes, error) {
 		scheme.AddExtension("x-go-cookie", cookie)
 
-		return gatherSecuritySchemes(map[string]spec.SecurityScheme{"session": *scheme}, "app", "any", "o", false)
+		return gatherSecuritySchemes(map[string]spec.SecurityScheme{"session": *scheme}, nil, "app", "any", "o", false)
 	}
 
 	t.Run("should read the API key from the cookie", func(t *testing.T) {

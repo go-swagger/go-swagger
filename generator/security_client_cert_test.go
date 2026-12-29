@@ -15,7 +15,7 @@ func TestGatherSecuritySchemes_GoClientCert(t *testing.T) {
 	gather := func(scheme *spec.SecurityScheme, value any) (GenSecuritySchemes, error) {
 		scheme.AddExtension("x-go-client-cert", value)
 
-		return gatherSecuritySchemes(map[string]spec.SecurityScheme{"partner": *scheme}, "app", "any", "o", false)
+		return gatherSecuritySchemes(map[string]spec.SecurityScheme{"partner": *scheme}, nil, "app", "any", "o", false)
 	}
 
 	for _, enabled := range []bool{true, false} {

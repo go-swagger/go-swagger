@@ -436,8 +436,64 @@ const (
 	securitySchemeOAuth2 = "oauth2"
 )
 
+// securitySchemeNames returns the Go name of each security scheme that the spec requires, by scheme.
+//
+// Schemes such as my-key and my_key have the same Go name. The first one in sorted order keeps it, and the others get a
+// number: MyKey, MyKey2. Each rename is reported as a [CodeNameConflict] warning, or is an error with
+// [GenOpts.StopOnNameConflict].
+//
+// The names cover the whole spec, so a scheme has the same name in the API and in each operation.
+func securitySchemeNames(opts *GenOpts, specDoc *analysis.Spec, definitions spec.SecurityDefinitions) (map[string]string, error) {
+	exported := opts.LanguageOpts.Mangler.ExportedName
+	if pascalize, ok := opts.funcMap["pascalize"].(func(string) string); ok {
+		exported = pascalize // a plugin may override it
+	}
+
+	schemes := make([]string, 0, len(definitions))
+	owners := make(map[string]string, len(definitions)) // scheme by Go name
+	for _, scheme := range slices.Sorted(slices.Values(specDoc.RequiredSecuritySchemes())) {
+		if definitions[scheme] == nil {
+			continue
+		}
+
+		schemes = append(schemes, scheme)
+		if goName := exported(scheme); owners[goName] == "" {
+			owners[goName] = scheme
+		}
+	}
+
+	names := make(map[string]string, len(schemes))
+	for _, scheme := range schemes {
+		goName := exported(scheme)
+		owner := owners[goName]
+		if owner == scheme {
+			names[scheme] = goName
+
+			continue
+		}
+
+		unique := numberedName(goName, func(name string) bool { return owners[name] != "" })
+		owners[unique] = scheme
+		names[scheme] = unique
+
+		location := pointerTo("securityDefinitions", scheme)
+		message := fmt.Sprintf("security scheme %q is named %s instead of %s: security scheme %q has the same Go name. "+
+			"Rename one of them to choose the name", scheme, unique, goName, owner)
+		if opts.StopOnNameConflict {
+			return nil, fmt.Errorf("%s: %s: %w", location, message, ErrNameConflict)
+		}
+		opts.diagnostics.reportf(SeverityWarning, CodeNameConflict, location, "%s", message)
+	}
+
+	return names, nil
+}
+
 // gatherSecuritySchemes produces a sorted representation from a map of spec security schemes.
-func gatherSecuritySchemes(securitySchemes map[string]spec.SecurityScheme, appName, principal, receiver string, nullable bool) (GenSecuritySchemes, error) {
+//
+// goNames holds the Go name of each scheme: see [securitySchemeNames].
+func gatherSecuritySchemes(
+	securitySchemes map[string]spec.SecurityScheme, goNames map[string]string, appName, principal, receiver string, nullable bool,
+) (GenSecuritySchemes, error) {
 	security := make(GenSecuritySchemes, 0, len(securitySchemes))
 	for _, scheme := range slices.Sorted(maps.Keys(securitySchemes)) {
 		req, err := applyGoCookie(scheme, securitySchemes[scheme])
@@ -465,6 +521,7 @@ func gatherSecuritySchemes(securitySchemes map[string]spec.SecurityScheme, appNa
 		security = append(security, GenSecurityScheme{
 			AppName:      appName,
 			ID:           scheme,
+			GoName:       goNames[scheme],
 			ReceiverName: receiver,
 			Name:         req.Name,
 			IsBasicAuth:  strings.EqualFold(req.Type, securitySchemeBasic),

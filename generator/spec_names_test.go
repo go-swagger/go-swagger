@@ -105,3 +105,37 @@ func TestGatherOperationsNames(t *testing.T) {
 		})
 	}
 }
+
+func TestSecuritySchemeNames(t *testing.T) {
+	t.Parallel()
+
+	doc, err := loads.Spec("../testdata/bugs/3652/fixture-3652.yaml")
+	require.NoError(t, err)
+	specDoc := analysis.New(doc.Spec())
+
+	t.Run("should number the schemes with the same Go name", func(t *testing.T) {
+		t.Parallel()
+
+		opts := NewGenOpts(ForServer())
+		ensureMachinery(t, opts)
+		diagnostics := collectDiagnostics(opts)
+
+		names, err := securitySchemeNames(opts, specDoc, doc.Spec().SecurityDefinitions)
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{"my-key": "MyKey", "myKey2": "MyKey2", "my.key": "MyKey3", "my_key": "MyKey4"}, names)
+		assert.EqualT(t, 2, strings.Count(diagnostics.String(), "[codegen.name-conflict]"))
+		assert.StringContainsT(t, diagnostics.String(),
+			`/securityDefinitions/my_key: warning: security scheme "my_key" is named MyKey4 instead of MyKey: security scheme "my-key" has the same Go name.`)
+	})
+
+	t.Run("should fail with StopOnNameConflict", func(t *testing.T) {
+		t.Parallel()
+
+		opts := NewGenOpts(ForServer())
+		ensureMachinery(t, opts)
+		opts.StopOnNameConflict = true
+
+		_, err := securitySchemeNames(opts, specDoc, doc.Spec().SecurityDefinitions)
+		require.ErrorIs(t, err, ErrNameConflict)
+	})
+}

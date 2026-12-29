@@ -159,7 +159,10 @@ name. A name set with `x-go-name` is kept as written: if it conflicts, the warni
 compile. Some methods depend on options, such as `Get<Name>` with `--generate-getters`: the same spec may then give other
 field names with other options.
 
-* `--stop-on-name-conflict`: stop with an error at the first name conflict, instead of renaming the field.
+Two security schemes such as `my-key` and `my_key` also have the same Go name. The first one in sorted order keeps it,
+the other becomes `MyKey2`, with the same warning. Rename one of the schemes in the spec to choose the names.
+
+* `--stop-on-name-conflict`: stop with an error at the first name conflict, instead of renaming the field or the scheme.
 
 * `--min-severity`: the lowest severity shown, from lowest to highest `hint`, `info`, `warning`, `error`. The default,
   `info`, shows everything but the hints. A hint records a choice the generator made: the spec type it infers for an

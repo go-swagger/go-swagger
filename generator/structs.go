@@ -1150,7 +1150,8 @@ type GenSerializer struct {
 // GenSecurityScheme represents a security scheme for code generation.
 type GenSecurityScheme struct {
 	AppName             string
-	ID                  string
+	ID                  string // name of the scheme in the spec
+	GoName              string // unique among the schemes of the spec
 	Name                string
 	ReceiverName        string
 	IsBasicAuth         bool
