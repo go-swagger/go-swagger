@@ -95,22 +95,22 @@ func ({{ .Ctx.ReceiverName }} *{{ .Type }}) DeepCopy() *{{ .Type }} {
   {{- $out := .Out }}
   {{- $sfx := .Sfx }}
   {{- range $c.AllOf }}
-    {{- if or (and $c.IsSubType .IsBaseType .IsExported) .IsAnonymous }}
+    {{- if or (and $c.IsSubType .IsBaseType .IsExported) .IsAnonymous .IsFlatMember }}
       {{- range .Properties }}
         {{- if ne $c.DiscriminatorField .OriginalName }}
           {{- $name := .GoName }}
-          {{- if or (not $c.IsExported) $c.IsBaseType (and $c.IsSubType .IsBaseType) .IsBaseType }}
+          {{- if or (not $c.IsExported) (and $c.IsSubType .IsBaseType) .IsBaseType $c.PolyRole.IsPolymorphic }}
             {{- $name = printf "%sField" (camelize .Name) }}
           {{- end }}
           {{- template "deepCopyPlanned" (dict "P" (.DeepCopyPlan "") "S" . "In" (printf "%s.%s" $in $name) "Out" (printf "%s.%s" $out $name) "Sfx" $sfx) }}
         {{- end }}
       {{- end }}
       {{- if and .HasAdditionalProperties .AdditionalProperties }}
-        {{- $name := .AdditionalProperties.Name }}
+        {{- $name := .MapField }}
         {{- if and .IsExported (not .IsSubType) }}
-          {{- $name = .AdditionalProperties.GoName }}
+          {{- $name = .MapField }}
         {{- else if or (not .AdditionalProperties.IsExported) .AdditionalProperties.IsBaseType }}
-          {{- $name = printf "%sField" (camelize .AdditionalProperties.Name) }}
+          {{- $name = printf "%sField" (camelize .MapField) }}
         {{- end }}
         {{- template "deepCopyPlanned" (dict "P" .DeepCopyAdditionalProperties "S" . "In" (printf "%s.%s" $in $name) "Out" (printf "%s.%s" $out $name) "Sfx" $sfx) }}
       {{- end }}
@@ -134,9 +134,9 @@ func ({{ .Ctx.ReceiverName }} *{{ .Type }}) DeepCopy() *{{ .Type }} {
     {{- template "deepCopyPlanned" (dict "P" (.DeepCopyPlan "") "S" . "In" (printf "%s.%s" $in $name) "Out" (printf "%s.%s" $out $name) "Sfx" $sfx) }}
   {{- end }}
   {{- if and $c.HasAdditionalProperties $c.AdditionalProperties }}
-    {{- $name := $c.AdditionalProperties.GoName }}
-    {{- if not (and $c.IsExported (not $c.IsSubType)) }}
-      {{- $name = printf "%sField" $c.AdditionalProperties.GoName }}
+    {{- $name := $c.MapField }}
+    {{- if not $c.IsExported }}
+      {{- $name = printf "%sField" $c.MapField }}
     {{- end }}
     {{- template "deepCopyPlanned" (dict "P" $c.DeepCopyAdditionalProperties "S" $c "In" (printf "%s.%s" $in $name) "Out" (printf "%s.%s" $out $name) "Sfx" $sfx) }}
   {{- end }}

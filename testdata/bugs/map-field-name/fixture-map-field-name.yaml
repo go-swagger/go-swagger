@@ -1,0 +1,85 @@
+swagger: "2.0"
+info:
+  title: the map of additional properties takes the name of another member
+  version: "1.0"
+paths:
+  /shapes:
+    get:
+      responses:
+        200:
+          description: a shape
+          schema: {$ref: '#/definitions/Shape'}
+# Each definition has a member with the Go name of the type, which the map of its additional properties takes too.
+# The values have a maxLength: the validation of the map reads the renamed field.
+definitions:
+  # a property named like the type
+  Plain:
+    type: object
+    properties:
+      plain: {type: string}
+    additionalProperties: {type: string, maxLength: 3}
+  # a property that x-go-name names like the type
+  Named:
+    type: object
+    properties:
+      other: {type: string, x-go-name: Named}
+    additionalProperties: {type: string, maxLength: 3}
+  # anonymous object values, hoisted to AnonAnon
+  Anon:
+    type: object
+    properties:
+      anon: {type: string}
+    additionalProperties:
+      type: object
+      properties:
+        x: {type: string, maxLength: 3}
+  # $ref values
+  Refd:
+    type: object
+    properties:
+      refd: {type: string}
+    additionalProperties: {$ref: '#/definitions/Value'}
+  Value:
+    type: object
+    properties:
+      x: {type: string, maxLength: 3}
+  # a discriminator named like the base type: the getter Shape()
+  Shape:
+    type: object
+    discriminator: shape
+    required: [shape]
+    properties:
+      shape: {type: string}
+    additionalProperties: {type: string, maxLength: 3}
+  Square:
+    allOf:
+      - $ref: '#/definitions/Shape'
+      - properties:
+          side: {type: integer}
+  # a property of the base type named like it: the getter Animal()
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+      animal: {type: string}
+    additionalProperties: {type: string, maxLength: 3}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - properties:
+          bark: {type: string}
+  # a property of a subtype named like the base type, which holds the map
+  Base:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+    additionalProperties: {type: string, maxLength: 3}
+  Child:
+    allOf:
+      - $ref: '#/definitions/Base'
+      - properties:
+          base: {type: string}

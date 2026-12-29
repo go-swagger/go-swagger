@@ -533,6 +533,105 @@ func (sg *schemaGenContext) resolveStructNames() error {
 	return nil
 }
 
+// mapSuffix is added to the Go name of the map of additional properties when a member of the struct takes it.
+const mapSuffix = "AdditionalProperties"
+
+// mapFieldName returns the Go name of the field that holds the additional properties of sg, given the name the field
+// takes by default, usually the Go name of the type.
+//
+// The field keeps goName unless a property of sg, a method of its type or, for a base type, a property of one of its
+// subtypes takes it: the subtypes inherit the field and its value expressions. The field then gets the suffix
+// AdditionalProperties, then a number, and a [CodeNameConflict] warning. The properties keep their names.
+func (sg *schemaGenContext) mapFieldName(goName string) string {
+	taken := sg.memberGoNames()
+	if _, clash := taken[goName]; !clash {
+		return goName
+	}
+
+	name := goName + mapSuffix
+	for n := 2; ; n++ {
+		if _, clash := taken[name]; !clash {
+			break
+		}
+		name = goName + mapSuffix + strconv.Itoa(n)
+	}
+	sg.diagnostics.reportf(SeverityWarning, CodeNameConflict, pointerTo("definitions", sg.TypeResolver.ModelName),
+		"the map of the additional properties of %s has the name of another member of the struct: it is renamed %s",
+		sg.TypeResolver.ModelName, name)
+
+	return name
+}
+
+// memberGoNames returns the Go names of the fields and methods of the struct of sg: its properties as
+// [schemaGenContext.resolvePropertyNames] names them, the methods of its type and, for a base type, the properties of
+// the subtypes that inherit from it.
+func (sg *schemaGenContext) memberGoNames() map[string]struct{} {
+	composed := false // as resolveStructNames: an inline allOf member with properties
+	for i := range sg.Schema.AllOf {
+		member := &sg.Schema.AllOf[i]
+		if classifyAllOfMember(member, sg.TypeResolver.objectAsMap) == allOfMemberObject && len(member.Properties) > 0 {
+			composed = true
+
+			break
+		}
+	}
+	names := sg.propertyNames(composed)
+	taken := make(map[string]struct{}, len(names.fixed)+len(sg.Schema.Properties))
+	for goName := range names.fixed {
+		taken[goName] = struct{}{}
+	}
+
+	goNames := make(map[string]string, len(sg.Schema.Properties))
+	for name, schema := range sg.Schema.Properties {
+		goNames[name] = goident.SchemaName(&schema, name, sg.mangler)
+	}
+	resolved, _ := names.resolve(goNames, func(_, _, _, _ string) error { return nil }) // resolvePropertyNames reports
+	for _, goName := range resolved {
+		taken[goName] = struct{}{}
+	}
+
+	if !sg.isBaseType() {
+		return taken
+	}
+
+	ref := "#/definitions/" + sg.Name
+	definitions := sg.TypeResolver.Doc.Spec().Definitions
+	for subType, dse := range sg.Discrimination.Discriminated {
+		if !sg.inheritsFrom(dse, ref) {
+			continue
+		}
+		definition, ok := definitions[path.Base(subType)]
+		if !ok {
+			continue
+		}
+		for _, schema := range append([]spec.Schema{definition}, definition.AllOf...) {
+			for property, propertySchema := range schema.Properties {
+				taken[goident.SchemaName(&propertySchema, property, sg.mangler)] = struct{}{}
+			}
+		}
+	}
+
+	return taken
+}
+
+// inheritsFrom reports whether the subtype dse has the base type at ref among its ancestors.
+func (sg *schemaGenContext) inheritsFrom(dse discee, ref string) bool {
+	seen := make(map[string]bool)
+	for parent := dse.ParentRef.String(); parent != "" && !seen[parent]; {
+		if parent == ref {
+			return true
+		}
+		seen[parent] = true
+		next, isSubType := sg.Discrimination.Discriminated[parent]
+		if !isSubType {
+			return false
+		}
+		parent = next.ParentRef.String()
+	}
+
+	return false
+}
+
 // parameterNames returns the deconflicter of the parameters of an operation. One Go name serves the client parameters,
 // or the server parameters and the URL builder, so the list depends on the target of the run.
 //

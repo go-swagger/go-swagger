@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -88,6 +89,9 @@ type GenSchema struct {
 	HasAdditionalProperties    bool
 	IsAdditionalProperties     bool
 	AdditionalProperties       *GenSchema
+	// MapField is the Go name of the struct field that holds the additional properties, e.g. Shape for the
+	// definition Shape. An unexported struct adds the suffix Field. See [schemaGenContext.mapFieldName].
+	MapField                   string
 	StrictAdditionalProperties bool
 	ReadOnly                   bool
 	IsVirtual                  bool
@@ -99,6 +103,9 @@ type GenSchema struct {
 	IsProperty                 bool // IsProperty gives some context when the schema is a property of an object
 	DiscriminatorField         string
 	DiscriminatorValue         string
+	// DiscriminatorUndeclared marks a type of a hierarchy whose discriminator is not a property, in an invalid spec read
+	// with --skip-validation: no field holds it, so MarshalJSON writes DiscriminatorValue itself.
+	DiscriminatorUndeclared bool
 	Discriminates              map[string]string
 	Parents                    []string
 	IncludeValidator           bool
@@ -162,7 +169,9 @@ type GenSchema struct {
 	// hands it only the keys outside SiblingKeys, or only OwnKeys.
 	CapturesKeys bool
 	// SiblingKeys are the JSON names that the composed schema and the other allOf members declare, and this member does
-	// not. Set on the first member that captures keys: it keeps the keys that no member declares.
+	// not. Set on the first member that captures keys: it keeps the keys that no member declares. Also set on a
+	// polymorphic member (IsBaseType) under --strict-additional-properties: the factory of its base type receives the
+	// other keys, and rejects those that the subtype does not declare.
 	SiblingKeys []string
 	// OwnKeysOnly marks a member that receives only OwnKeys, the JSON names it declares: a member that captures keys
 	// after the first one, so that a key is held by one member; or a member that decodes strictly, with
@@ -170,30 +179,67 @@ type GenSchema struct {
 	OwnKeysOnly bool
 	// OwnKeys are the JSON names that this member declares. Set when OwnKeysOnly is true.
 	OwnKeys []string
-	// StrictAllOf marks a composed type that rejects the JSON keys outside DeclaredKeys, with
-	// --strict-additional-properties.
-	StrictAllOf bool
-	// DeclaredKeys are the JSON names that a composed type and its allOf members declare. Set when StrictAllOf is true.
-	DeclaredKeys []string
 	// ChainProperties are the properties of a root or an intermediate type along its ancestor chain, root first:
 	// its impl struct holds them, with accessors, and a leaf child inherits them all.
 	ChainProperties GenSchemaList
-	// ExtraKeys is the map of a subtype that keeps the JSON keys that no type of its hierarchy declares. Nil when no
-	// type of the hierarchy allows additionalProperties.
-	ExtraKeys *GenExtraKeys
+	// UndeclaredKeys tells what the decoder of a composed type or a subtype does with the JSON keys that no type of
+	// the composition declares. Nil when it drops them, or when a member of a composed type keeps them
+	// (CapturesKeys).
+	UndeclaredKeys *GenUndeclaredKeys
 }
 
-// GenExtraKeys is the map of a subtype that keeps the JSON keys that no type of its hierarchy declares.
+// GenUndeclaredKeys tells what the decoder of a composed type or a subtype does with the JSON keys that neither the
+// type, nor its allOf members, nor its base types declare: a map keeps them, or, with --strict-additional-properties,
+// the decoder rejects them.
 //
-// One map owns these keys: the map of the subtype, else the map of one of its inline allOf members, else the map of
-// its base type. Another map of the hierarchy stays empty.
-type GenExtraKeys struct {
-	// Field is the name of the map field in the struct of the subtype.
-	Field string
-	// Value is the schema of the values of the map.
-	Value *GenSchema
-	// Declared are the JSON names that the subtype, its allOf members and its base types declare.
+// In a subtype, one map owns these keys: the map of the subtype, else the map of one of its inline allOf members,
+// else the map of its base type. Another map of the hierarchy stays empty.
+type GenUndeclaredKeys struct {
+	// Declared are the JSON names that the type, its allOf members and its base types declare.
 	Declared []string
+	// Reject tells the decoder to return an error for a key outside Declared.
+	Reject bool
+	// Field is the name of the map field that keeps the keys outside Declared. Empty when Reject is true.
+	Field string
+	// Value is the schema of the values of the map. Nil when Reject is true.
+	Value *GenSchema
+}
+
+// UndeclaredKeysMap returns the UndeclaredKeys of g when a map keeps them, and nil when the decoder drops or rejects
+// them.
+func (g GenSchema) UndeclaredKeysMap() *GenUndeclaredKeys {
+	if g.UndeclaredKeys == nil || g.UndeclaredKeys.Field == "" {
+		return nil
+	}
+
+	return g.UndeclaredKeys
+}
+
+// ImplKeys returns the map that keeps the undeclared keys of the unexported struct behind a base or an intermediate
+// type, or nil. A type with additionalProperties keeps them in its own map: the keys of its properties along the
+// chain are declared. An intermediate type keeps them in the map of its base type: see [GenSchema.UndeclaredKeysMap].
+func (g GenSchema) ImplKeys() *GenUndeclaredKeys {
+	if !g.HasAdditionalProperties || g.AdditionalProperties == nil {
+		return g.UndeclaredKeysMap()
+	}
+
+	field := g.MapField
+	if !g.IsExported {
+		field += "Field" // as schemaBody names it
+	}
+	properties := g.ChainProperties
+	if len(properties) == 0 {
+		properties = g.Properties
+	}
+	declared := make([]string, 0, len(properties)+1)
+	for _, property := range properties {
+		declared = append(declared, property.OriginalName)
+	}
+	if g.DiscriminatorField != "" && !slices.Contains(declared, g.DiscriminatorField) {
+		declared = append(declared, g.DiscriminatorField) // a discriminator that is not a property: MarshalJSON writes it
+	}
+
+	return &GenUndeclaredKeys{Declared: declared, Field: field, Value: g.AdditionalProperties}
 }
 
 // GenEnum holds the names and constants that templates render for one enum.

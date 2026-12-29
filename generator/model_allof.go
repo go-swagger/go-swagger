@@ -395,11 +395,24 @@ func (sg *schemaGenContext) markMemberKeys(members []spec.Schema) {
 		keys.whole[position] = sg.GenSchema.AllOf[position].IsBaseType
 	}
 
-	sg.markCapturingMembers(keys)
+	ownMap := hasOwnMap(&sg.Schema)
+	if ownMap {
+		// the map of the composed type keeps the keys that no member declares: makeGenSchema names the field
+		sg.GenSchema.UndeclaredKeys = &GenUndeclaredKeys{Declared: slices.Sorted(maps.Keys(sg.declaredKeys(keys, -1)))}
+	}
+	sg.markCapturingMembers(keys, ownMap)
 	sg.markYAMLInline(built, members)
 	if sg.StrictAdditionalProperties {
-		sg.markStrictMembers(keys, members)
+		sg.markStrictMembers(keys, members, ownMap)
 	}
+}
+
+// hasOwnMap tells if schema keeps the keys it does not declare in a map of its own: additionalProperties is true or a
+// schema.
+func hasOwnMap(schema *spec.Schema) bool {
+	additional := schema.AdditionalProperties
+
+	return additional != nil && (additional.Allows || additional.Schema != nil)
 }
 
 // markCapturingMembers marks the members that keep the keys they do not declare. Without it, such a member receives
@@ -407,11 +420,12 @@ func (sg *schemaGenContext) markMemberKeys(members []spec.Schema) {
 // the property twice.
 //
 // The first such member keeps the keys that no member declares (SiblingKeys). The next ones receive only the keys
-// they declare (OwnKeysOnly), so that each key is held by one member.
+// they declare (OwnKeysOnly), so that each key is held by one member. When the composed type has a map of its own
+// (ownMap), its map keeps these keys, and every capturing member receives only the keys it declares.
 //
 // A polymorphic member is never filtered: its factory, Unmarshal<Base>, decodes the whole object.
-func (sg *schemaGenContext) markCapturingMembers(keys allOfKeys) {
-	var keeper bool // a member already keeps the keys that no member declares
+func (sg *schemaGenContext) markCapturingMembers(keys allOfKeys, ownMap bool) {
+	keeper := ownMap // a map already keeps the keys that no member declares
 	for position := range keys.built {
 		if !keys.captures[position] || keys.whole[position] {
 			continue
@@ -444,24 +458,40 @@ func (sg *schemaGenContext) markCapturingMembers(keys allOfKeys) {
 
 // markStrictMembers sets the strict check of the composed type, under --strict-additional-properties.
 //
-// The composed type rejects the keys that neither it nor a member declares: the union of the members' properties, as
+// The composed type rejects the keys that neither it nor a member declares ([GenUndeclaredKeys.Reject]): the union of the members' properties, as
 // unevaluatedProperties does in later JSON Schema drafts. A member decodes strictly too, so it receives only the keys
 // it declares.
 //
-// The composed type does not check keys when a member keeps unknown keys in a map, or when a member is an external
-// type, whose JSON names are not known.
-func (sg *schemaGenContext) markStrictMembers(keys allOfKeys, members []spec.Schema) {
-	strict := !slices.Contains(keys.captures, true) && !slices.Contains(keys.external, true)
+// The composed type does not check keys when it or a member keeps unknown keys in a map (ownMap), or when a member
+// is an external type, whose JSON names are not known.
+//
+// Nor does it check keys when a member is polymorphic: the keys of each subtype are not known here. Such a member
+// receives all keys but those that only the other members declare (SiblingKeys), and the factory of its base type
+// rejects the keys that the subtype does not declare.
+func (sg *schemaGenContext) markStrictMembers(keys allOfKeys, members []spec.Schema, ownMap bool) {
+	strict := !ownMap && !slices.Contains(keys.captures, true) && !slices.Contains(keys.external, true) &&
+		!slices.Contains(keys.whole, true)
 	if strict {
-		sg.GenSchema.StrictAllOf = true
-		sg.GenSchema.DeclaredKeys = slices.Sorted(maps.Keys(sg.declaredKeys(keys, -1)))
+		sg.GenSchema.UndeclaredKeys = &GenUndeclaredKeys{
+			Declared: slices.Sorted(maps.Keys(sg.declaredKeys(keys, -1))),
+			Reject:   true,
+		}
 		sg.warnStrictAllOf(members)
 	}
 
 	for position, i := range keys.built {
 		member := &sg.GenSchema.AllOf[position]
-		if member.CapturesKeys || keys.captures[position] || keys.whole[position] {
-			continue // the map takes the keys it receives; a polymorphic member takes the whole object
+		if keys.whole[position] {
+			siblings := sg.declaredKeys(keys, position)
+			for name := range keys.declared[position] {
+				delete(siblings, name)
+			}
+			member.SiblingKeys = slices.Sorted(maps.Keys(siblings))
+
+			continue
+		}
+		if member.CapturesKeys || keys.captures[position] {
+			continue // the map takes the keys it receives
 		}
 		switch classifyAllOfMember(&members[i], sg.TypeResolver.objectAsMap) {
 		case allOfMemberRef, allOfMemberNested:
@@ -538,9 +568,46 @@ func collectDeclaredKeys(root *spec.Swagger, schema *spec.Schema, keys, visited 
 	for name := range schema.Properties {
 		keys[name] = struct{}{}
 	}
+	if schema.Discriminator != "" {
+		keys[schema.Discriminator] = struct{}{} // an invalid spec may name a discriminator that is not a property
+	}
 	for i := range schema.AllOf {
 		collectDeclaredKeys(root, &schema.AllOf[i], keys, visited)
 	}
+}
+
+// declaresProperty tells if schema, its allOf members or the definitions they refer to declare the property name.
+func declaresProperty(root *spec.Swagger, schema *spec.Schema, name string, visited map[string]struct{}) bool {
+	if target, ok := followRef(root, schema, visited); ok {
+		return declaresProperty(root, target, name, visited)
+	}
+	if _, ok := schema.Properties[name]; ok {
+		return true
+	}
+	for i := range schema.AllOf {
+		if declaresProperty(root, &schema.AllOf[i], name, visited) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// extendedWithoutDiscriminator tells if a definition other than name refers to name in its allOf, without a
+// discriminator of its own.
+func extendedWithoutDiscriminator(root *spec.Swagger, name string) bool {
+	for other, schema := range root.Definitions {
+		if other == name || schema.Discriminator != "" {
+			continue
+		}
+		for i := range schema.AllOf {
+			if target, ok := localDefinitionName(schema.AllOf[i].Ref); ok && target == name {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // capturesKeys tells if schema keeps the JSON keys it does not declare: a map, or an allOf with a map member. An

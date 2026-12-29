@@ -342,6 +342,10 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		pg.GenSchema.ChainProperties = chainPropertiesOf(&pg.GenSchema)
 	}
 
+	if opts.StrictAdditionalProperties {
+		rejectUndeclaredKeys(&pg.GenSchema, specDoc.Spec(), &schema, opts.WantsObjectAsMap)
+	}
+
 	defaultImports := map[string]string{
 		"errors":      "github.com/go-openapi/errors",
 		"runtime":     "github.com/go-openapi/runtime",
@@ -402,6 +406,7 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg strin
 	}
 	pg.GenSchema.Discriminates[name] = dsi.GoType
 	pg.GenSchema.DiscriminatorValue = name
+	pg.GenSchema.DiscriminatorUndeclared = !declaresProperty(specDoc.Spec(), &schema, dsi.FieldName, make(map[string]struct{}))
 
 	for _, v := range dsi.Children {
 		pg.GenSchema.Discriminates[v.FieldValue] = v.GoType
@@ -451,6 +456,10 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg strin
 func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg string, dse discee, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) error {
 	pg.GenSchema.DiscriminatorField = dse.FieldName
 	pg.GenSchema.DiscriminatorValue = dse.FieldValue
+	// a subtype extended by a type that does not repeat the discriminator writes nothing: the struct of the extending
+	// type embeds it, and would marshal with the value of this subtype
+	pg.GenSchema.DiscriminatorUndeclared = !declaresProperty(specDoc.Spec(), &schema, dse.FieldName, make(map[string]struct{})) &&
+		!extendedWithoutDiscriminator(specDoc.Spec(), name)
 	pg.GenSchema.IsSubType = true
 	knownProperties := make(map[string]struct{})
 
@@ -484,13 +493,13 @@ func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg st
 	}
 
 	dedupeAllOfProperties(pg.GenSchema.AllOf, knownProperties)
-	pg.GenSchema.ExtraKeys = extraKeysOf(&pg.GenSchema, specDoc.Spec(), &schema, builtAllOfMembers(&schema, opts.WantsObjectAsMap))
+	pg.GenSchema.UndeclaredKeys = undeclaredKeysOf(&pg.GenSchema, specDoc.Spec(), &schema, builtAllOfMembers(&schema, opts.WantsObjectAsMap))
 
 	return nil
 }
 
-// extraKeysOf returns the map of the subtype gs that keeps the JSON keys that no type of its hierarchy declares, or
-// nil when no type of the hierarchy allows additionalProperties, or when a named allOf member keeps them. schema is
+// undeclaredKeysOf returns the map of the subtype gs that keeps the JSON keys that no type of its hierarchy declares,
+// or nil when no type of the hierarchy allows additionalProperties, or when a named allOf member keeps them. schema is
 // the definition of gs, and built the positions in schema.AllOf of the members of gs.
 //
 // The map of the subtype owns the keys, else the map of its first inline allOf member, else the map of its base
@@ -498,7 +507,7 @@ func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg st
 //
 // A named member that keeps keys (see [GenSchema.CapturesKeys]) decodes itself: it is an inline member hoisted to a
 // type. It owns the keys, unless the subtype has a map: it then receives only the keys it declares.
-func extraKeysOf(gs *GenSchema, root *spec.Swagger, schema *spec.Schema, built []int) *GenExtraKeys {
+func undeclaredKeysOf(gs *GenSchema, root *spec.Swagger, schema *spec.Schema, built []int) *GenUndeclaredKeys {
 	hasMap := func(s *GenSchema) bool {
 		return s.HasAdditionalProperties && s.AdditionalProperties != nil
 	}
@@ -551,11 +560,41 @@ func extraKeysOf(gs *GenSchema, root *spec.Swagger, schema *spec.Schema, built [
 	declared := make(map[string]struct{})
 	collectDeclaredKeys(root, schema, declared, make(map[string]struct{}))
 
-	return &GenExtraKeys{
-		Field:    owner.AdditionalProperties.GoName,
+	return &GenUndeclaredKeys{
+		Field:    owner.MapField,
 		Value:    owner.AdditionalProperties,
 		Declared: slices.Sorted(maps.Keys(declared)),
 	}
+}
+
+// rejectUndeclaredKeys sets the decoder of gs to reject the JSON keys that no type of its composition declares, under
+// --strict-additional-properties. gs is a definition decoded by serializers/sub-type.gotmpl (a subtype, or a type
+// with polymorphic properties) or by the unexported struct of a base or an intermediate type. schema is its
+// definition.
+//
+// As for a plain allOf (see [schemaGenContext.markStrictMembers]), gs rejects nothing when a map keeps the keys, or
+// when a member is an external type, whose JSON names are not known.
+func rejectUndeclaredKeys(gs *GenSchema, root *spec.Swagger, schema *spec.Schema, objectAsMap bool) {
+	if gs.UndeclaredKeys != nil || (!gs.IsSubType && !gs.HasBaseType && !gs.IsBaseType) {
+		return
+	}
+	if gs.HasAdditionalProperties && gs.AdditionalProperties != nil {
+		return
+	}
+	for i := range gs.AllOf {
+		if gs.AllOf[i].CapturesKeys {
+			return
+		}
+	}
+	for i := range schema.AllOf {
+		if classifyAllOfMember(&schema.AllOf[i], objectAsMap) == allOfMemberExternal {
+			return
+		}
+	}
+
+	declared := make(map[string]struct{})
+	collectDeclaredKeys(root, schema, declared, make(map[string]struct{}))
+	gs.UndeclaredKeys = &GenUndeclaredKeys{Declared: slices.Sorted(maps.Keys(declared)), Reject: true}
 }
 
 // parentDefinition follows the $ref of an allOf member of a subtype. It returns the GenDefinition of the target when
@@ -583,9 +622,16 @@ func parentDefinition(memberRef spec.Ref, pkg, container string, specDoc *loads.
 		gs.IsExported = true
 		if len(gs.ChainProperties) > 0 {
 			// the parent passes on the properties of its whole chain: a leaf of an intermediate type sees
-			// its parent as flat as a root
+			// its parent as flat as a root, with the map of its base type
 			gs.Properties = slices.Clone(gs.ChainProperties)
 			gs.AllOf = nil
+			gs.IsSubType = false
+			if keys := gs.UndeclaredKeysMap(); keys != nil && !gs.HasAdditionalProperties {
+				gs.HasAdditionalProperties = true
+				gs.AdditionalProperties = keys.Value
+				gs.MapField = keys.Field
+				gs.ValueExpression += "." + keys.Field // as buildAdditionalProperties does for the root
+			}
 		}
 
 		return gs, nil
@@ -1274,16 +1320,16 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 	if addp.Schema == nil {
 		// this is for AdditionalProperties:true|false
 		if addp.Allows {
-			// additionalProperties: true is rendered as: map[string]any
+			// additionalProperties: true is rendered as: map[string]any. The values are any JSON value: an empty
+			// schema, not an object, which --with-object-as-map would render as a map.
 			addp.Schema = &spec.Schema{}
-
-			addp.Schema.Typed("object", "")
 			sg.GenSchema.HasAdditionalProperties = true
 			sg.GenSchema.IsComplexObject = false
 			sg.GenSchema.IsMap = true
 
+			field := sg.mapFieldName(sg.mangler.GoName(sg.Name + " additionalProperties"))
 			if !sg.IsElem && !sg.IsProperty {
-				sg.GenSchema.ValueExpression += "." + sg.mangler.GoName(sg.Name+" additionalProperties")
+				sg.GenSchema.ValueExpression += "." + field
 			}
 			cp := sg.NewAdditionalProperty(*addp.Schema)
 			cp.Name += "AdditionalProperties"
@@ -1293,12 +1339,15 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 			}
 			sg.MergeResult(cp, false)
 			sg.GenSchema.AdditionalProperties = &cp.GenSchema
+			sg.GenSchema.MapField = field
 		}
 		return nil
 	}
 
 	if !sg.GenSchema.IsMap && (sg.GenSchema.IsAdditionalProperties && sg.Named) {
 		// we have a complex object with an AdditionalProperties schema
+		field := sg.mapFieldName(sg.GenSchema.GoName)
+		sg.GenSchema.MapField = field
 
 		tpe, ert := sg.TypeResolver.ResolveSchema(addp.Schema, addp.Schema.Ref.String() == "", false)
 		if ert != nil {
@@ -1325,11 +1374,11 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 			comprop.GenSchema.Required = true
 			comprop.GenSchema.HasValidations = true
 
-			comprop.GenSchema.ValueExpression = sg.GenSchema.ValueExpression + "." + sg.GenSchema.GoName + "[" + comprop.KeyVar + "]"
+			comprop.GenSchema.ValueExpression = sg.GenSchema.ValueExpression + "." + field + "[" + comprop.KeyVar + "]"
 
 			sg.GenSchema.AdditionalProperties = &comprop.GenSchema
 			sg.GenSchema.HasAdditionalProperties = true
-			sg.GenSchema.ValueExpression += "." + sg.GenSchema.GoName
+			sg.GenSchema.ValueExpression += "." + field
 
 			sg.MergeResult(comprop, false)
 
@@ -1337,7 +1386,7 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 		}
 
 		// this is a regular named schema for AdditionalProperties
-		sg.GenSchema.ValueExpression += "." + sg.GenSchema.GoName
+		sg.GenSchema.ValueExpression += "." + field
 		comprop := sg.NewAdditionalProperty(*addp.Schema)
 		d := sg.TypeResolver.Doc
 		asch, err := analysis.Schema(analysis.SchemaOpts{
@@ -2208,6 +2257,18 @@ func (sg *schemaGenContext) makeGenSchema() error {
 
 	if e := sg.buildAdditionalProperties(); e != nil {
 		return e
+	}
+	if sg.GenSchema.MapField == "" && sg.GenSchema.AdditionalProperties != nil {
+		// a map type, e.g. an allOf member with only additionalProperties: the field takes the name of its values
+		sg.GenSchema.MapField = sg.GenSchema.AdditionalProperties.GoName
+	}
+	if keys := sg.GenSchema.UndeclaredKeys; keys != nil && !keys.Reject && sg.GenSchema.AdditionalProperties != nil {
+		// an allOf with a map of its own (see [schemaGenContext.markMemberKeys]): the map keeps the undeclared keys
+		keys.Field = sg.GenSchema.MapField
+		if !sg.GenSchema.IsExported {
+			keys.Field += "Field" // as schemaBody names it
+		}
+		keys.Value = sg.GenSchema.AdditionalProperties
 	}
 
 	// rewrite value expression from top-down

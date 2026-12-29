@@ -21,12 +21,18 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
 
   {{- $filtering := false }}
   {{- range .AllOf }}{{ if and (not .IsAnonymous) (not .IsBaseType) (or .CapturesKeys .OwnKeysOnly) }}{{ $filtering = true }}{{ end }}{{ end }}
-  {{- if $filtering }}
+  {{- $reject := and .UndeclaredKeys .UndeclaredKeys.Reject }}
+  {{- if or $filtering $reject }}
+    {{- if $filtering }}
   // each named member receives only the keys it takes
+    {{- end }}
   var _keys map[string]json.RawMessage
   if err := jsonutils.ReadJSON(raw, &_keys); err != nil {
     return err
   }
+  {{- end }}
+  {{- if $reject }}
+    {{- template "undeclaredKeysRejected" .UndeclaredKeys }}
   {{- end }}
   {{- range .AllOf }}
     {{- if and (not .IsAnonymous) (not .IsBaseType) }}
@@ -170,7 +176,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   {{ end }}
   *{{ .ReceiverName }} = result
 
-  {{- if and .IsAdditionalProperties (not .ExtraKeys) }}{{/* a type that is not a subtype, with polymorphic properties */}}
+  {{- if and .IsAdditionalProperties (not .UndeclaredKeysMap) }}{{/* a type that is not a subtype, with polymorphic properties */}}
   // Additional Properties: read raw, remove named properties, and add to map
   rawProps := make(map[string]{{ if .AdditionalProperties }}json.RawMessage{{ else }}any{{ end }})
   if err := json.Unmarshal(raw, &rawProps); err != nil {
@@ -194,7 +200,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
       {{ .ValueExpression }} = rawProps
     {{- end }}
   {{- end }}
-  {{- with .ExtraKeys }}
+  {{- with .UndeclaredKeysMap }}
   // the keys that no type of the hierarchy declares
   var rawProps map[string]json.RawMessage
   if err := json.Unmarshal(raw, &rawProps); err != nil {
@@ -225,6 +231,13 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
 func ({{.ReceiverName}} {{ .GoName }}) MarshalJSON() ([]byte, error) { {{ $receiverName := .ReceiverName }}
 	var b1, b2, b3 []byte
 	var err error
+  {{- if .DiscriminatorUndeclared }}
+	// the discriminator is not a property
+	b0, err := json.Marshal(map[string]string{ {{ printf "%q" .DiscriminatorField }}: {{ printf "%q" .DiscriminatorValue }} })
+	if err != nil {
+		return nil, err
+	}
+  {{- end }}
 	b1, err = json.Marshal({{ template "withoutBaseTypeBodyOrNonExported" . }})
 	if err != nil {
 		return nil, err
@@ -233,7 +246,7 @@ func ({{.ReceiverName}} {{ .GoName }}) MarshalJSON() ([]byte, error) { {{ $recei
 	if err != nil {
 		return nil, err
 	}
-  {{- if and .IsAdditionalProperties (not .ExtraKeys) }}
+  {{- if and .IsAdditionalProperties (not .UndeclaredKeysMap) }}
   if len({{ .ValueExpression }}) > 0 {
     // make JSON object for the additional properties
     b3, err = json.Marshal({{ .ValueExpression }})
@@ -242,7 +255,7 @@ func ({{.ReceiverName}} {{ .GoName }}) MarshalJSON() ([]byte, error) { {{ $recei
     }
   }
   {{- end }}
-  {{- with .ExtraKeys }}
+  {{- with .UndeclaredKeysMap }}
   if len({{ $receiverName }}.{{ .Field }}) > 0 {
     // the keys that no type of the hierarchy declares
     b3, err = json.Marshal({{ $receiverName }}.{{ .Field }})
@@ -252,5 +265,5 @@ func ({{.ReceiverName}} {{ .GoName }}) MarshalJSON() ([]byte, error) { {{ $recei
   }
   {{- end }}
 
-	return jsonutils.ConcatJSON(b1, b2, b3), nil
+	return jsonutils.ConcatJSON({{ if .DiscriminatorUndeclared }}b0, {{ end }}b1, b2, b3), nil
 }

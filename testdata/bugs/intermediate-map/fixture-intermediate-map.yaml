@@ -1,0 +1,37 @@
+swagger: "2.0"
+info:
+  title: a type under an intermediate type keeps the additionalProperties of the base type
+  version: "1.0"
+paths:
+  /animals:
+    get:
+      responses:
+        200:
+          description: an animal
+          schema: {$ref: '#/definitions/Animal'}
+definitions:
+  Animal:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+    additionalProperties: {type: string, maxLength: 3}
+  # a leaf of the base type
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - properties:
+          bark: {type: string}
+  # an intermediate type, and a leaf under it
+  Mammal:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - properties:
+          legs: {type: integer}
+  Cat:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+      - properties:
+          lives: {type: integer}
