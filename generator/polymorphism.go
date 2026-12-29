@@ -656,6 +656,24 @@ func polyCases(member *polyMember, impl string) []GenPolyCase {
 	return cases
 }
 
+// polyStructs returns the structs of the values of member, a root or an intermediate type with impl as its impl struct:
+// impl, and the struct of each descendant. The struct of an intermediate descendant is unexported, named by camel.
+func polyStructs(member *polyMember, impl string, camel func(string) string) []string {
+	structs := make([]string, 0, len(member.Descendants)+1)
+	structs = append(structs, impl)
+	for _, name := range member.Descendants {
+		descendant := member.Hierarchy.Members[name]
+		if descendant.Role.IsPolymorphic() {
+			structs = append(structs, camel(descendant.GoType))
+
+			continue
+		}
+		structs = append(structs, descendant.GoType)
+	}
+
+	return structs
+}
+
 // chainPropertiesOf returns the properties of gs, a root or an intermediate type, along its ancestor chain: those of
 // its inherited member first, then those of its other allOf members, then its own. A name appears once.
 func chainPropertiesOf(gs *GenSchema) GenSchemaList {

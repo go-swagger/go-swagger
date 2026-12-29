@@ -166,6 +166,10 @@ type GenSchema struct {
 	PolyFactory string
 	// PolyCases are the cases of the factory of a root or an intermediate type, ordered by their first value.
 	PolyCases []GenPolyCase
+	// PolyStructs are the structs of the values of a root or an intermediate type: its unexported struct and the
+	// struct of each of its descendants, at any depth. Two interfaces of a hierarchy may have the same methods, so a
+	// type switch on them picks the wrong one: deepCopy<Type> switches on these structs instead.
+	PolyStructs []string
 	// IsFlatMember marks an allOf member of a root or an intermediate type that is not embedded in its interface: the
 	// impl struct holds its properties as private fields, with accessors.
 	IsFlatMember bool

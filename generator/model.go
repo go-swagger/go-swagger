@@ -341,6 +341,7 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 	if member := pg.polymorphismMember(name); member != nil && member.Role.IsPolymorphic() {
 		// the unexported struct is named after the Go name, as the template does: x-go-name may change it
 		pg.GenSchema.PolyCases = polyCases(member, pg.mangler.CamelName(pg.GenSchema.Name))
+		pg.GenSchema.PolyStructs = polyStructs(member, pg.mangler.CamelName(pg.GenSchema.Name), pg.mangler.CamelName)
 		pg.GenSchema.ChainProperties = chainPropertiesOf(&pg.GenSchema)
 	}
 
