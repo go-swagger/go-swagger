@@ -88,6 +88,9 @@ type GenSchema struct {
 	HasAdditionalProperties    bool
 	IsAdditionalProperties     bool
 	AdditionalProperties       *GenSchema
+	// MapField is the Go name of the struct field that holds the additional properties, e.g. Shape for the
+	// definition Shape. An unexported struct adds the suffix Field. See [schemaGenContext.mapFieldName].
+	MapField                   string
 	StrictAdditionalProperties bool
 	ReadOnly                   bool
 	IsVirtual                  bool

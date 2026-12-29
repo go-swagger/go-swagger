@@ -23,11 +23,11 @@
           {{ template "docstring" (dict "Ctx" .AdditionalProperties) }}
           {{- template "validationStructfield" .AdditionalProperties -}}
           {{- if and .IsExported (not .IsSubType) }}
-            {{- .AdditionalProperties.GoName }}
+            {{- .MapField }}
           {{- else if or (not .AdditionalProperties.IsExported) (.AdditionalProperties.IsBaseType) }}
-            {{- camelize .AdditionalProperties.Name }}Field
+            {{- camelize .MapField }}Field
           {{- else }}
-            {{- .AdditionalProperties.Name }}
+            {{- .MapField }}
           {{- end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
         {{- end }}
       {{- end }}
@@ -53,9 +53,9 @@
     {{ template "docstring" (dict "Ctx" .AdditionalProperties) }}
     {{- template "validationStructfield" .AdditionalProperties }}
       {{- if .IsExported }}
-        {{- .AdditionalProperties.GoName }}
+        {{- .MapField }}
       {{- else }}
-        {{- .AdditionalProperties.GoName }}Field
+        {{- .MapField }}Field
       {{- end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
     {{- end }}
   {{- end }}
@@ -92,9 +92,9 @@
       {{- if .HasAdditionalProperties }}
         {{- if .AdditionalProperties }}
           {{- if .IsExported }}
-            {{ .AdditionalProperties.GoName }}
+            {{ .MapField }}
           {{- else }}
-            {{ .AdditionalProperties.Name }}
+            {{ .MapField }}
           {{- end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
         {{- end }}
       {{- end }}
@@ -129,9 +129,9 @@
   {{- if .HasAdditionalProperties }}
     {{- if .AdditionalProperties }}
       {{- if and .IsExported }}
-        {{ .AdditionalProperties.GoName }}
+        {{ .MapField }}
       {{- else }}
-      {{ .AdditionalProperties.GoName }}Field
+      {{ .MapField }}Field
       {{- end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
     {{- end }}
   {{- end }}
@@ -149,7 +149,7 @@
   {{ range .AllOf }}
   {{ if or (and .IsBaseType .IsExported) .IsAnonymous }}{{ range .Properties }}
   {{ if not .IsExported }}{{ if .IsTuple }}{{ template "privtuplefield" . }}{{ else }}{{template "privstructfield" . }}{{ end }}{{ else }}{{ if $.IsTuple }}{{ template "tuplefield" . }}{{ else }}{{template "structfield" . }}{{ end }}{{ end}}
-  {{ end }}{{ if .HasAdditionalProperties }}{{ if .IsExported }}{{ .AdditionalProperties.GoName }}{{ else }}{{ .AdditionalProperties.Name }}{{ end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`  {{end}}
+  {{ end }}{{ if .HasAdditionalProperties }}{{ if .IsExported }}{{ .MapField }}{{ else }}{{ .MapField }}{{ end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`  {{end}}
   {{ if .AdditionalItems }}{{ if and .IsExported }}{{ .AdditionalItems.GoName }}{{ else }}{{ .AdditionalItems.Name }}{{ end }} []{{ template "schemaType" .AdditionalItems }} `json:"-"`
   {{ end }}
   {{ else }}
@@ -158,7 +158,7 @@
   {{range .Properties}}{{ if .IsBaseType }}
   {{ if not $.IsExported }}{{ else }}{{ .GoName}} {{ template "schemaType" . }} {{ jsonFieldTag .OriginalName (and (not .Required) .IsEmptyOmitted) .IsJSONString }}{{ end}}
   {{end}}{{ end }}
-  {{ if .HasAdditionalProperties }}{{ if and .IsExported }}{{ .AdditionalProperties.GoName }}{{ else }}{{ .AdditionalProperties.GoName }}Field{{ end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
+  {{ if .HasAdditionalProperties }}{{ if and .IsExported }}{{ .MapField }}{{ else }}{{ .MapField }}Field{{ end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
   {{ end }}
   {{ if .AdditionalItems }}{{ if and .IsExported (not .IsSubType) }}{{ .AdditionalItems.GoName }}{{ else }}{{ .AdditionalItems.GoName }}Field{{ end }} []{{ template "schemaType" .AdditionalItems }} `json:"-"`
   {{ end }}
@@ -181,7 +181,7 @@
       {{ end }}
       {{ if .HasAdditionalProperties }}
         {{ if .AdditionalProperties }}
-          {{ if .IsExported }}{{ .AdditionalProperties.GoName }}{{ else }}{{ .AdditionalProperties.Name }}{{ end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
+          {{ if .IsExported }}{{ .MapField }}{{ else }}{{ .MapField }}{{ end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
         {{end}}
       {{ end }}
       {{ if .AdditionalItems }}
@@ -205,7 +205,7 @@
     {{end}}
   {{ end }}
   {{ if .HasAdditionalProperties }}
-    {{ .AdditionalProperties.GoName }}{{ if .IsExported }}Field{{ end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
+    {{ .MapField }}{{ if .IsExported }}Field{{ end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
   {{ end }}
 }
 {{- end }}
@@ -224,7 +224,7 @@
       {{ end }}
       {{ if .HasAdditionalProperties }}
         {{ if .AdditionalProperties }}
-          {{ if .IsExported }}{{ .AdditionalProperties.GoName }}{{ else }}{{ .AdditionalProperties.Name }}{{ end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
+          {{ if .IsExported }}{{ .MapField }}{{ else }}{{ .MapField }}{{ end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
         {{end}}
       {{ end }}
       {{ if .AdditionalItems }}
@@ -246,7 +246,7 @@
     {{end}}
   {{ end }}
   {{ if .HasAdditionalProperties }}
-    {{ .AdditionalProperties.GoName }}{{ if .IsExported }}Field{{ end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
+    {{ .MapField }}{{ if .IsExported }}Field{{ end }} map[string]{{ template "schemaType" .AdditionalProperties }} `json:"-"`
   {{ end }}}{
   {{ range .AllOf }}
     {{ if .IsAnonymous }}

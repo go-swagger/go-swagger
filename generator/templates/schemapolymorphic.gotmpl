@@ -233,5 +233,5 @@ func ({{ .ReceiverName }} {{ $impl }}) MarshalJSON() ([]byte, error) {
 {{- end }}
 
 {{- define "polymorphicImplAdditional" }}{{/* the field of the unexported struct that holds additionalProperties, as schemaBody names it */}}
-  {{- if .IsExported }}{{ .AdditionalProperties.GoName }}{{ else }}{{ .AdditionalProperties.GoName }}Field{{ end }}
+  {{- if .IsExported }}{{ .MapField }}{{ else }}{{ .MapField }}Field{{ end }}
 {{- end }}

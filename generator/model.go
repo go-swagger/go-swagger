@@ -552,7 +552,7 @@ func extraKeysOf(gs *GenSchema, root *spec.Swagger, schema *spec.Schema, built [
 	collectDeclaredKeys(root, schema, declared, make(map[string]struct{}))
 
 	return &GenExtraKeys{
-		Field:    owner.AdditionalProperties.GoName,
+		Field:    owner.MapField,
 		Value:    owner.AdditionalProperties,
 		Declared: slices.Sorted(maps.Keys(declared)),
 	}
@@ -1282,8 +1282,9 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 			sg.GenSchema.IsComplexObject = false
 			sg.GenSchema.IsMap = true
 
+			field := sg.mapFieldName(sg.mangler.GoName(sg.Name + " additionalProperties"))
 			if !sg.IsElem && !sg.IsProperty {
-				sg.GenSchema.ValueExpression += "." + sg.mangler.GoName(sg.Name+" additionalProperties")
+				sg.GenSchema.ValueExpression += "." + field
 			}
 			cp := sg.NewAdditionalProperty(*addp.Schema)
 			cp.Name += "AdditionalProperties"
@@ -1293,12 +1294,15 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 			}
 			sg.MergeResult(cp, false)
 			sg.GenSchema.AdditionalProperties = &cp.GenSchema
+			sg.GenSchema.MapField = field
 		}
 		return nil
 	}
 
 	if !sg.GenSchema.IsMap && (sg.GenSchema.IsAdditionalProperties && sg.Named) {
 		// we have a complex object with an AdditionalProperties schema
+		field := sg.mapFieldName(sg.GenSchema.GoName)
+		sg.GenSchema.MapField = field
 
 		tpe, ert := sg.TypeResolver.ResolveSchema(addp.Schema, addp.Schema.Ref.String() == "", false)
 		if ert != nil {
@@ -1325,11 +1329,11 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 			comprop.GenSchema.Required = true
 			comprop.GenSchema.HasValidations = true
 
-			comprop.GenSchema.ValueExpression = sg.GenSchema.ValueExpression + "." + sg.GenSchema.GoName + "[" + comprop.KeyVar + "]"
+			comprop.GenSchema.ValueExpression = sg.GenSchema.ValueExpression + "." + field + "[" + comprop.KeyVar + "]"
 
 			sg.GenSchema.AdditionalProperties = &comprop.GenSchema
 			sg.GenSchema.HasAdditionalProperties = true
-			sg.GenSchema.ValueExpression += "." + sg.GenSchema.GoName
+			sg.GenSchema.ValueExpression += "." + field
 
 			sg.MergeResult(comprop, false)
 
@@ -1337,7 +1341,7 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 		}
 
 		// this is a regular named schema for AdditionalProperties
-		sg.GenSchema.ValueExpression += "." + sg.GenSchema.GoName
+		sg.GenSchema.ValueExpression += "." + field
 		comprop := sg.NewAdditionalProperty(*addp.Schema)
 		d := sg.TypeResolver.Doc
 		asch, err := analysis.Schema(analysis.SchemaOpts{
@@ -2208,6 +2212,10 @@ func (sg *schemaGenContext) makeGenSchema() error {
 
 	if e := sg.buildAdditionalProperties(); e != nil {
 		return e
+	}
+	if sg.GenSchema.MapField == "" && sg.GenSchema.AdditionalProperties != nil {
+		// a map type, e.g. an allOf member with only additionalProperties: the field takes the name of its values
+		sg.GenSchema.MapField = sg.GenSchema.AdditionalProperties.GoName
 	}
 
 	// rewrite value expression from top-down

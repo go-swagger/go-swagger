@@ -84,6 +84,9 @@ func generateServerFixtures() map[string]generateFixture {
 		"scheme_names_context_3652":     fixtureServerBuild3652(func(g *GenOpts) { g.WithAuthContext = true }),
 		"scheme_names_request_3652":     fixtureServerBuild3652(func(g *GenOpts) { g.WithAuthRequest = true }),
 		"scheme_names_stratoscale_3652": fixtureServerBuild3652(func(g *GenOpts) { g.Template, g.ExcludeSpec = "stratoscale", false }),
+		"map_field_name":                fixtureModelsProgram("map-field-name", "fixture-map-field-name.yaml", "models_test.go"),
+		"map_field_name_strict":         withModelOpts(fixtureModelsProgram("map-field-name", "fixture-map-field-name.yaml", "models_test.go"), func(o *GenOpts) { o.StrictAdditionalProperties = true }),
+		"map_field_name_deep_copy":      withModelOpts(fixtureModelsProgram("map-field-name", "fixture-map-field-name.yaml", "models_test.go"), func(o *GenOpts) { o.WantsDeepCopy = true }),
 		"nullable_headers_2249":         fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":  fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":            fixtureServerYamlpcImport1603(),
@@ -2318,12 +2321,20 @@ func fixtureModelsProgram(issue, spec, program string) generateFixture {
 
 // fixtureAllOfRefMemberStrict decodes allOf properties with $ref members, with --strict-additional-properties.
 func fixtureAllOfRefMemberStrict() generateFixture {
-	fixture := fixtureModelsProgram("allof-ref-member", "fixture-allof-ref-member.yaml", "models_test.go")
+	return withModelOpts(
+		fixtureModelsProgram("allof-ref-member", "fixture-allof-ref-member.yaml", "models_test.go"),
+		func(o *GenOpts) { o.StrictAdditionalProperties = true },
+	)
+}
+
+// withModelOpts returns fixture, generated with the options that tweak sets.
+func withModelOpts(fixture generateFixture, tweak func(*GenOpts)) generateFixture {
+	prepare := fixture.prepare
 	fixture.prepare = func(t *testing.T, spec, target string) *GenOpts {
 		t.Helper()
 
-		g := defaultServerOpts(t, spec, target)
-		g.StrictAdditionalProperties = true
+		g := prepare(t, spec, target)
+		tweak(g)
 
 		return g
 	}
