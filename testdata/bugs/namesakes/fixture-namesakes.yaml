@@ -1,0 +1,67 @@
+# properties, parameters and headers with the same Go name, such as my-prop and my_prop
+swagger: "2.0"
+info: {title: namesakes, version: "1"}
+paths:
+  /items/{my.key}:
+    post:
+      operationId: postItem
+      parameters:
+        - {name: my.key, in: path, type: array, items: {type: string, enum: [a, b]}, required: true}
+        - {name: my-key, in: query, type: array, items: {type: string, enum: [b, c]}}
+        - {name: my_key, in: header, type: array, items: {type: string}}
+        - {name: myKey, in: formData, type: string}
+      responses:
+        200:
+          description: ok
+          headers:
+            X-My-Key: {type: string, enum: [a]}
+            X_My_Key: {type: integer}
+            X-Tags: {type: array, items: {type: string, enum: [a]}}
+            X_Tags: {type: array, items: {type: string, enum: [a]}}
+          schema: {$ref: '#/definitions/Plain'}
+definitions:
+  Plain:
+    type: object
+    required: [my_prop]
+    properties:
+      my-prop: {type: string, minLength: 2}
+      my_prop: {type: integer}
+      myProp2: {type: boolean} # takes the first number
+  Inline: # the types hoisted from the properties and their enums need distinct names too
+    type: object
+    properties:
+      my-prop: {type: object, properties: {a: {type: string, enum: [x]}}}
+      my_prop: {type: object, properties: {b: {type: integer}}}
+      my.prop: {type: array, items: {type: object, properties: {c: {type: string}}}}
+      my-enum: {type: string, enum: [one]}
+      my_enum: {type: string, enum: [two]}
+  Composed: # the members share the struct of Composed
+    required: [my-prop]
+    properties:
+      my-prop: {type: string}
+    allOf:
+      - $ref: '#/definitions/Other'
+      - {type: object, properties: {my_prop: {type: integer}}}
+      - {type: object, properties: {my.prop: {type: array, items: {type: string}}}}
+  Other:
+    type: object
+    properties:
+      other: {type: string}
+  GoName: # x-go-name keeps the name, whatever the order
+    type: object
+    properties:
+      my-prop: {type: string}
+      z: {type: integer, x-go-name: MyProp}
+  Animal: # the discriminator keeps the name
+    type: object
+    discriminator: my_kind
+    required: [my_kind]
+    properties:
+      my_kind: {type: string}
+      my-kind: {type: string}
+      my-prop: {type: string}
+      my_prop: {type: array, items: {$ref: '#/definitions/Animal'}}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Animal'
+      - {type: object, properties: {myProp2: {type: string}, bark-1: {type: string}, bark_1: {type: integer}}}

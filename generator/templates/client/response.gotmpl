@@ -145,33 +145,33 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}) readResponse(response runtime.
   {{- range .Headers }}
 
   // hydrates response header {{ escapeDoubleQuoted .Name }}
-  hdr{{ pascalize .Name }} := response.GetHeader({{ printf "%q" .Name }})
+  hdr{{ .ID }} := response.GetHeader({{ printf "%q" .Name }})
     {{- if and .IsNullable (eq .BaseGoType "string") }}{{/* a nullable string header is set when present, even empty */}}
 
   if len(response.GetHeaders({{ printf "%q" .Name }})) > 0 {
     {{- else }}
 
-  if hdr{{ pascalize .Name }} != "" {
+  if hdr{{ .ID }} != "" {
     {{- end }}
     {{- if .Converter }}
-  val{{ camelize .Name }}, err := {{ .Converter }}(hdr{{ pascalize .Name }})
+  val{{ camelize .Name }}, err := {{ .Converter }}(hdr{{ .ID }})
   if err != nil {
-    return errors.InvalidType({{ .Path }}, "header", "{{ .BaseGoType }}", hdr{{ pascalize .Name }})
+    return errors.InvalidType({{ .Path }}, "header", "{{ .BaseGoType }}", hdr{{ .ID }})
   }
   {{ .ReceiverName }}.{{ .ID }} = {{ if .IsNullable }}{{ .TypedRef (print "val" (camelize .Name)) }}{{ else }}{{ .Typed (print "val" (camelize .Name)) }}{{ end }}
     {{- else if .Child }}
 
   // binding header items for {{ escapeDoubleQuoted .Name }}
-  val{{ pascalize .Name }}, err := {{ .ReceiverName }}.bindHeader{{ .ID }}(hdr{{ pascalize .Name }}, formats)
+  val{{ pascalize .Name }}, err := {{ .ReceiverName }}.bindHeader{{ .ID }}(hdr{{ .ID }}, formats)
   if err != nil {
     return err
   }
 
   {{ .ReceiverName }}.{{ .ID }} = val{{ pascalize .Name }}
     {{- else if .IsCustomFormatter }}
-  val{{ camelize .Name }}, err := formats.Parse({{ printf "%q" .RegistryFormat }}, hdr{{ pascalize .Name }})
+  val{{ camelize .Name }}, err := formats.Parse({{ printf "%q" .RegistryFormat }}, hdr{{ .ID }})
   if err != nil {
-    return errors.InvalidType({{ .Path }}, "header", "{{ .BaseGoType }}", hdr{{ pascalize .Name }})
+    return errors.InvalidType({{ .Path }}, "header", "{{ .BaseGoType }}", hdr{{ .ID }})
   }
       {{- if .IsNullable }}
   {{ .ReceiverName }}.{{ .ID }} = {{ .TypedPtr (print "val" (camelize .Name) ".(*" .BaseGoType ")") }}
@@ -180,12 +180,12 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}) readResponse(response runtime.
       {{- end }}
     {{- else }}
       {{- if .IsNullable }}
-  val{{ camelize .Name }} := {{ if eq .GoType "string" }}hdr{{ pascalize .Name }}{{ else }}{{ .GoType }}(hdr{{ pascalize .Name }}){{ end }}
+  val{{ camelize .Name }} := {{ if eq .GoType "string" }}hdr{{ .ID }}{{ else }}{{ .GoType }}(hdr{{ .ID }}){{ end }}
   {{ .ReceiverName }}.{{ .ID }} = &val{{ camelize .Name }}
       {{- else if eq .GoType "string" }}
-  {{ .ReceiverName }}.{{ .ID }} = hdr{{ pascalize .Name }}
+  {{ .ReceiverName }}.{{ .ID }} = hdr{{ .ID }}
       {{- else }}
-  {{ .ReceiverName }}.{{ .ID }} = {{ .GoType }}(hdr{{ pascalize .Name }})
+  {{ .ReceiverName }}.{{ .ID }} = {{ .GoType }}(hdr{{ .ID }})
       {{- end }}
     {{- end }}
   }

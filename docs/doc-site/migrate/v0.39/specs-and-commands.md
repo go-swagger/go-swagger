@@ -187,7 +187,7 @@ A name from `x-go-name` is kept as written, with the same warning when it confli
 Use `--stop-on-name-conflict` to make it an error. See
 [Diagnostics](../../usage/reference/codegen_options.md#diagnostics).
 
-## Operations and security schemes with the same name
+## Operations, properties and security schemes with the same name
 
 An operation without an `operationId` is named after its method and path. When another operation had that name, one of
 them was missing from the generated code, e.g. `GET /items` next to `operationId: GetItems`, or `GET /users/id` next to
@@ -197,3 +197,6 @@ handlers. Set a unique `operationId` to choose the name.
 
 Security schemes with the same Go name, such as `my-key` and `my_key`, gave code that did not compile. The second one is
 now `MyKey2`, with a `codegen.name-conflict` warning.
+
+The same goes for properties such as `my-prop` and `my_prop`, the headers of a response, and parameters in different
+locations: the second one is now `MyProp2`. Set `x-go-name` to choose the name.

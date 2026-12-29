@@ -316,7 +316,7 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}Params) WriteToRequest(r runtime
         {{- if .Child }}{{/* bind complex parameters (arrays and nested structures) */}}
 
   // binding items for {{ escapeDoubleQuoted .Name }}
-  joined{{ pascalize .Name }} := {{ .ReceiverName }}.bindParam{{ pascalize .Name }}(reg)
+  joined{{ pascalize .Name }} := {{ .ReceiverName }}.bindParam{{ .ID }}(reg)
         {{- else }}
   values{{ pascalize .Name }} := {{ if and (not .IsArray) (not .IsStream) (not .IsMap) (.IsNullable) }}*{{end}}{{ .ValueExpression }}
   joined{{ pascalize .Name}} := stringutils.JoinByFormat(values{{ pascalize .Name }}, {{ printf "%q" .CollectionFormat }})
@@ -384,7 +384,7 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}Params) WriteToRequest(r runtime
 {{- range .Params }}
   {{- if and (not .IsBodyParam) (not .IsFileParam) .IsArray }}
 // bindParam{{ pascalize $.Name }} binds the parameter {{ escapeDoubleQuoted .Name }}.
-func ({{ .ReceiverName }} *{{ pascalize $.Name }}Params) bindParam{{ pascalize .Name }}(formats strfmt.Registry) []string {
+func ({{ .ReceiverName }} *{{ pascalize $.Name }}Params) bindParam{{ .ID }}(formats strfmt.Registry) []string {
   {{ .Child.ValueExpression }}R := {{ if and (not .IsArray) (not .IsStream) (not .IsMap) (.IsNullable) }}*{{end}}{{ .ValueExpression }}
 
   {{ template "sliceclientparambinder" . }}

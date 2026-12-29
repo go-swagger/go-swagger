@@ -879,6 +879,10 @@ func (sg *schemaGenContext) buildAllOf() error {
 	// the loop replaces some members by a $ref to a new type: work on a copy, since the slice is shared with the spec
 	sg.Schema.AllOf = slices.Clone(sg.Schema.AllOf)
 	defer sg.markMemberKeys(members)
+	// the properties of the inline members are fields of this type: name them all before the loop hoists members
+	if err := sg.resolveStructNames(); err != nil {
+		return err
+	}
 	for i, schema := range sg.Schema.AllOf {
 		sch := schema
 		if classifyAllOfMember(&sch, sg.TypeResolver.objectAsMap).IsInlined() {
@@ -942,7 +946,7 @@ func (sg *schemaGenContext) buildAllOf() error {
 		comprop := sg.NewCompositionBranch(sch, i)
 		if sch.Ref.String() == "" {
 			// the properties of an inline member are fields of this type
-			comprop.ownerReserved = sg.typeMethods(true)
+			comprop.structNames = sg.structNames
 		}
 		if err := comprop.makeGenSchema(); err != nil {
 			return err

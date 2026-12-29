@@ -105,6 +105,49 @@ func TestMemberNamesResolve(t *testing.T) {
 		}
 	})
 
+	t.Run("should number members with the same Go name", func(t *testing.T) {
+		t.Parallel()
+
+		resolved, reports := resolve(t, memberNames{suffix: "Field"},
+			map[string]string{"my-key": "MyKey", "my_key": "MyKey", "my.key": "MyKey", "myKey2": "MyKey2"})
+		assert.Equal(t, map[string]string{"my-key": "MyKey", "my.key": "MyKey3", "my_key": "MyKey4", "myKey2": "MyKey2"}, resolved)
+		assert.Equal(t, []string{
+			"my.key: MyKey -> MyKey3 (field MyKey for my-key)",
+			"my_key: MyKey -> MyKey4 (field MyKey for my-key)",
+		}, reports)
+	})
+
+	t.Run("should skip a number that gives a reserved name", func(t *testing.T) {
+		t.Parallel()
+
+		reserved := reservedNames{}
+		reserved.methods("MyKey2")
+		resolved, _ := resolve(t, memberNames{suffix: "Field", fixed: reserved}, map[string]string{"my-key": "MyKey", "my_key": "MyKey"})
+		assert.Equal(t, map[string]string{"my-key": "MyKey", "my_key": "MyKey3"}, resolved)
+	})
+
+	t.Run("should keep the name of the first member asked for", func(t *testing.T) {
+		t.Parallel()
+
+		numbered := make(map[string]bool)
+		resolved, _ := resolve(t, memberNames{suffix: "Field", first: "my_key", numbered: numbered},
+			map[string]string{"my-key": "MyKey", "my_key": "MyKey"})
+		assert.Equal(t, map[string]string{"my-key": "MyKey2", "my_key": "MyKey"}, resolved)
+		assert.Equal(t, map[string]bool{"my-key": true}, numbered)
+	})
+
+	t.Run("should keep names from x-go-name, and report those that are the same", func(t *testing.T) {
+		t.Parallel()
+
+		m := memberNames{suffix: "Field", explicit: map[string]bool{"b": true, "c": true}, first: "a"}
+		resolved, reports := resolve(t, m, map[string]string{"a": "MyKey", "b": "MyKey", "c": "MyKey"})
+		assert.Equal(t, map[string]string{"a": "MyKey2", "b": "MyKey", "c": "MyKey"}, resolved)
+		assert.Equal(t, []string{
+			"a: MyKey -> MyKey2 (field MyKey for b)",
+			"c: MyKey -> MyKey (field MyKey for b)",
+		}, reports)
+	})
+
 	t.Run("should stop with an error from the reporter", func(t *testing.T) {
 		t.Parallel()
 
