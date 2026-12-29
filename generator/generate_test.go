@@ -70,6 +70,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"deep_copy_intermediate":          fixtureDeepCopyIntermediate(),
 		"allof_ref_member":                fixtureModelsProgram("allof-ref-member", "fixture-allof-ref-member.yaml", "models_test.go"),
 		"allof_ref_member_strict":         fixtureAllOfRefMemberStrict(),
+		"operation_names_3651":            fixtureServerProgram("3651", "routes_test.go", nil),
 		"nullable_headers_2249":           fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":    fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":              fixtureServerYamlpcImport1603(),
@@ -2333,6 +2334,43 @@ func fixtureOperationsProgram(issue, spec, program string) generateFixture {
 
 				t.Run("should tidy go mod", gentest.GoModTidy(target))
 				t.Run("should run "+program, gentest.GoExecInDir(operationsTarget, "test", "."))
+			}
+		},
+	}
+}
+
+// fixtureServerProgram runs a test program in the restapi package of a server, generated with its client.
+func fixtureServerProgram(issue, program string, configure func(*GenOpts)) generateFixture {
+	spec := "../testdata/bugs/" + issue + "/fixture-" + issue + ".yaml"
+
+	return generateFixture{
+		spec: spec,
+		prepare: func(t *testing.T, spec, target string) *GenOpts {
+			t.Helper()
+
+			g := defaultServerOpts(t, spec, target)
+			g.ExcludeSpec = false
+			if configure != nil {
+				configure(g)
+			}
+
+			return g
+		},
+		verify: func(target string) func(*testing.T) {
+			return func(t *testing.T) {
+				g := defaultClientOpts(t, spec, target)
+				g.WithAuth = true
+				require.NoError(t, GenerateClient("", nil, nil, g))
+
+				input, err := os.ReadFile(filepath.Join("..", "testdata", "bugs", issue, program))
+				require.NoError(t, err)
+				input = bytes.ReplaceAll(input, []byte("github.com/go-swagger/go-swagger/testdata/bugs/"+issue), []byte(gentest.SanitizeGoModPath(target)))
+				serverTarget := filepath.Join(target, defaultServerTarget)
+				require.NoError(t, os.WriteFile(filepath.Join(serverTarget, program), removeBuildTags(input), 0o600)) //nolint:gosec // G703 false positive: target is a test temp directory
+
+				t.Run("should tidy go mod", gentest.GoModTidy(target))
+				t.Run("should build the client", gentest.GoExecInDir(target, "build", "./client/..."))
+				t.Run("should run "+program, gentest.GoExecInDir(serverTarget, "test", "."))
 			}
 		},
 	}
