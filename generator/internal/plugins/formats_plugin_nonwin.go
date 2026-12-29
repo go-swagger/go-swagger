@@ -8,55 +8,19 @@ package plugins
 import (
 	"fmt"
 	"plugin"
-	"sync"
 
 	"github.com/go-openapi/strfmt"
 )
 
-// openedPlugins keeps a plugin after the first Open. A second Open of the same file fails.
-var (
-	openedPluginsMu sync.Mutex
-	openedPlugins   = map[string]*plugin.Plugin{}
-)
-
-func openPlugin(pluginPath string) (*plugin.Plugin, error) {
-	openedPluginsMu.Lock()
-	defer openedPluginsMu.Unlock()
-
-	if loaded, ok := openedPlugins[pluginPath]; ok {
-		return loaded, nil
-	}
-
-	loaded, err := plugin.Open(pluginPath)
-	if err != nil {
-		return nil, err
-	}
-	openedPlugins[pluginPath] = loaded
-
-	return loaded, nil
-}
-
 func applyFormatsPlugin(pluginPath string, registry strfmt.ExtendedRegistry) (bool, error) {
-	loaded, err := openPlugin(pluginPath)
+	loaded, err := plugin.Open(pluginPath)
 	if err != nil {
 		return false, fmt.Errorf("could not open the plugin %q: %w", pluginPath, err)
 	}
 
-	return registerPluginFormats(pluginPath, loaded, registry)
-}
-
-func registerPluginFormats(pluginPath string, loaded *plugin.Plugin, registry strfmt.ExtendedRegistry) (bool, error) {
-	symbol, err := loaded.Lookup("RegisterFormats")
-	if err != nil {
-		return false, nil //nolint:nilerr // a plugin without RegisterFormats is not a format plugin
-	}
-
-	register, isFormatRegistry := symbol.(func(strfmt.ExtendedRegistry) error)
-	if !isFormatRegistry {
-		return false, fmt.Errorf(
-			"RegisterFormats of the plugin %q is a %T, want func(strfmt.ExtendedRegistry) error: %w",
-			pluginPath, symbol, ErrInvalidPlugin,
-		)
+	register, err := lookupRegisterFormats(pluginPath, loaded)
+	if err != nil || register == nil {
+		return false, err
 	}
 
 	if err := register(registry); err != nil {
@@ -66,18 +30,20 @@ func registerPluginFormats(pluginPath string, loaded *plugin.Plugin, registry st
 	return true, nil
 }
 
-func pluginRegistersFormats(loaded *plugin.Plugin, pluginPath string) (bool, error) {
+// lookupRegisterFormats returns the RegisterFormats function of a plugin, or nil if it exports none.
+func lookupRegisterFormats(pluginPath string, loaded *plugin.Plugin) (func(strfmt.ExtendedRegistry) error, error) {
 	symbol, err := loaded.Lookup("RegisterFormats")
 	if err != nil {
-		return false, nil //nolint:nilerr // a plugin without RegisterFormats is not a format plugin
+		return nil, nil //nolint:nilerr,nilnil // RegisterFormats is optional: a plugin may only add functions
 	}
 
-	if _, isFormatRegistry := symbol.(func(strfmt.ExtendedRegistry) error); !isFormatRegistry {
-		return false, fmt.Errorf(
+	register, ok := symbol.(func(strfmt.ExtendedRegistry) error)
+	if !ok {
+		return nil, fmt.Errorf(
 			"RegisterFormats of the plugin %q is a %T, want func(strfmt.ExtendedRegistry) error: %w",
 			pluginPath, symbol, ErrInvalidPlugin,
 		)
 	}
 
-	return true, nil
+	return register, nil
 }

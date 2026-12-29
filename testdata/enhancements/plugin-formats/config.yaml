@@ -1,0 +1,11 @@
+formats:
+  # the plugin registers this format too: the entry gives another name to the package, which has the same name as the one of "decimal"
+  - format: part
+    type: string
+    go_type: Part
+    package: github.com/go-swagger/go-swagger/testdata/enhancements/plugin-formats/parts/custom
+    alias: parts
+    underlying: string
+  # an alias of a format that only the plugin registers
+  - format: code
+    aliases: [reason]

@@ -191,7 +191,12 @@ alias keeps its own name, so an alias such as `date` is still validated as `date
 
 A format may come from the configuration file, from the plugin, or from both. The configuration file wins. When only the plugin
 registers a format, generated code uses its Go type and registers the format in the constructors of the server and the clients.
-The Go type must be in a package that generated code can import: a type declared in the `main` package of the plugin is an error.
+Generated code must be able to import the Go type. If the plugin declares it in its `main` package, `swagger generate` stops with
+an error, unless the configuration file gives another Go type for this format.
+
+If two Go types come from packages with the same name, `swagger generate` stops with an error too: declare one of the formats in
+the configuration file, with an `alias` for its package.
+
 The validator of the plugin checks the spec. Generated code uses the `validator` of the configuration file, or accepts any value
 the Go type can read.
 

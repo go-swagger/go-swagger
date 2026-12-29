@@ -5,38 +5,60 @@ package generator
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/go-openapi/strfmt"
 
 	"github.com/go-swagger/go-swagger/generator/internal/plugins"
 )
 
-// formatRecorder notes the formats a plugin adds, so generated code can register the same names.
+// formatRecorder keeps the names of the formats that a plugin adds: a registry can't list them.
 type formatRecorder struct {
 	strfmt.ExtendedRegistry
 
-	added []recordedFormat
+	added []pluginFormat
 }
 
-type recordedFormat struct {
+// pluginFormat identifies a format in the registry that the plugin filled.
+type pluginFormat struct {
 	name        string
 	swaggerType string
 }
 
+// Add a string format to the registry.
 func (r *formatRecorder) Add(name string, format strfmt.Format, validator strfmt.Validator) bool {
-	added := r.ExtendedRegistry.Add(name, format, validator)
-	r.added = append(r.added, recordedFormat{name: name, swaggerType: str})
+	r.record(name, str)
 
-	return added
+	return r.ExtendedRegistry.Add(name, format, validator)
 }
 
+// AddNumber adds a format for a "number" or an "integer" to the registry.
 func (r *formatRecorder) AddNumber(swaggerType, name string, format strfmt.NumberFormat, validator strfmt.Validator) error {
 	if err := r.ExtendedRegistry.AddNumber(swaggerType, name, format, validator); err != nil {
 		return err
 	}
-	r.added = append(r.added, recordedFormat{name: name, swaggerType: swaggerType})
+	r.record(name, swaggerType)
 
 	return nil
+}
+
+// DelByName removes a format from the registry.
+func (r *formatRecorder) DelByName(name string) bool {
+	r.forget(name)
+
+	return r.ExtendedRegistry.DelByName(name)
+}
+
+func (r *formatRecorder) record(name, swaggerType string) {
+	r.forget(name)
+	r.added = append(r.added, pluginFormat{name: name, swaggerType: swaggerType})
+}
+
+func (r *formatRecorder) forget(name string) {
+	normalized := strfmt.DefaultNameNormalizer(name)
+	r.added = slices.DeleteFunc(r.added, func(format pluginFormat) bool {
+		return strfmt.DefaultNameNormalizer(format.name) == normalized
+	})
 }
 
 // RegistryWithPlugin returns the formats used to validate a spec.
@@ -64,71 +86,26 @@ func RegistryWithPlugin(pluginPath string) (strfmt.Registry, error) {
 	return registry, nil
 }
 
-// resolvePluginFormats registers the formats of the plugin in a copy of the default registry.
+// loadPluginFormats returns the registry to put the formats of the configuration file on, and the formats that the plugin
+// added to it.
 //
-// A plugin that only adds template functions leaves the registry unchanged.
-func (g *GenOpts) resolvePluginFormats() error {
+// The plugin gets a copy of the default registry. Without a plugin, or if it only adds template functions, there is nothing
+// to copy.
+func (g *GenOpts) loadPluginFormats() (strfmt.ExtendedRegistry, []pluginFormat, error) { //nolint:ireturn // the registry is an interface by design
 	if g.TemplatePlugin == "" {
-		return nil
+		return g.formatRegistry(), nil, nil
 	}
 
-	registry := cloneFormats()
-	recorder := &formatRecorder{ExtendedRegistry: registry}
+	recorder := &formatRecorder{ExtendedRegistry: cloneFormats()}
 	registered, err := plugins.ApplyFormats(g.TemplatePlugin, recorder)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	if !registered {
-		return nil
+		return g.formatRegistry(), nil, nil
 	}
 
-	formats, err := g.describePluginFormats(registry, recorder.added)
-	if err != nil {
-		return err
-	}
-	g.formats = registry
-	g.pluginFormats = formats
-
-	return nil
-}
-
-// describePluginFormats turns the formats a plugin registered into the entries generated code registers.
-//
-// The Go type must live in a package generated code can import. A type of the plugin's own main package cannot.
-func (g *GenOpts) describePluginFormats(registry strfmt.ExtendedRegistry, added []recordedFormat) ([]GenFormat, error) {
-	formats := make([]GenFormat, 0, len(added))
-	seen := make(map[string]struct{}, len(added))
-	for _, recorded := range added {
-		normalized := strfmt.DefaultNameNormalizer(recorded.name)
-		if _, dup := seen[normalized]; dup {
-			continue
-		}
-		seen[normalized] = struct{}{}
-
-		goFormat, ok := registry.GoFormat(recorded.swaggerType, recorded.name)
-		if !ok {
-			return nil, fmt.Errorf("the plugin registered format %q, but generated code cannot name its Go type", recorded.name)
-		}
-		if goFormat.PkgName == "main" || goFormat.PkgPath == "" {
-			return nil, fmt.Errorf("format %q: the Go type %s is declared in package main, which generated code cannot import", recorded.name, goFormat.GoType)
-		}
-
-		pkgName, err := g.formatPackageName(FormatOpts{Package: goFormat.PkgPath})
-		if err != nil {
-			return nil, fmt.Errorf("format %q: %w", recorded.name, err)
-		}
-		goFormat.PkgName = pkgName
-
-		formats = append(formats, GenFormat{
-			Name:        recorded.name,
-			SwaggerType: recorded.swaggerType,
-			GoType:      qualifiedGoType(goFormat),
-			Package:     goFormat.PkgPath,
-			PackageName: pkgName,
-		})
-	}
-
-	return formats, nil
+	return recorder.ExtendedRegistry, recorder.added, nil
 }
 
 func cloneFormats() strfmt.ExtendedRegistry { //nolint:ireturn // the registry is an interface by design

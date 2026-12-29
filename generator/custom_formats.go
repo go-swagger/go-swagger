@@ -79,6 +79,9 @@ type FormatOpts struct {
 const (
 	configNone   = "none"
 	configNative = "native"
+
+	// formatEntryHint ends the errors about a format of the plugin that an entry of the configuration file solves.
+	formatEntryHint = "declare the format in the configuration file"
 )
 
 var (
@@ -112,6 +115,11 @@ var (
 
 	// errFormatConfig is the cause of any error in the formats section of the configuration file.
 	errFormatConfig = errors.New("invalid formats section in the configuration file")
+
+	errBinaryFormat = errors.New(`"binary" can't be replaced: it is a stream in a body or in a response`)
+
+	// errPluginFormat is the cause of any error in the formats of the plugin.
+	errPluginFormat = errors.New("invalid format in the plugin")
 )
 
 // GenFormat describes a format that generated code adds to the format registry.
@@ -120,8 +128,6 @@ type GenFormat struct {
 	SwaggerType string
 	GoType      string // with its package, e.g. "custom.Decimal"
 	Validator   string // with its package. Empty when any value is valid.
-	Package     string // import path, set for a format that only the plugin registers
-	PackageName string // name generated code gives to Package
 }
 
 // IsNumber tells if the format applies to a number or to an integer.
@@ -129,61 +135,45 @@ func (f GenFormat) IsNumber() bool {
 	return f.SwaggerType != str
 }
 
-// CustomFormats returns the formats that generated code adds to the format registry.
-//
-// A format of the configuration file wins over the same format from the plugin.
+// CustomFormats returns the formats that generated code adds to the format registry: the ones of the configuration file, then
+// the ones that only the plugin registers.
 func (g *GenOpts) CustomFormats() []GenFormat {
-	var formats []GenFormat
-	configured := map[string]struct{}{}
-	if registry, ok := g.formats.(*configRegistry); ok {
-		formats = append(formats, registry.registered...)
-		for _, format := range registry.registered {
-			configured[strfmt.DefaultNameNormalizer(format.Name)] = struct{}{}
-		}
-		for alias := range registry.aliases {
-			configured[alias] = struct{}{}
-		}
+	custom, ok := g.formats.(*customRegistry)
+	if !ok {
+		return nil
 	}
 
-	for _, format := range g.pluginFormats {
-		if _, taken := configured[strfmt.DefaultNameNormalizer(format.Name)]; taken {
-			continue
-		}
-		formats = append(formats, format)
-	}
-
-	return formats
+	return custom.registered
 }
 
 // importCustomFormats adds the packages of [GenOpts.CustomFormats] to imports.
 func (g *GenOpts) importCustomFormats(imports map[string]string) {
-	if configured, ok := g.formats.(*configRegistry); ok {
-		for _, goFormat := range configured.formats {
-			importFormat(imports, &goFormat)
-		}
+	custom, ok := g.formats.(*customRegistry)
+	if !ok {
+		return
 	}
 
-	for _, format := range g.CustomFormats() {
-		if format.Package == "" || format.Package == strfmtPkgPath {
-			continue
-		}
-		imports[format.PackageName] = format.Package
+	for _, goFormat := range custom.formats {
+		importFormat(imports, &goFormat)
 	}
 }
 
 // resolveFormats registers the formats of the plugin, then puts the formats of the configuration file on top.
 func (g *GenOpts) resolveFormats() error {
-	if err := g.resolvePluginFormats(); err != nil {
+	base, added, err := g.loadPluginFormats()
+	if err != nil {
 		return err
 	}
 
-	if len(g.config.Formats) == 0 {
+	if len(g.config.Formats) == 0 && len(added) == 0 {
+		g.formats = base
+
 		return nil
 	}
 
-	registry, err := newConfigRegistry(g.formatRegistry(), g.config.Formats, g.formatPackageName)
+	registry, err := newCustomRegistry(base, g.config.Formats, added, g.formatPackageName)
 	if err != nil {
-		return fmt.Errorf("%w: %w", errFormatConfig, err)
+		return err
 	}
 	g.formats = registry
 
@@ -249,41 +239,41 @@ func isReservedImport(name string) bool {
 	return pkgnames.Deconflict(name, func(string) string { return "" }) == ""
 }
 
-// configRegistry describes the formats of the configuration file, on top of the ones of another registry.
+// customRegistry describes the formats of the configuration file and of the plugin, on top of the ones of another registry.
 //
 // The configuration file only names Go types. Validation checks a format when the registry underneath holds its Go type,
 // which a plugin can register.
-type configRegistry struct {
+type customRegistry struct {
 	strfmt.ExtendedRegistry
 
 	formats    map[string]strfmt.GoFormat // by normalized name
 	aliases    map[string]string          // normalized alias to the name of the format
-	registered []GenFormat                // in the order of the configuration file
+	registered []GenFormat                // in the order of the configuration file, then of the plugin
 }
 
 // ContainsName reports whether the registry underneath knows the format, or the format an alias stands for.
-func (r *configRegistry) ContainsName(name string) bool {
+func (r *customRegistry) ContainsName(name string) bool {
 	return r.ExtendedRegistry.ContainsName(r.validationName(name))
 }
 
 // Validates checks a value against the format, or against the format an alias stands for.
-func (r *configRegistry) Validates(name, data string) bool {
+func (r *customRegistry) Validates(name, data string) bool {
 	return r.ExtendedRegistry.Validates(r.validationName(name), data)
 }
 
 // FormatType returns the Go type of the format, or of the format an alias stands for.
-func (r *configRegistry) FormatType(swaggerType, format string) (reflect.Type, bool) {
+func (r *customRegistry) FormatType(swaggerType, format string) (reflect.Type, bool) {
 	return r.ExtendedRegistry.FormatType(swaggerType, r.validationName(format))
 }
 
 // Parse reads a value of the format, or of the format an alias stands for.
-func (r *configRegistry) Parse(name, data string) (any, error) {
+func (r *customRegistry) Parse(name, data string) (any, error) {
 	return r.ExtendedRegistry.Parse(r.validationName(name), data)
 }
 
 // GoFormat describes the Go type of a format. For an alias, the description holds the name of the format, since
 // generated code only registers this one.
-func (r *configRegistry) GoFormat(swaggerType, format string) (strfmt.GoFormat, bool) {
+func (r *customRegistry) GoFormat(swaggerType, format string) (strfmt.GoFormat, bool) {
 	name, isAlias := r.aliases[strfmt.DefaultNameNormalizer(format)]
 	if !isAlias {
 		name = format
@@ -307,7 +297,7 @@ func (r *configRegistry) GoFormat(swaggerType, format string) (strfmt.GoFormat, 
 }
 
 // formatName returns the name a plugin registers, for an alias of the configuration file.
-func (r *configRegistry) formatName(format string) string {
+func (r *customRegistry) formatName(format string) string {
 	if name, ok := r.aliases[strfmt.DefaultNameNormalizer(format)]; ok {
 		return name
 	}
@@ -319,7 +309,7 @@ func (r *configRegistry) formatName(format string) string {
 //
 // An alias is checked with the format it stands for, once the registry knows that format. Otherwise the alias keeps
 // its own name, so an alias such as "date" is still validated when nothing has registered the target.
-func (r *configRegistry) validationName(format string) string {
+func (r *customRegistry) validationName(format string) string {
 	name := r.formatName(format)
 	if name != format && !r.ExtendedRegistry.ContainsName(name) {
 		return format
@@ -328,18 +318,19 @@ func (r *configRegistry) validationName(format string) string {
 	return name
 }
 
-func newConfigRegistry(
+func newCustomRegistry(
 	base strfmt.ExtendedRegistry,
 	entries []FormatOpts,
+	added []pluginFormat,
 	packageName func(FormatOpts) (string, error),
-) (*configRegistry, error) {
-	registry := &configRegistry{
+) (*customRegistry, error) {
+	registry := &customRegistry{
 		ExtendedRegistry: base,
 		formats:          make(map[string]strfmt.GoFormat, len(entries)),
 		aliases:          make(map[string]string),
 	}
-	builder := formatConfigBuilder{
-		configRegistry: registry,
+	builder := customFormatBuilder{
+		customRegistry: registry,
 		packageName:    packageName,
 		names:          make(map[string]string),
 		goTypes:        make(map[string]string),
@@ -348,16 +339,22 @@ func newConfigRegistry(
 
 	for i, entry := range entries {
 		if err := builder.add(entry); err != nil {
-			return nil, fmt.Errorf("entry %d (format %q): %w", i+1, entry.Format, err)
+			return nil, fmt.Errorf("%w: entry %d (format %q): %w", errFormatConfig, i+1, entry.Format, err)
+		}
+	}
+
+	for _, format := range added {
+		if err := builder.addPluginFormat(format); err != nil {
+			return nil, fmt.Errorf("%w: format %q: %w", errPluginFormat, format.name, err)
 		}
 	}
 
 	return registry, nil
 }
 
-// formatConfigBuilder checks the entries of the configuration file one by one.
-type formatConfigBuilder struct {
-	*configRegistry
+// customFormatBuilder checks the entries of the configuration file one by one, then the formats of the plugin.
+type customFormatBuilder struct {
+	*customRegistry
 
 	packageName func(FormatOpts) (string, error)
 	names       map[string]string // normalized format or alias, to the name in the file
@@ -365,7 +362,7 @@ type formatConfigBuilder struct {
 	packages    map[string]string // package name to import path
 }
 
-func (b *formatConfigBuilder) add(entry FormatOpts) error {
+func (b *customFormatBuilder) add(entry FormatOpts) error {
 	if entry.Format == "" {
 		return errors.New("format is required")
 	}
@@ -391,13 +388,13 @@ func (b *formatConfigBuilder) add(entry FormatOpts) error {
 	return nil
 }
 
-func (b *formatConfigBuilder) addName(name string) error {
+func (b *customFormatBuilder) addName(name string) error {
 	normalized := strfmt.DefaultNameNormalizer(name)
 	switch normalized {
 	case "":
 		return errors.New("an alias is empty")
 	case binary:
-		return errors.New(`"binary" can't be replaced: it is a stream in a body or in a response`)
+		return errBinaryFormat
 	}
 
 	if seen, ok := b.names[normalized]; ok {
@@ -409,7 +406,7 @@ func (b *formatConfigBuilder) addName(name string) error {
 }
 
 // checkAliasesOnly checks an entry that adds aliases to a known format.
-func (b *formatConfigBuilder) checkAliasesOnly(entry FormatOpts) error {
+func (b *customFormatBuilder) checkAliasesOnly(entry FormatOpts) error {
 	if len(entry.Aliases) == 0 {
 		return errors.New("go_type or aliases is required")
 	}
@@ -437,7 +434,7 @@ func (f FormatOpts) isZero() bool {
 		f.Underlying == "" && f.Zero == "" && f.Ordered == "" && f.MultipleOf == "" && f.Validator == ""
 }
 
-func (b *formatConfigBuilder) addGoType(entry FormatOpts) error {
+func (b *customFormatBuilder) addGoType(entry FormatOpts) error {
 	goFormat, err := entry.describe()
 	if err != nil {
 		return err
@@ -463,15 +460,61 @@ func (b *formatConfigBuilder) addGoType(entry FormatOpts) error {
 	if seen, ok := b.packages[goFormat.PkgName]; ok && seen != entry.Package {
 		return fmt.Errorf("packages %q and %q have the same name %q: set alias on one of them", seen, entry.Package, goFormat.PkgName)
 	}
-	b.packages[goFormat.PkgName] = entry.Package
 
-	b.formats[strfmt.DefaultNameNormalizer(entry.Format)] = goFormat
-
-	registered := GenFormat{Name: entry.Format, SwaggerType: entry.Type, GoType: qualifiedGoType(goFormat)}
+	validator := ""
 	if entry.Validator != "" {
-		registered.Validator = goFormat.PkgName + "." + entry.Validator
+		validator = goFormat.PkgName + "." + entry.Validator
 	}
-	b.registered = append(b.registered, registered)
+	b.register(goFormat, validator)
+
+	return nil
+}
+
+// register keeps the Go type of a format, for generated code to use it and to add it to the format registry.
+func (b *customFormatBuilder) register(goFormat strfmt.GoFormat, validator string) {
+	b.packages[goFormat.PkgName] = goFormat.PkgPath
+	b.formats[strfmt.DefaultNameNormalizer(goFormat.Format)] = goFormat
+	b.registered = append(b.registered, GenFormat{
+		Name:        goFormat.Format,
+		SwaggerType: goFormat.SwaggerType,
+		GoType:      qualifiedGoType(goFormat),
+		Validator:   validator,
+	})
+}
+
+// addPluginFormat describes the Go type of a format that the plugin registered.
+//
+// The configuration file wins: when it gives a Go type to the format, or uses its name as an alias, generated code does not
+// need the Go type of the plugin.
+func (b *customFormatBuilder) addPluginFormat(format pluginFormat) error {
+	normalized := strfmt.DefaultNameNormalizer(format.name)
+	if _, ok := b.formats[normalized]; ok {
+		return nil
+	}
+	if _, ok := b.aliases[normalized]; ok {
+		return nil
+	}
+	if normalized == binary {
+		return errBinaryFormat
+	}
+
+	goFormat, ok := b.ExtendedRegistry.GoFormat(format.swaggerType, format.name)
+	if !ok {
+		return errors.New("generated code can't use a Go type that is generic or not exported: " + formatEntryHint)
+	}
+	if goFormat.PkgName == "main" || goFormat.PkgPath == "" {
+		return fmt.Errorf("generated code can't import the Go type %s from package main: %s", goFormat.GoType, formatEntryHint)
+	}
+
+	pkgName, err := b.packageName(FormatOpts{Package: goFormat.PkgPath})
+	if err != nil {
+		return err
+	}
+	if seen, ok := b.packages[pkgName]; ok && seen != goFormat.PkgPath {
+		return fmt.Errorf("packages %q and %q have the same name %q: %s with an alias", seen, goFormat.PkgPath, pkgName, formatEntryHint)
+	}
+	goFormat.PkgName = pkgName
+	b.register(goFormat, "")
 
 	return nil
 }
