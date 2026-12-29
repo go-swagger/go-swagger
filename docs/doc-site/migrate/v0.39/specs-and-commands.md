@@ -76,7 +76,31 @@ This struct does not marshal as the type: an enum is written as `{"Status":"acti
 The field now has the type, as with a plain `$ref`: `Status Status`. `x-nullable: true`, next to the `allOf` or as a
 member of it, makes a property a pointer.
 
-A `$ref` to an object, and a top-level definition, keep their struct: they marshal correctly.
+A property `allOf: [$ref]` to an object, or to a base type, now has the type of the `$ref` too. v0.38 gave it a struct
+that embeds the type:
+
+```go
+// v0.38
+Single struct {
+	Named
+} `json:"single,omitempty"`
+
+// v0.39
+Single *Named `json:"single,omitempty"`
+```
+
+A property `allOf` with a `$ref` member and other members becomes a named type, such as `BoxTwo` for the property
+`two` of `Box`, where v0.38 declared an anonymous struct. Before Go 1.27, `encoding/json` did not call the
+`UnmarshalJSON` of the embedded type, so the anonymous struct lost the keys of `additionalProperties` and did not
+decode a base type. Code that builds or reads the anonymous struct must use the new type.
+
+A top-level definition keeps its struct.
+
+## Optional properties of a required allOf
+
+A property that is required and declared as an inline `allOf` made all its nested properties required, whether its
+members listed them in `required` or not. The nested properties now follow the `required` of their member: an
+optional string goes from `*string` with the tag `json:"b"` to `string` with `json:"b,omitempty"`.
 
 ## Aliases of definitions
 
