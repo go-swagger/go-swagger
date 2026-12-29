@@ -593,6 +593,23 @@ func declaresProperty(root *spec.Swagger, schema *spec.Schema, name string, visi
 	return false
 }
 
+// extendedWithoutDiscriminator tells if a definition other than name refers to name in its allOf, without a
+// discriminator of its own.
+func extendedWithoutDiscriminator(root *spec.Swagger, name string) bool {
+	for other, schema := range root.Definitions {
+		if other == name || schema.Discriminator != "" {
+			continue
+		}
+		for i := range schema.AllOf {
+			if target, ok := localDefinitionName(schema.AllOf[i].Ref); ok && target == name {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
 // capturesKeys tells if schema keeps the JSON keys it does not declare: a map, or an allOf with a map member. An
 // external type (x-go-type) is not known: it does not capture keys.
 func capturesKeys(root *spec.Swagger, schema *spec.Schema, objectAsMap bool, visited map[string]struct{}) bool {

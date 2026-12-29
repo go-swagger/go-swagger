@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -230,9 +231,12 @@ func (g GenSchema) ImplKeys() *GenUndeclaredKeys {
 	if len(properties) == 0 {
 		properties = g.Properties
 	}
-	declared := make([]string, 0, len(properties))
+	declared := make([]string, 0, len(properties)+1)
 	for _, property := range properties {
 		declared = append(declared, property.OriginalName)
+	}
+	if g.DiscriminatorField != "" && !slices.Contains(declared, g.DiscriminatorField) {
+		declared = append(declared, g.DiscriminatorField) // a discriminator that is not a property: MarshalJSON writes it
 	}
 
 	return &GenUndeclaredKeys{Declared: declared, Field: field, Value: g.AdditionalProperties}

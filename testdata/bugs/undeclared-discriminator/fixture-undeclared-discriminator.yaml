@@ -1,0 +1,32 @@
+swagger: "2.0"
+info:
+  title: a discriminator that is not a property (invalid spec, read with --skip-validation)
+  version: "1.0"
+paths:
+  /expressions:
+    get:
+      responses:
+        200:
+          description: an expression
+          schema: {$ref: '#/definitions/Expression'}
+definitions:
+  # with --with-object-as-map, a base type with no properties keeps the unknown keys in a map
+  Expression:
+    type: object
+    discriminator: __type
+  Literal:
+    allOf:
+      - $ref: '#/definitions/Expression'
+      - properties:
+          value: {type: integer}
+  # a subtype that Sum extends without repeating the discriminator
+  Constant:
+    allOf:
+      - $ref: '#/definitions/Expression'
+      - properties:
+          value: {type: integer}
+  Sum:
+    allOf:
+      - $ref: '#/definitions/Constant'
+      - properties:
+          other: {type: integer}

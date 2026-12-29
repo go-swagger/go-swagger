@@ -456,7 +456,10 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg strin
 func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg string, dse discee, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) error {
 	pg.GenSchema.DiscriminatorField = dse.FieldName
 	pg.GenSchema.DiscriminatorValue = dse.FieldValue
-	pg.GenSchema.DiscriminatorUndeclared = !declaresProperty(specDoc.Spec(), &schema, dse.FieldName, make(map[string]struct{}))
+	// a subtype extended by a type that does not repeat the discriminator writes nothing: the struct of the extending
+	// type embeds it, and would marshal with the value of this subtype
+	pg.GenSchema.DiscriminatorUndeclared = !declaresProperty(specDoc.Spec(), &schema, dse.FieldName, make(map[string]struct{})) &&
+		!extendedWithoutDiscriminator(specDoc.Spec(), name)
 	pg.GenSchema.IsSubType = true
 	knownProperties := make(map[string]struct{})
 

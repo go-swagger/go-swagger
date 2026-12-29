@@ -688,7 +688,8 @@ func TestGenerateModel_BaseNamePayload(t *testing.T) {
 	})
 
 	t.Run("a base type without properties keeps its additional keys", func(t *testing.T) {
-		// with --with-object-as-map, a base type that declares no property holds every key in its map
+		// with --with-object-as-map, a base type that declares no property holds every key in its map, but its
+		// discriminator: it is not a property, and MarshalJSON writes it
 		bare, err := loads.Spec("../testdata/bugs/3133/fixture-3133.yaml")
 		require.NoError(t, err)
 		o := opts(t)
@@ -703,6 +704,7 @@ func TestGenerateModel_BaseNamePayload(t *testing.T) {
 
 		code := string(formatted)
 		assertInCode(t, "result.PermissionExpression[k] = value", code)
-		assertNotInCode(t, "switch k {", code)
+		assertInCode(t, `case "__type":`, code)
+		assertInCode(t, `json.Marshal(map[string]string{"__type": "PermissionExpression"})`, code)
 	})
 }

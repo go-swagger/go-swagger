@@ -98,6 +98,8 @@ func generateServerFixtures() map[string]generateFixture {
 		"allof_map_deep_copy":                     withModelOpts(fixtureModelsProgram("allof-map", "fixture-allof-map.yaml", "models_test.go"), func(o *GenOpts) { o.WantsDeepCopy = true }),
 		"polymorphic_additional_3640_deep_copy":   withModelOpts(fixtureModelsProgram("3640", "fixture-3640.yaml", "deep_copy_test.go"), func(o *GenOpts) { o.WantsDeepCopy = true }),
 		"polymorphic_inline_allof_3674_deep_copy": fixtureServerValidateModels("3674", func(o *GenOpts) { o.WantsDeepCopy = true }),
+		"undeclared_discriminator":                fixtureModelsProgram("undeclared-discriminator", "fixture-undeclared-discriminator.yaml", "models_test.go"),
+		"undeclared_discriminator_objmap":         withModelOpts(fixtureModelsProgram("undeclared-discriminator", "fixture-undeclared-discriminator.yaml", "models_test.go"), func(o *GenOpts) { o.WantsObjectAsMap = true }),
 		"nullable_headers_2249":                   fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":            fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":                      fixtureServerYamlpcImport1603(),
