@@ -291,8 +291,9 @@ func TestMarkStrictMembers(t *testing.T) {
 		t.Parallel()
 
 		genModel, _ := build(t, "OwnProperties", true)
-		assert.TrueT(t, genModel.StrictAllOf)
-		assert.Equal(t, []string{"name", "own", "value"}, genModel.DeclaredKeys)
+		require.NotNil(t, genModel.UndeclaredKeys)
+		assert.TrueT(t, genModel.UndeclaredKeys.Reject)
+		assert.Equal(t, []string{"name", "own", "value"}, genModel.UndeclaredKeys.Declared)
 		require.Len(t, genModel.AllOf, 2)
 		assert.TrueT(t, genModel.AllOf[0].OwnKeysOnly)
 		assert.Equal(t, []string{"name"}, genModel.AllOf[0].OwnKeys)
@@ -303,15 +304,14 @@ func TestMarkStrictMembers(t *testing.T) {
 		t.Parallel()
 
 		genModel, _ := build(t, "WithMap", true)
-		assert.FalseT(t, genModel.StrictAllOf)
-		assert.Empty(t, genModel.DeclaredKeys)
+		assert.Nil(t, genModel.UndeclaredKeys)
 	})
 
 	t.Run("should not check keys without the flag", func(t *testing.T) {
 		t.Parallel()
 
 		genModel, diagnostics := build(t, "DerivedProperty", false)
-		assert.FalseT(t, genModel.StrictAllOf)
+		assert.Nil(t, genModel.UndeclaredKeys)
 		assert.FalseT(t, genModel.AllOf[0].OwnKeysOnly)
 		assert.StringNotContainsT(t, diagnostics, string(CodeAllOfAdditionalProperties))
 	})
@@ -320,7 +320,8 @@ func TestMarkStrictMembers(t *testing.T) {
 		t.Parallel()
 
 		genModel, diagnostics := build(t, "DerivedProperty", true)
-		assert.TrueT(t, genModel.StrictAllOf)
+		require.NotNil(t, genModel.UndeclaredKeys)
+		assert.TrueT(t, genModel.UndeclaredKeys.Reject)
 		assert.StringContainsT(t, diagnostics,
 			`"DerivedProperty" has additionalProperties: false next to its allOf: in JSON Schema, it rejects the `+
 				`properties of the allOf members`)

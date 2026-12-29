@@ -173,30 +173,40 @@ type GenSchema struct {
 	OwnKeysOnly bool
 	// OwnKeys are the JSON names that this member declares. Set when OwnKeysOnly is true.
 	OwnKeys []string
-	// StrictAllOf marks a composed type that rejects the JSON keys outside DeclaredKeys, with
-	// --strict-additional-properties.
-	StrictAllOf bool
-	// DeclaredKeys are the JSON names that a composed type and its allOf members declare. Set when StrictAllOf is true.
-	DeclaredKeys []string
 	// ChainProperties are the properties of a root or an intermediate type along its ancestor chain, root first:
 	// its impl struct holds them, with accessors, and a leaf child inherits them all.
 	ChainProperties GenSchemaList
-	// ExtraKeys is the map of a subtype that keeps the JSON keys that no type of its hierarchy declares. Nil when no
-	// type of the hierarchy allows additionalProperties.
-	ExtraKeys *GenExtraKeys
+	// UndeclaredKeys tells what the decoder of a composed type or a subtype does with the JSON keys that no type of
+	// the composition declares. Nil when it drops them, or when a member of a composed type keeps them
+	// (CapturesKeys).
+	UndeclaredKeys *GenUndeclaredKeys
 }
 
-// GenExtraKeys is the map of a subtype that keeps the JSON keys that no type of its hierarchy declares.
+// GenUndeclaredKeys tells what the decoder of a composed type or a subtype does with the JSON keys that neither the
+// type, nor its allOf members, nor its base types declare: a map keeps them, or, with --strict-additional-properties,
+// the decoder rejects them.
 //
-// One map owns these keys: the map of the subtype, else the map of one of its inline allOf members, else the map of
-// its base type. Another map of the hierarchy stays empty.
-type GenExtraKeys struct {
-	// Field is the name of the map field in the struct of the subtype.
-	Field string
-	// Value is the schema of the values of the map.
-	Value *GenSchema
-	// Declared are the JSON names that the subtype, its allOf members and its base types declare.
+// In a subtype, one map owns these keys: the map of the subtype, else the map of one of its inline allOf members,
+// else the map of its base type. Another map of the hierarchy stays empty.
+type GenUndeclaredKeys struct {
+	// Declared are the JSON names that the type, its allOf members and its base types declare.
 	Declared []string
+	// Reject tells the decoder to return an error for a key outside Declared.
+	Reject bool
+	// Field is the name of the map field that keeps the keys outside Declared. Empty when Reject is true.
+	Field string
+	// Value is the schema of the values of the map. Nil when Reject is true.
+	Value *GenSchema
+}
+
+// UndeclaredKeysMap returns the UndeclaredKeys of g when a map keeps them, and nil when the decoder drops or rejects
+// them.
+func (g GenSchema) UndeclaredKeysMap() *GenUndeclaredKeys {
+	if g.UndeclaredKeys == nil || g.UndeclaredKeys.Field == "" {
+		return nil
+	}
+
+	return g.UndeclaredKeys
 }
 
 // GenEnum holds the names and constants that templates render for one enum.

@@ -444,7 +444,7 @@ func (sg *schemaGenContext) markCapturingMembers(keys allOfKeys) {
 
 // markStrictMembers sets the strict check of the composed type, under --strict-additional-properties.
 //
-// The composed type rejects the keys that neither it nor a member declares: the union of the members' properties, as
+// The composed type rejects the keys that neither it nor a member declares ([GenUndeclaredKeys.Reject]): the union of the members' properties, as
 // unevaluatedProperties does in later JSON Schema drafts. A member decodes strictly too, so it receives only the keys
 // it declares.
 //
@@ -453,8 +453,10 @@ func (sg *schemaGenContext) markCapturingMembers(keys allOfKeys) {
 func (sg *schemaGenContext) markStrictMembers(keys allOfKeys, members []spec.Schema) {
 	strict := !slices.Contains(keys.captures, true) && !slices.Contains(keys.external, true)
 	if strict {
-		sg.GenSchema.StrictAllOf = true
-		sg.GenSchema.DeclaredKeys = slices.Sorted(maps.Keys(sg.declaredKeys(keys, -1)))
+		sg.GenSchema.UndeclaredKeys = &GenUndeclaredKeys{
+			Declared: slices.Sorted(maps.Keys(sg.declaredKeys(keys, -1))),
+			Reject:   true,
+		}
 		sg.warnStrictAllOf(members)
 	}
 

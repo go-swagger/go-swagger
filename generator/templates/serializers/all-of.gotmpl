@@ -1,7 +1,7 @@
 {{- $receiverName := .ReceiverName }}
 // UnmarshalJSON unmarshals this object from a JSON structure
 func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
-  {{- $filtering := .StrictAllOf }}
+  {{- $filtering := and .UndeclaredKeys .UndeclaredKeys.Reject }}
   {{- range .AllOf }}{{ if or .CapturesKeys .OwnKeysOnly }}{{ $filtering = true }}{{ end }}{{ end }}
   {{- if $filtering }}
   // each member receives only the keys it takes
@@ -10,17 +10,8 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
     return err
   }
   {{- end }}
-  {{- if .StrictAllOf }}
-  // reject the keys that no member declares
-  for k := range _keys {
-    {{- if .DeclaredKeys }}
-    switch k {
-    case {{ range $i, $k := .DeclaredKeys }}{{ if $i }}, {{ end }}{{ printf "%q" $k }}{{ end }}:
-      continue
-    }
-    {{- end }}
-    return fmt.Errorf("json: unknown field %q", k)
-  }
+  {{- if and .UndeclaredKeys .UndeclaredKeys.Reject }}
+    {{- template "undeclaredKeysRejected" .UndeclaredKeys }}
   {{- end }}
   {{- range .AllOf }}
     // {{ .GoName }}
@@ -264,6 +255,19 @@ func ({{.ReceiverName}} {{ .GoName }}) MarshalJSON() ([]byte, error) {
   return jsonutils.ConcatJSON(_parts...), nil
 }
 
+
+{{- define "undeclaredKeysRejected" }}{{/* a GenUndeclaredKeys with Reject, after the keys are read in _keys */}}
+  // reject the keys that no member declares
+  for k := range _keys {
+    {{- if .Declared }}
+    switch k {
+    case {{ range $i, $k := .Declared }}{{ if $i }}, {{ end }}{{ printf "%q" $k }}{{ end }}:
+      continue
+    }
+    {{- end }}
+    return fmt.Errorf("json: unknown field %q", k)
+  }
+{{- end }}
 
 {{- define "allOfMemberKeys" }}
   {{- /* the keys of a member that keeps unknown keys: all keys but those that the other members declare */}}

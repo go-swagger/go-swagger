@@ -484,13 +484,13 @@ func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg st
 	}
 
 	dedupeAllOfProperties(pg.GenSchema.AllOf, knownProperties)
-	pg.GenSchema.ExtraKeys = extraKeysOf(&pg.GenSchema, specDoc.Spec(), &schema, builtAllOfMembers(&schema, opts.WantsObjectAsMap))
+	pg.GenSchema.UndeclaredKeys = undeclaredKeysOf(&pg.GenSchema, specDoc.Spec(), &schema, builtAllOfMembers(&schema, opts.WantsObjectAsMap))
 
 	return nil
 }
 
-// extraKeysOf returns the map of the subtype gs that keeps the JSON keys that no type of its hierarchy declares, or
-// nil when no type of the hierarchy allows additionalProperties, or when a named allOf member keeps them. schema is
+// undeclaredKeysOf returns the map of the subtype gs that keeps the JSON keys that no type of its hierarchy declares,
+// or nil when no type of the hierarchy allows additionalProperties, or when a named allOf member keeps them. schema is
 // the definition of gs, and built the positions in schema.AllOf of the members of gs.
 //
 // The map of the subtype owns the keys, else the map of its first inline allOf member, else the map of its base
@@ -498,7 +498,7 @@ func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg st
 //
 // A named member that keeps keys (see [GenSchema.CapturesKeys]) decodes itself: it is an inline member hoisted to a
 // type. It owns the keys, unless the subtype has a map: it then receives only the keys it declares.
-func extraKeysOf(gs *GenSchema, root *spec.Swagger, schema *spec.Schema, built []int) *GenExtraKeys {
+func undeclaredKeysOf(gs *GenSchema, root *spec.Swagger, schema *spec.Schema, built []int) *GenUndeclaredKeys {
 	hasMap := func(s *GenSchema) bool {
 		return s.HasAdditionalProperties && s.AdditionalProperties != nil
 	}
@@ -551,7 +551,7 @@ func extraKeysOf(gs *GenSchema, root *spec.Swagger, schema *spec.Schema, built [
 	declared := make(map[string]struct{})
 	collectDeclaredKeys(root, schema, declared, make(map[string]struct{}))
 
-	return &GenExtraKeys{
+	return &GenUndeclaredKeys{
 		Field:    owner.MapField,
 		Value:    owner.AdditionalProperties,
 		Declared: slices.Sorted(maps.Keys(declared)),
