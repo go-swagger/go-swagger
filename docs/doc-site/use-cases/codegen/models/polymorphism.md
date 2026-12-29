@@ -50,7 +50,8 @@ A subtype is an `allOf` whose first member is a `$ref` to the base type. `Dog` a
 
 * Their own properties are exported fields: `PackSize int32`.
 * The base type's properties are unexported fields, reached through the accessors.
-* `PetType()` returns the definition name, `"Dog"` or `"cat"`. The match is case-sensitive: `"Cat"` is rejected.
+* `PetType()` returns the discriminator value of the type: here the definition name, `"Dog"` or `"cat"`. The match is
+  case-sensitive: `"Cat"` is rejected.
 * `SetPetType` does nothing.
 * `json.Marshal` always writes `petType`. `json.Unmarshal` into a `Dog` rejects any `petType` other than `"Dog"`.
 
@@ -61,9 +62,13 @@ d.SetName(conv.Pointer("Rex"))
 
 The discriminator must be listed in `required`, or `swagger generate` rejects the spec. Declare it `type: string`: an
 `integer` discriminator passes the spec check, but the generated code does not compile. Its valid values are the
-subtype names. The generator ignores `enum`, `maxLength` and any other validation on it.
+discriminator values of the base type and of the types below it. The generator ignores `enum`, `maxLength` and any
+other validation on it.
 
-## Change the discriminator value: `x-class`
+## Change the discriminator value: `x-discriminator-value` and `x-class`
+
+The discriminator value of a type is its `x-discriminator-value`, else its `x-class`, else its definition name.
+`x-go-name` changes the Go type only.
 
 <!-- example: models/polymorphism/x-class -->
 ```yaml
@@ -85,7 +90,8 @@ definitions:
             type: integer
 ```
 
-`Dog.PetType()` returns `"dog"`. `UnmarshalPet` accepts `"dog"` and rejects `"Dog"`.
+`Dog.PetType()` returns `"dog"`. `UnmarshalPet` accepts `"dog"` and rejects `"Dog"`. `x-discriminator-value: dog`
+does the same, and works on the base type too.
 
 ## Read a base type from JSON
 
@@ -106,13 +112,9 @@ With the `base` example:
 | `{"petType":"cat","name":"Tom"}` | `*models.Cat` |
 | `{"petType":"Cat","name":"Tom"}` | error `invalid petType value: "Cat"` (422) |
 | `{"name":"Rex"}` or `null` | error `petType in body is required` |
-| `{"petType":"Pet","name":"Rex"}` | an unexported `*models.pet`, with `name` lost |
+| `{"petType":"Pet","name":"Rex"}` | an unexported `*models.pet`, which implements `Pet` |
 
 The factories do not call `Validate`: `{"petType":"cat"}` decodes even though `name` is required.
-
-The last row is a defect. The generator emits an unexported struct `pet` for the base type, and the factory returns it
-when `petType` holds the base type's own name. That struct decodes none of the other properties: `Name()` returns `nil`
-and `json.Marshal` writes `{}`. Do not send the base type's name as a discriminator value. The fix waits for v2.
 
 To write JSON, call `json.Marshal` on a `Pet` or a `[]Pet`. Each subtype has its own `MarshalJSON`, which writes the
 discriminator.
@@ -164,6 +166,108 @@ definitions:
 * A `null` element does not decode: `json.Unmarshal` fails with `petType in body is required`. A `nil` element set
   with `SetPets` fails `Validate` with `pets.1 in body is required`, unless the items have `x-nullable: true`.
 
+## Deeper hierarchies: intermediate types
+
+A subtype that another definition extends is an intermediate type. It may repeat the `discriminator` of its base type,
+or not: both specs give the same code.
+
+<!-- example: models/polymorphism/intermediate -->
+```yaml
+definitions:
+  Pet:
+    type: object
+    discriminator: petType
+    required: [petType, name]
+    properties:
+      petType: {type: string}
+      name: {type: string}
+  Mammal:          # an intermediate type
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - type: object
+        properties:
+          legs: {type: integer}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Mammal'
+      - type: object
+        properties:
+          packSize: {type: integer}
+  Cat:
+    x-discriminator-value: cat
+    allOf:
+      - $ref: '#/definitions/Mammal'
+```
+
+`Mammal` becomes an interface that embeds `Pet`, with `Legs()` and `SetLegs(int64)`, an unexported struct `mammal`,
+and the factories `UnmarshalMammal` and `UnmarshalMammalSlice`. `Dog` and `Cat` implement both `Mammal` and `Pet`.
+
+| JSON | `UnmarshalPet` returns | `UnmarshalMammal` returns |
+|---|---|---|
+| `{"petType":"Dog","name":"Rex","legs":4,"packSize":3}` | `*models.Dog` | `*models.Dog` |
+| `{"petType":"cat","name":"Tom","legs":4}` | `*models.Cat` | `*models.Cat` |
+| `{"petType":"Mammal","name":"M","legs":2}` | `*models.mammal` | `*models.mammal` |
+| `{"petType":"Pet","name":"Rex"}` | `*models.pet` | error `invalid petType value: "Pet"` |
+
+When the intermediate type does not repeat the discriminator, `swagger generate` logs an `info` diagnostic,
+`codegen.polymorphism`:
+
+```
+INFO "Mammal" extends "Pet" and is extended in turn: it is an intermediate type, with the discriminator "petType" it inherits
+```
+
+## An intermediate type with its own discriminator
+
+An intermediate type may declare a discriminator of its own, for its subtree:
+
+<!-- example: models/polymorphism/switched -->
+```yaml
+definitions:
+  Pet:
+    type: object
+    discriminator: petType
+    required: [petType]
+    properties:
+      petType: {type: string}
+  Bird:
+    discriminator: species
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - type: object
+        required: [species]
+        properties:
+          species: {type: string}
+  Parrot:
+    allOf:
+      - $ref: '#/definitions/Bird'
+      - type: object
+        properties:
+          words: {type: integer}
+  Canary:
+    allOf:
+      - $ref: '#/definitions/Bird'
+```
+
+A value below `Bird` carries both fields, and both hold the discriminator value of its own type: a `Parrot` is
+`{"petType":"Parrot","species":"Parrot"}`. `UnmarshalPet` reads `petType` and passes the values of `Bird`, `Parrot`
+and `Canary` to `UnmarshalBird`, which reads `species`. `json.Marshal` writes both fields.
+
+| JSON | `UnmarshalPet` and `UnmarshalBird` return |
+|---|---|
+| `{"petType":"Parrot","species":"Parrot","words":3}` | `*models.Parrot` |
+| `{"petType":"Bird","species":"Bird"}` | `*models.bird` |
+| `{"petType":"Parrot"}` | error `species in body is required` |
+| `{"petType":"Parrot","species":"Canary"}` | error `invalid petType value: "Parrot"` |
+
+`swagger generate` logs an `info` diagnostic, `codegen.polymorphism`, for each such type:
+
+```
+INFO "Bird" declares the discriminator "species" for its subtree, below "petType" of "Pet": its descendants carry petType, species
+```
+
+Declare the new discriminator as a property, and list it in `required`. When neither discriminator is a property, as
+in a spec read with `--skip-validation`, the factories do not check that the two fields agree.
+
 ## Do not expand the spec
 
 `--with-expand` and `swagger expand` replace each `$ref` with a copy of its target, and so drop the link between a
@@ -176,17 +280,9 @@ Keep the default minimal flattening, or use `--with-flatten=full`. See the
 
 ## Known limitations
 
-The shapes below either do not compile or do not decode. The fixes wait for v2.
-
-| Shape | Example | Result |
-|---|---|---|
-| map of a base type | `additionalProperties: {$ref: Pet}` | `map[string]Pet`. Marshals, but `json.Unmarshal` fails: there is no factory for maps. |
-| array of maps of a base type | `items: {additionalProperties: {$ref: Pet}}` | `[]map[string]Pet`. Same as above. |
-| array of arrays of a base type | `items: {type: array, items: {$ref: Pet}}` | does not compile |
-| array definition of a base type | `Pets: {type: array, items: {$ref: Pet}}` | does not compile: `Pets` itself becomes an interface |
-| map definition of arrays of a base type | `Groups: {additionalProperties: {type: array, items: {$ref: Pet}}}` | does not compile |
-| tuple with a base-type element | `items: [{type: integer}, {$ref: Pet}]` | does not compile |
-
-For an array of a base type, declare it as a property of an object, like `pets` in the `container` example.
+* A definition with two base types, such as an `allOf` of `$ref: Pet` and `$ref: Toy`, is left out of the hierarchies,
+  with a `codegen.polymorphism` warning.
+* A base type that is an `allOf` with an inline member whose `additionalProperties` has a schema loses that member:
+  its properties and its map are not decoded.
 
 [discriminator]: https://github.com/OAI/OpenAPI-Specification/blob/main/versions/2.0.md#composition-and-inheritance-polymorphism
