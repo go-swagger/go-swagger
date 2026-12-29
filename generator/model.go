@@ -583,9 +583,16 @@ func parentDefinition(memberRef spec.Ref, pkg, container string, specDoc *loads.
 		gs.IsExported = true
 		if len(gs.ChainProperties) > 0 {
 			// the parent passes on the properties of its whole chain: a leaf of an intermediate type sees
-			// its parent as flat as a root
+			// its parent as flat as a root, with the map of its base type
 			gs.Properties = slices.Clone(gs.ChainProperties)
 			gs.AllOf = nil
+			gs.IsSubType = false
+			if keys := gs.UndeclaredKeysMap(); keys != nil && !gs.HasAdditionalProperties {
+				gs.HasAdditionalProperties = true
+				gs.AdditionalProperties = keys.Value
+				gs.MapField = keys.Field
+				gs.ValueExpression += "." + keys.Field // as buildAdditionalProperties does for the root
+			}
 		}
 
 		return gs, nil

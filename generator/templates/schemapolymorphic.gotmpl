@@ -167,7 +167,7 @@ func ({{ .ReceiverName }} *{{ $impl }}) UnmarshalJSON(raw []byte) error {
   result.{{ camelize .Name }}Field = data.{{ .GoName }}
     {{- end }}
   {{- end }}
-  {{- if and .HasAdditionalProperties .AdditionalProperties }}
+  {{- with .ImplKeys }}
 
   // the keys that no property declares
   var rawProps map[string]json.RawMessage
@@ -175,20 +175,20 @@ func ({{ .ReceiverName }} *{{ $impl }}) UnmarshalJSON(raw []byte) error {
     return err
   }
   for k, v := range rawProps {
-    {{- with (or .ChainProperties .Properties) }}
+    {{- if .Declared }}
     switch k {
-    case {{ range $i, $p := . }}{{ if $i }}, {{ end }}{{ printf "%q" $p.OriginalName }}{{ end }}:
+    case {{ range $i, $k := .Declared }}{{ if $i }}, {{ end }}{{ printf "%q" $k }}{{ end }}:
       continue
     }
     {{- end }}
-    var value {{ template "schemaType" .AdditionalProperties }}
+    var value {{ template "schemaType" .Value }}
     if err := json.Unmarshal(v, &value); err != nil {
       return err
     }
-    if result.{{ template "polymorphicImplAdditional" . }} == nil {
-      result.{{ template "polymorphicImplAdditional" . }} = make(map[string]{{ template "schemaType" .AdditionalProperties }})
+    if result.{{ .Field }} == nil {
+      result.{{ .Field }} = make(map[string]{{ template "schemaType" .Value }})
     }
-    result.{{ template "polymorphicImplAdditional" . }}[k] = value
+    result.{{ .Field }}[k] = value
   }
   {{- end }}
   *{{ .ReceiverName }} = result
@@ -198,7 +198,7 @@ func ({{ .ReceiverName }} *{{ $impl }}) UnmarshalJSON(raw []byte) error {
 
 // MarshalJSON marshals a {{ $impl }} to a JSON value, {{ escapeDoubleQuoted .DiscriminatorField }} included
 func ({{ .ReceiverName }} {{ $impl }}) MarshalJSON() ([]byte, error) {
-  {{- if and .HasAdditionalProperties .AdditionalProperties }}
+  {{- if .ImplKeys }}
   props, err := json.Marshal(struct {
   {{- else }}
   return json.Marshal(struct {
@@ -215,14 +215,14 @@ func ({{ .ReceiverName }} {{ $impl }}) MarshalJSON() ([]byte, error) {
     {{ .GoName }}: {{ $.ReceiverName }}.{{ .GoName }}(),
   {{- end }}
   })
-  {{- if and .HasAdditionalProperties .AdditionalProperties }}
+  {{- with .ImplKeys }}
   if err != nil {
     return nil, err
   }
-  if len({{ .ReceiverName }}.{{ template "polymorphicImplAdditional" . }}) == 0 {
+  if len({{ $.ReceiverName }}.{{ .Field }}) == 0 {
     return props, nil
   }
-  additional, err := json.Marshal({{ .ReceiverName }}.{{ template "polymorphicImplAdditional" . }})
+  additional, err := json.Marshal({{ $.ReceiverName }}.{{ .Field }})
   if err != nil {
     return nil, err
   }
@@ -232,6 +232,3 @@ func ({{ .ReceiverName }} {{ $impl }}) MarshalJSON() ([]byte, error) {
 }
 {{- end }}
 
-{{- define "polymorphicImplAdditional" }}{{/* the field of the unexported struct that holds additionalProperties, as schemaBody names it */}}
-  {{- if .IsExported }}{{ .MapField }}{{ else }}{{ .MapField }}Field{{ end }}
-{{- end }}

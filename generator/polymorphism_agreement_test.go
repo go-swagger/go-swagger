@@ -33,8 +33,6 @@ var knownFlagDivergences = map[string]string{
 	"schema plain/own: HasBaseType=true": "an inline tuple with a base-type element gets HasBaseType from its " +
 		"element (#3641 fixture)",
 	"schema plain/own: IsSubType=true": "a property that refers to a subtype gets IsSubType (model.go buildProperties)",
-	"schema plain/inherited-member: IsSubType=true": "an intermediate, rebuilt as the inherited member of its child, " +
-		"keeps its IsSubType: three-level hierarchies",
 	"schema polymorphic-value/own: HasBaseType=false": "HasBaseType marks a property that refers to a root, " +
 		"not an element, a map value or a tuple item",
 }

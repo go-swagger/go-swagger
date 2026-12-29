@@ -209,6 +209,30 @@ func (g GenSchema) UndeclaredKeysMap() *GenUndeclaredKeys {
 	return g.UndeclaredKeys
 }
 
+// ImplKeys returns the map that keeps the undeclared keys of the unexported struct behind a base or an intermediate
+// type, or nil. A type with additionalProperties keeps them in its own map: the keys of its properties along the
+// chain are declared. An intermediate type keeps them in the map of its base type: see [GenSchema.UndeclaredKeysMap].
+func (g GenSchema) ImplKeys() *GenUndeclaredKeys {
+	if !g.HasAdditionalProperties || g.AdditionalProperties == nil {
+		return g.UndeclaredKeysMap()
+	}
+
+	field := g.MapField
+	if !g.IsExported {
+		field += "Field" // as schemaBody names it
+	}
+	properties := g.ChainProperties
+	if len(properties) == 0 {
+		properties = g.Properties
+	}
+	declared := make([]string, 0, len(properties))
+	for _, property := range properties {
+		declared = append(declared, property.OriginalName)
+	}
+
+	return &GenUndeclaredKeys{Declared: declared, Field: field, Value: g.AdditionalProperties}
+}
+
 // GenEnum holds the names and constants that templates render for one enum.
 //
 // Names are set once per rendered type, after its data model is built: see [planEnums].
