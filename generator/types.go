@@ -342,8 +342,9 @@ func (t typeResolver) resolveExternalType(ext spec.Extensions) (*externalTypeDef
 		return extType, true
 	}
 
-	if extType.Hints.NoValidation == nil && isModelDefaultImport(extType.Import.Package) {
-		// no type of these packages has the Validate method that generated code calls, e.g. strfmt.DateTime
+	if extType.Hints.NoValidation == nil && (extType.isInterfaceKind() || isModelDefaultImport(extType.Import.Package)) {
+		// by default, generated code does not call Validate on an interface or a stream, e.g. io.Reader, nor on a type of
+		// the packages that models import, e.g. strfmt.DateTime: only runtime.Validatable has this method.
 		extType.Hints.NoValidation = new(true)
 	}
 
@@ -1501,6 +1502,16 @@ type externalTypeDefinition struct {
 		NoValidation *bool
 	}
 	Embedded bool
+}
+
+// isInterfaceKind tells if the kind hint describes a Go interface, for which nil is the zero value.
+func (d *externalTypeDefinition) isInterfaceKind() bool {
+	switch d.Hints.Kind {
+	case "interface", "null", "stream":
+		return true
+	default:
+		return false
+	}
 }
 
 func hasExternalType(diagnostics *diagnostics, ext spec.Extensions) (*externalTypeDefinition, bool) {

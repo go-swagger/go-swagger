@@ -745,6 +745,10 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
         return nil
       }
       {{- end }}
+    {{ else if and .Required .IsInterface (ne .ValueExpression .ReceiverName) }}{{/* e.g. a $ref to an external interface */}}
+      if {{ .ValueExpression }} == nil {
+        return errors.Required({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ValueExpression }})
+      }
     {{ end }}
     {{- if and (or .IsAliased (ne .ValueExpression .ReceiverName)) (not .SkipExternalValidation) }}{{/* prevents generated code to call itself: case of aliased types */}}
       {{- if or (and (or .IsNullable) (not .IsMapNullOverride)) .IsMap .IsArray }}
@@ -879,7 +883,7 @@ func {{ .ValuesFunc }}() []{{ template "dereffedSchemaType" .ValueSchema }} {
       {{- end }}
     {{- end }}
     {{ template "objectvalidator" . }}
-  {{- else if and .IsExternal .Required }}
+  {{- else if and (or .IsExternal .IsStream) .Required }}{{/* IsExternal is not set by a $ref to an external stream */}}
     {{- if or .IsNullable .IsInterface }}
       if {{ .ValueExpression }} == nil {
         return errors.Required({{ .ErrPath }}, {{ printf "%q" .Location }}, {{ .ValueExpression }})

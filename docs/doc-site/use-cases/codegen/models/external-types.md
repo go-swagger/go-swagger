@@ -183,8 +183,8 @@ The types of the `go-openapi` packages that every model imports, such as `strfmt
 required `at` is set.
 
 `hints.kind: interface` and `hints.kind: stream` also skip validation, and the field is never a pointer, even when
-required. One case is broken: a required `$ref` to a definition with `kind: interface` still calls `Validate`, and does
-not compile if the type has no `Validate`. Add `noValidation: true` next to `kind`. The fix waits for v2.
+required. `Validate` only checks that a required value is not `nil`. If the interface has a `Validate` method, set
+`noValidation: false` on the definition: `Validate` then calls it on a required `$ref`.
 
 ## Wrap a type that cannot validate: `embedded: true`
 
