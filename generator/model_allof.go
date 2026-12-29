@@ -395,11 +395,24 @@ func (sg *schemaGenContext) markMemberKeys(members []spec.Schema) {
 		keys.whole[position] = sg.GenSchema.AllOf[position].IsBaseType
 	}
 
-	sg.markCapturingMembers(keys)
+	ownMap := hasOwnMap(&sg.Schema)
+	if ownMap {
+		// the map of the composed type keeps the keys that no member declares: makeGenSchema names the field
+		sg.GenSchema.UndeclaredKeys = &GenUndeclaredKeys{Declared: slices.Sorted(maps.Keys(sg.declaredKeys(keys, -1)))}
+	}
+	sg.markCapturingMembers(keys, ownMap)
 	sg.markYAMLInline(built, members)
 	if sg.StrictAdditionalProperties {
-		sg.markStrictMembers(keys, members)
+		sg.markStrictMembers(keys, members, ownMap)
 	}
+}
+
+// hasOwnMap tells if schema keeps the keys it does not declare in a map of its own: additionalProperties is true or a
+// schema.
+func hasOwnMap(schema *spec.Schema) bool {
+	additional := schema.AdditionalProperties
+
+	return additional != nil && (additional.Allows || additional.Schema != nil)
 }
 
 // markCapturingMembers marks the members that keep the keys they do not declare. Without it, such a member receives
@@ -407,11 +420,12 @@ func (sg *schemaGenContext) markMemberKeys(members []spec.Schema) {
 // the property twice.
 //
 // The first such member keeps the keys that no member declares (SiblingKeys). The next ones receive only the keys
-// they declare (OwnKeysOnly), so that each key is held by one member.
+// they declare (OwnKeysOnly), so that each key is held by one member. When the composed type has a map of its own
+// (ownMap), its map keeps these keys, and every capturing member receives only the keys it declares.
 //
 // A polymorphic member is never filtered: its factory, Unmarshal<Base>, decodes the whole object.
-func (sg *schemaGenContext) markCapturingMembers(keys allOfKeys) {
-	var keeper bool // a member already keeps the keys that no member declares
+func (sg *schemaGenContext) markCapturingMembers(keys allOfKeys, ownMap bool) {
+	keeper := ownMap // a map already keeps the keys that no member declares
 	for position := range keys.built {
 		if !keys.captures[position] || keys.whole[position] {
 			continue
@@ -448,10 +462,10 @@ func (sg *schemaGenContext) markCapturingMembers(keys allOfKeys) {
 // unevaluatedProperties does in later JSON Schema drafts. A member decodes strictly too, so it receives only the keys
 // it declares.
 //
-// The composed type does not check keys when a member keeps unknown keys in a map, or when a member is an external
-// type, whose JSON names are not known.
-func (sg *schemaGenContext) markStrictMembers(keys allOfKeys, members []spec.Schema) {
-	strict := !slices.Contains(keys.captures, true) && !slices.Contains(keys.external, true)
+// The composed type does not check keys when it or a member keeps unknown keys in a map (ownMap), or when a member
+// is an external type, whose JSON names are not known.
+func (sg *schemaGenContext) markStrictMembers(keys allOfKeys, members []spec.Schema, ownMap bool) {
+	strict := !ownMap && !slices.Contains(keys.captures, true) && !slices.Contains(keys.external, true)
 	if strict {
 		sg.GenSchema.UndeclaredKeys = &GenUndeclaredKeys{
 			Declared: slices.Sorted(maps.Keys(sg.declaredKeys(keys, -1))),

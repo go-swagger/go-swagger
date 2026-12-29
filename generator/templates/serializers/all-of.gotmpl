@@ -3,6 +3,7 @@
 func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   {{- $filtering := and .UndeclaredKeys .UndeclaredKeys.Reject }}
   {{- range .AllOf }}{{ if or .CapturesKeys .OwnKeysOnly }}{{ $filtering = true }}{{ end }}{{ end }}
+  {{- if .UndeclaredKeysMap }}{{ $filtering = true }}{{ end }}
   {{- if $filtering }}
   // each member receives only the keys it takes
   var _keys map[string]json.RawMessage
@@ -145,8 +146,25 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
       {{- end }}
     {{ end }}
   {{- end }}
-  {{ if .HasAdditionalProperties }}
-  // TODO: AdditionalProperties
+  {{- with .UndeclaredKeysMap }}
+
+  // the keys that no member declares
+  for k, v := range _keys {
+    {{- if .Declared }}
+    switch k {
+    case {{ range $i, $k := .Declared }}{{ if $i }}, {{ end }}{{ printf "%q" $k }}{{ end }}:
+      continue
+    }
+    {{- end }}
+    var value {{ template "schemaType" .Value }}
+    if err := jsonutils.ReadJSON(v, &value); err != nil {
+      return err
+    }
+    if {{ $receiverName }}.{{ .Field }} == nil {
+      {{ $receiverName }}.{{ .Field }} = make(map[string]{{ template "schemaType" .Value }})
+    }
+    {{ $receiverName }}.{{ .Field }}[k] = value
+  }
   {{- end }}
   {{- if .AdditionalItems }}
   // TODO: AdditionalItems
@@ -248,9 +266,14 @@ func ({{.ReceiverName}} {{ .GoName }}) MarshalJSON() ([]byte, error) {
     }
     _parts = append(_parts, jsonDataProps{{ $part }})
   {{- end }}
-  {{- if .HasAdditionalProperties }}
-  {{- end }}
-  {{- if .HasAdditionalItems }}
+  {{- with .UndeclaredKeysMap }}
+  if len({{ $receiverName }}.{{ .Field }}) > 0 {
+    _jsonMap, err := jsonutils.WriteJSON({{ $receiverName }}.{{ .Field }})
+    if err != nil {
+      return nil, err
+    }
+    _parts = append(_parts, _jsonMap)
+  }
   {{- end }}
   return jsonutils.ConcatJSON(_parts...), nil
 }

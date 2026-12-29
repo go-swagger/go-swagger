@@ -2260,6 +2260,14 @@ func (sg *schemaGenContext) makeGenSchema() error {
 		// a map type, e.g. an allOf member with only additionalProperties: the field takes the name of its values
 		sg.GenSchema.MapField = sg.GenSchema.AdditionalProperties.GoName
 	}
+	if keys := sg.GenSchema.UndeclaredKeys; keys != nil && !keys.Reject && sg.GenSchema.AdditionalProperties != nil {
+		// an allOf with a map of its own (see [schemaGenContext.markMemberKeys]): the map keeps the undeclared keys
+		keys.Field = sg.GenSchema.MapField
+		if !sg.GenSchema.IsExported {
+			keys.Field += "Field" // as schemaBody names it
+		}
+		keys.Value = sg.GenSchema.AdditionalProperties
+	}
 
 	// rewrite value expression from top-down
 	cur := &sg.GenSchema

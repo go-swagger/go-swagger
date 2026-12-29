@@ -1,0 +1,43 @@
+swagger: "2.0"
+info:
+  title: an allOf with additionalProperties of its own keeps the keys that no member declares
+  version: "1.0"
+paths:
+  /things:
+    get:
+      responses:
+        200:
+          description: a thing
+          schema: {$ref: '#/definitions/Any'}
+definitions:
+  Base:
+    type: object
+    properties:
+      b: {type: string}
+  # a member that keeps unknown keys in its own map of integers
+  Counts:
+    type: object
+    properties:
+      c: {type: string}
+    additionalProperties: {type: integer}
+  # additionalProperties: true next to a $ref member and an inline member
+  Any:
+    allOf:
+      - $ref: '#/definitions/Base'
+      - properties:
+          a: {type: string}
+    additionalProperties: true
+  # a map of strings with a validation, and properties next to allOf
+  Short:
+    allOf:
+      - $ref: '#/definitions/Base'
+    properties:
+      p: {type: string}
+    additionalProperties: {type: string, maxLength: 3}
+  # a member with its own map: the composed map keeps the unknown keys
+  Both:
+    allOf:
+      - $ref: '#/definitions/Counts'
+      - properties:
+          a: {type: string}
+    additionalProperties: {type: string}
