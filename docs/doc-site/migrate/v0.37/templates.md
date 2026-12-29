@@ -173,6 +173,10 @@ See [Available filters in templates](../../use-cases/codegen/customization/templ
 A `--template-plugin` adds its functions to the same map, and wins over a shipped function of the same name. Go
 plugins do not load on Windows: v0.36 ignored the plugin there, and v0.37 returns an error.
 
+The same plugin may also export `RegisterFormats`, which registers the Go types of formats so that validation can check
+their default values. See [Custom formats](../../use-cases/codegen/models/custom-formats.md#check-defaults-with-a-plugin).
+The released binaries and the docker images are built without cgo, so they cannot load a plugin.
+
 ## Imports
 
 v0.36 formatted the generated code with `goimports`, which added the imports a template had left out. v0.37 does not:

@@ -4,12 +4,20 @@
 package gentest
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"testing"
 
 	"github.com/go-openapi/testify/v2/require"
+)
+
+// builtPlugins keeps one build of each fixture. A plugin package can be loaded from one file only.
+var (
+	builtPluginsMu sync.Mutex
+	builtPlugins   = map[string]string{}
 )
 
 // BuildPlugin builds the go plugin in the package at srcDir and returns the path of the built file.
@@ -26,7 +34,16 @@ func BuildPlugin(t *testing.T, srcDir string) string {
 		t.Skip("go plugins are not supported on windows")
 	}
 
-	built := filepath.Join(t.TempDir(), "funcs.so")
+	builtPluginsMu.Lock()
+	defer builtPluginsMu.Unlock()
+	if built, ok := builtPlugins[srcDir]; ok {
+		return built
+	}
+
+	// the file must outlive the test that built it: a plugin package loads from one file only
+	dir, err := os.MkdirTemp("", "goswagger-plugin-") //nolint:usetesting // t.TempDir is removed when that test ends
+	require.NoError(t, err)
+	built := filepath.Join(dir, "plugin.so")
 
 	args := []string{"build", "-buildmode=plugin"}
 	if raceEnabled {
@@ -38,6 +55,7 @@ func BuildPlugin(t *testing.T, srcDir string) string {
 	build := exec.CommandContext(t.Context(), "go", args...)
 	out, err := build.CombinedOutput()
 	require.NoErrorf(t, err, "building the plugin fixture: %s", out)
+	builtPlugins[srcDir] = built
 
 	return built
 }

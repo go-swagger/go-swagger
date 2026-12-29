@@ -77,7 +77,7 @@ type GenOpts struct {
 	WithXML                bool
 	TemplateDir            string
 	Template               string // use registered contrib template
-	TemplatePlugin         string // TemplatePlugin names an optional Go plugin contributing template functions (not available on windows).
+	TemplatePlugin         string // TemplatePlugin names an optional Go plugin contributing template functions or formats (not available on windows).
 	RegenerateConfigureAPI bool
 	Operations             []string
 	Models                 []string
@@ -160,12 +160,13 @@ type GenOpts struct {
 	// The generator calls it from one goroutine at a time. When nil, diagnostics are dropped.
 	OnDiagnostic func(Diagnostic) `json:"-"`
 
-	templates   *templatesrepo.Repository
-	site        *site // the pages of generate markdown site, see pageRef
-	funcMap     template.FuncMap
-	novalidate  bool
-	skipImports bool
-	formats     strfmt.ExtendedRegistry // nil for strfmt.Default, see formatRegistry
+	templates     *templatesrepo.Repository
+	site          *site // the pages of generate markdown site, see pageRef
+	funcMap       template.FuncMap
+	novalidate    bool
+	skipImports   bool
+	formats       strfmt.ExtendedRegistry // nil for strfmt.Default, see formatRegistry
+	pluginFormats []GenFormat             // formats only the plugin registers, see CustomFormats
 
 	app           *genapp.GoGenApp  // renders and writes every file, see buildApp
 	imports       *genapp.ImportSet // imports of the formatted files, see ImportedPackages
@@ -236,8 +237,9 @@ func WithViper(cfg *viper.Viper) Option {
 	return func(g *GenOpts) { g.Viper = cfg }
 }
 
-// WithTemplatePlugin sets a Go plugin providing extra template functions.
+// WithTemplatePlugin sets a Go plugin providing extra template functions, formats, or both.
 //
+// A plugin registers formats by exporting RegisterFormats. See [RegistryWithPlugin].
 // Go plugins are not supported on Windows, where the option is ignored.
 func WithTemplatePlugin(pluginPath string) Option {
 	return func(g *GenOpts) { g.TemplatePlugin = pluginPath }

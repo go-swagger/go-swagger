@@ -7,18 +7,26 @@ package plugins
 
 import (
 	"fmt"
-	"plugin"
 	"text/template"
 )
 
 func loadFuncMapPlugin(pluginPath string) (template.FuncMap, error) {
-	loaded, err := plugin.Open(pluginPath)
+	loaded, err := openPlugin(pluginPath)
 	if err != nil {
 		return nil, fmt.Errorf("could not open the template plugin %q: %w", pluginPath, err)
 	}
 
 	symbol, err := loaded.Lookup("AddFuncs")
 	if err != nil {
+		// a plugin may only register formats
+		registers, formatErr := pluginRegistersFormats(loaded, pluginPath)
+		if formatErr != nil {
+			return nil, formatErr
+		}
+		if registers {
+			return template.FuncMap{}, nil
+		}
+
 		return nil, fmt.Errorf("the template plugin %q exports no AddFuncs: %w", pluginPath, err)
 	}
 

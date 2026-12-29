@@ -22,6 +22,7 @@ Help Options:
 [validate command options]
           --allow-duplicate-keys     accept a YAML mapping that repeats a key, and keep the first value
           --yaml11                   read YAML as version 1.1: yes is true, 010 is 8
+      -p, --template-plugin=         a Go plugin that registers formats
           --skip-warnings            when present will not show up warnings upon validation
           --stop-on-error            when present will not continue validation after critical errors are found
 

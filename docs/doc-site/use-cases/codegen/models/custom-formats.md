@@ -162,13 +162,50 @@ program does not undo your validator.
 
 `strfmt.Default` is shared by the whole program: two APIs can't use one format name with two Go types.
 
+## Check defaults with a plugin
+
+The configuration file names a Go type. It does not load that type, so validation cannot use it.
+
+A Go plugin can load the type and register it. The plugin exports:
+
+```go
+func RegisterFormats(registry strfmt.ExtendedRegistry) error {
+	registry.Add("sku", new(custom.SKU), func(text string) bool {
+		return len(text) > 0 && text[0] == 'K'
+	})
+
+	return registry.AddNumber("number", "decimal", new(custom.Decimal), custom.IsDecimal)
+}
+```
+
+Build it with `go build -buildmode=plugin`, then pass the file:
+
+```cmd
+swagger validate -p formats.so swagger.yaml
+swagger generate server -f swagger.yaml -C config.yaml -p formats.so
+```
+
+Validation then checks the `default` values and the `example` values of those formats. An alias in the configuration file is
+checked with the format it stands for, once the plugin has registered that format. If nothing has registered the target, the
+alias keeps its own name, so an alias such as `date` is still validated as `date`.
+
+A format may come from the configuration file, from the plugin, or from both. The configuration file wins. When only the plugin
+registers a format, generated code uses its Go type and registers the format in the constructors of the server and the clients.
+The Go type must be in a package that generated code can import: a type declared in the `main` package of the plugin is an error.
+The validator of the plugin checks the spec. Generated code uses the `validator` of the configuration file, or accepts any value
+the Go type can read.
+
+The plugin and the `swagger` binary must be built with the same Go version, the same build flags, and the same version of every
+package they share, not only `go-openapi/strfmt`. Go plugins need cgo. The released binaries and the docker images are built
+without cgo, so they cannot load a plugin. Build `swagger` from source to load one. Go plugins do not load on Windows.
+
 ## Limits
 
-The generator does not run your Go code, so it can't check a `default` or an `enum` value of your formats. `swagger validate`
-does not read the configuration file, and warns that it does not know them.
+Without a plugin, the generator does not run your Go code, so it can't check a `default` or an `enum` value of your formats.
+`swagger validate` does not read the configuration file, and warns that it does not know them.
 
 If your type can't read one of these values, the generated code panics: at startup for an `enum` in a model, and when it sets the
 default values for a parameter. A type with `underlying: string` takes its `default` as is.
 
-The spec is still validated against `strfmt` for a format that you replace. If a `default` is valid for your type only,
-`swagger generate` stops with an error: use `--skip-validation`.
+Without a plugin, the spec is still validated against `strfmt` for a format that you replace. If a `default` is valid for your
+type only, `swagger generate` stops with an error: use `--skip-validation`, or pass a plugin that registers the new type.

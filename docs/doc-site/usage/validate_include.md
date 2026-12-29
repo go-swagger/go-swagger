@@ -82,6 +82,9 @@ checked, and known defects.
 * `--skip-warnings` hides the warnings. It does not change the result.
 * `--allow-duplicate-keys` and `--yaml11` change how YAML is read: see
   [How does go-swagger read YAML specs?](../faq/faq_swagger.md#how-does-go-swagger-read-yaml-specs)
+* `-p`, `--template-plugin` loads a Go plugin that registers formats. Validation then checks the `default` and `example`
+  values of those formats. See [Custom formats](../use-cases/codegen/models/custom-formats.md#check-defaults-with-a-plugin).
+  Go plugins need cgo, and do not load on Windows. The released binaries and the docker images cannot load a plugin.
 
 ### Reading the messages
 
