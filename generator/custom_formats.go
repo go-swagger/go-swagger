@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"go/token"
 	"go/types"
+	"maps"
 	"reflect"
 	"regexp"
 	"slices"
@@ -72,7 +73,8 @@ type FormatOpts struct {
 	// It has the same default as Ordered.
 	MultipleOf string `mapstructure:"multiple_of"`
 
-	// Validator is the name of a func(string) bool of the same package. By default, any value is valid.
+	// Validator is the name of a func(string) bool of the same package. It defaults to the validator that a package or a plugin
+	// registers with the same format and the same Go type. Without one, any value is valid.
 	Validator string `mapstructure:"validator"`
 }
 
@@ -80,8 +82,8 @@ const (
 	configNone   = "none"
 	configNative = "native"
 
-	// formatEntryHint ends the errors about a format of the plugin that an entry of the configuration file solves.
-	formatEntryHint = "declare the format in the configuration file"
+	// packageAliasHint ends the errors about two packages with the same name.
+	packageAliasHint = "declare the format in the configuration file with an alias"
 )
 
 var (
@@ -118,8 +120,8 @@ var (
 
 	errBinaryFormat = errors.New(`"binary" can't be replaced: it is a stream in a body or in a response`)
 
-	// errPluginFormat is the cause of any error in the formats of the plugin.
-	errPluginFormat = errors.New("invalid format in the plugin")
+	// errPluginFormat is the cause of any error in the formats of the plugin, or of [WithFormats].
+	errPluginFormat = errors.New("invalid registered format")
 )
 
 // GenFormat describes a format that generated code adds to the format registry.
@@ -136,7 +138,7 @@ func (f GenFormat) IsNumber() bool {
 }
 
 // CustomFormats returns the formats that generated code adds to the format registry: the ones of the configuration file, then
-// the ones that only the plugin registers.
+// the ones that only the plugin or [WithFormats] registers.
 func (g *GenOpts) CustomFormats() []GenFormat {
 	custom, ok := g.formats.(*customRegistry)
 	if !ok {
@@ -156,11 +158,12 @@ func (g *GenOpts) importCustomFormats(imports map[string]string) {
 	for _, goFormat := range custom.formats {
 		importFormat(imports, &goFormat)
 	}
+	maps.Copy(imports, custom.validatorImports)
 }
 
-// resolveFormats registers the formats of the plugin, then puts the formats of the configuration file on top.
+// resolveFormats registers the formats of [WithFormats] and of the plugin, then puts the formats of the configuration file on top.
 func (g *GenOpts) resolveFormats() error {
-	base, added, err := g.loadPluginFormats()
+	base, added, err := g.loadFormats()
 	if err != nil {
 		return err
 	}
@@ -249,6 +252,8 @@ type customRegistry struct {
 	formats    map[string]strfmt.GoFormat // by normalized name
 	aliases    map[string]string          // normalized alias to the name of the format
 	registered []GenFormat                // in the order of the configuration file, then of the plugin
+
+	validatorImports map[string]string // name to import path, for a validator that is not in the package of the Go type
 }
 
 // ContainsName reports whether the registry underneath knows the format, or the format an alias stands for.
@@ -328,6 +333,7 @@ func newCustomRegistry(
 		ExtendedRegistry: base,
 		formats:          make(map[string]strfmt.GoFormat, len(entries)),
 		aliases:          make(map[string]string),
+		validatorImports: make(map[string]string),
 	}
 	builder := customFormatBuilder{
 		customRegistry: registry,
@@ -461,18 +467,23 @@ func (b *customFormatBuilder) addGoType(entry FormatOpts) error {
 		return fmt.Errorf("packages %q and %q have the same name %q: set alias on one of them", seen, entry.Package, goFormat.PkgName)
 	}
 
-	validator := ""
 	if entry.Validator != "" {
-		validator = goFormat.PkgName + "." + entry.Validator
+		goFormat.Validator, goFormat.ValidatorPkgPath = entry.Validator, entry.Package
+	} else if known, _ := b.ExtendedRegistry.GoFormat(entry.Type, entry.Format); known.PkgPath == entry.Package && known.GoType == entry.GoType {
+		goFormat.Validator, goFormat.ValidatorPkgPath = known.Validator, known.ValidatorPkgPath
 	}
-	b.register(goFormat, validator)
 
-	return nil
+	return b.register(goFormat)
 }
 
 // register keeps the Go type of a format, for generated code to use it and to add it to the format registry.
-func (b *customFormatBuilder) register(goFormat strfmt.GoFormat, validator string) {
+func (b *customFormatBuilder) register(goFormat strfmt.GoFormat) error {
 	b.packages[goFormat.PkgName] = goFormat.PkgPath
+	validator, err := b.qualifiedValidator(goFormat)
+	if err != nil {
+		return err
+	}
+
 	b.formats[strfmt.DefaultNameNormalizer(goFormat.Format)] = goFormat
 	b.registered = append(b.registered, GenFormat{
 		Name:        goFormat.Format,
@@ -480,6 +491,48 @@ func (b *customFormatBuilder) register(goFormat strfmt.GoFormat, validator strin
 		GoType:      qualifiedGoType(goFormat),
 		Validator:   validator,
 	})
+
+	return nil
+}
+
+// qualifiedValidator returns the validator of a format with its package, or an empty string if the format has none.
+func (b *customFormatBuilder) qualifiedValidator(goFormat strfmt.GoFormat) (string, error) {
+	if goFormat.Validator == "" {
+		return "", nil
+	}
+	if goFormat.ValidatorPkgPath == goFormat.PkgPath {
+		return goFormat.PkgName + "." + goFormat.Validator, nil
+	}
+
+	pkgName, err := b.registeredPackageName(goFormat.ValidatorPkgPath)
+	if err != nil {
+		return "", err
+	}
+	b.packages[pkgName] = goFormat.ValidatorPkgPath
+	if goFormat.ValidatorPkgPath != strfmtPkgPath { // the templates already import strfmt
+		b.validatorImports[pkgName] = goFormat.ValidatorPkgPath
+	}
+
+	return pkgName + "." + goFormat.Validator, nil
+}
+
+// registeredPackageName returns the name that generated code gives to the package of a registered format, or of its validator.
+func (b *customFormatBuilder) registeredPackageName(pkgPath string) (string, error) {
+	for name, seen := range b.packages {
+		if seen == pkgPath {
+			return name, nil
+		}
+	}
+
+	pkgName, err := b.packageName(FormatOpts{Package: pkgPath})
+	if err != nil {
+		return "", err
+	}
+	if seen, ok := b.packages[pkgName]; ok {
+		return "", fmt.Errorf("packages %q and %q have the same name %q: %s", seen, pkgPath, pkgName, packageAliasHint)
+	}
+
+	return pkgName, nil
 }
 
 // addPluginFormat describes the Go type of a format that the plugin registered.
@@ -494,29 +547,19 @@ func (b *customFormatBuilder) addPluginFormat(format pluginFormat) error {
 	if _, ok := b.aliases[normalized]; ok {
 		return nil
 	}
-	if normalized == binary {
-		return errBinaryFormat
-	}
 
 	goFormat, ok := b.ExtendedRegistry.GoFormat(format.swaggerType, format.name)
 	if !ok {
-		return errors.New("generated code can't use a Go type that is generic or not exported: " + formatEntryHint)
-	}
-	if goFormat.PkgName == "main" || goFormat.PkgPath == "" {
-		return fmt.Errorf("generated code can't import the Go type %s from package main: %s", goFormat.GoType, formatEntryHint)
+		return errors.New("no Go type for this format") // the recorder checks the formats before
 	}
 
-	pkgName, err := b.packageName(FormatOpts{Package: goFormat.PkgPath})
+	pkgName, err := b.registeredPackageName(goFormat.PkgPath)
 	if err != nil {
 		return err
 	}
-	if seen, ok := b.packages[pkgName]; ok && seen != goFormat.PkgPath {
-		return fmt.Errorf("packages %q and %q have the same name %q: %s with an alias", seen, goFormat.PkgPath, pkgName, formatEntryHint)
-	}
 	goFormat.PkgName = pkgName
-	b.register(goFormat, "")
 
-	return nil
+	return b.register(goFormat)
 }
 
 // describe converts an entry with a Go type. The caller sets the name of the package.

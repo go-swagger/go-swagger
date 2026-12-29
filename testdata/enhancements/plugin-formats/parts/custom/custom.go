@@ -6,6 +6,9 @@ package custom
 
 import "fmt"
 
+// IsPart validates the format "part": the Go type reads "P0", but it is not valid.
+func IsPart(text string) bool { return text != "P0" && text != "" && text[0] == 'P' }
+
 // Part is a reference that starts with "P".
 type Part string
 

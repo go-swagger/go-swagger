@@ -9,6 +9,7 @@ paths:
       parameters:
         - {name: price, in: query, type: number, format: decimal, minimum: 1, default: 1.5}
         - {name: code, in: query, type: string, format: code}
+        - {name: from, in: query, type: string, format: private-ip}
         - {name: body, in: body, required: true, schema: {$ref: '#/definitions/Item'}}
       responses:
         201: {description: added, schema: {$ref: '#/definitions/Item'}}
@@ -21,3 +22,4 @@ definitions:
       code: {type: string, format: code}
       reason: {type: string, format: reason}
       part: {type: string, format: part}
+      host: {type: string, format: private-ip, x-nullable: true}

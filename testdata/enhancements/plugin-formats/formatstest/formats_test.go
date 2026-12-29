@@ -33,6 +33,10 @@ func TestFormats(t *testing.T) {
 		status      int
 	}{
 		"valid values":        {"?price=2.25&code=E1", `{"code":"E1","part":"P1","price":1.25,"reason":"E2"}`, http.StatusCreated},
+		"valid address":       {"?from=10.0.0.1", `{"host":"10.0.0.2","price":1}`, http.StatusCreated},
+		"validator, query":    {"?from=8.8.8.8", `{"price":1}`, http.StatusUnprocessableEntity},
+		"validator, body":     {"", `{"host":"8.8.8.8","price":1}`, http.StatusUnprocessableEntity},
+		"validator, config":   {"", `{"part":"P0","price":1}`, http.StatusUnprocessableEntity},
 		"default":             {"", `{"price":1}`, http.StatusCreated},
 		"minimum in body":     {"", `{"price":0.5}`, http.StatusUnprocessableEntity},
 		"minimum in query":    {"?price=0.5", `{"price":1}`, http.StatusUnprocessableEntity},

@@ -4,6 +4,7 @@
 package generator
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 
@@ -12,14 +13,14 @@ import (
 	"github.com/go-swagger/go-swagger/generator/internal/plugins"
 )
 
-// formatRecorder keeps the names of the formats that a plugin adds: a registry can't list them.
+// formatRecorder keeps the names of the formats that a plugin or [WithFormats] adds: a registry can't list them.
 type formatRecorder struct {
 	strfmt.ExtendedRegistry
 
 	added []pluginFormat
 }
 
-// pluginFormat identifies a format in the registry that the plugin filled.
+// pluginFormat identifies a format in the registry of a [formatRecorder].
 type pluginFormat struct {
 	name        string
 	swaggerType string
@@ -61,53 +62,109 @@ func (r *formatRecorder) forget(name string) {
 	})
 }
 
+// check returns an error for each format that generated code can't register, because it can't name the Go type or the validator.
+//
+// The path of the plugin may be empty.
+func (r *formatRecorder) check(pluginPath string) error {
+	var errs []error
+	for _, format := range r.added {
+		if err := r.checkFormat(format, pluginPath); err != nil {
+			errs = append(errs, fmt.Errorf("%w: format %q: %w", errPluginFormat, format.name, err))
+		}
+	}
+
+	return errors.Join(errs...)
+}
+
+func (r *formatRecorder) checkFormat(format pluginFormat, pluginPath string) error {
+	if strfmt.DefaultNameNormalizer(format.name) == binary {
+		return errBinaryFormat
+	}
+
+	goFormat, ok := r.GoFormat(format.swaggerType, format.name)
+	switch {
+	case !ok:
+		return errors.New("the Go type must be exported, and not generic")
+	case goFormat.PkgName == "main":
+		return fmt.Errorf("the Go type %s is in package main, which generated code can't import: declare it in another package", goFormat.GoType)
+	case goFormat.Validator == "":
+		return errors.New("the validator must be an exported function, for generated code to call it: " +
+			"it can't be a closure, a method or a generic function")
+	case plugins.IsMainPackage(goFormat.ValidatorPkgPath, pluginPath):
+		return fmt.Errorf("the validator %s is in package main, which generated code can't import: declare it in another package",
+			goFormat.Validator)
+	}
+
+	return nil
+}
+
 // RegistryWithPlugin returns the formats used to validate a spec.
 //
-// An empty path returns [strfmt.Default]. Otherwise the plugin registers its formats in a copy of that registry,
-// so the default values and the examples of those formats are checked.
+// The functions of register, then the plugin, add their formats to a copy of [strfmt.Default], so the default values and the
+// examples of those formats are checked. With an empty path and no function, it returns [strfmt.Default].
 //
 // The plugin exports:
 //
 //	func RegisterFormats(registry strfmt.ExtendedRegistry) error
-func RegistryWithPlugin(pluginPath string) (strfmt.Registry, error) {
-	if pluginPath == "" {
+//
+// It returns an error if generated code can't use one of the formats: the Go type and the validator, an exported function, must be
+// in packages that generated code can import.
+func RegistryWithPlugin(pluginPath string, register ...func(strfmt.ExtendedRegistry) error) (strfmt.Registry, error) {
+	if pluginPath == "" && len(register) == 0 {
 		return strfmt.Default, nil
 	}
 
-	registry := cloneFormats()
-	registered, err := plugins.ApplyFormats(pluginPath, registry)
+	recorder, fromPlugin, err := registerFormats(pluginPath, register)
 	if err != nil {
 		return nil, err
 	}
-	if !registered {
+	if pluginPath != "" && !fromPlugin {
 		return nil, fmt.Errorf("the plugin %q exports no RegisterFormats", pluginPath)
 	}
 
-	return registry, nil
+	return recorder.ExtendedRegistry, nil
 }
 
-// loadPluginFormats returns the registry to put the formats of the configuration file on, and the formats that the plugin
-// added to it.
+// loadFormats returns the registry to put the formats of the configuration file on, and the formats that [WithFormats] and
+// the plugin added to it.
 //
-// The plugin gets a copy of the default registry. Without a plugin, or if it only adds template functions, there is nothing
-// to copy.
-func (g *GenOpts) loadPluginFormats() (strfmt.ExtendedRegistry, []pluginFormat, error) { //nolint:ireturn // the registry is an interface by design
-	if g.TemplatePlugin == "" {
+// They get a copy of the default registry. When nothing registers a format, there is nothing to copy.
+func (g *GenOpts) loadFormats() (strfmt.ExtendedRegistry, []pluginFormat, error) { //nolint:ireturn // the registry is an interface by design
+	if g.TemplatePlugin == "" && len(g.registerFormats) == 0 {
 		return g.formatRegistry(), nil, nil
 	}
 
-	recorder := &formatRecorder{ExtendedRegistry: cloneFormats()}
-	registered, err := plugins.ApplyFormats(g.TemplatePlugin, recorder)
+	recorder, fromPlugin, err := registerFormats(g.TemplatePlugin, g.registerFormats)
 	if err != nil {
 		return nil, nil, err
 	}
-	if !registered {
+	if !fromPlugin && len(g.registerFormats) == 0 {
 		return g.formatRegistry(), nil, nil
 	}
 
 	return recorder.ExtendedRegistry, recorder.added, nil
 }
 
-func cloneFormats() strfmt.ExtendedRegistry { //nolint:ireturn // the registry is an interface by design
-	return strfmt.NewFormats().(strfmt.ExtendedRegistry) //nolint:forcetypeassert // every registry built by strfmt implements it
+// registerFormats calls the functions of register, then the one of the plugin, on a copy of the default registry, and checks the
+// formats that they add. The path of the plugin may be empty. fromPlugin is false when the plugin exports no RegisterFormats.
+func registerFormats(pluginPath string, register []func(strfmt.ExtendedRegistry) error) (recorder *formatRecorder, fromPlugin bool, err error) {
+	registry, ok := strfmt.CloneRegistry(strfmt.Default)
+	if !ok { // a program that uses this package may replace the default registry
+		return nil, false, fmt.Errorf("can't copy strfmt.Default, a %T that strfmt did not build", strfmt.Default)
+	}
+	recorder = &formatRecorder{ExtendedRegistry: registry}
+	for _, add := range register {
+		if err = add(recorder); err != nil {
+			return nil, false, fmt.Errorf("could not register formats: %w", err)
+		}
+	}
+
+	if pluginPath != "" {
+		fromPlugin, err = plugins.ApplyFormats(pluginPath, recorder)
+		if err != nil {
+			return nil, false, err
+		}
+	}
+
+	return recorder, fromPlugin, recorder.check(pluginPath)
 }

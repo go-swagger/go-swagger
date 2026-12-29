@@ -8,17 +8,14 @@ import (
 	"net/netip"
 
 	"github.com/go-openapi/strfmt"
+
+	"github.com/go-swagger/go-swagger/testdata/enhancements/plugin-formats/addr"
 )
 
 // RegisterFormats adds the ip-addr format to the registry.
 func RegisterFormats(registry strfmt.ExtendedRegistry) error {
-	isAddr := func(text string) bool {
-		_, err := netip.ParseAddr(text)
-
-		return err == nil
-	}
-	registry.Add("ip-addr", new(netip.Addr), isAddr)
-	registry.Add("sku", new(netip.Addr), isAddr)
+	registry.Add("ip-addr", new(netip.Addr), addr.IsPrivate)
+	registry.Add("sku", new(netip.Addr), addr.IsPrivate)
 
 	return nil
 }

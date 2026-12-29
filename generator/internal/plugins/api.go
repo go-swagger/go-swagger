@@ -4,6 +4,8 @@
 package plugins
 
 import (
+	"debug/buildinfo"
+	"strings"
 	"text/template"
 
 	"github.com/go-openapi/strfmt"
@@ -36,4 +38,24 @@ func LoadFuncMap(pluginPath string) (template.FuncMap, error) {
 // ApplyFormats returns false when the plugin exports no RegisterFormats.
 func ApplyFormats(pluginPath string, registry strfmt.ExtendedRegistry) (bool, error) {
 	return applyFormatsPlugin(pluginPath, registry)
+}
+
+// IsMainPackage tells if pkgPath is a main package, which generated code can't import: the one of the plugin, or "main".
+//
+// The path of the main package comes from the build info of the plugin. A plugin built from a list of files has none, and Go
+// makes up a path such as "plugin/unnamed-8bc61195b4496329". The path of the plugin may be empty.
+func IsMainPackage(pkgPath, pluginPath string) bool {
+	if pkgPath == "main" {
+		return true
+	}
+	if pluginPath == "" {
+		return false
+	}
+	if strings.HasPrefix(pkgPath, "plugin/unnamed-") {
+		return true
+	}
+
+	info, err := buildinfo.ReadFile(pluginPath)
+
+	return err == nil && info.Path == pkgPath
 }

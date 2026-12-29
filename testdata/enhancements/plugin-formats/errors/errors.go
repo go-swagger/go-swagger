@@ -6,6 +6,9 @@ package errors
 
 import "fmt"
 
+// IsCode validates the format "code".
+func IsCode(text string) bool { return text != "" && text[0] == 'E' }
+
 // Code is a reference that starts with "E".
 type Code string
 
