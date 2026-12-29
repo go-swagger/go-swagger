@@ -1274,10 +1274,9 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 	if addp.Schema == nil {
 		// this is for AdditionalProperties:true|false
 		if addp.Allows {
-			// additionalProperties: true is rendered as: map[string]any
+			// additionalProperties: true is rendered as: map[string]any. The values are any JSON value: an empty
+			// schema, not an object, which --with-object-as-map would render as a map.
 			addp.Schema = &spec.Schema{}
-
-			addp.Schema.Typed("object", "")
 			sg.GenSchema.HasAdditionalProperties = true
 			sg.GenSchema.IsComplexObject = false
 			sg.GenSchema.IsMap = true

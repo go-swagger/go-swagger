@@ -87,6 +87,8 @@ func generateServerFixtures() map[string]generateFixture {
 		"map_field_name":                fixtureModelsProgram("map-field-name", "fixture-map-field-name.yaml", "models_test.go"),
 		"map_field_name_strict":         withModelOpts(fixtureModelsProgram("map-field-name", "fixture-map-field-name.yaml", "models_test.go"), func(o *GenOpts) { o.StrictAdditionalProperties = true }),
 		"map_field_name_deep_copy":      withModelOpts(fixtureModelsProgram("map-field-name", "fixture-map-field-name.yaml", "models_test.go"), func(o *GenOpts) { o.WantsDeepCopy = true }),
+		"objmap_true":                   withModelOpts(fixtureModelsProgram("objmap-true", "fixture-objmap-true.yaml", "models_test.go"), func(o *GenOpts) { o.WantsObjectAsMap = true }),
+		"objmap_true_default":           fixtureModelsProgram("objmap-true", "fixture-objmap-true.yaml", "models_test.go"),
 		"nullable_headers_2249":         fixture2249(defaultServerOpts, "server_nullable_headers_test.go", defaultServerTarget),
 		"go_run_generate_default_3000":  fixtureServerGoRunGenerateDefault3000(),
 		"yamlpc_import_1603":            fixtureServerYamlpcImport1603(),
