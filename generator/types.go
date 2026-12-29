@@ -342,11 +342,20 @@ func (t typeResolver) resolveExternalType(ext spec.Extensions) (*externalTypeDef
 		return extType, true
 	}
 
+	if extType.Hints.NoValidation == nil && isModelDefaultImport(extType.Import.Package) {
+		// no type of these packages has the Validate method that generated code calls, e.g. strfmt.DateTime
+		extType.Hints.NoValidation = new(true)
+	}
+
 	// NOTE:
-	// * basic deconfliction of the default alias
+	// * a package that every model imports keeps its name, e.g. strfmt. Any other package is renamed when it takes such a name
 	// * if no package is specified, defaults to models (as provided from CLI or defaut generation location for models)
 	toAlias := func(pkg string) string {
 		mangled := t.pkgMangler(pkg, "")
+		if modelDefaultImports()[mangled] == pkg {
+			return mangled
+		}
+
 		return pkgnames.Deconflict(mangled, func(in string) string {
 			return in + "ext"
 		})

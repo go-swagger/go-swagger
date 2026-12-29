@@ -346,25 +346,13 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		rejectUndeclaredKeys(&pg.GenSchema, specDoc.Spec(), &schema, opts.WantsObjectAsMap)
 	}
 
-	defaultImports := map[string]string{
-		"errors":      "github.com/go-openapi/errors",
-		"runtime":     "github.com/go-openapi/runtime",
-		"strfmt":      "github.com/go-openapi/strfmt",
-		"conv":        "github.com/go-openapi/swag/conv",
-		"jsonutils":   "github.com/go-openapi/swag/jsonutils",
-		"netutils":    "github.com/go-openapi/swag/netutils",
-		"stringutils": "github.com/go-openapi/swag/stringutils",
-		"typeutils":   "github.com/go-openapi/swag/typeutils",
-		"validate":    "github.com/go-openapi/validate",
-	}
-
+	defaultImports := modelDefaultImports()
 	imports := findImports(&pg.GenSchema)
 	for _, extra := range pg.ExtraSchemas {
 		// extra schemas are rendered in the same file: an anonymous allOf member may embed an external type
 		maps.Copy(imports, findImports(&extra))
 	}
 	if err := pkgnames.EnsureDedupedImports(defaultImports, imports); err != nil {
-		// guard against internal dev errors
 		return nil, err
 	}
 

@@ -69,7 +69,7 @@ if len({{ varname .ID }}J) > 0 {
   if psv != "" {
     _path = strings.ReplaceAll(_path, "{{ printf "{%s}" .Name }}", psv)
   } else {
-    return nil, errors.New("{{ camelize .ID }} is required on {{ pascalize $.Name }}URL")
+    return nil, stderrors.New("{{ camelize .ID }} is required on {{ pascalize $.Name }}URL")
   }
 }
 {{ else -}}
@@ -92,7 +92,7 @@ package {{ .Package }}
 
 import (
   "fmt"
-  "errors"
+  stderrors "errors"
   "net/url"
   golangswaggerpaths "path"
   "strings"
@@ -148,7 +148,7 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}URL) Build() (*url.URL, error) {
   if {{ varname .ID }}P != "" {
     _path = strings.ReplaceAll(_path, "{{ printf "{%s}" .Name }}", {{ varname .ID }}P)
   } else {
-    return nil, errors.New("{{ camelize .ID }} is required on {{ pascalize $.Name }}URL")
+    return nil, stderrors.New("{{ camelize .ID }} is required on {{ pascalize $.Name }}URL")
   }
   {{ end }}
 
@@ -190,10 +190,10 @@ func ({{ .ReceiverName }} *{{ pascalize .Name }}URL) String() string {
 // BuildFull builds a full url with scheme, host, path and query string
 func ({{ .ReceiverName }} *{{ pascalize .Name }}URL) BuildFull(scheme, host string) (*url.URL, error) {
   if scheme == "" {
-    return nil, errors.New("scheme is required for a full url on {{ pascalize .Name }}URL")
+    return nil, stderrors.New("scheme is required for a full url on {{ pascalize .Name }}URL")
   }
   if host == "" {
-    return nil, errors.New("host is required for a full url on {{ pascalize .Name }}URL")
+    return nil, stderrors.New("host is required for a full url on {{ pascalize .Name }}URL")
   }
 
   base, err := {{ .ReceiverName }}.Build()
