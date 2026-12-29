@@ -64,3 +64,9 @@ definitions:
       - $ref: '#/definitions/Expression'
       - properties:
           value: {type: integer}
+  # a subtype of a subtype that does not repeat the discriminator
+  Sum:
+    allOf:
+      - $ref: '#/definitions/Constant'
+      - properties:
+          other: {type: integer}

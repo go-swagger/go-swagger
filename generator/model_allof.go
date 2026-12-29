@@ -554,6 +554,9 @@ func collectDeclaredKeys(root *spec.Swagger, schema *spec.Schema, keys, visited 
 	for name := range schema.Properties {
 		keys[name] = struct{}{}
 	}
+	if schema.Discriminator != "" {
+		keys[schema.Discriminator] = struct{}{} // an invalid spec may name a discriminator that is not a property
+	}
 	for i := range schema.AllOf {
 		collectDeclaredKeys(root, &schema.AllOf[i], keys, visited)
 	}

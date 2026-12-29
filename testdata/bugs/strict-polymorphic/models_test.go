@@ -26,6 +26,20 @@ func decodeOwner(data string) (any, error) {
 	return &owner, err
 }
 
+func decodeConstant(data string) (any, error) {
+	var constant Constant
+	err := json.Unmarshal([]byte(data), &constant)
+
+	return &constant, err
+}
+
+func decodeSum(data string) (any, error) {
+	var sum Sum
+	err := json.Unmarshal([]byte(data), &sum)
+
+	return &sum, err
+}
+
 func decodeExpression(data string) (any, error) {
 	return UnmarshalExpression(bytes.NewReader([]byte(data)), runtime.JSONConsumer())
 }
@@ -47,6 +61,8 @@ func TestStrictPolymorphic(t *testing.T) {
 		{"Owner.pet", decodeOwner, `{"pet":{"kind":"Cat","lives":9}}`},
 		{"Expression", decodeExpression, `{"__type":"Expression"}`},
 		{"Constant", decodeExpression, `{"__type":"Constant","value":1}`},
+		{"Constant alone", decodeConstant, `{"__type":"Constant","value":1}`},
+		{"Sum alone", decodeSum, `{"__type":"Sum","value":1,"other":2}`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if _, err := c.decode(c.valid); err != nil {

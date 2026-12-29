@@ -589,9 +589,6 @@ func rejectUndeclaredKeys(gs *GenSchema, root *spec.Swagger, schema *spec.Schema
 
 	declared := make(map[string]struct{})
 	collectDeclaredKeys(root, schema, declared, make(map[string]struct{}))
-	if gs.DiscriminatorField != "" {
-		declared[gs.DiscriminatorField] = struct{}{} // a hierarchy may name a discriminator that no type declares
-	}
 	gs.UndeclaredKeys = &GenUndeclaredKeys{Declared: slices.Sorted(maps.Keys(declared)), Reject: true}
 }
 
