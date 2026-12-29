@@ -1,7 +1,7 @@
 {{- define "registerformats" }}
 {{- if and .GenOpts .GenOpts.CustomFormats }}
 
-// registerFormats adds the formats of the configuration file of go-swagger to a registry, then returns this registry.
+// registerFormats adds the formats of the configuration file and of the plugin to a registry, then returns this registry.
 //
 // It keeps a format that the registry has with the same Go type, so its validator may be replaced before or after this call.
 func registerFormats(registry strfmt.Registry) strfmt.Registry {

@@ -160,12 +160,13 @@ type GenOpts struct {
 	// The generator calls it from one goroutine at a time. When nil, diagnostics are dropped.
 	OnDiagnostic func(Diagnostic) `json:"-"`
 
-	templates   *templatesrepo.Repository
-	site        *site // the pages of generate markdown site, see pageRef
-	funcMap     template.FuncMap
-	novalidate  bool
-	skipImports bool
-	formats     strfmt.ExtendedRegistry // nil for strfmt.Default, see formatRegistry
+	templates     *templatesrepo.Repository
+	site          *site // the pages of generate markdown site, see pageRef
+	funcMap       template.FuncMap
+	novalidate    bool
+	skipImports   bool
+	formats       strfmt.ExtendedRegistry // nil for strfmt.Default, see formatRegistry
+	pluginFormats []GenFormat             // formats only the plugin registers, see CustomFormats
 
 	app           *genapp.GoGenApp  // renders and writes every file, see buildApp
 	imports       *genapp.ImportSet // imports of the formatted files, see ImportedPackages

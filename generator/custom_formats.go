@@ -120,6 +120,8 @@ type GenFormat struct {
 	SwaggerType string
 	GoType      string // with its package, e.g. "custom.Decimal"
 	Validator   string // with its package. Empty when any value is valid.
+	Package     string // import path, set for a format that only the plugin registers
+	PackageName string // name generated code gives to Package
 }
 
 // IsNumber tells if the format applies to a number or to an integer.
@@ -127,25 +129,45 @@ func (f GenFormat) IsNumber() bool {
 	return f.SwaggerType != str
 }
 
-// CustomFormats returns the formats of the configuration file that generated code adds to the format registry.
+// CustomFormats returns the formats that generated code adds to the format registry.
+//
+// A format of the configuration file wins over the same format from the plugin.
 func (g *GenOpts) CustomFormats() []GenFormat {
-	configured, ok := g.formats.(*configRegistry)
-	if !ok {
-		return nil
+	var formats []GenFormat
+	configured := map[string]struct{}{}
+	if registry, ok := g.formats.(*configRegistry); ok {
+		formats = append(formats, registry.registered...)
+		for _, format := range registry.registered {
+			configured[strfmt.DefaultNameNormalizer(format.Name)] = struct{}{}
+		}
+		for alias := range registry.aliases {
+			configured[alias] = struct{}{}
+		}
 	}
 
-	return configured.registered
+	for _, format := range g.pluginFormats {
+		if _, taken := configured[strfmt.DefaultNameNormalizer(format.Name)]; taken {
+			continue
+		}
+		formats = append(formats, format)
+	}
+
+	return formats
 }
 
 // importCustomFormats adds the packages of [GenOpts.CustomFormats] to imports.
 func (g *GenOpts) importCustomFormats(imports map[string]string) {
-	configured, ok := g.formats.(*configRegistry)
-	if !ok {
-		return
+	if configured, ok := g.formats.(*configRegistry); ok {
+		for _, goFormat := range configured.formats {
+			importFormat(imports, &goFormat)
+		}
 	}
 
-	for _, goFormat := range configured.formats {
-		importFormat(imports, &goFormat)
+	for _, format := range g.CustomFormats() {
+		if format.Package == "" || format.Package == strfmtPkgPath {
+			continue
+		}
+		imports[format.PackageName] = format.Package
 	}
 }
 
@@ -241,22 +263,22 @@ type configRegistry struct {
 
 // ContainsName reports whether the registry underneath knows the format, or the format an alias stands for.
 func (r *configRegistry) ContainsName(name string) bool {
-	return r.ExtendedRegistry.ContainsName(r.formatName(name))
+	return r.ExtendedRegistry.ContainsName(r.validationName(name))
 }
 
 // Validates checks a value against the format, or against the format an alias stands for.
 func (r *configRegistry) Validates(name, data string) bool {
-	return r.ExtendedRegistry.Validates(r.formatName(name), data)
+	return r.ExtendedRegistry.Validates(r.validationName(name), data)
 }
 
 // FormatType returns the Go type of the format, or of the format an alias stands for.
 func (r *configRegistry) FormatType(swaggerType, format string) (reflect.Type, bool) {
-	return r.ExtendedRegistry.FormatType(swaggerType, r.formatName(format))
+	return r.ExtendedRegistry.FormatType(swaggerType, r.validationName(format))
 }
 
 // Parse reads a value of the format, or of the format an alias stands for.
 func (r *configRegistry) Parse(name, data string) (any, error) {
-	return r.ExtendedRegistry.Parse(r.formatName(name), data)
+	return r.ExtendedRegistry.Parse(r.validationName(name), data)
 }
 
 // GoFormat describes the Go type of a format. For an alias, the description holds the name of the format, since
@@ -291,6 +313,19 @@ func (r *configRegistry) formatName(format string) string {
 	}
 
 	return format
+}
+
+// validationName returns the format to check.
+//
+// An alias is checked with the format it stands for, once the registry knows that format. Otherwise the alias keeps
+// its own name, so an alias such as "date" is still validated when nothing has registered the target.
+func (r *configRegistry) validationName(format string) string {
+	name := r.formatName(format)
+	if name != format && !r.ExtendedRegistry.ContainsName(name) {
+		return format
+	}
+
+	return name
 }
 
 func newConfigRegistry(

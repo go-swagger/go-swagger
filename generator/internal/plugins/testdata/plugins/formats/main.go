@@ -12,25 +12,25 @@ import (
 	"github.com/go-openapi/strfmt"
 )
 
-// sku is a reference that starts with "K".
-type sku string
+// SKU is a reference that starts with "K".
+type SKU string
 
-func (s sku) String() string { return string(s) }
+func (s SKU) String() string { return string(s) }
 
-func (s sku) MarshalText() ([]byte, error) { return []byte(s), nil }
+func (s SKU) MarshalText() ([]byte, error) { return []byte(s), nil }
 
-func (s *sku) UnmarshalText(text []byte) error {
-	*s = sku(text)
+func (s *SKU) UnmarshalText(text []byte) error {
+	*s = SKU(text)
 
 	return nil
 }
 
-// amount is a number with at most two decimals.
-type amount struct {
+// Amount is a number with at most two decimals.
+type Amount struct {
 	text string
 }
 
-func (a amount) String() string {
+func (a Amount) String() string {
 	if a.text == "" {
 		return "0"
 	}
@@ -38,9 +38,9 @@ func (a amount) String() string {
 	return a.text
 }
 
-func (a amount) MarshalJSON() ([]byte, error) { return []byte(a.String()), nil }
+func (a Amount) MarshalJSON() ([]byte, error) { return []byte(a.String()), nil }
 
-func (a *amount) UnmarshalJSON(data []byte) error {
+func (a *Amount) UnmarshalJSON(data []byte) error {
 	a.text = string(data)
 
 	return nil
@@ -48,9 +48,9 @@ func (a *amount) UnmarshalJSON(data []byte) error {
 
 // RegisterFormats adds the formats of this plugin to the registry.
 func RegisterFormats(registry strfmt.ExtendedRegistry) error {
-	registry.Add("sku", new(sku), func(text string) bool { return strings.HasPrefix(text, "K") })
+	registry.Add("sku", new(SKU), func(text string) bool { return strings.HasPrefix(text, "K") })
 
-	return registry.AddNumber("number", "amount", new(amount), func(text string) bool {
+	return registry.AddNumber("number", "amount", new(Amount), func(text string) bool {
 		_, decimals, found := strings.Cut(text, ".")
 
 		return !found || len(decimals) <= 2

@@ -186,12 +186,18 @@ swagger generate server -f swagger.yaml -C config.yaml -p formats.so
 ```
 
 Validation then checks the `default` values and the `example` values of those formats. An alias in the configuration file is
-checked with the format it stands for, once the plugin has registered that format.
+checked with the format it stands for, once the plugin has registered that format. If nothing has registered the target, the
+alias keeps its own name, so an alias such as `date` is still validated as `date`.
 
-The plugin and the `swagger` binary must be built with the same Go version, and with the same version of `go-openapi/strfmt`.
-Go plugins do not load on Windows.
+A format may come from the configuration file, from the plugin, or from both. The configuration file wins. When only the plugin
+registers a format, generated code uses its Go type and registers the format in the constructors of the server and the clients.
+The Go type must be in a package that generated code can import: a type declared in the `main` package of the plugin is an error.
+The validator of the plugin checks the spec. Generated code uses the `validator` of the configuration file, or accepts any value
+the Go type can read.
 
-The configuration file is still what tells generated code which Go type to use. The plugin does not replace it.
+The plugin and the `swagger` binary must be built with the same Go version, the same build flags, and the same version of every
+package they share, not only `go-openapi/strfmt`. Go plugins need cgo. The released binaries and the docker images are built
+without cgo, so they cannot load a plugin. Build `swagger` from source to load one. Go plugins do not load on Windows.
 
 ## Limits
 
