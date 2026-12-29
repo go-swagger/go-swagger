@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package app
 
 import (
 	"errors"
@@ -24,7 +24,8 @@ var opts struct {
 	// Version bool `long:"version" short:"v" description:"print the version of the command"`
 }
 
-func main() {
+// Main runs the swagger command with the arguments of the process, and exits with status 1 on an error.
+func Main() {
 	var doc docCommand
 	parser, err := register(&doc)
 	if err != nil {

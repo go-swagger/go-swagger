@@ -4,7 +4,7 @@
 
 Go implementation of [OpenAPI 2.0](https://swagger.io/specification/v2/) (Swagger).
 Generates server, client, CLI, and model code from specs — or specs from annotated Go source.
-Entry point: `cmd/swagger/swagger.go` (CLI built on `jessevdk/go-flags`).
+Entry point: `cmd/swagger/main.go`, command line in `cmd/swagger/internal/app` (CLI built on `jessevdk/go-flags`).
 
 ### Key packages
 

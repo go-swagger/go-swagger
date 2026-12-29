@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Command completion-scripts renders the shell completion scripts of swagger with
-// github.com/spf13/cobra, into cmd/swagger/completion.
+// github.com/spf13/cobra, into cmd/swagger/internal/app/completion.
 //
 // The swagger binary embeds these scripts (swagger completion) and answers their
 // requests (swagger __complete) with the completions of its go-flags parser. Rendering
@@ -10,7 +10,7 @@
 //
 // Run it from the root of the repository, after a cobra upgrade in this module's go.mod:
 //
-//	go run -C hack/completion-scripts . ../../cmd/swagger/completion
+//	go run -C hack/completion-scripts . ../../cmd/swagger/internal/app/completion
 package main
 
 import (
