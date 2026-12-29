@@ -231,6 +231,13 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
 func ({{.ReceiverName}} {{ .GoName }}) MarshalJSON() ([]byte, error) { {{ $receiverName := .ReceiverName }}
 	var b1, b2, b3 []byte
 	var err error
+  {{- if .DiscriminatorUndeclared }}
+	// the discriminator is not a property
+	b0, err := json.Marshal(map[string]string{ {{ printf "%q" .DiscriminatorField }}: {{ printf "%q" .DiscriminatorValue }} })
+	if err != nil {
+		return nil, err
+	}
+  {{- end }}
 	b1, err = json.Marshal({{ template "withoutBaseTypeBodyOrNonExported" . }})
 	if err != nil {
 		return nil, err
@@ -258,5 +265,5 @@ func ({{.ReceiverName}} {{ .GoName }}) MarshalJSON() ([]byte, error) { {{ $recei
   }
   {{- end }}
 
-	return jsonutils.ConcatJSON(b1, b2, b3), nil
+	return jsonutils.ConcatJSON({{ if .DiscriminatorUndeclared }}b0, {{ end }}b1, b2, b3), nil
 }

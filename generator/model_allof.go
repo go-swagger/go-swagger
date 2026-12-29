@@ -576,6 +576,23 @@ func collectDeclaredKeys(root *spec.Swagger, schema *spec.Schema, keys, visited 
 	}
 }
 
+// declaresProperty tells if schema, its allOf members or the definitions they refer to declare the property name.
+func declaresProperty(root *spec.Swagger, schema *spec.Schema, name string, visited map[string]struct{}) bool {
+	if target, ok := followRef(root, schema, visited); ok {
+		return declaresProperty(root, target, name, visited)
+	}
+	if _, ok := schema.Properties[name]; ok {
+		return true
+	}
+	for i := range schema.AllOf {
+		if declaresProperty(root, &schema.AllOf[i], name, visited) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // capturesKeys tells if schema keeps the JSON keys it does not declare: a map, or an allOf with a map member. An
 // external type (x-go-type) is not known: it does not capture keys.
 func capturesKeys(root *spec.Swagger, schema *spec.Schema, objectAsMap bool, visited map[string]struct{}) bool {

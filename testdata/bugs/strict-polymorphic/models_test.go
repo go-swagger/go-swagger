@@ -105,6 +105,26 @@ func TestStrictPolymorphic(t *testing.T) {
 		}
 	})
 
+	// the discriminator __type is not a property: MarshalJSON writes it, so the value decodes back through its base
+	for _, input := range []string{`{"__type":"Expression"}`, `{"__type":"Constant","value":1}`} {
+		t.Run("round trip "+input, func(t *testing.T) {
+			value, err := decodeExpression(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			output, err := json.Marshal(value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(output) != input {
+				t.Fatalf("round trip: got %s, want %s", output, input)
+			}
+			if _, err := decodeExpression(string(output)); err != nil {
+				t.Fatalf("decode %s: %v", output, err)
+			}
+		})
+	}
+
 	t.Run("Bird keeps the unknown keys in its map", func(t *testing.T) {
 		input := `{"kind":"Bird","wings":2,"extra":"e"}`
 		animal, err := decodeAnimal(input)

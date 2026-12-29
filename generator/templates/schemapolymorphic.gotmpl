@@ -219,7 +219,7 @@ func ({{ .ReceiverName }} *{{ $impl }}) UnmarshalJSON(raw []byte) error {
 
 // MarshalJSON marshals a {{ $impl }} to a JSON value, {{ escapeDoubleQuoted .DiscriminatorField }} included
 func ({{ .ReceiverName }} {{ $impl }}) MarshalJSON() ([]byte, error) {
-  {{- if .ImplKeys }}
+  {{- if or .ImplKeys .DiscriminatorUndeclared }}
   props, err := json.Marshal(struct {
   {{- else }}
   return json.Marshal(struct {
@@ -236,7 +236,30 @@ func ({{ .ReceiverName }} {{ $impl }}) MarshalJSON() ([]byte, error) {
     {{ .GoName }}: {{ $.ReceiverName }}.{{ .GoName }}(),
   {{- end }}
   })
-  {{- with .ImplKeys }}
+  {{- if .DiscriminatorUndeclared }}
+  if err != nil {
+    return nil, err
+  }
+  parts := [][]byte{props}
+  // the discriminator is not a property
+  discriminator, err := json.Marshal(map[string]string{ {{ printf "%q" .DiscriminatorField }}: {{ printf "%q" .DiscriminatorValue }} })
+  if err != nil {
+    return nil, err
+  }
+  parts = append(parts, discriminator)
+    {{- with .ImplKeys }}
+  if len({{ $.ReceiverName }}.{{ .Field }}) > 0 {
+    additional, err := json.Marshal({{ $.ReceiverName }}.{{ .Field }})
+    if err != nil {
+      return nil, err
+    }
+    parts = append(parts, additional)
+  }
+    {{- end }}
+
+  return jsonutils.ConcatJSON(parts...), nil
+  {{- else }}
+    {{- with .ImplKeys }}
   if err != nil {
     return nil, err
   }
@@ -249,6 +272,7 @@ func ({{ .ReceiverName }} {{ $impl }}) MarshalJSON() ([]byte, error) {
   }
 
   return jsonutils.ConcatJSON(props, additional), nil
+    {{- end }}
   {{- end }}
 }
 {{- end }}

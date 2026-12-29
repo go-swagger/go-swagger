@@ -406,6 +406,7 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg strin
 	}
 	pg.GenSchema.Discriminates[name] = dsi.GoType
 	pg.GenSchema.DiscriminatorValue = name
+	pg.GenSchema.DiscriminatorUndeclared = !declaresProperty(specDoc.Spec(), &schema, dsi.FieldName, make(map[string]struct{}))
 
 	for _, v := range dsi.Children {
 		pg.GenSchema.Discriminates[v.FieldValue] = v.GoType
@@ -455,6 +456,7 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg strin
 func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg string, dse discee, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) error {
 	pg.GenSchema.DiscriminatorField = dse.FieldName
 	pg.GenSchema.DiscriminatorValue = dse.FieldValue
+	pg.GenSchema.DiscriminatorUndeclared = !declaresProperty(specDoc.Spec(), &schema, dse.FieldName, make(map[string]struct{}))
 	pg.GenSchema.IsSubType = true
 	knownProperties := make(map[string]struct{})
 

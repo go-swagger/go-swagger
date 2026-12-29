@@ -102,6 +102,9 @@ type GenSchema struct {
 	IsProperty                 bool // IsProperty gives some context when the schema is a property of an object
 	DiscriminatorField         string
 	DiscriminatorValue         string
+	// DiscriminatorUndeclared marks a type of a hierarchy whose discriminator is not a property, in an invalid spec read
+	// with --skip-validation: no field holds it, so MarshalJSON writes DiscriminatorValue itself.
+	DiscriminatorUndeclared bool
 	Discriminates              map[string]string
 	Parents                    []string
 	IncludeValidator           bool
