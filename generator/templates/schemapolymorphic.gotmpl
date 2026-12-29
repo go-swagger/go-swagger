@@ -49,6 +49,7 @@ type {{ .GoName }} interface {
       {{- end }}
     }
   {{- end }}{{/* TODO(fred): AdditionalProperties */}}
+  {{ template "polymorphicImplSerializer" . }}
   {{- if .WantsDeepCopy }}
     {{ template "serializersDeepCopy" . }}
   {{- end }}
@@ -117,4 +118,120 @@ func(raw json.RawMessage) ({{ .GoType }}, error) {
   return result, nil
   {{- end }}
 }
+{{- end }}
+
+
+{{- define "polymorphicImplSerializer" }}
+  {{- /*
+    polymorphicImplSerializer renders the JSON methods of the unexported struct behind a base or an intermediate type.
+    The factory decodes into it a value whose discriminator names this type: its fields are unexported, so json would
+    fill none of them.
+  */ -}}
+  {{- $impl := camelize .Name }}
+// UnmarshalJSON unmarshals a {{ $impl }} from a JSON value whose {{ escapeDoubleQuoted .DiscriminatorField }} is {{ printf "%q" .DiscriminatorValue }}
+func ({{ .ReceiverName }} *{{ $impl }}) UnmarshalJSON(raw []byte) error {
+  var data struct {
+  {{- range (or .ChainProperties .Properties) }}
+    {{- if eq $.DiscriminatorField .OriginalName }}
+    {{ .GoName }} {{ template "schemaType" . }} {{ jsonFieldTag .OriginalName false false }}
+    {{- else if .PolyKind.HoldsPolymorphic }}
+    {{ .GoName }} json.RawMessage {{ jsonFieldTag .OriginalName (and (not .Required) .IsEmptyOmitted) .IsJSONString }}
+    {{- else }}
+    {{ .GoName }} {{ template "schemaType" . }} {{ jsonFieldTag .OriginalName (and (not .Required) .IsEmptyOmitted) .IsJSONString }}
+    {{- end }}
+  {{- end }}
+  }
+  dec := json.NewDecoder(bytes.NewReader(raw))
+  dec.UseNumber()
+  if err := dec.Decode(&data); err != nil {
+    return err
+  }
+
+  var result {{ $impl }}
+  {{- range (or .ChainProperties .Properties) }}
+    {{- if eq $.DiscriminatorField .OriginalName }}
+  if data.{{ .GoName }} != result.{{ .GoName }}() {
+    /* Not the type we're looking for. */
+    return errors.New(422, "invalid {{ escapeDoubleQuoted .OriginalName }} value: %q", data.{{ .GoName }})
+  }
+    {{- else if .PolyKind.HoldsPolymorphic }}
+  {
+    decode := {{ template "polymorphicDecoder" . }}
+    decoded, err := decode(data.{{ .GoName }})
+    if err != nil {
+      return err
+    }
+    result.{{ camelize .Name }}Field = decoded
+  }
+    {{- else }}
+  result.{{ camelize .Name }}Field = data.{{ .GoName }}
+    {{- end }}
+  {{- end }}
+  {{- if and .HasAdditionalProperties .AdditionalProperties }}
+
+  // the keys that no property declares
+  var rawProps map[string]json.RawMessage
+  if err := json.Unmarshal(raw, &rawProps); err != nil {
+    return err
+  }
+  for k, v := range rawProps {
+    {{- with (or .ChainProperties .Properties) }}
+    switch k {
+    case {{ range $i, $p := . }}{{ if $i }}, {{ end }}{{ printf "%q" $p.OriginalName }}{{ end }}:
+      continue
+    }
+    {{- end }}
+    var value {{ template "schemaType" .AdditionalProperties }}
+    if err := json.Unmarshal(v, &value); err != nil {
+      return err
+    }
+    if result.{{ template "polymorphicImplAdditional" . }} == nil {
+      result.{{ template "polymorphicImplAdditional" . }} = make(map[string]{{ template "schemaType" .AdditionalProperties }})
+    }
+    result.{{ template "polymorphicImplAdditional" . }}[k] = value
+  }
+  {{- end }}
+  *{{ .ReceiverName }} = result
+
+  return nil
+}
+
+// MarshalJSON marshals a {{ $impl }} to a JSON value, {{ escapeDoubleQuoted .DiscriminatorField }} included
+func ({{ .ReceiverName }} {{ $impl }}) MarshalJSON() ([]byte, error) {
+  {{- if and .HasAdditionalProperties .AdditionalProperties }}
+  props, err := json.Marshal(struct {
+  {{- else }}
+  return json.Marshal(struct {
+  {{- end }}
+  {{- range (or .ChainProperties .Properties) }}
+    {{- if eq $.DiscriminatorField .OriginalName }}
+    {{ .GoName }} {{ template "schemaType" . }} {{ jsonFieldTag .OriginalName false false }}
+    {{- else }}
+    {{ .GoName }} {{ template "schemaType" . }} {{ jsonFieldTag .OriginalName (and (not .Required) .IsEmptyOmitted) .IsJSONString }}
+    {{- end }}
+  {{- end }}
+  }{
+  {{- range (or .ChainProperties .Properties) }}
+    {{ .GoName }}: {{ $.ReceiverName }}.{{ .GoName }}(),
+  {{- end }}
+  })
+  {{- if and .HasAdditionalProperties .AdditionalProperties }}
+  if err != nil {
+    return nil, err
+  }
+  if len({{ .ReceiverName }}.{{ template "polymorphicImplAdditional" . }}) == 0 {
+    return props, nil
+  }
+  additional, err := json.Marshal({{ .ReceiverName }}.{{ template "polymorphicImplAdditional" . }})
+  if err != nil {
+    return nil, err
+  }
+
+  return jsonutils.ConcatJSON(props, additional), nil
+  {{- end }}
+}
+{{- end }}
+
+{{- define "polymorphicImplAdditional" }}{{/* the field of the unexported struct that holds additionalProperties, as schemaBody names it */}}
+  {{- if .IsExported }}{{ .AdditionalProperties.GoName }}{{ else }}{{ .AdditionalProperties.GoName }}Field{{ end }}
 {{- end }}

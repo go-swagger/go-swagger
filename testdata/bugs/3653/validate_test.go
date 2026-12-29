@@ -26,8 +26,7 @@ func TestYAMLKeys(t *testing.T) {
 // TestYAMLInline writes and reads types composed with allOf, generated with --struct-tags yaml.
 func TestYAMLInline(t *testing.T) {
 	item := Item{Named: Named{Name: "box"}, Size: 2}
-	holder := new(Holder)
-	holder.Item.Name, holder.Item.Size = "box", 2
+	holder := &Holder{Item: &HolderItem{Named: Named{Name: "box"}, Size: 2}}
 	withDict := WithDict{Dict: Dict{"k": "v"}, Size: 2}
 
 	for name, c := range map[string]struct {

@@ -6,6 +6,7 @@ package generator
 import (
 	"encoding/json"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/go-openapi/analysis"
@@ -223,6 +224,42 @@ func TestModelBuild_MapOfArrays(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, genModel.AdditionalProperties)
 			assert.EqualT(t, tc.valueGoType, genModel.AdditionalProperties.GoType)
+		})
+	}
+}
+
+// TestModelBuild_HoistedTypesOfABaseType builds a base type and its subtype in both orders. The base type declares each
+// type hoisted from its properties, whatever builds first, and the spec keeps its inline schemas.
+func TestModelBuild_HoistedTypesOfABaseType(t *testing.T) {
+	t.Parallel()
+
+	for _, order := range [][]string{{"Cat", "Pet"}, {"Pet", "Cat"}} {
+		t.Run(strings.Join(order, " then "), func(t *testing.T) {
+			t.Parallel()
+
+			doc, err := loads.Spec("../testdata/bugs/3642/fixture-3642.yaml")
+			require.NoError(t, err)
+			opts := opts(t)
+			shared := newModelAnalysis(doc, analysis.New(doc.Spec()), opts)
+
+			built := make(map[string]*GenDefinition, len(order))
+			for _, name := range order {
+				built[name], err = makeGenDefinitionWithAnalysis(name, "models", doc.Spec().Definitions[name], doc, opts, shared)
+				require.NoError(t, err)
+			}
+
+			names := make([]string, 0, len(built["Pet"].ExtraSchemas))
+			for _, extra := range built["Pet"].ExtraSchemas {
+				names = append(names, extra.Name)
+			}
+			for _, name := range []string{"PetToysItems0", "PetBowlsAnon", "PetShelvesItems0"} {
+				assert.SliceContainsT(t, names, name)
+			}
+
+			pet := doc.Spec().Definitions["Pet"]
+			assert.Empty(t, pet.Properties["toys"].Items.Schema.Ref.String())
+			assert.Empty(t, pet.Properties["bowls"].AdditionalProperties.Schema.Ref.String())
+			assert.Empty(t, pet.Properties["shelves"].Items.Schema.Items.Schema.Ref.String())
 		})
 	}
 }

@@ -211,7 +211,6 @@
   dir: testdata/bugs/1767
   skipped:
     knownExpandFailure: true
-    knownFlattenMinimalFailure: true
 - dir: testdata/bugs/2342
   skipped:
     skipModel: true

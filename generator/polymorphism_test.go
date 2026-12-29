@@ -607,3 +607,102 @@ func TestGenerateModel_IntermediateType(t *testing.T) {
 		assertInCode(t, "result.friendField = decoded", code)
 	})
 }
+
+func TestGenerateModel_PolymorphicInInlineAllOf(t *testing.T) {
+	t.Parallel()
+
+	doc, err := loads.Spec("../testdata/bugs/3679/fixture-3679.yaml")
+	require.NoError(t, err)
+	o := opts(t)
+	gm, err := makeGenDefinition("Shop", "models", doc.Spec().Definitions["Shop"], doc, o)
+	require.NoError(t, err)
+
+	extra := make(map[string]bool, len(gm.ExtraSchemas))
+	for _, sch := range gm.ExtraSchemas {
+		extra[sch.Name] = true
+	}
+
+	t.Run("a property with an inline member holding polymorphic values becomes a new type", func(t *testing.T) {
+		for _, name := range []string{
+			"stock", "inlineOne", "inlineMany", "inlineMap", "inlineGrid", "inlineRequired", "inlineNested", "inlineMixed",
+		} {
+			typeName := "Shop" + strings.ToUpper(name[:1]) + name[1:]
+			property := findProperty(t, gm.Properties, name)
+			assert.EqualT(t, typeName, property.GoType, name)
+			assert.TrueT(t, extra[typeName], name)
+			assert.FalseT(t, property.IsAnonymous, name)
+		}
+	})
+
+	t.Run("a single $ref member renders as the $ref", func(t *testing.T) {
+		property := findProperty(t, gm.Properties, "namedMember")
+		assert.EqualT(t, "StockNamed", property.GoType)
+		assert.FalseT(t, property.IsAnonymous)
+		assert.FalseT(t, extra["ShopNamedMember"])
+	})
+
+	t.Run("an inline member keeps its anonymous struct", func(t *testing.T) {
+		property := findProperty(t, gm.Properties, "plainInline")
+		assert.TrueT(t, property.IsAnonymous)
+		assert.FalseT(t, extra["ShopPlainInline"])
+	})
+}
+
+func TestGenerateModel_BaseNamePayload(t *testing.T) {
+	t.Parallel()
+
+	doc, err := loads.Spec("../testdata/bugs/3639/fixture-3639.yaml")
+	require.NoError(t, err)
+
+	render := func(t *testing.T, name string) string {
+		t.Helper()
+
+		o := opts(t)
+		gm, err := makeGenDefinition(name, "models", doc.Spec().Definitions[name], doc, o)
+		require.NoError(t, err)
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, o.templates.MustGet("model").Execute(buf, gm))
+		code, err := o.LanguageOpts.FormatContent(name+".go", buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+
+		return string(code)
+	}
+
+	t.Run("the unexported struct of a base or an intermediate type has JSON methods", func(t *testing.T) {
+		for name, impl := range map[string]string{"Animal": "animal", "Mammal": "mammal"} {
+			code := render(t, name)
+			assertInCode(t, "func (m *"+impl+") UnmarshalJSON(raw []byte) error", code)
+			assertInCode(t, "func (m "+impl+") MarshalJSON() ([]byte, error)", code)
+			assertInCode(t, `return errors.New(422, "invalid kind value: %q", data.Kind)`, code)
+			assertRegexpInCode(t, `Nickname\s+string\s+`+"`"+`json:"nick,omitempty"`, code)
+			assertInCode(t, "result.friendField = decoded", code)
+			assertRegexpInCode(t, `Kind:\s+m\.Kind\(\),`, code)
+		}
+	})
+
+	t.Run("the unexported struct reads and writes additionalProperties", func(t *testing.T) {
+		code := render(t, "Shape")
+		assertInCode(t, `case "label", "shapeType":`, code)
+		assertInCode(t, "result.Shape[k] = value", code)
+		assertInCode(t, "return jsonutils.ConcatJSON(props, additional), nil", code)
+	})
+
+	t.Run("a base type without properties keeps its additional keys", func(t *testing.T) {
+		// with --with-object-as-map, a base type that declares no property holds every key in its map
+		bare, err := loads.Spec("../testdata/bugs/3133/fixture-3133.yaml")
+		require.NoError(t, err)
+		o := opts(t)
+		o.WantsObjectAsMap = true
+		const name = "PermissionExpression"
+		gm, err := makeGenDefinition(name, "models", bare.Spec().Definitions[name], bare, o)
+		require.NoError(t, err)
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, o.templates.MustGet("model").Execute(buf, gm))
+		formatted, err := o.LanguageOpts.FormatContent("permission_expression.go", buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+
+		code := string(formatted)
+		assertInCode(t, "result.PermissionExpression[k] = value", code)
+		assertNotInCode(t, "switch k {", code)
+	})
+}

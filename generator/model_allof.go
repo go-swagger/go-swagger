@@ -642,8 +642,9 @@ func (sg *schemaGenContext) liftSpecialAllOf() error {
 // true}], which [schemaGenContext.liftSpecialAllOf] renders as a pointer. Other children keep x-nullable next to the
 // $ref: a map value honors it, an array item does not.
 //
-// The schema itself is not lifted. A top-level definition keeps its struct: its generated JSON methods marshal it
-// correctly. An object keeps its struct too: the embedded type passes its JSON methods to the struct.
+// A property that refers to an object is lifted too: as an anonymous struct embedding the type, encoding/json before
+// Go 1.27 would not call the UnmarshalJSON method of the type. The schema itself is not lifted: a top-level definition
+// keeps its struct, and its generated JSON methods marshal it correctly.
 //
 // The children are shared with the spec: the lift copies the maps and pointers it changes.
 func (sg *schemaGenContext) liftSingleRefAllOfChildren() error {
@@ -734,6 +735,10 @@ func (sg *schemaGenContext) liftSingleRefAllOfItems() error {
 // liftedSingleRefAllOf returns the schema that replaces child. It returns false when child is not an allOf with a
 // single $ref to a type that is not an object, or needs no change.
 func (sg *schemaGenContext) liftedSingleRefAllOf(child *spec.Schema, isProperty bool) (spec.Schema, bool, error) {
+	if isProperty {
+		collapsed := collapsedAllOf(child)
+		child = &collapsed
+	}
 	ref, nullable, ok := singleRefAllOf(sg.TypeResolver, child)
 	if !ok {
 		return spec.Schema{}, false, nil
@@ -744,7 +749,8 @@ func (sg *schemaGenContext) liftedSingleRefAllOf(child *spec.Schema, isProperty 
 	if err != nil {
 		return spec.Schema{}, false, err
 	}
-	if tpe.IsBaseType || (tpe.IsComplexObject && !tpe.IsMap) {
+	if !isProperty && (tpe.IsBaseType || (tpe.IsComplexObject && !tpe.IsMap)) {
+		// an object item or value is hoisted to a named type, which has the JSON methods of an allOf
 		return spec.Schema{}, false, nil
 	}
 
@@ -813,6 +819,34 @@ func singleRefAllOf(resolver *typeResolver, schema *spec.Schema) (ref spec.Ref, 
 }
 
 // isShapeless reports whether a schema has no type, no $ref, no structure and no validation.
+// collapsedAllOf returns a copy of schema without the wrappers around its allOf: type: object next to the allOf, and
+// an allOf whose only member is a shapeless allOf, e.g. allOf: [{allOf: [$ref]}]. The members already make the schema
+// an object, and the wrappers would otherwise render as anonymous structs embedding the members.
+func collapsedAllOf(schema *spec.Schema) spec.Schema {
+	collapsed := *schema
+	if len(collapsed.AllOf) == 0 {
+		return collapsed
+	}
+	if isObjectType(collapsed.Type) {
+		collapsed.Type = nil
+	}
+
+	for len(collapsed.AllOf) == 1 && len(collapsed.AllOf[0].AllOf) > 0 {
+		wrapper := collapsed.AllOf[0]
+		members := wrapper.AllOf
+		wrapper.AllOf = nil
+		if isObjectType(wrapper.Type) {
+			wrapper.Type = nil
+		}
+		if !isShapeless(&wrapper) || len(wrapper.Extensions) > 0 {
+			break
+		}
+		collapsed.AllOf = members
+	}
+
+	return collapsed
+}
+
 func isShapeless(schema *spec.Schema) bool {
 	v := schema.Validations()
 
@@ -945,4 +979,27 @@ func (sg *schemaGenContext) buildAllOf() error {
 	sg.GenSchema.IsAliased = sg.GenSchema.IsAliased && len(sg.GenSchema.AllOf) < boundConsideredSingleBranch
 
 	return nil
+}
+
+// embedsRefMember tells if the allOf of sch, or of one of its inline members, has a $ref member that the Go type
+// of sch embeds.
+//
+// encoding/json before Go 1.27 does not call the UnmarshalJSON method that an anonymous struct promotes from an
+// embedded type, and no Go version calls it when two members declare one: such a schema needs a named type, with the
+// JSON methods of an allOf. A single $ref with inlined members is lifted to the $ref instead, see
+// [schemaGenContext.liftSpecialAllOf].
+func embedsRefMember(sch *spec.Schema, objectAsMap bool) bool {
+	built := builtAllOfMembers(sch, objectAsMap)
+	if len(built) == 1 && sch.AllOf[built[0]].Ref.String() != "" {
+		return false
+	}
+
+	for _, i := range built {
+		member := &sch.AllOf[i]
+		if member.Ref.String() != "" || embedsRefMember(member, objectAsMap) {
+			return true
+		}
+	}
+
+	return false
 }
