@@ -32,7 +32,7 @@ require (
 	github.com/go-openapi/swag/yamlutils v0.31.0
 	github.com/go-openapi/testify/enable/go-yaml/v2 v2.9.1
 	github.com/go-openapi/testify/v2 v2.9.1
-	github.com/go-openapi/validate v1.2.2
+	github.com/go-openapi/validate v1.2.3
 	github.com/go-viper/mapstructure/v2 v2.6.0
 	github.com/gorilla/handlers v1.5.2
 	github.com/jessevdk/go-flags v1.6.1
