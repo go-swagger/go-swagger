@@ -5,7 +5,11 @@ formats:
     go_type: Part
     package: github.com/go-swagger/go-swagger/testdata/enhancements/plugin-formats/parts/custom
     alias: parts
-    underlying: string
+  # without ordered, underlying and validator: they come from the Go type that the plugin registers
+  - format: decimal
+    type: number
+    go_type: Decimal
+    package: github.com/go-swagger/go-swagger/testdata/enhancements/custom-formats/custom
   # an alias of a format that only the plugin registers
   - format: code
     aliases: [reason]

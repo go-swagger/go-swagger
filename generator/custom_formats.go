@@ -59,6 +59,9 @@ type FormatOpts struct {
 	Alias string `mapstructure:"alias"`
 
 	// Underlying is the kind of the Go type: "string", "integer", "float", "bool" or "other", the default.
+	//
+	// When a package or a plugin registers the format with the same Go type, the default of Underlying, Zero, Ordered and
+	// MultipleOf comes from this Go type, and another value is an error, except for Zero.
 	Underlying string `mapstructure:"underlying"`
 
 	// Zero is the Go expression of the initial value, without the package. The default follows from GoType and Underlying,
@@ -81,6 +84,7 @@ type FormatOpts struct {
 const (
 	configNone   = "none"
 	configNative = "native"
+	configOther  = "other"
 
 	// packageAliasHint ends the errors about two packages with the same name.
 	packageAliasHint = "declare the format in the configuration file with an alias"
@@ -88,12 +92,12 @@ const (
 
 var (
 	underlyingKinds = map[string]strfmt.Underlying{
-		"":        strfmt.UnderlyingOther,
-		"other":   strfmt.UnderlyingOther,
-		"string":  strfmt.UnderlyingString,
-		"integer": strfmt.UnderlyingInteger,
-		"float":   strfmt.UnderlyingFloat,
-		"bool":    strfmt.UnderlyingBool,
+		"":          strfmt.UnderlyingOther,
+		configOther: strfmt.UnderlyingOther,
+		"string":    strfmt.UnderlyingString,
+		"integer":   strfmt.UnderlyingInteger,
+		"float":     strfmt.UnderlyingFloat,
+		"bool":      strfmt.UnderlyingBool,
 	}
 
 	orderings = map[string]strfmt.Ordering{
@@ -174,7 +178,7 @@ func (g *GenOpts) resolveFormats() error {
 		return nil
 	}
 
-	registry, err := newCustomRegistry(base, g.config.Formats, added, g.formatPackageName)
+	registry, err := newCustomRegistry(base, g.config.Formats, added, g.formatPackageName, g.diagnostics)
 	if err != nil {
 		return err
 	}
@@ -328,6 +332,7 @@ func newCustomRegistry(
 	entries []FormatOpts,
 	added []pluginFormat,
 	packageName func(FormatOpts) (string, error),
+	diagnostics *diagnostics,
 ) (*customRegistry, error) {
 	registry := &customRegistry{
 		ExtendedRegistry: base,
@@ -338,6 +343,8 @@ func newCustomRegistry(
 	builder := customFormatBuilder{
 		customRegistry: registry,
 		packageName:    packageName,
+		diagnostics:    diagnostics,
+		added:          added,
 		names:          make(map[string]string),
 		goTypes:        make(map[string]string),
 		packages:       make(map[string]string),
@@ -363,6 +370,8 @@ type customFormatBuilder struct {
 	*customRegistry
 
 	packageName func(FormatOpts) (string, error)
+	diagnostics *diagnostics
+	added       []pluginFormat
 	names       map[string]string // normalized format or alias, to the name in the file
 	goTypes     map[string]string // Go type with its import path, to the format
 	packages    map[string]string // package name to import path
@@ -441,6 +450,11 @@ func (f FormatOpts) isZero() bool {
 }
 
 func (b *customFormatBuilder) addGoType(entry FormatOpts) error {
+	entry, err := b.completeEntry(entry)
+	if err != nil {
+		return err
+	}
+
 	goFormat, err := entry.describe()
 	if err != nil {
 		return err
@@ -448,12 +462,17 @@ func (b *customFormatBuilder) addGoType(entry FormatOpts) error {
 
 	// the registry of the generated code rejects a format known for another swagger type
 	for _, swaggerType := range formatTypes {
-		if _, known := b.ExtendedRegistry.GoFormat(swaggerType, entry.Format); known && swaggerType != entry.Type {
+		known, ok := b.ExtendedRegistry.GoFormat(swaggerType, entry.Format)
+		switch {
+		case !ok || swaggerType == entry.Type:
+		case entry.hasGoType(known):
+			return fmt.Errorf("type is %q, but the Go type %s is registered for %q", entry.Type, entry.fullGoType(), swaggerType)
+		default:
 			return fmt.Errorf("go-swagger knows this format for type %q: use another name for type %q", swaggerType, entry.Type)
 		}
 	}
 
-	fullType := entry.Package + "." + entry.GoType
+	fullType := entry.fullGoType()
 	if seen, ok := b.goTypes[fullType]; ok {
 		return fmt.Errorf("format %q has the same Go type %s: add an alias to it instead", seen, fullType)
 	}
@@ -469,7 +488,7 @@ func (b *customFormatBuilder) addGoType(entry FormatOpts) error {
 
 	if entry.Validator != "" {
 		goFormat.Validator, goFormat.ValidatorPkgPath = entry.Validator, entry.Package
-	} else if known, _ := b.ExtendedRegistry.GoFormat(entry.Type, entry.Format); known.PkgPath == entry.Package && known.GoType == entry.GoType {
+	} else if known, _ := b.ExtendedRegistry.GoFormat(entry.Type, entry.Format); entry.hasGoType(known) {
 		goFormat.Validator, goFormat.ValidatorPkgPath = known.Validator, known.ValidatorPkgPath
 	}
 

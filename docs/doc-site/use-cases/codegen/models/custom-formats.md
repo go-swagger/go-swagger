@@ -203,9 +203,21 @@ Generated code must be able to name what you register:
 
 Otherwise `swagger build` stops with an error, and does not write the new `swagger`.
 
+### With a configuration file
+
 An entry of the configuration file for the same format wins over the registered one. Write one to set `alias` for a package, when
-`swagger generate` stops because two packages have the same name. Without `validator`, an entry with the same Go type keeps the
-registered validator.
+`swagger generate` stops because two packages have the same name.
+
+If the entry has the registered Go type, `swagger generate` compares the two:
+
+  - `type`, `underlying`, `ordered` and `multiple_of` must match the Go type. Otherwise it stops, with the value to write;
+  - you can omit `underlying`, `ordered`, `multiple_of`, `zero` and `validator`: they come from the registered format. A message lists
+    the ones that it sets.
+
+An official `swagger` can't see the Go type, and uses the defaults of the [keys](#keys). With the same file, it skips `minimum` for a
+number whose `ordered: cmp` you omitted. Write these keys if you also use the file with an official `swagger`.
+
+If the entry has another Go type, the generated code uses this one, and the spec is validated with the registered one, with a warning.
 
 ## Check defaults with a plugin
 

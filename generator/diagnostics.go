@@ -105,6 +105,10 @@ const (
 	CodeUnknownFormat Code = "codegen.unknown-format"
 	// CodeUnusedFormat marks a format of the configuration file that the spec does not use, at the info level.
 	CodeUnusedFormat Code = "codegen.unused-format"
+	// CodeRegisteredFormat marks a format of the configuration file that is also registered by a package or a plugin. At the info
+	// level, it lists the keys that the file omits, set from the registered Go type. It is a warning when the file gives the
+	// format another Go type.
+	CodeRegisteredFormat Code = "codegen.registered-format"
 )
 
 // Diagnostic is an observation of the generator about the spec or the run.

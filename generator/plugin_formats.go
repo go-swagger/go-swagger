@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/go-openapi/strfmt"
 
@@ -177,4 +178,85 @@ func registerFormats(pluginPath string, register []func(strfmt.ExtendedRegistry)
 	}
 
 	return recorder, fromPlugin, recorder.check(pluginPath)
+}
+
+// completeEntry compares an entry of the configuration file with the registered Go type of the format, and returns the entry with
+// the keys that it omits.
+//
+// When the entry gives the format another Go type, the entry stays as it is: generated code uses its Go type.
+func (b *customFormatBuilder) completeEntry(entry FormatOpts) (FormatOpts, error) {
+	known, ok := b.ExtendedRegistry.GoFormat(entry.Type, entry.Format)
+	if !ok {
+		return entry, nil
+	}
+
+	if !entry.hasGoType(known) {
+		if slices.ContainsFunc(b.added, func(format pluginFormat) bool {
+			return strfmt.DefaultNameNormalizer(format.name) == strfmt.DefaultNameNormalizer(entry.Format)
+		}) {
+			b.diagnostics.reportf(SeverityWarning, CodeRegisteredFormat, "",
+				"format %q: generated code uses %s from the configuration file, but the spec is validated with the registered Go type %s.%s",
+				entry.Format, entry.fullGoType(), known.PkgPath, known.GoType)
+		}
+
+		return entry, nil
+	}
+
+	var wrong, completed []string
+	for _, key := range []struct {
+		name   string
+		value  *string
+		actual string
+	}{
+		{"underlying", &entry.Underlying, configName(underlyingKinds, known.Underlying)},
+		{"ordered", &entry.Ordered, configName(orderings, known.Ordered)},
+		{"multiple_of", &entry.MultipleOf, configName(divisibilities, known.MultipleOf)},
+	} {
+		switch *key.value {
+		case key.actual:
+		case "":
+			*key.value = key.actual
+			if key.actual != configNone && key.actual != configOther {
+				completed = append(completed, key.name+": "+key.actual)
+			}
+		default:
+			wrong = append(wrong, fmt.Sprintf("%s is %q, but should be %q", key.name, *key.value, key.actual))
+		}
+	}
+	if len(wrong) > 0 {
+		return entry, fmt.Errorf("the entry does not match the registered Go type %s: %s", entry.fullGoType(), strings.Join(wrong, "; "))
+	}
+
+	entry.Zero = withDefault(entry.Zero, known.Zero)
+	if entry.Validator == "" && known.Validator != "" {
+		completed = append(completed, "validator: "+known.Validator)
+	}
+	if len(completed) > 0 {
+		b.diagnostics.reportf(SeverityInfo, CodeRegisteredFormat, "",
+			"format %q: the configuration file omits keys, set from the registered Go type %s: %s",
+			entry.Format, entry.fullGoType(), strings.Join(completed, ", "))
+	}
+
+	return entry, nil
+}
+
+// hasGoType tells if the entry and the description name the same Go type.
+func (f FormatOpts) hasGoType(goFormat strfmt.GoFormat) bool {
+	return f.GoType != "" && f.GoType == goFormat.GoType && f.Package == goFormat.PkgPath
+}
+
+// fullGoType returns the Go type with the import path of its package.
+func (f FormatOpts) fullGoType() string {
+	return f.Package + "." + f.GoType
+}
+
+// configName returns the value to write in the configuration file.
+func configName[T comparable](values map[string]T, value T) string {
+	for name, candidate := range values {
+		if name != "" && candidate == value {
+			return name
+		}
+	}
+
+	return ""
 }
