@@ -1,0 +1,123 @@
+swagger: "2.0"
+info:
+  title: $ref to an external interface
+  description: |
+    Definitions with x-go-type and hints.kind interface or stream are used by $ref. The types have no Validate method:
+    a model checks that a required value is set, and does not validate it. With noValidation false, it does.
+  version: "1.0"
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /holders:
+    post:
+      operationId: createHolder
+      parameters:
+      - in: body
+        name: holder
+        required: true
+        schema:
+          $ref: '#/definitions/Holder'
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Composed'
+  /readers:
+    post:
+      operationId: createReader
+      parameters:
+      - in: body
+        name: reader
+        required: true
+        schema:
+          $ref: '#/definitions/Reader'
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Reader'
+definitions:
+  Reader:
+    type: object
+    x-go-type:
+      type: Reader
+      import:
+        package: io
+      hints:
+        kind: interface
+  Stream:
+    type: object
+    x-go-type:
+      type: Reader
+      import:
+        package: io
+      hints:
+        kind: stream
+  Validated:
+    type: object
+    x-go-type:
+      type: Validatable
+      import:
+        package: github.com/go-openapi/runtime
+      hints:
+        kind: interface
+        noValidation: false
+  Holder:
+    type: object
+    required: [reader, stream]
+    properties:
+      reader:
+        $ref: '#/definitions/Reader'
+      stream:
+        $ref: '#/definitions/Stream'
+      optReader:
+        $ref: '#/definitions/Reader'
+      optStream:
+        $ref: '#/definitions/Stream'
+      readers:
+        type: array
+        items:
+          $ref: '#/definitions/Reader'
+      byName:
+        type: object
+        additionalProperties:
+          $ref: '#/definitions/Reader'
+  Composed:
+    allOf:
+    - type: object
+      required: [reader]
+      properties:
+        reader:
+          $ref: '#/definitions/Reader'
+    - type: object
+      required: [stream]
+      properties:
+        stream:
+          $ref: '#/definitions/Stream'
+  Pair:
+    type: array
+    items:
+    - $ref: '#/definitions/Reader'
+    - $ref: '#/definitions/Stream'
+  Base:
+    type: object
+    discriminator: kind
+    required: [kind, reader]
+    properties:
+      kind:
+        type: string
+      reader:
+        $ref: '#/definitions/Reader'
+  Sub:
+    allOf:
+    - $ref: '#/definitions/Base'
+    - type: object
+      properties:
+        name:
+          type: string
+  WithValidation:
+    type: object
+    required: [value]
+    properties:
+      value:
+        $ref: '#/definitions/Validated'
