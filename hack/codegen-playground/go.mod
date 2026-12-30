@@ -9,7 +9,7 @@ require (
 	github.com/go-openapi/playground v0.2.1
 	github.com/go-openapi/runtime v0.36.0
 	github.com/go-openapi/spec v1.0.5
-	github.com/go-openapi/strfmt v0.29.0
+	github.com/go-openapi/strfmt v0.30.0
 	github.com/go-openapi/swag v0.31.0
 	github.com/go-openapi/swag/loading v0.31.0
 	github.com/go-openapi/swag/yamlutils v0.31.0
