@@ -256,6 +256,65 @@ func shallowValidationLookup(sch GenSchema) bool {
 	return false
 }
 
+// externalRefKind tells how a definition that is only a $ref to an external type is generated.
+type externalRefKind uint8
+
+const (
+	// notExternalRef is any other schema.
+	notExternalRef externalRefKind = iota
+
+	// externalRefAlias is an alias of the external type.
+	externalRefAlias
+
+	// externalRefStruct is a struct that embeds the external type, like a $ref to a generated object.
+	externalRefStruct
+)
+
+// classifyExternalRef tells how a $ref to an external type is generated. The $ref may go through other definitions
+// that are only a $ref.
+func classifyExternalRef(root *spec.Swagger, schema *spec.Schema) (externalRefKind, error) {
+	if schema.Ref.String() == "" {
+		return notExternalRef, nil
+	}
+
+	seen := make(map[string]struct{})
+	for ref := schema.Ref.String(); ref != "" && !isExternal(*schema); ref = schema.Ref.String() {
+		if _, isCycle := seen[ref]; isCycle {
+			return notExternalRef, nil
+		}
+		seen[ref] = struct{}{}
+
+		target, err := spec.ResolveRef(root, &schema.Ref)
+		if err != nil {
+			return notExternalRef, err
+		}
+		schema = target
+	}
+
+	extType, ok := hasExternalType(nil, schema.Extensions) // the type resolver reports a bad x-go-type
+	switch {
+	case !ok || extType.Embedded:
+		return notExternalRef, nil
+	case goident.IsBuiltinType(extType.Type):
+		return externalRefAlias, nil
+	case extType.Hints.Kind == object:
+		return externalRefStruct, nil
+	case extType.Hints.Kind == "" && (len(schema.Properties) > 0 || len(schema.AllOf) > 0):
+		// with no hint, the spec tells that the external type is an object
+		return externalRefStruct, nil
+	default:
+		return externalRefAlias, nil
+	}
+}
+
+// isClosedExternalRef tells if schema is a direct $ref to an external type whose definition does not allow additional
+// properties. A $ref to another $ref embeds a generated struct, which checks its own keys.
+func isClosedExternalRef(root *spec.Swagger, schema *spec.Schema) bool {
+	target, ok := followRef(root, schema, make(map[string]struct{}))
+
+	return ok && isExternal(*target) && !hasOwnMap(target)
+}
+
 func isExternal(schema spec.Schema) bool {
 	extType, ok := hasExternalType(nil, schema.Extensions) // the type resolver reports a bad x-go-type
 	return ok && !extType.Embedded
@@ -1938,12 +1997,13 @@ func (sg *schemaGenContext) shortCircuitNamedRef() (bool, error) {
 		return false, nil
 	}
 
-	// Simple aliased types (arrays, maps and primitives)
+	// Simple aliased types (arrays, maps and primitives), and external types
 	//
 	// Before deciding to make a struct with a composition branch (below),
-	// check if the $ref points to a simple type or polymorphic (base) type.
+	// check if the $ref points to a simple type, a polymorphic (base) type or an external type (x-go-type) that is not
+	// an object.
 	//
-	// If this is the case, just realias this simple type, without creating a struct.
+	// If this is the case, just realias this type, without creating a struct.
 	//
 	// In templates this case is identified by .IsSuperAlias = true
 	asch, era := analysis.Schema(analysis.SchemaOpts{
@@ -1955,7 +2015,13 @@ func (sg *schemaGenContext) shortCircuitNamedRef() (bool, error) {
 		return false, era
 	}
 
-	if asch.IsArray || asch.IsMap || asch.IsKnownType || asch.IsBaseType {
+	externalRef, ert := classifyExternalRef(sg.TypeResolver.Doc.Spec(), &sg.Schema)
+	if ert != nil {
+		return false, ert
+	}
+
+	isSimple := asch.IsArray || asch.IsMap || asch.IsKnownType || asch.IsBaseType
+	if externalRef != externalRefStruct && (isSimple || externalRef == externalRefAlias) {
 		tpx, ers := sg.TypeResolver.ResolveSchema(&sg.Schema, false, true)
 		if ers != nil {
 			return false, ers
@@ -1972,8 +2038,10 @@ func (sg *schemaGenContext) shortCircuitNamedRef() (bool, error) {
 		tpe.IsCustomFormatter = false
 		tpe.IsBaseType = tpx.IsBaseType
 
-		tpe.GoType = sg.TypeResolver.goTypeName(path.Base(sg.Schema.Ref.String()))
-		tpe.Pkg = sg.TypeResolver.definitionPkg
+		// the Go type of the target: its definition, or the type set by x-go-type, which has no generated definition
+		tpe.GoType = tpx.GoType
+		tpe.Pkg = tpx.Pkg
+		tpe.PkgAlias = tpx.PkgAlias
 
 		tpe.IsNullable = tpx.IsNullable
 		tpe.IsNullableSet = tpx.IsNullableSet
@@ -2043,7 +2111,8 @@ func (sg *schemaGenContext) shortCircuitNamedRef() (bool, error) {
 	}
 	// we don't know the actual validation status yet. So assume true,
 	// unless we can infer that no Validate() method will be present
-	branch.GenSchema.HasValidations = !tpx.IsInterface && !tpx.IsStream
+	branch.GenSchema.HasValidations = !tpx.IsInterface && !tpx.IsStream && !tpx.SkipExternalValidation
+	branch.GenSchema.IsStrictExternal = sg.StrictAdditionalProperties && isClosedExternalRef(sg.TypeResolver.Doc.Spec(), &sg.Schema)
 	sg.GenSchema.AllOf = append(sg.GenSchema.AllOf, branch.GenSchema)
 
 	// Promoted methods take and return the embedded type, so the wrapper needs its own DeepCopy and DeepCopyInto.

@@ -1,0 +1,234 @@
+swagger: "2.0"
+info:
+  title: aliases of external types
+  description: |
+    A definition that is only a $ref to a definition with x-go-type is generated as an alias of the external type, or
+    as a struct that embeds this type when it is an object: the target has no generated definition.
+  version: "1.0"
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /holders:
+    post:
+      operationId: createHolder
+      parameters:
+      - in: body
+        name: holder
+        required: true
+        schema:
+          $ref: '#/definitions/Holder'
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Composed'
+  /times:
+    post:
+      operationId: createTime
+      parameters:
+      - in: body
+        name: time
+        required: true
+        schema:
+          $ref: '#/definitions/TimeAlias'
+      responses:
+        200:
+          description: ok
+          schema:
+            type: array
+            items:
+              $ref: '#/definitions/TimeAliasAlias'
+definitions:
+  Time:
+    type: object
+    x-go-type:
+      type: Time
+      import:
+        package: time
+      hints:
+        noValidation: true
+  TimeAlias:
+    $ref: '#/definitions/Time'
+  TimeAliasAlias:
+    $ref: '#/definitions/TimeAlias'
+  Stamp:
+    type: object
+    x-go-type:
+      type: Time
+      import:
+        package: time
+      hints:
+        kind: object
+        noValidation: true
+  StampRef:
+    $ref: '#/definitions/Stamp'
+  StampRefRef:
+    $ref: '#/definitions/StampRef'
+  URL:
+    type: object
+    properties:
+      Host:
+        type: string
+    x-go-type:
+      type: URL
+      import:
+        package: net/url
+      hints:
+        kind: object
+        noValidation: true
+  URLRef:
+    $ref: '#/definitions/URL'
+  URLRefRef:
+    $ref: '#/definitions/URLRef'
+  OpenURL:
+    type: object
+    additionalProperties: true
+    properties:
+      Host:
+        type: string
+    x-go-type:
+      type: URL
+      import:
+        package: net/url
+      hints:
+        kind: object
+        noValidation: true
+  OpenURLRef:
+    $ref: '#/definitions/OpenURL'
+  ComposedURL:
+    allOf:
+    - type: object
+      properties:
+        Host:
+          type: string
+    x-go-type:
+      type: URL
+      import:
+        package: net/url
+      hints:
+        noValidation: true
+  ComposedURLRef:
+    $ref: '#/definitions/ComposedURL'
+  TupleURL:
+    type: array
+    items:
+    - type: string
+    x-go-type:
+      type: URL
+      import:
+        package: net/url
+      hints:
+        noValidation: true
+  TupleURLAlias:
+    $ref: '#/definitions/TupleURL'
+  Header:
+    type: object
+    x-go-type:
+      type: Header
+      import:
+        package: net/http
+      hints:
+        kind: map
+        noValidation: true
+  HeaderAlias:
+    $ref: '#/definitions/Header'
+  DateTime:
+    type: string
+    format: date-time
+    x-go-type:
+      type: DateTime
+      import:
+        package: github.com/go-openapi/strfmt
+  DateTimeAlias:
+    $ref: '#/definitions/DateTime'
+  Bytes:
+    type: string
+    x-go-type:
+      type: '[]byte'
+  BytesAlias:
+    $ref: '#/definitions/Bytes'
+  Reader:
+    type: object
+    x-go-type:
+      type: Reader
+      import:
+        package: io
+      hints:
+        kind: interface
+  ReaderAlias:
+    $ref: '#/definitions/Reader'
+  Stream:
+    type: object
+    x-go-type:
+      type: Reader
+      import:
+        package: io
+      hints:
+        kind: stream
+  StreamAlias:
+    $ref: '#/definitions/Stream'
+  Renamed:
+    type: array
+    x-go-name: OtherName
+    items:
+      type: string
+  RenamedAlias:
+    $ref: '#/definitions/Renamed'
+  Holder:
+    type: object
+    required: [time]
+    properties:
+      time:
+        $ref: '#/definitions/TimeAlias'
+      optTime:
+        $ref: '#/definitions/TimeAliasAlias'
+      header:
+        $ref: '#/definitions/HeaderAlias'
+      dateTime:
+        $ref: '#/definitions/DateTimeAlias'
+      bytes:
+        $ref: '#/definitions/BytesAlias'
+      times:
+        type: array
+        items:
+          $ref: '#/definitions/TimeAlias'
+      headers:
+        type: object
+        additionalProperties:
+          $ref: '#/definitions/HeaderAlias'
+      url:
+        $ref: '#/definitions/URLRefRef'
+      stamp:
+        $ref: '#/definitions/StampRef'
+      optStamp:
+        $ref: '#/definitions/StampRefRef'
+      stamps:
+        type: array
+        items:
+          $ref: '#/definitions/StampRef'
+      renamed:
+        $ref: '#/definitions/RenamedAlias'
+  Readers:
+    type: object
+    required: [reader, stream]
+    properties:
+      reader:
+        $ref: '#/definitions/ReaderAlias'
+      stream:
+        $ref: '#/definitions/StreamAlias'
+  Composed:
+    allOf:
+    - $ref: '#/definitions/TimeAlias'
+  Pair:
+    type: array
+    items:
+    - $ref: '#/definitions/TimeAlias'
+    - $ref: '#/definitions/ReaderAlias'
+  StampPair:
+    type: array
+    items:
+    - $ref: '#/definitions/StampRef'
+    - $ref: '#/definitions/URLRefRef'
+  ComposedStamp:
+    allOf:
+    - $ref: '#/definitions/StampRef'

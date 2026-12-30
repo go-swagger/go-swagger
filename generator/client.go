@@ -119,10 +119,6 @@ func (c *clientGenerator) Generate() error {
 		genGroup.SetLimit(limit)
 
 		for _, mod := range app.Models {
-			if mod.IsStream {
-				continue
-			}
-
 			genGroup.Go(func() error {
 				if err := newRenderer(c.GenOpts).renderDefinition(&mod); err != nil {
 					return err

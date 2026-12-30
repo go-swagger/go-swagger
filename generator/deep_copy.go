@@ -66,6 +66,9 @@ func (g GenSchema) DeepCopyPlan(goType string) DeepCopyPlan {
 
 	base, isPointer := strings.CutPrefix(goType, "*")
 	plan.Base = base
+	if g.aliasedGoType != "" && base == g.GoType {
+		base = g.aliasedGoType // an alias is copied like its target: it may name an external type
+	}
 	isStrfmt := strings.HasPrefix(base, strfmtPackagePrefix)
 	isExternal := strings.Contains(base, ".") && !isStrfmt
 	isModel := !isExternal && !isStrfmt && (g.IsComplexObject || g.IsTuple || g.IsAdditionalProperties)

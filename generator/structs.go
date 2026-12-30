@@ -189,6 +189,9 @@ type GenSchema struct {
 	OwnKeysOnly bool
 	// OwnKeys are the JSON names that this member declares. Set when OwnKeysOnly is true.
 	OwnKeys []string
+	// IsStrictExternal marks the external type that a struct embeds, when its definition is only a $ref to this type:
+	// it decodes with DisallowUnknownFields, with --strict-additional-properties.
+	IsStrictExternal bool
 	// ChainProperties are the properties of a root or an intermediate type along its ancestor chain, root first:
 	// its impl struct holds them, with accessors, and a leaf child inherits them all.
 	ChainProperties GenSchemaList
