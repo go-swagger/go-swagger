@@ -284,7 +284,5 @@ Keep the default minimal flattening, or use `--with-flatten=full`. See the
   hierarchies, with a `codegen.polymorphism` warning. It is a struct that embeds `Pet` and `Toy`, and holds a value of
   each: `{"petType":"Dog","toyType":"Ball"}` decodes into a `*Dog` and a `*Ball`. `RoboDog` is not a valid
   discriminator value.
-* A base type that is an `allOf` with an inline member whose `additionalProperties` has a schema loses that member:
-  its properties and its map are not decoded.
 
 [discriminator]: https://github.com/OAI/OpenAPI-Specification/blob/main/versions/2.0.md#composition-and-inheritance-polymorphism

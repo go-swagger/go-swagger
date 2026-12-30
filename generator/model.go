@@ -433,6 +433,11 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, pkg string, pm 
 		}
 	}
 
+	if pg.GenSchema.UndeclaredKeys == nil {
+		// the map of an inline member keeps the keys that no property declares, as it does for a subtype
+		pg.GenSchema.UndeclaredKeys = undeclaredKeysOf(&pg.GenSchema, specDoc.Spec(), &schema, built)
+	}
+
 	return nil
 }
 
@@ -658,6 +663,10 @@ func parentDefinition(memberRef spec.Ref, pkg, container string, specDoc *loads.
 				gs.HasAdditionalProperties = true
 				gs.AdditionalProperties = keys.Value
 				gs.MapField = field
+				if field != keys.Field {
+					// the values validate through the renamed map
+					gs.AdditionalProperties = rebasedValue(keys.Value, gs.ValueExpression+"."+keys.Field, gs.ValueExpression+"."+field)
+				}
 				gs.ValueExpression += "." + field // as buildAdditionalProperties does for the root
 			}
 		}
@@ -666,6 +675,22 @@ func parentDefinition(memberRef spec.Ref, pkg, container string, specDoc *loads.
 	}
 
 	return nil, nil //nolint:nilnil // an inline member is not a parent
+}
+
+// rebasedValue returns a copy of value, the values of a map, with the value expressions of the value, its items and
+// its nested map values moved from the map expression from to to.
+func rebasedValue(value *GenSchema, from, to string) *GenSchema {
+	if value == nil {
+		return nil
+	}
+	rebased := *value
+	if rest, ok := strings.CutPrefix(rebased.ValueExpression, from); ok {
+		rebased.ValueExpression = to + rest
+	}
+	rebased.Items = rebasedValue(value.Items, from, to)
+	rebased.AdditionalProperties = rebasedValue(value.AdditionalProperties, from, to)
+
+	return &rebased
 }
 
 // dedupeAllOfProperties keeps the first occurrence of each property across the allOf members. A property known from
@@ -994,7 +1019,8 @@ func (sg *schemaGenContext) MergeResult(other *schemaGenContext, liftsRequired b
 	sg.GenSchema.HasValidations = sg.GenSchema.HasValidations || mergeValidation(other)
 	sg.GenSchema.HasContextValidations = sg.GenSchema.HasContextValidations || other.GenSchema.HasContextValidations
 
-	if liftsRequired && other.GenSchema.AdditionalProperties != nil && other.GenSchema.AdditionalProperties.Required {
+	if liftsRequired && other.GenSchema.AdditionalProperties != nil && other.GenSchema.AdditionalProperties.Required &&
+		!other.isFlatMemberOfPolymorphic() { // the map of a flat member is a field of the impl struct, never required
 		sg.GenSchema.Required = true
 	}
 	if liftsRequired && other.GenSchema.Required {
@@ -1368,9 +1394,14 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 		return nil
 	}
 
-	if !sg.GenSchema.IsMap && (sg.GenSchema.IsAdditionalProperties && sg.Named) {
+	flat := sg.isFlatMemberOfPolymorphic()
+	if !sg.GenSchema.IsMap && (sg.GenSchema.IsAdditionalProperties && (sg.Named || flat)) {
 		// we have a complex object with an AdditionalProperties schema
 		field := sg.mapFieldName(sg.GenSchema.GoName)
+		if flat {
+			// the map is a field of the impl struct, named after the member as for additionalProperties: true
+			field = sg.mapFieldName(sg.mangler.GoName(sg.Name + " additionalProperties"))
+		}
 		sg.GenSchema.MapField = field
 
 		tpe, ert := sg.TypeResolver.ResolveSchema(addp.Schema, addp.Schema.Ref.String() == "", false)
@@ -1506,6 +1537,13 @@ func (sg *schemaGenContext) buildAdditionalProperties() error {
 		return nil
 	}
 	return nil
+}
+
+// isFlatMemberOfPolymorphic tells if sg builds an inline allOf member of a base or intermediate type. The impl struct of
+// such a type holds the properties and the map of the member as its own fields: an interface cannot embed a struct.
+func (sg *schemaGenContext) isFlatMemberOfPolymorphic() bool {
+	return sg.isComposition && sg.Schema.Ref.String() == "" && sg.Name == "AO"+strconv.Itoa(sg.Index) &&
+		sg.polymorphism.Role(sg.TypeResolver.ModelName).IsPolymorphic()
 }
 
 func (sg *schemaGenContext) makeNewStruct(name string, schema spec.Schema) *schemaGenContext {

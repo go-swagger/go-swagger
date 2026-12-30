@@ -58,7 +58,6 @@ A schema with no `type` stays `any`. Known limits, in both modes:
 - In an `allOf`, a member with only `type: object` adds nothing by default: it is merged into the composed type. With
   the flag, it becomes a field `AO1 map[string]any`. Like any `additionalProperties` member, the map receives only the
   keys that the other members do not declare. When several members have a map, the first one keeps the unknown keys.
-- A subtype declares this map field, but does not fill it when it reads or writes JSON.
 
 ## Schemas that become structs
 
