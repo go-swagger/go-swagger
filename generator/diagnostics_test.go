@@ -112,7 +112,7 @@ func TestDiagnosticsPlumbing(t *testing.T) {
 	t.Run("should give the sink to the model analysis", func(t *testing.T) {
 		t.Parallel()
 
-		assert.Same(t, opts.diagnostics, newModelAnalysis(doc, analysis.New(doc.Spec()), opts).diagnostics)
+		assert.Same(t, opts.diagnostics, newModelAnalysis(doc, opts).diagnostics)
 	})
 
 	t.Run("should deliver to the callback of the options", func(t *testing.T) {

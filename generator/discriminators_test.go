@@ -19,10 +19,11 @@ func TestBuildDiscriminatorMap(t *testing.T) {
 	require.NoError(t, err)
 	opts := opts(t)
 
-	di := discriminatorInfo(analysis.New(specDoc.Spec()), opts)
-	assert.Len(t, di.Discriminators, 1)
-	assert.Len(t, di.Discriminators["#/definitions/Pet"].Children, 2)
-	assert.Len(t, di.Discriminated, 2)
+	poly := polymorphismOf(specDoc.Spec(), opts)
+	assert.Len(t, poly.Hierarchies, 1)
+	require.NotNil(t, poly.Members["Pet"])
+	assert.Len(t, poly.Members["Pet"].Children, 2)
+	assert.Len(t, poly.Members, 3)
 }
 
 func TestBuildDiscriminatorMap_UsesDiscriminatorValue(t *testing.T) {
@@ -31,8 +32,9 @@ func TestBuildDiscriminatorMap_UsesDiscriminatorValue(t *testing.T) {
 	specDoc, err := loads.Spec("../testdata/bugs/3133/fixture-3133.yaml")
 	require.NoError(t, err)
 
-	di := discriminatorInfo(analysis.New(specDoc.Spec()), opts(t))
-	assert.EqualT(t, "boolean", di.Discriminated["#/definitions/PermissionBooleanExpression"].FieldValue)
+	poly := polymorphismOf(specDoc.Spec(), opts(t))
+	require.NotNil(t, poly.Members["PermissionBooleanExpression"])
+	assert.EqualT(t, "boolean", poly.Members["PermissionBooleanExpression"].DiscriminatorValue)
 }
 
 func TestGenerateModel_DiscriminatorSlices(t *testing.T) {

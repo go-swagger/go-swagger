@@ -120,6 +120,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"switched_maps_3656_objmap":               withModelOpts(fixtureModelsProgram("3656", "fixture-3656-maps.yaml", "maps_test.go"), func(o *GenOpts) { o.WantsObjectAsMap = true }),
 		"switched_maps_3656_deep_copy":            withModelOpts(fixtureModelsProgram("3656", "fixture-3656-maps.yaml", "maps_test.go"), func(o *GenOpts) { o.WantsDeepCopy = true }),
 		"intermediate_go_name":                    fixtureModelsProgram("intermediate-go-name", "fixture-intermediate-go-name.yaml", "models_test.go"),
+		"two_base_types":                          fixtureModelsProgram("two-base-types", "fixture-two-base-types.yaml", "models_test.go"),
 		"hierarchy_matrix":                        fixtureServerHierarchyMatrix(nil),
 		"hierarchy_matrix_strict":                 fixtureServerHierarchyMatrix(func(o *GenOpts) { o.StrictAdditionalProperties = true }),
 		"hierarchy_matrix_objmap":                 fixtureServerHierarchyMatrix(func(o *GenOpts) { o.WantsObjectAsMap = true }),

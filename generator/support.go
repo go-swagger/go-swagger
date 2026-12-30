@@ -330,7 +330,7 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		imports[implAlias] = a.GenOpts.ImplementationPackage
 	}
 
-	sharedAnalysis := newModelAnalysis(a.SpecDoc, a.Analyzed, a.GenOpts)
+	sharedAnalysis := newModelAnalysis(a.SpecDoc, a.GenOpts)
 
 	genModels := make(GenDefinitions, 0, len(a.Models))
 	// in a stable order: the types hoisted from anonymous schemas get unique names in this order

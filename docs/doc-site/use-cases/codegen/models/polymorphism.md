@@ -280,8 +280,10 @@ Keep the default minimal flattening, or use `--with-flatten=full`. See the
 
 ## Known limitations
 
-* A definition with two base types, such as an `allOf` of `$ref: Pet` and `$ref: Toy`, is left out of the hierarchies,
-  with a `codegen.polymorphism` warning.
+* A definition with two base types, such as `RoboDog`, an `allOf` of `$ref: Pet` and `$ref: Toy`, is left out of the
+  hierarchies, with a `codegen.polymorphism` warning. It is a struct that embeds `Pet` and `Toy`, and holds a value of
+  each: `{"petType":"Dog","toyType":"Ball"}` decodes into a `*Dog` and a `*Ball`. `RoboDog` is not a valid
+  discriminator value.
 * A base type that is an `allOf` with an inline member whose `additionalProperties` has a schema loses that member:
   its properties and its map are not decoded.
 

@@ -16,9 +16,7 @@ import (
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 
-	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
-	"github.com/go-openapi/spec"
 )
 
 const polySpecHeader = `swagger: "2.0"
@@ -379,45 +377,39 @@ Other [kind]
 	}
 }
 
-// TestPolymorphismOf_AgreesWithDiscriminatorInfo checks the new analysis against discriminatorInfo, on the specs where
-// discriminatorInfo is right: two levels, one parent.
-func TestPolymorphismOf_AgreesWithDiscriminatorInfo(t *testing.T) {
+// TestPolymorphismOf_AgreesWithTheSpec checks the invariant that lets the readers of a schema trust its discriminator:
+// once the hierarchies are prepared, a definition declares a discriminator if and only if [polymorphismOf] makes it a
+// root or an intermediate type. A cycle breaks it, but only in an invalid spec.
+func TestPolymorphismOf_AgreesWithTheSpec(t *testing.T) {
 	t.Parallel()
 
 	for _, path := range []string{
 		"../testdata/codegen/todolist.discriminators.yml",
+		"../testdata/codegen/billforward.discriminators.yml",
+		"../testdata/codegen/bitbucket.json",
+		"../testdata/bugs/541/swagger.json",
+		"../testdata/bugs/743/swagger.yml",
+		"../testdata/bugs/1487/fixture-polymorphism.yaml",
 		"../testdata/bugs/3133/fixture-3133.yaml",
+		"../testdata/bugs/3656/fixture-3656.yaml",
+		"../testdata/bugs/3656/fixture-3656-maps.yaml",
+		"../testdata/bugs/hierarchy-maps/fixture-hierarchy-maps.yaml",
+		"../testdata/bugs/implicit-intermediate/fixture-implicit-intermediate.yaml",
+		"../testdata/bugs/intermediate-go-name/fixture-intermediate-go-name.yaml",
+		"../testdata/bugs/strict-polymorphic/fixture-strict-polymorphic.yaml",
+		"../testdata/bugs/undeclared-discriminator/fixture-undeclared-discriminator.yaml",
 	} {
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			t.Parallel()
 
 			doc, err := loads.Spec(path)
 			require.NoError(t, err)
-			o := opts(t)
-			c := collectDiagnostics(o)
+			poly := newModelAnalysis(doc, opts(t)).polymorphism
 
-			di := discriminatorInfo(analysis.New(doc.Spec()), o)
-			poly := polymorphismOf(doc.Spec(), o)
-			assert.EqualT(t, 0, c.Len(), c.String())
-
-			for ref, dsi := range di.Discriminators {
-				name, ok := localDefinitionName(spec.MustCreateRef(ref))
-				require.TrueT(t, ok, ref)
-				m := poly.Members[name]
-				require.NotNil(t, m, name)
-				assert.TrueT(t, m.Role.IsPolymorphic(), name)
-				assert.EqualT(t, dsi.GoType, m.GoType)
-				assert.EqualT(t, dsi.FieldName, m.Hierarchy.DiscriminatorField)
-				assert.Len(t, m.Children, len(dsi.Children))
-			}
-			for ref, dse := range di.Discriminated {
-				name, ok := localDefinitionName(spec.MustCreateRef(ref))
-				require.TrueT(t, ok, ref)
-				m := poly.Members[name]
-				require.NotNil(t, m, name)
-				assert.NotEqualT(t, roleRoot, m.Role, name)
-				assert.EqualT(t, dse.FieldValue, m.DiscriminatorValue)
-				assert.EqualT(t, dse.GoType, m.GoType)
+			for name, definition := range doc.Spec().Definitions {
+				declares := definition.Discriminator != ""
+				assert.EqualT(t, declares, poly.Role(name).IsPolymorphic(),
+					"%s: discriminator %q, role %s", name, definition.Discriminator, poly.Role(name))
 			}
 		})
 	}

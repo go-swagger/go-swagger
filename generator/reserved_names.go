@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -361,7 +360,7 @@ func (sg *schemaGenContext) typeMethods(composed bool) reservedNames {
 		reserved.methods("DeepCopy", "DeepCopyInto")
 	}
 
-	parent, isSubType := sg.parentRef()
+	parent, isSubType := sg.parentOf()
 	if composed || isSubType || sg.Schema.AdditionalProperties != nil {
 		reserved.methods("MarshalJSON", "UnmarshalJSON")
 	}
@@ -377,37 +376,36 @@ func (sg *schemaGenContext) typeMethods(composed bool) reservedNames {
 	return reserved
 }
 
-// isBaseType reports whether sg is a named definition with a discriminator, rendered as an interface.
+// isBaseType reports whether sg is a named root or intermediate type, rendered as an interface.
 func (sg *schemaGenContext) isBaseType() bool {
-	if sg.Discrimination == nil || !sg.Named {
+	if !sg.Named {
 		return false
 	}
-	_, ok := sg.Discrimination.Discriminators["#/definitions/"+sg.Name]
+	m := sg.polymorphismMember(sg.Name)
 
-	return ok
+	return m != nil && m.Role.IsPolymorphic()
 }
 
-// parentRef returns the $ref of the base type when sg is a named subtype.
-func (sg *schemaGenContext) parentRef() (string, bool) {
-	if sg.Discrimination == nil || !sg.Named {
+// parentOf returns the parent of sg when it is a named subtype.
+func (sg *schemaGenContext) parentOf() (string, bool) {
+	if !sg.Named {
 		return "", false
 	}
-	dse, ok := sg.Discrimination.Discriminated["#/definitions/"+sg.Name]
-	if !ok {
+	m := sg.polymorphismMember(sg.Name)
+	if m == nil || m.Parent == "" {
 		return "", false
 	}
 
-	return dse.ParentRef.String(), true
+	return m.Parent, true
 }
 
-// ancestorProperties returns the Go names of the properties of the base type at ref, and of its own base types.
-func (sg *schemaGenContext) ancestorProperties(ref string) []string {
+// ancestorProperties returns the Go names of the properties of the base type name, and of its own base types.
+func (sg *schemaGenContext) ancestorProperties(name string) []string {
 	var names []string
 	seen := make(map[string]bool)
 
-	for ref != "" && !seen[ref] {
-		seen[ref] = true
-		name := path.Base(ref)
+	for name != "" && !seen[name] {
+		seen[name] = true
 		definition, ok := sg.TypeResolver.Doc.Spec().Definitions[name]
 		if !ok {
 			break
@@ -429,10 +427,10 @@ func (sg *schemaGenContext) ancestorProperties(ref string) []string {
 		}
 
 		next := ""
-		if dse, isSubType := sg.Discrimination.Discriminated[ref]; isSubType {
-			next = dse.ParentRef.String()
+		if m := sg.polymorphismMember(name); m != nil {
+			next = m.Parent
 		}
-		ref = next
+		name = next
 	}
 
 	return names
@@ -594,13 +592,9 @@ func (sg *schemaGenContext) memberGoNames() map[string]struct{} {
 		return taken
 	}
 
-	ref := "#/definitions/" + sg.Name
 	definitions := sg.TypeResolver.Doc.Spec().Definitions
-	for subType, dse := range sg.Discrimination.Discriminated {
-		if !sg.inheritsFrom(dse, ref) {
-			continue
-		}
-		definition, ok := definitions[path.Base(subType)]
+	for _, descendant := range sg.polymorphismMember(sg.Name).Descendants {
+		definition, ok := definitions[descendant]
 		if !ok {
 			continue
 		}
@@ -612,24 +606,6 @@ func (sg *schemaGenContext) memberGoNames() map[string]struct{} {
 	}
 
 	return taken
-}
-
-// inheritsFrom reports whether the subtype dse has the base type at ref among its ancestors.
-func (sg *schemaGenContext) inheritsFrom(dse discee, ref string) bool {
-	seen := make(map[string]bool)
-	for parent := dse.ParentRef.String(); parent != "" && !seen[parent]; {
-		if parent == ref {
-			return true
-		}
-		seen[parent] = true
-		next, isSubType := sg.Discrimination.Discriminated[parent]
-		if !isSubType {
-			return false
-		}
-		parent = next.ParentRef.String()
-	}
-
-	return false
 }
 
 // parameterNames returns the deconflicter of the parameters of an operation. One Go name serves the client parameters,

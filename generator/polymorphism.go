@@ -377,7 +377,8 @@ func polyParents(sp *spec.Swagger, names []string, opts *GenOpts) map[string]str
 			parents[name] = candidates[0]
 		default:
 			opts.diagnostics.reportf(SeverityWarning, CodePolymorphism, pointerTo("definitions", name, "allOf"),
-				"%q has %d polymorphic parents (%s): only one is supported, %q is left out of the hierarchies",
+				"%q has %d polymorphic parents (%s): only one is supported, %q is left out of the hierarchies and "+
+					"holds a value of each",
 				name, len(candidates), strings.Join(candidates, ", "), name)
 			parents[name] = "" // marked: excluded
 		}
@@ -728,6 +729,16 @@ func (sg *schemaGenContext) polymorphismMember(name string) *polyMember {
 	}
 
 	return sg.polymorphism.Members[name]
+}
+
+// polymorphismMemberOfRef returns the member of a hierarchy that ref points to, nil when there is none.
+func (sg *schemaGenContext) polymorphismMemberOfRef(ref spec.Ref) *polyMember {
+	name, ok := localDefinitionName(ref)
+	if !ok {
+		return nil
+	}
+
+	return sg.polymorphismMember(name)
 }
 
 func isTupleSchema(sch *spec.Schema) bool {

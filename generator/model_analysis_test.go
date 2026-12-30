@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/testify/v2/assert"
@@ -25,7 +24,7 @@ func TestModelAnalysis_SharedIsEquivalentToPerModelAnalysis(t *testing.T) {
 
 	sharedDoc, err := loads.Spec(specPath)
 	require.NoError(t, err)
-	sharedAnalysis := newModelAnalysis(sharedDoc, analysis.New(sharedDoc.Spec()), opts)
+	sharedAnalysis := newModelAnalysis(sharedDoc, opts)
 
 	names := make([]string, 0, len(sharedDoc.Spec().Definitions))
 	for name := range sharedDoc.Spec().Definitions {
@@ -50,7 +49,7 @@ func TestModelAnalysis_SharedIsEquivalentToPerModelAnalysis(t *testing.T) {
 }
 
 // TestModelAnalysis_IsSnapshotNotAnalysis checks that model generation is not affected by spec mutations:
-// the shared discriminator info is a snapshot taken before any model is built.
+// the shared hierarchies are a snapshot taken before any model is built.
 func TestModelAnalysis_IsSnapshotNotAnalysis(t *testing.T) {
 	raw, err := json.Marshal(nestedAllOfSpec())
 	require.NoError(t, err)
@@ -61,15 +60,15 @@ func TestModelAnalysis_IsSnapshotNotAnalysis(t *testing.T) {
 	require.NoError(t, err)
 
 	opts := opts(t)
-	shared := newModelAnalysis(mutatedDoc, analysis.New(mutatedDoc.Spec()), opts)
-	pristine := newModelAnalysis(pristineDoc, analysis.New(pristineDoc.Spec()), opts)
+	shared := newModelAnalysis(mutatedDoc, opts)
+	pristine := newModelAnalysis(pristineDoc, opts)
 
 	// generating Outer first adds definitions to the spec
 	_, err = makeGenDefinitionWithAnalysis("Outer", "models", mutatedDoc.Spec().Definitions["Outer"], mutatedDoc, opts, shared)
 	require.NoError(t, err)
 
-	fromMutatedSpec := discriminatorInfo(analysis.New(mutatedDoc.Spec()), opts)
-	require.NotEqual(t, pristine.discriminators, fromMutatedSpec,
+	fromMutatedSpec := polymorphismOf(mutatedDoc.Spec(), opts)
+	require.NotEqual(t, pristine.polymorphism.Members["Base"].Children, fromMutatedSpec.Members["Base"].Children,
 		"expected a fresh analysis of the mutated spec to see synthetic discriminator children")
 
 	want, err := makeGenDefinitionWithAnalysis("Base", "models", pristineDoc.Spec().Definitions["Base"], pristineDoc, opts, pristine)
@@ -115,7 +114,7 @@ func TestModelBuild_DoesNotHideAnonymousItems(t *testing.T) {
 	require.NoError(t, err)
 	opts := opts(t)
 	opts.ValidateSpec = false
-	shared := newModelAnalysis(doc, analysis.New(doc.Spec()), opts)
+	shared := newModelAnalysis(doc, opts)
 
 	// the subtype first: it builds the properties of its base type
 	_, err = makeGenDefinitionWithAnalysis("mySubType1", "models", doc.Spec().Definitions["mySubType1"], doc, opts, shared)
@@ -240,7 +239,7 @@ func TestModelBuild_HoistedTypesOfABaseType(t *testing.T) {
 			doc, err := loads.Spec("../testdata/bugs/3642/fixture-3642.yaml")
 			require.NoError(t, err)
 			opts := opts(t)
-			shared := newModelAnalysis(doc, analysis.New(doc.Spec()), opts)
+			shared := newModelAnalysis(doc, opts)
 
 			built := make(map[string]*GenDefinition, len(order))
 			for _, name := range order {
