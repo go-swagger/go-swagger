@@ -14,7 +14,7 @@ require (
 	github.com/go-openapi/swag/loading v0.31.0
 	github.com/go-openapi/swag/yamlutils v0.31.0
 	github.com/go-openapi/testify/v2 v2.9.1
-	github.com/go-openapi/validate v1.2.2
+	github.com/go-openapi/validate v1.2.3
 	github.com/go-swagger/go-swagger v0.38.0
 	github.com/jessevdk/go-flags v1.6.1
 	github.com/spf13/cobra v1.10.2
