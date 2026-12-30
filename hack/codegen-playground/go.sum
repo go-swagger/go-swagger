@@ -61,8 +61,8 @@ github.com/go-openapi/runtime/server-middleware v0.36.0 h1:aQsLpdcRwEwwDS2/Jca5E
 github.com/go-openapi/runtime/server-middleware v0.36.0/go.mod h1:29DxzFGnMpZEhHhntXJSf88RQkR1IvKwseaJitYfOPg=
 github.com/go-openapi/spec v1.0.5 h1:VNTFFFgEGUVbb/mQzDGdiV0e7pOqO4SybNsxm9lz8uE=
 github.com/go-openapi/spec v1.0.5/go.mod h1:xnMSvnLW5dBDxvKpT1O+2Cna7nbMwQb+DKqb+EluNNA=
-github.com/go-openapi/strfmt v0.29.0 h1:RnuBRtdO1cj36fH4qhBNv8p/iUv2/FJgXoHLp0e0s1Y=
-github.com/go-openapi/strfmt v0.29.0/go.mod h1:OE1cZb6IPsNVnOkbERXBpIVWSSpIAxfcAVNFY09egu0=
+github.com/go-openapi/strfmt v0.30.0 h1:XyHSutaG4WgvC3wflUaUunSEriw/pKmvzGCgmZV+pow=
+github.com/go-openapi/strfmt v0.30.0/go.mod h1:iHOylr35Oa4fq//fIJQn7Pd2Ub2mLseL3AsxbnUKwdM=
 github.com/go-openapi/swag v0.31.0 h1:YeGLdw5yzsM0BOShPJRBRV1si+6HHT0km3nJvgY0XcM=
 github.com/go-openapi/swag v0.31.0/go.mod h1:QmtMHAyLSenD1KNQLk4ZZ+N7Fz+iORjWoEyTehd2xdo=
 github.com/go-openapi/swag/cmdutils v0.31.0 h1:oZTUw0huyUUimLTYDQzm7yzld5uLS9PT6McDi1NpFfM=

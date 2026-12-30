@@ -23,6 +23,7 @@ Help Options:
   -h, --help                   Show this help message
 
 Available commands:
+  build        build a swagger with your formats and template functions
   completion   print the shell completion script
   diff         diff swagger documents
   doc          generate CLI usage documentation as markdown

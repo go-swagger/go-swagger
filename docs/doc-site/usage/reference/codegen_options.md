@@ -146,6 +146,8 @@ once (`skip_exists`, such as `configure_{name}.go`) and that exists already gets
 `codegen.skipped-file`. A `format` that go-swagger does not know gets an `info` diagnostic too, `codegen.unknown-format`:
 the Go type is then the one of the swagger type, such as `string` or `int64`. A format of the configuration file that the
 spec does not use gets `codegen.unused-format`, at the same level.
+`codegen.registered-format` lists the keys that the configuration file omits, for a format that
+[you also register](../../use-cases/codegen/models/custom-formats.md#with-a-configuration-file).
 Each diagnostic has a severity, a code such as `codegen.undecodable-media` and, when it is about an operation, the JSON
 pointer of that operation in the spec.
 

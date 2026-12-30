@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-openapi/validate"
 
+	"github.com/go-swagger/go-swagger/cmd/swagger/internal/linked"
 	"github.com/go-swagger/go-swagger/cmd/swagger/internal/yamlflags"
 	"github.com/go-swagger/go-swagger/generator"
 )
@@ -54,7 +55,7 @@ func (c *ValidateSpec) Execute(args []string) error {
 		return err
 	}
 
-	formats, err := generator.RegistryWithPlugin(c.pluginPath())
+	formats, err := generator.RegistryWithPlugin(c.pluginPath(), linked.Formats()...)
 	if err != nil {
 		return err
 	}

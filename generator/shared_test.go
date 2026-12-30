@@ -17,6 +17,8 @@ import (
 
 	"github.com/go-openapi/analysis"
 	"github.com/go-openapi/loads"
+
+	"github.com/go-swagger/go-swagger/generator/internal/gentest"
 )
 
 const (
@@ -33,6 +35,7 @@ func TestMain(m *testing.M) {
 	initSchemaValidationTest()
 
 	code := m.Run()
+	gentest.RemovePlugins()
 
 	// cleanup some generation tests which are not on TMPDIR
 	cwd, err := os.Getwd()

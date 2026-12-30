@@ -11,6 +11,7 @@ import (
 	"os"
 	"runtime"
 
+	"github.com/go-swagger/go-swagger/cmd/swagger/internal/linked"
 	"github.com/go-swagger/go-swagger/cmd/swagger/internal/selfupdate"
 )
 
@@ -38,6 +39,10 @@ func (c *SelfUpdate) Execute(_ []string) error {
 
 func (c *SelfUpdate) run(ctx context.Context) error {
 	out := c.writer()
+	if len(linked.Packages()) > 0 {
+		return fmt.Errorf("%w: %s", ErrSelfUpdate, customUpgradeHint)
+	}
+
 	exe := executableOrDefault(c.exe)
 	if exe == "" {
 		return fmt.Errorf("%w: cannot find the path of the running binary", ErrSelfUpdate)

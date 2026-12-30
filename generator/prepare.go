@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"text/template"
 
 	"github.com/go-viper/mapstructure/v2"
 
@@ -387,8 +388,13 @@ func (g *GenOpts) buildTemplates(extra ...templatesrepo.Option) error {
 
 // templateSources declares the sources templates are collected from, by order of precedence (last wins).
 func (g *GenOpts) templateSources() ([]templatesrepo.Option, error) {
-	// a plugin contributes functions, and functions are bound when templates are parsed, so they
-	// are gathered before anything is read.
+	// functions are bound when templates are parsed, so they are gathered before anything is read.
+	for _, add := range g.addFuncs {
+		funcs := make(template.FuncMap)
+		add(funcs)
+		codegenfuncs.Merge(g.funcMap, funcs)
+	}
+
 	if g.TemplatePlugin != "" {
 		funcs, err := plugins.LoadFuncMap(g.TemplatePlugin)
 		if err != nil {

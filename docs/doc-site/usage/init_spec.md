@@ -1,7 +1,7 @@
 ---
 title: "init spec"
 description: "initialize a swagger spec"
-weight: 30
+weight: 31
 ---
 
 ## init spec

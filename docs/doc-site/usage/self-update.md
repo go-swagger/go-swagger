@@ -1,7 +1,7 @@
 ---
 title: "self-update"
 description: "update swagger to the latest release"
-weight: 33
+weight: 34
 ---
 
 ## self-update

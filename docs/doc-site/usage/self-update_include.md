@@ -6,7 +6,7 @@ It downloads `swagger_{os}_{arch}` and checks its SHA-256 against `go-swagger-ch
 protects against a corrupted download, not against a tampered release. Each release asset also has a GPG signature
 (`.sig`), which `self-update` does not check.
 
-It replaces the running binary, however it was built: a release binary, `go install` or a build from source. A build
+It replaces a release binary, or one built by `go install` or from source. A build
 from a local checkout gets a pseudo-version from git, such as `v0.38.1-0.20261222174702-880d9510fd92`, which is newer
 than v0.38.0. A build without git information has no version: `self-update` then installs the latest release.
 
@@ -17,7 +17,10 @@ It refuses to replace a binary that a package manager owns, and prints how to up
 | deb, rpm or apk package, docker image (`/usr/bin/swagger`) | your package manager, or `docker pull` |
 | Homebrew | `brew` |
 
-Use `--force` to replace such a binary anyway, or to reinstall the same version. Use `--dry-run` to download and check
+It does not replace a binary made by [swagger build](build.md), with or without `--force`: install the new release, then build
+again with it.
+
+Use `--force` to replace the binary of a package manager anyway, or to reinstall the same version. Use `--dry-run` to download and check
 the binary without replacing it.
 
 You need write access to the directory of the binary: run the command with `sudo` for a binary in `/usr/local/bin`.

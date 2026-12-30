@@ -1,7 +1,7 @@
 ---
 title: "version"
 description: "print the version of go-swagger"
-weight: 39
+weight: 40
 ---
 
 ## version

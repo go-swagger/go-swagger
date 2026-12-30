@@ -30,6 +30,10 @@ with `type: integer`. The spec is still valid, and the exit code is unchanged. `
 The configuration file takes a `formats` section, to give a Go type to your own formats and to replace the Go type of a known
 one. See [Custom formats](../../use-cases/codegen/models/custom-formats.md).
 
+`swagger build` makes a `swagger` that has your own formats and template functions, from a Go package of your module. It then
+checks the `default` and `example` values of these formats, and the servers and the clients that it generates run the same
+validators. It works on every system, unlike a Go plugin. See [build](../../usage/build.md).
+
 ## Response headers with an array of dates
 
 A generated client panicked when it read a response header declared as an array of a `strfmt` type, such as `date` or `uuid`.

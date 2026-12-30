@@ -6,6 +6,7 @@
 package generator
 
 import (
+	"net/netip"
 	"os"
 	"path/filepath"
 	"testing"
@@ -24,6 +25,9 @@ import (
 const (
 	formatPluginFixture = "./internal/plugins/testdata/plugins/formats"
 	netPluginFixture    = "./internal/plugins/testdata/plugins/netformats"
+	pkgPluginFixture    = "./internal/plugins/testdata/plugins/pkgformats"
+
+	mainValidatorFixture = "./internal/plugins/testdata/plugins/mainvalidator"
 )
 
 func TestPluginFormats_ValidateSpec(t *testing.T) {
@@ -36,7 +40,7 @@ func TestPluginFormats_ValidateSpec(t *testing.T) {
 	})
 
 	t.Run("should accept a default the registered type accepts", func(t *testing.T) {
-		require.NoError(t, validatePluginSpec(t, pluginFormatOpts(t, plugin, "ip-addr", "default: 127.0.0.1")))
+		require.NoError(t, validatePluginSpec(t, pluginFormatOpts(t, plugin, "ip-addr", "default: 10.0.0.1")))
 	})
 
 	t.Run("should warn about an example the registered type refuses", func(t *testing.T) {
@@ -51,13 +55,6 @@ func TestPluginFormats_ValidateSpec(t *testing.T) {
 		assert.ErrorContains(t, result.Warnings[0], "example")
 	})
 
-	t.Run("should refuse a Go type declared in the plugin's main package", func(t *testing.T) {
-		opts := pluginFormatOpts(t, gentest.BuildPlugin(t, formatPluginFixture), "sku", "default: K1")
-		err := opts.Prepare()
-		require.Error(t, err)
-		assert.ErrorContains(t, err, "package main")
-	})
-
 	t.Run("should check an alias of the configuration file", func(t *testing.T) {
 		opts := pluginFormatOpts(t, plugin, "code", "default: nope")
 		opts.Viper = formatConfig(t, "formats:\n  - format: sku\n    aliases: [code]\n    type: string\n    go_type: Addr\n    package: net/netip\n")
@@ -68,7 +65,7 @@ func TestPluginFormats_ValidateSpec(t *testing.T) {
 	})
 
 	t.Run("should leave the default registry unchanged", func(t *testing.T) {
-		opts := pluginFormatOpts(t, plugin, "ip-addr", "default: 127.0.0.1")
+		opts := pluginFormatOpts(t, plugin, "ip-addr", "default: 10.0.0.1")
 		require.NoError(t, opts.Prepare())
 		assert.FalseT(t, strfmt.Default.ContainsName("ip-addr"))
 		assert.TrueT(t, opts.formatRegistry().ContainsName("ip-addr"))
@@ -85,62 +82,110 @@ func TestConfigAlias_KeepsKnownFormat(t *testing.T) {
 	assert.ErrorContains(t, err, "date")
 }
 
-func TestPluginFormats_GeneratedCode(t *testing.T) {
-	plugin := gentest.BuildPlugin(t, netPluginFixture)
-	target := t.TempDir()
-	gentest.GoModInit(target, gentest.WithGoModuleName("example.com/plugin-formats"))(t)
+// TestPluginFormats_Run sends values of each format to a server generated with the formats of a plugin.
+func TestPluginFormats_Run(t *testing.T) {
+	t.Parallel()
 
-	opts := pluginFormatOpts(t, plugin, "ip-addr", "default: 127.0.0.1")
-	opts.Target = target
-	require.NoError(t, GenerateServer("formats", nil, nil, opts))
+	gentest.RunFormatsServer(t, "..", func(target, fixture string) error {
+		cfg, err := ReadConfig(filepath.Join(fixture, "config.yaml"))
+		require.NoError(t, err)
+		o := NewGenOpts(
+			ForServer(), WithSpec(filepath.Join(fixture, "swagger.yaml")), WithTarget(target), WithViper(cfg),
+			WithTemplatePlugin(gentest.BuildPlugin(t, pkgPluginFixture)),
+		)
+		o.ValidateSpec = true
 
-	require.NoError(t, os.WriteFile(filepath.Join(target, "restapi", "plugin_format_test.go"), []byte(`package restapi
-
-import (
-	"net/netip"
-	"testing"
-
-	"github.com/go-openapi/loads"
-	"github.com/go-openapi/strfmt"
-
-	"example.com/plugin-formats/models"
-	"example.com/plugin-formats/restapi/operations"
-)
-
-func TestPluginFormatIsRegistered(t *testing.T) {
-	doc, err := loads.Embedded(SwaggerJSON, SwaggerJSON)
-	if err != nil {
-		t.Fatal(err)
-	}
-	operations.NewFormatsAPI(doc)
-
-	if !strfmt.Default.ContainsName("ip-addr") {
-		t.Fatal("generated code should register the format of the plugin")
-	}
-
-	addr := netip.MustParseAddr("127.0.0.1")
-	item := models.Item{Code: &addr}
-	if err := item.Validate(strfmt.Default); err != nil {
-		t.Fatal(err)
-	}
+		return GenerateServer("formats", nil, nil, o)
+	})
 }
-`), 0o600))
 
-	gentest.GoModTidy(target)(t)
-	gentest.GoExecInDir(target, "test", "./restapi")(t)
+func TestPluginFormats_Conflicts(t *testing.T) {
+	t.Parallel()
+
+	t.Run("two packages with the same name", func(t *testing.T) {
+		t.Parallel()
+
+		o := NewGenOpts(ForServer(), WithTemplatePlugin(gentest.BuildPlugin(t, pkgPluginFixture)))
+		err := o.Seed()
+		require.ErrorIs(t, err, errPluginFormat)
+		assert.ErrorContains(t, err, `the same name "custom": declare the format in the configuration file with an alias`)
+	})
+
+	t.Run("the configuration file replaces a validator", func(t *testing.T) {
+		t.Parallel()
+
+		o := pluginFormatOpts(t, gentest.BuildPlugin(t, netPluginFixture), "sku", "default: 10.0.0.1")
+		o.Viper = formatConfig(t, `formats:
+  - {format: sku, type: string, go_type: SKU, package: example.com/custom, validator: IsSKU}
+  - {format: ip-addr, type: string, go_type: Addr, package: net/netip}
+`)
+		require.NoError(t, validatePluginSpec(t, o))
+		assert.Equal(t, []GenFormat{
+			{Name: "sku", SwaggerType: str, GoType: "custom.SKU", Validator: "custom.IsSKU"},
+			{Name: "ip-addr", SwaggerType: str, GoType: "netip.Addr", Validator: "addr.IsPrivate"},
+		}, o.CustomFormats(), "the second entry keeps the validator of the plugin")
+	})
+}
+
+// TestFormatRecorder checks the list of formats after a plugin replaced or removed some of them.
+func TestFormatRecorder(t *testing.T) {
+	t.Parallel()
+
+	registry, ok := strfmt.CloneRegistry(strfmt.Default)
+	require.TrueT(t, ok)
+	recorder := &formatRecorder{ExtendedRegistry: registry}
+	isValid := func(string) bool { return true }
+	recorder.Add("ip-addr", new(netip.Addr), isValid)
+	recorder.Add("host", new(netip.Addr), isValid)
+	recorder.Add("ipaddr", new(netip.Addr), isValid)
+	recorder.DelByName("host")
+	require.Error(t, recorder.AddNumber("number", "nothing", nil, isValid))
+
+	assert.Equal(t, []pluginFormat{{name: "ipaddr", swaggerType: str}}, recorder.added)
 }
 
 func TestRegistryWithPlugin(t *testing.T) {
-	plugin := gentest.BuildPlugin(t, formatPluginFixture)
-
-	registry, err := RegistryWithPlugin(plugin)
+	registry, err := RegistryWithPlugin(gentest.BuildPlugin(t, netPluginFixture))
 	require.NoError(t, err)
-	assert.TrueT(t, registry.Validates("sku", "K1"))
+	assert.TrueT(t, registry.Validates("sku", "10.0.0.1"))
 	assert.FalseT(t, registry.Validates("sku", "nope"))
 
 	_, err = RegistryWithPlugin(gentest.BuildPlugin(t, pluginFixture))
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "exports no RegisterFormats")
+}
+
+func TestCheckPlugin(t *testing.T) {
+	require.NoError(t, CheckPlugin(gentest.BuildPlugin(t, pluginFixture)), "a plugin with functions only")
+	require.NoError(t, CheckPlugin(gentest.BuildPlugin(t, netPluginFixture)), "a plugin with formats only")
+	require.ErrorIs(t, CheckPlugin(gentest.BuildPlugin(t, formatPluginFixture)), errPluginFormat)
+	require.ErrorContains(t, CheckPlugin(filepath.Join(t.TempDir(), "nowhere.so")), "nowhere.so")
+}
+
+// TestPluginFormats_PackageMain checks that a plugin with declarations that generated code can't import fails when it is loaded.
+func TestPluginFormats_PackageMain(t *testing.T) {
+	for name, tc := range map[string]struct {
+		fixture string
+		want    []string
+	}{
+		"Go types":  {formatPluginFixture, []string{`format "sku": the Go type SKU is in package main`, `format "amount": the Go type Amount`}},
+		"validator": {mainValidatorFixture, []string{`format "ip-addr": the validator IsAddr is in package main`}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			plugin := gentest.BuildPlugin(t, tc.fixture)
+			_, err := RegistryWithPlugin(plugin)
+			errs := map[string]error{
+				"validate": err,
+				"generate": pluginFormatOpts(t, plugin, "date", "example: 2026-01-01").Prepare(), // the spec does not use the formats
+			}
+			for command, err := range errs {
+				require.ErrorIs(t, err, errPluginFormat, command)
+				for _, want := range tc.want {
+					require.ErrorContains(t, err, want, command)
+				}
+			}
+		})
+	}
 }
 
 func validatePluginSpec(t *testing.T, opts *GenOpts) error {

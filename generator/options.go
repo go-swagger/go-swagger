@@ -160,13 +160,15 @@ type GenOpts struct {
 	// The generator calls it from one goroutine at a time. When nil, diagnostics are dropped.
 	OnDiagnostic func(Diagnostic) `json:"-"`
 
-	templates     *templatesrepo.Repository
-	site          *site // the pages of generate markdown site, see pageRef
-	funcMap       template.FuncMap
-	novalidate    bool
-	skipImports   bool
-	formats       strfmt.ExtendedRegistry // nil for strfmt.Default, see formatRegistry
-	pluginFormats []GenFormat             // formats only the plugin registers, see CustomFormats
+	templates   *templatesrepo.Repository
+	site        *site // the pages of generate markdown site, see pageRef
+	funcMap     template.FuncMap
+	novalidate  bool
+	skipImports bool
+	formats     strfmt.ExtendedRegistry // nil for strfmt.Default, see formatRegistry
+
+	registerFormats []func(strfmt.ExtendedRegistry) error // see WithFormats
+	addFuncs        []func(template.FuncMap)              // see WithTemplateFuncs
 
 	app           *genapp.GoGenApp  // renders and writes every file, see buildApp
 	imports       *genapp.ImportSet // imports of the formatted files, see ImportedPackages
@@ -243,6 +245,21 @@ func WithViper(cfg *viper.Viper) Option {
 // Go plugins are not supported on Windows, where the option is ignored.
 func WithTemplatePlugin(pluginPath string) Option {
 	return func(g *GenOpts) { g.TemplatePlugin = pluginPath }
+}
+
+// WithFormats adds the formats that each function registers to the ones of [strfmt.Default].
+//
+// Generated code uses their Go types, and validation checks the default values and the examples of these formats.
+// The formats of a plugin replace them, and the formats section of the configuration file comes on top.
+func WithFormats(register ...func(strfmt.ExtendedRegistry) error) Option {
+	return func(g *GenOpts) { g.registerFormats = append(g.registerFormats, register...) }
+}
+
+// WithTemplateFuncs adds the functions that each argument puts in a map to the functions of the templates.
+//
+// They replace the ones of the same name. The functions of a plugin replace them.
+func WithTemplateFuncs(add ...func(template.FuncMap)) Option {
+	return func(g *GenOpts) { g.addFuncs = append(g.addFuncs, add...) }
 }
 
 // formatRegistry returns the registry of a run: it describes the Go type of each format, and validates the spec.

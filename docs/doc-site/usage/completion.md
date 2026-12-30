@@ -1,7 +1,7 @@
 ---
 title: "completion"
 description: "print the shell completion script"
-weight: 2
+weight: 3
 ---
 
 ## completion

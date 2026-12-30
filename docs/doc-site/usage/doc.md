@@ -1,7 +1,7 @@
 ---
 title: "doc"
 description: "generate CLI usage documentation as markdown"
-weight: 4
+weight: 5
 ---
 
 ## doc

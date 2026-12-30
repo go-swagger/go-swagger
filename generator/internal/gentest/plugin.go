@@ -40,7 +40,8 @@ func BuildPlugin(t *testing.T, srcDir string) string {
 		return built
 	}
 
-	// the file must outlive the test that built it: a plugin package loads from one file only
+	// The file must outlive the test that built it: a plugin package loads from one file only.
+	// RemovePlugins deletes it.
 	dir, err := os.MkdirTemp("", "goswagger-plugin-") //nolint:usetesting // t.TempDir is removed when that test ends
 	require.NoError(t, err)
 	built := filepath.Join(dir, "plugin.so")
@@ -58,4 +59,15 @@ func BuildPlugin(t *testing.T, srcDir string) string {
 	builtPlugins[srcDir] = built
 
 	return built
+}
+
+// RemovePlugins deletes the files that [BuildPlugin] built. Call it from TestMain, once all the tests have run.
+func RemovePlugins() {
+	builtPluginsMu.Lock()
+	defer builtPluginsMu.Unlock()
+
+	for srcDir, built := range builtPlugins {
+		_ = os.RemoveAll(filepath.Dir(built))
+		delete(builtPlugins, srcDir)
+	}
 }

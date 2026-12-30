@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2015-2025 go-swagger maintainers
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package app
 
 import (
 	"fmt"
@@ -60,7 +60,7 @@ func TestVerify(t *testing.T) {
 
 	generateServer := func(t *testing.T) string {
 		t.Helper()
-		spec, err := filepath.Abs("../../testdata/codegen/tasklist.basic.yml")
+		spec, err := filepath.Abs("../../../../testdata/codegen/tasklist.basic.yml")
 		require.NoError(t, err)
 		t.Chdir(t.TempDir())
 		require.NoError(t, os.WriteFile("go.mod", []byte("module example.org/verify\n"), 0o600))
@@ -92,7 +92,7 @@ func TestVerify(t *testing.T) {
 	})
 
 	t.Run("accepts the flags that initialized the module", func(t *testing.T) {
-		spec, err := filepath.Abs("../../testdata/codegen/tasklist.basic.yml")
+		spec, err := filepath.Abs("../../../../testdata/codegen/tasklist.basic.yml")
 		require.NoError(t, err)
 		t.Chdir(t.TempDir())
 		flags := []string{"--init-module", "--module-path", "example.org/verify", spec}
@@ -101,7 +101,7 @@ func TestVerify(t *testing.T) {
 	})
 
 	t.Run("does not initialize a module", func(t *testing.T) {
-		spec, err := filepath.Abs("../../testdata/codegen/tasklist.basic.yml")
+		spec, err := filepath.Abs("../../../../testdata/codegen/tasklist.basic.yml")
 		require.NoError(t, err)
 		t.Chdir(t.TempDir())
 		require.Error(t, invoke(t, "verify", "server", "--init-module", spec))

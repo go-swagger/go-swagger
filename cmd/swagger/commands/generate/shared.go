@@ -15,6 +15,7 @@ import (
 	"github.com/go-openapi/analysis"
 
 	"github.com/go-swagger/go-swagger/cmd/swagger/internal/diag"
+	"github.com/go-swagger/go-swagger/cmd/swagger/internal/linked"
 	"github.com/go-swagger/go-swagger/cmd/swagger/internal/yamlflags"
 	"github.com/go-swagger/go-swagger/generator"
 )
@@ -342,8 +343,14 @@ func generateWith(s sharedCommand, args []string, onDiagnostic func(generator.Di
 	}
 
 	// initialize option with the profile for that command
-	opts := s.initOptions(generator.WithViper(cfg), generator.WithDiagnostics(onDiagnostic))
+	opts := s.initOptions(
+		generator.WithViper(cfg),
+		generator.WithDiagnostics(onDiagnostic),
+		generator.WithFormats(linked.Formats()...),
+		generator.WithTemplateFuncs(linked.Funcs()...),
+	)
 	s.apply(opts)
+	warnGoRun(opts)
 
 	if err = specFromArgs(opts, args); err != nil {
 		return err
@@ -374,6 +381,17 @@ func readConfig(filename string) (*viper.Viper, error) {
 	}
 
 	return generator.ReadConfig(abspath)
+}
+
+// warnGoRun warns that go generate will run a swagger without the packages of this one.
+func warnGoRun(opts *generator.GenOpts) {
+	if !opts.WithGoRunGoGenerate || len(linked.Packages()) == 0 {
+		return
+	}
+
+	reportf(opts, generator.SeverityWarning, codeLinkedPackages,
+		"the go:generate line runs %s, which does not have the formats and functions that swagger build added to this swagger",
+		opts.GoGenerateCommand())
 }
 
 // noticeImports lists the packages the generated code imports from other modules, which the go.mod of the target

@@ -1,7 +1,7 @@
 ---
 title: "generate operation"
 description: "generate one or more server operations from the swagger spec"
-weight: 19
+weight: 20
 ---
 
 ## generate operation

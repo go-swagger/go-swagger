@@ -175,7 +175,8 @@ plugins do not load on Windows: v0.36 ignored the plugin there, and v0.37 return
 
 The same plugin may also export `RegisterFormats`, which registers the Go types of formats so that validation can check
 their default values. See [Custom formats](../../use-cases/codegen/models/custom-formats.md#check-defaults-with-a-plugin).
-The released binaries and the docker images are built without cgo, so they cannot load a plugin.
+The released binaries and the docker images are built without cgo, so they cannot load a plugin. Since v0.39,
+[swagger build](../../usage/build.md) adds the same functions to a new `swagger`, on every system.
 
 ## Imports
 
