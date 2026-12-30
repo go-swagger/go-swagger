@@ -5,6 +5,7 @@ package generator
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -52,10 +53,11 @@ func (r polyRole) IsPolymorphic() bool {
 	return r == roleRoot || r == roleIntermediate
 }
 
-// polyHierarchy is a tree of definitions under one root, sharing one discriminator property.
+// polyHierarchy is a tree of definitions under one root. The root declares the discriminator property of the tree.
+// An intermediate type may declare another one for its subtree: its descendants then carry both.
 type polyHierarchy struct {
 	Root               string
-	DiscriminatorField string
+	DiscriminatorField string // the discriminator of the root
 	Members            map[string]*polyMember
 }
 
@@ -64,11 +66,16 @@ type polyMember struct {
 	Name               string // definition name
 	GoType             string
 	DiscriminatorValue string
-	Role               polyRole
-	Parent             string   // empty for the root
-	Ancestors          []string // root first, without the member
-	Children           []string // direct children, sorted
-	Descendants        []string // all children at any depth, sorted
+	// DiscriminatorField is the discriminator that selects the member: its own when it declares one, else that of
+	// its parent. The factory of a root or an intermediate type switches on it.
+	DiscriminatorField string
+	// DiscriminatorFields are all the discriminators of the member, root first: each holds DiscriminatorValue.
+	DiscriminatorFields []string
+	Role                polyRole
+	Parent              string   // empty for the root
+	Ancestors           []string // root first, without the member
+	Children            []string // direct children, sorted
+	Descendants         []string // all children at any depth, sorted
 
 	Hierarchy *polyHierarchy `json:"-"`
 }
@@ -228,7 +235,10 @@ func (p *polyAnalysis) addHoisted(name string, sch spec.Schema) {
 		return
 	}
 	h := &polyHierarchy{Root: name, DiscriminatorField: sch.Discriminator, Members: make(map[string]*polyMember)}
-	m := &polyMember{Name: name, GoType: name, DiscriminatorValue: discriminatorValueOf(name, sch), Role: roleRoot, Hierarchy: h}
+	m := &polyMember{
+		Name: name, GoType: name, DiscriminatorValue: discriminatorValueOf(name, sch), Role: roleRoot, Hierarchy: h,
+		DiscriminatorField: sch.Discriminator, DiscriminatorFields: []string{sch.Discriminator},
+	}
 	h.Members[name] = m
 	p.Members[name] = m
 	p.Hierarchies[name] = h
@@ -238,10 +248,10 @@ func (p *polyAnalysis) addHoisted(name string, sch spec.Schema) {
 //
 // A definition is a root when it declares a discriminator and has no parent. A definition is a child of the
 // definition that one of its allOf members refers to, when that definition declares a discriminator. An intermediate
-// repeats the discriminator of its root.
+// repeats the discriminator of its parent, or declares another one for its subtree.
 //
-// The analysis reports the shapes it cannot place, and leaves the definition out of the hierarchy:
-// two parents, a discriminator that differs from the root's, a cycle.
+// The analysis reports the shapes it cannot place, and leaves the definition out of the hierarchy: two parents, a
+// cycle.
 func polymorphismOf(sp *spec.Swagger, opts *GenOpts) *polyAnalysis {
 	result := &polyAnalysis{
 		Members:     make(map[string]*polyMember),
@@ -274,6 +284,74 @@ func polymorphismOf(sp *spec.Swagger, opts *GenOpts) *polyAnalysis {
 	return result
 }
 
+// inheritDiscriminators makes an intermediate type of each subtype that another definition extends: it sets the
+// discriminator that the subtype inherits from its parent, as if the spec repeated it. It returns true when it
+// changed the spec.
+//
+// Swagger 2.0 allows as a discriminator value "the name of this schema or any schema that inherits it": a subtype of
+// a subtype inherits from the root too. Without its own discriminator, the middle type would be a struct, and the
+// root could not reach the types below it.
+//
+// Run it once, on the flattened spec, before analysis and before the definitions are copied (specs.GatherModels).
+func inheritDiscriminators(sp *spec.Swagger, opts *GenOpts) bool {
+	if sp == nil || len(sp.Definitions) == 0 {
+		return false
+	}
+
+	names := slices.Sorted(maps.Keys(sp.Definitions))
+	extended := make(map[string]bool, len(names))
+	for _, name := range names {
+		for _, member := range sp.Definitions[name].AllOf {
+			if target, ok := localDefinitionName(member.Ref); ok && target != name {
+				extended[target] = true
+			}
+		}
+	}
+
+	var changed bool
+	for progress := true; progress; { // repeat: a deeper subtype inherits once its parent has the discriminator
+		progress = false
+		for _, name := range names {
+			sch := sp.Definitions[name]
+			if sch.Discriminator != "" || !extended[name] {
+				continue
+			}
+			parent, field := polyParentOf(sp, &sch)
+			if field == "" {
+				continue
+			}
+
+			sch.Discriminator = field
+			sp.Definitions[name] = sch
+			progress, changed = true, true
+			opts.diagnostics.reportf(SeverityInfo, CodePolymorphism, pointerTo("definitions", name),
+				"%q extends %q and is extended in turn: it is an intermediate type, with the discriminator %q it inherits",
+				name, parent, field)
+		}
+	}
+
+	return changed
+}
+
+// polyParentOf returns the only allOf $ref member of sch whose definition declares a discriminator, and that
+// discriminator. It returns empty strings when there is none, or more than one ([polyParents] warns about these).
+func polyParentOf(sp *spec.Swagger, sch *spec.Schema) (parent, field string) {
+	for _, member := range sch.AllOf {
+		target, ok := localDefinitionName(member.Ref)
+		if !ok {
+			continue
+		}
+		if t, known := sp.Definitions[target]; known && t.Discriminator != "" {
+			if parent != "" {
+				return "", ""
+			}
+			parent, field = target, t.Discriminator
+		}
+	}
+
+	return parent, field
+}
+
 // polyParents returns the parent of each definition: the target of its allOf $ref member that declares a
 // discriminator.
 //
@@ -299,7 +377,8 @@ func polyParents(sp *spec.Swagger, names []string, opts *GenOpts) map[string]str
 			parents[name] = candidates[0]
 		default:
 			opts.diagnostics.reportf(SeverityWarning, CodePolymorphism, pointerTo("definitions", name, "allOf"),
-				"%q has %d polymorphic parents (%s): only one is supported, %q is left out of the hierarchies",
+				"%q has %d polymorphic parents (%s): only one is supported, %q is left out of the hierarchies and "+
+					"holds a value of each",
 				name, len(candidates), strings.Join(candidates, ", "), name)
 			parents[name] = "" // marked: excluded
 		}
@@ -345,6 +424,8 @@ func (p *polyAnalysis) place(sp *spec.Swagger, name string, parents map[string]s
 			Members:            make(map[string]*polyMember),
 		}
 		m := newPolyMember(name, sch, roleRoot, h, opts)
+		m.DiscriminatorField = sch.Discriminator
+		m.DiscriminatorFields = []string{sch.Discriminator}
 		h.Members[name] = m
 		p.Members[name] = m
 		p.Hierarchies[name] = h
@@ -359,15 +440,16 @@ func (p *polyAnalysis) place(sp *spec.Swagger, name string, parents map[string]s
 		return nil
 	}
 	h := pm.Hierarchy
-	if sch.Discriminator != "" && sch.Discriminator != h.DiscriminatorField {
-		opts.diagnostics.reportf(SeverityWarning, CodePolymorphism, pointerTo("definitions", name, "discriminator"),
-			"%q declares the discriminator %q, but its root %q declares %q: %q is left out of the hierarchies",
-			name, sch.Discriminator, h.Root, h.DiscriminatorField, name)
-
-		return nil
-	}
-
 	m := newPolyMember(name, sch, roleLeaf, h, opts)
+	m.DiscriminatorField = cmp.Or(sch.Discriminator, pm.DiscriminatorField)
+	m.DiscriminatorFields = slices.Clone(pm.DiscriminatorFields)
+	if !slices.Contains(m.DiscriminatorFields, m.DiscriminatorField) {
+		// a field of its own: the descendants of the member carry it, besides those of its ancestors
+		m.DiscriminatorFields = append(m.DiscriminatorFields, m.DiscriminatorField)
+		opts.diagnostics.reportf(SeverityInfo, CodePolymorphism, pointerTo("definitions", name, "discriminator"),
+			"%q declares the discriminator %q for its subtree, below %q of %q: its descendants carry %s",
+			name, m.DiscriminatorField, pm.DiscriminatorField, parent, strings.Join(m.DiscriminatorFields, ", "))
+	}
 	m.Parent = parent
 	m.Ancestors = append(slices.Clone(pm.Ancestors), parent)
 	h.Members[name] = m
@@ -399,6 +481,9 @@ func (h *polyHierarchy) String() string {
 	for _, name := range names {
 		m := h.Members[name]
 		b.WriteString("  " + name + ": " + m.Role.String() + " value=" + strconv.Quote(m.DiscriminatorValue))
+		if len(m.DiscriminatorFields) > 1 {
+			b.WriteString(" fields=" + strings.Join(m.DiscriminatorFields, ","))
+		}
 		if m.Parent != "" {
 			b.WriteString(" ancestors=" + strings.Join(m.Ancestors, ","))
 		}
@@ -542,7 +627,7 @@ func (sg *schemaGenContext) setOwnerAndKind(outer GenOwner) {
 		gs.PolyOrigin = originOwn
 	case sg.isComposition && sg.Schema.Ref.String() != "" && sg.polymorphism.RoleOfRef(sg.Schema.Ref) != rolePlain:
 		gs.PolyOrigin = originComposedMember // a subtype replaces the member of its parent: see [markInheritedMember]
-	case sg.IsProperty && !sg.IsElem && outer.Hierarchy != nil && cmp.Or(sg.specName, sg.Name) == outer.Hierarchy.DiscriminatorField:
+	case sg.IsProperty && !sg.IsElem && outer.discriminates(cmp.Or(sg.specName, sg.Name)):
 		gs.PolyOrigin = originDiscriminator
 	default:
 		gs.PolyOrigin = originOwn
@@ -570,6 +655,24 @@ func polyCases(member *polyMember, impl string) []GenPolyCase {
 	slices.SortFunc(cases, func(a, b GenPolyCase) int { return strings.Compare(a.Values[0], b.Values[0]) })
 
 	return cases
+}
+
+// polyStructs returns the structs of the values of member, a root or an intermediate type with impl as its impl struct:
+// impl, and the struct of each descendant. The struct of an intermediate descendant is unexported, named by camel.
+func polyStructs(member *polyMember, impl string, camel func(string) string) []string {
+	structs := make([]string, 0, len(member.Descendants)+1)
+	structs = append(structs, impl)
+	for _, name := range member.Descendants {
+		descendant := member.Hierarchy.Members[name]
+		if descendant.Role.IsPolymorphic() {
+			structs = append(structs, camel(descendant.GoType))
+
+			continue
+		}
+		structs = append(structs, descendant.GoType)
+	}
+
+	return structs
 }
 
 // chainPropertiesOf returns the properties of gs, a root or an intermediate type, along its ancestor chain: those of
@@ -608,12 +711,34 @@ func embedsInInterface(member *GenSchema) bool {
 	return member.PolyOrigin == originInheritedMember || member.PolyKind == kindPolymorphicValue
 }
 
+// discriminates tells if the property name is a discriminator of the owner o.
+func (o GenOwner) discriminates(name string) bool {
+	if o.Hierarchy == nil {
+		return false
+	}
+	if m, ok := o.Hierarchy.Members[o.Name]; ok {
+		return slices.Contains(m.DiscriminatorFields, name)
+	}
+
+	return name == o.Hierarchy.DiscriminatorField
+}
+
 func (sg *schemaGenContext) polymorphismMember(name string) *polyMember {
 	if sg.polymorphism == nil {
 		return nil
 	}
 
 	return sg.polymorphism.Members[name]
+}
+
+// polymorphismMemberOfRef returns the member of a hierarchy that ref points to, nil when there is none.
+func (sg *schemaGenContext) polymorphismMemberOfRef(ref spec.Ref) *polyMember {
+	name, ok := localDefinitionName(ref)
+	if !ok {
+		return nil
+	}
+
+	return sg.polymorphismMember(name)
 }
 
 func isTupleSchema(sch *spec.Schema) bool {
@@ -635,9 +760,8 @@ func markInheritedMember(gs *GenSchema, owner GenOwner, member *polyMember, ref 
 
 	gs.PolyOrigin = originInheritedMember
 	gs.Owner = owner
-	field := member.Hierarchy.DiscriminatorField
 	for j := range gs.Properties {
-		if gs.Properties[j].Name == field {
+		if slices.Contains(member.DiscriminatorFields, gs.Properties[j].Name) {
 			gs.Properties[j].PolyOrigin = originDiscriminator
 
 			continue

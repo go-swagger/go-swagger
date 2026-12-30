@@ -107,9 +107,9 @@ func (c *flagAgreement) checkSpec(t *testing.T, path string) {
 	o.ValidateSpec = false
 	collectDiagnostics(o)
 	require.NoError(t, o.Prepare())
-	specDoc, analyzed, err := analyzeSpec(o)
+	specDoc, _, err := analyzeSpec(o)
 	require.NoError(t, err, path)
-	shared := newModelAnalysis(specDoc, analyzed, o)
+	shared := newModelAnalysis(specDoc, o)
 
 	for _, name := range slices.Sorted(maps.Keys(specDoc.Spec().Definitions)) {
 		gd, err := makeGenDefinitionWithAnalysis(name, "models", specDoc.Spec().Definitions[name], specDoc, o, shared)

@@ -22,6 +22,8 @@ func TestDeepCopyIntermediate(t *testing.T) {
 		`{"kind":"Mammal","tags":["a"],"legs":[4]}`,
 		`{"kind":"Dog","tags":["a"],"legs":[4],"bark":"woof"}`,
 		`{"kind":"Bird","tags":["a"],"wings":2}`,
+		`{"kind":"Ally","tags":["a"]}`,
+		`{"kind":"Puppy","tags":["a"],"name":"p"}`,
 	} {
 		t.Run(input, func(t *testing.T) {
 			value, err := UnmarshalAnimal(bytes.NewBufferString(input), runtime.JSONConsumer())

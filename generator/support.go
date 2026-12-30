@@ -96,6 +96,7 @@ func newAppGenerator(name string, modelNames, operationIDs []string, opts *GenOp
 	if err != nil {
 		return nil, err
 	}
+	analyzed = prepareHierarchies(specDoc, analyzed, opts) // the served spec stays as written
 
 	models, err := specs.GatherModels(specDoc, modelNames)
 	if err != nil {
@@ -329,7 +330,7 @@ func (a *appGenerator) makeCodegenApp() (GenApp, error) {
 		imports[implAlias] = a.GenOpts.ImplementationPackage
 	}
 
-	sharedAnalysis := newModelAnalysis(a.SpecDoc, a.Analyzed, a.GenOpts)
+	sharedAnalysis := newModelAnalysis(a.SpecDoc, a.GenOpts)
 
 	genModels := make(GenDefinitions, 0, len(a.Models))
 	// in a stable order: the types hoisted from anonymous schemas get unique names in this order

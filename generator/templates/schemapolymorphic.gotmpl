@@ -15,7 +15,9 @@ type {{ .GoName }} interface {
       {{ range .Properties }}
         {{ if $.IsTuple }}{{ template "tuplefieldIface" . }}{{ else }}{{template "iface" . }}{{ end }}
       {{- end }}
-      {{ template "mapOrSliceGetter" . }}
+      {{- if not .HasAdditionalProperties }}{{/* the impl holds the map as an exported field: no getter */}}
+        {{ template "mapOrSliceGetter" . }}
+      {{- end }}
     {{- else }}
       {{ .GoType }}
     {{- end }}
@@ -35,7 +37,7 @@ type {{ .GoName }} interface {
 
     // {{ .GoName}} gets the {{ humanize .Name }} of this polymorphic type
     func ({{ $.ReceiverName}} *{{ camelize $.Name}}) {{ .GoName}}() {{ template "schemaType" . }}{
-      {{- if eq $.DiscriminatorField .OriginalName }}
+      {{- if $.IsDiscriminator .OriginalName }}
         return {{ printf "%q" $.DiscriminatorValue }}
       {{- else }}
         return {{ $.ReceiverName }}.{{camelize .Name}}Field
@@ -44,7 +46,7 @@ type {{ .GoName }} interface {
 
     // Set{{ .GoName}} sets the {{ humanize .Name }} of this polymorphic type
     func ({{ $.ReceiverName}} *{{ camelize $.Name}}) Set{{ .GoName}}(val {{ template "schemaType" . }}) {
-      {{- if ne $.DiscriminatorField .OriginalName }}
+      {{- if not ($.IsDiscriminator .OriginalName) }}
         {{ $.ReceiverName }}.{{camelize .Name}}Field = val
       {{- end }}
     }
@@ -153,7 +155,7 @@ func ({{ .ReceiverName }} *{{ $impl }}) UnmarshalJSON(raw []byte) error {
   {{- end }}
   var data struct {
   {{- range (or .ChainProperties .Properties) }}
-    {{- if eq $.DiscriminatorField .OriginalName }}
+    {{- if $.IsDiscriminator .OriginalName }}
     {{ .GoName }} {{ template "schemaType" . }} {{ jsonFieldTag .OriginalName false false }}
     {{- else if .PolyKind.HoldsPolymorphic }}
     {{ .GoName }} json.RawMessage {{ jsonFieldTag .OriginalName (and (not .Required) .IsEmptyOmitted) .IsJSONString }}
@@ -170,7 +172,7 @@ func ({{ .ReceiverName }} *{{ $impl }}) UnmarshalJSON(raw []byte) error {
 
   var result {{ $impl }}
   {{- range (or .ChainProperties .Properties) }}
-    {{- if eq $.DiscriminatorField .OriginalName }}
+    {{- if $.IsDiscriminator .OriginalName }}
   if data.{{ .GoName }} != result.{{ .GoName }}() {
     /* Not the type we're looking for. */
     return errors.New(422, "invalid {{ escapeDoubleQuoted .OriginalName }} value: %q", data.{{ .GoName }})
@@ -225,7 +227,7 @@ func ({{ .ReceiverName }} {{ $impl }}) MarshalJSON() ([]byte, error) {
   return json.Marshal(struct {
   {{- end }}
   {{- range (or .ChainProperties .Properties) }}
-    {{- if eq $.DiscriminatorField .OriginalName }}
+    {{- if $.IsDiscriminator .OriginalName }}
     {{ .GoName }} {{ template "schemaType" . }} {{ jsonFieldTag .OriginalName false false }}
     {{- else }}
     {{ .GoName }} {{ template "schemaType" . }} {{ jsonFieldTag .OriginalName (and (not .Required) .IsEmptyOmitted) .IsJSONString }}
@@ -242,7 +244,7 @@ func ({{ .ReceiverName }} {{ $impl }}) MarshalJSON() ([]byte, error) {
   }
   parts := [][]byte{props}
   // the discriminator is not a property
-  discriminator, err := json.Marshal(map[string]string{ {{ printf "%q" .DiscriminatorField }}: {{ printf "%q" .DiscriminatorValue }} })
+  discriminator, err := json.Marshal(map[string]string{ {{ $value := .DiscriminatorValue }}{{ range .UndeclaredDiscriminators }}{{ printf "%q" . }}: {{ printf "%q" $value }}, {{ end }} })
   if err != nil {
     return nil, err
   }

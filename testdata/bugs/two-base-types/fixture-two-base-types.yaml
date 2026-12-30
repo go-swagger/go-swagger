@@ -1,0 +1,47 @@
+swagger: "2.0"
+info:
+  title: a definition with two base types
+  version: "1"
+paths:
+  /kennels:
+    get:
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Kennel'
+definitions:
+  Pet:
+    type: object
+    discriminator: petType
+    required: [petType]
+    properties:
+      petType: {type: string}
+  Dog:
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - type: object
+        properties:
+          packSize: {type: integer}
+  Toy:
+    type: object
+    discriminator: toyType
+    required: [toyType]
+    properties:
+      toyType: {type: string}
+  Ball:
+    allOf:
+      - $ref: '#/definitions/Toy'
+      - type: object
+        properties:
+          size: {type: integer}
+  # two base types: RoboDog belongs to neither hierarchy. It composes a Pet and a Toy, each decoded by its factory.
+  RoboDog:
+    allOf:
+      - $ref: '#/definitions/Pet'
+      - $ref: '#/definitions/Toy'
+  Kennel:
+    type: object
+    properties:
+      robot: {$ref: '#/definitions/RoboDog'}
+      robots: {type: array, items: {$ref: '#/definitions/RoboDog'}}

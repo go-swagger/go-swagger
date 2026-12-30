@@ -38,6 +38,17 @@ definitions:
       - type: object
         properties:
           wings: {type: integer}
+  # an intermediate type without a property of its own: its interface has the methods of Animal, so a value of
+  # Animal or Bird satisfies it too. Its value sorts first, so the cases of a type switch on Animal test it first
+  Ally:
+    allOf:
+      - $ref: '#/definitions/Animal'
+  Puppy:
+    allOf:
+      - $ref: '#/definitions/Ally'
+      - type: object
+        properties:
+          name: {type: string}
   Zoo:
     type: object
     properties:

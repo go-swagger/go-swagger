@@ -33,11 +33,9 @@ func decodeShipment(data string) (any, error) {
 	return &shipment, err
 }
 
+// decodeConstant decodes through the factory of Constant, an intermediate type: Sum extends it.
 func decodeConstant(data string) (any, error) {
-	var constant Constant
-	err := json.Unmarshal([]byte(data), &constant)
-
-	return &constant, err
+	return UnmarshalConstant(bytes.NewReader([]byte(data)), runtime.JSONConsumer())
 }
 
 func decodeSum(data string) (any, error) {
@@ -69,6 +67,8 @@ func TestStrictPolymorphic(t *testing.T) {
 		{"Expression", decodeExpression, `{"__type":"Expression"}`},
 		{"Constant", decodeExpression, `{"__type":"Constant","value":1}`},
 		{"Constant alone", decodeConstant, `{"__type":"Constant","value":1}`},
+		{"Sum", decodeExpression, `{"__type":"Sum","value":1,"other":2}`},
+		{"Sum through Constant", decodeConstant, `{"__type":"Sum","value":1,"other":2}`},
 		{"Sum alone", decodeSum, `{"__type":"Sum","value":1,"other":2}`},
 		{"Shipment.carrier", decodeShipment, `{"carrier":{"kind":"Animal","note":"n"}}`},
 		{"Shipment.carrier with a subtype", decodeShipment, `{"carrier":{"kind":"Dog","bark":"w","note":"n"}}`},

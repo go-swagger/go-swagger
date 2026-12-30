@@ -97,7 +97,8 @@ const (
 	// have rounded it.
 	CodeInexactInteger Code = "codegen.inexact-integer"
 	// CodePolymorphism marks a definition the generator leaves out of the polymorphic hierarchies: it has several
-	// polymorphic parents, declares another discriminator than its root, or is its own ancestor.
+	// polymorphic parents, declares another discriminator than its root, or is its own ancestor. At the info level, it
+	// marks a subtype that becomes an intermediate type with the discriminator it inherits.
 	CodePolymorphism Code = "codegen.polymorphism"
 	// CodeUnknownFormat marks a format the generator ignored, at the info level: the Go type is the one of the swagger
 	// type, e.g. string or int64.

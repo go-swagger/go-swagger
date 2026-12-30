@@ -1,0 +1,95 @@
+swagger: "2.0"
+info:
+  title: an intermediate type that declares a discriminator of its own (#3656)
+  version: "1.0"
+paths:
+  /holders:
+    get:
+      responses:
+        200:
+          description: a holder
+          schema: {$ref: '#/definitions/Holder'}
+definitions:
+  # Base [kind] -> Other
+  #             -> Sub [name] -> X
+  #                           -> Y (x-discriminator-value, x-go-name)
+  #                           -> Mid (inherits name) -> Bottom
+  #                           -> Deep [tag] (x-class) -> Leaf
+  Base:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+      id: {type: string}
+  Other:
+    allOf:
+      - $ref: '#/definitions/Base'
+      - type: object
+        properties:
+          other: {type: string}
+  Sub:
+    discriminator: name
+    x-discriminator-value: sub
+    allOf:
+      - $ref: '#/definitions/Base'
+      - type: object
+        required: [name]
+        properties:
+          name: {type: string}
+          extra: {type: string}
+  X:
+    allOf:
+      - $ref: '#/definitions/Sub'
+      - type: object
+        properties:
+          x: {type: string}
+  Y:
+    x-discriminator-value: why
+    x-go-name: Why
+    allOf:
+      - $ref: '#/definitions/Sub'
+      - type: object
+        required: [y]
+        properties:
+          y: {type: string, minLength: 2}
+  Mid:
+    allOf:
+      - $ref: '#/definitions/Sub'
+      - type: object
+        properties:
+          mid: {type: string}
+  Bottom:
+    allOf:
+      - $ref: '#/definitions/Mid'
+      - type: object
+        properties:
+          bottom: {type: integer}
+  Deep:
+    discriminator: tag
+    x-class: deep.Class
+    allOf:
+      - $ref: '#/definitions/Sub'
+      - type: object
+        required: [tag]
+        properties:
+          tag: {type: string}
+          depth: {type: integer}
+  Leaf:
+    allOf:
+      - $ref: '#/definitions/Deep'
+      - type: object
+        properties:
+          leaf: {type: boolean}
+  Holder:
+    type: object
+    properties:
+      base: {$ref: '#/definitions/Base'}
+      sub: {$ref: '#/definitions/Sub'}
+      deep: {$ref: '#/definitions/Deep'}
+      subs:
+        type: array
+        items: {$ref: '#/definitions/Sub'}
+      byName:
+        type: object
+        additionalProperties: {$ref: '#/definitions/Sub'}

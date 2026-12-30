@@ -44,16 +44,11 @@ func ({{ .ReceiverName }} {{ .GoName }}) DeepCopy() {{ .GoName }} {
 // deepCopy{{ pascalize .GoName }} returns a deep copy of a {{ .GoName }}, with the DeepCopy method of its subtypes.
 // It returns other implementations of {{ .GoName }} as they are.
 func deepCopy{{ pascalize .GoName }}(in {{ .GoName }}) {{ .GoName }} {
-  {{- if .PolyCases }}
+  {{- if .PolyStructs }}{{/* the structs, not the interfaces: two interfaces of a hierarchy may have the same methods */}}
   switch v := in.(type) {
-    {{- range .PolyCases }}
-      {{- if .Factory }}{{/* an intermediate type is an interface: its own deep copy dispatches to its subtypes */}}
-  case {{ .GoType }}:
-    return deepCopy{{ pascalize .GoType }}(v)
-      {{- else }}
-  case *{{ .GoType }}:
+    {{- range .PolyStructs }}
+  case *{{ . }}:
     return v.DeepCopy()
-      {{- end }}
     {{- end }}
   }
   {{- else if .DiscriminatedTypes }}{{/* a type out of the role analysis (e.g. a cycle) */}}
@@ -97,7 +92,7 @@ func ({{ .Ctx.ReceiverName }} *{{ .Type }}) DeepCopy() *{{ .Type }} {
   {{- range $c.AllOf }}
     {{- if or (and $c.IsSubType .IsBaseType .IsExported) .IsAnonymous .IsFlatMember }}
       {{- range .Properties }}
-        {{- if ne $c.DiscriminatorField .OriginalName }}
+        {{- if not ($c.IsDiscriminator .OriginalName) }}
           {{- $name := .GoName }}
           {{- if or (not $c.IsExported) (and $c.IsSubType .IsBaseType) .IsBaseType $c.PolyRole.IsPolymorphic }}
             {{- $name = printf "%sField" (camelize .Name) }}

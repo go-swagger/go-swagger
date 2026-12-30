@@ -945,7 +945,7 @@ func ({{.ReceiverName }} {{ if or .IsTuple .IsComplexObject .IsAdditionalPropert
     {{- if and (or .IsInterface .IsAnonymous .IsBaseType .IsFlatMember) (or .HasContextValidations) }}
       {{ template "fieldcontextvalidator" . }}
       {{ range .Properties }}
-        {{ if and (ne $.DiscriminatorField .OriginalName) (or .HasContextValidations) }}
+        {{ if and (not ($.IsDiscriminator .OriginalName)) (or .HasContextValidations) }}
           if err := {{.ReceiverName }}.contextValidate{{ .GoName }}(ctx, formats); err != nil {
             res = append(res, err)
           }
@@ -1025,7 +1025,7 @@ func ({{.ReceiverName }} {{ if or .IsTuple .IsComplexObject .IsAdditionalPropert
       {{ template "fieldvalidator" . }}
 
       {{ range .Properties }}
-        {{ if and (ne $.DiscriminatorField .OriginalName) (or .Required .HasValidations) }}
+        {{ if and (not ($.IsDiscriminator .OriginalName)) (or .Required .HasValidations) }}
           if err := {{.ReceiverName }}.validate{{ .GoName }}(formats); err != nil {
             res = append(res, err)
           }
@@ -1047,7 +1047,7 @@ func ({{.ReceiverName }} {{ if or .IsTuple .IsComplexObject .IsAdditionalPropert
   {{- end }}
   {{ template "fieldvalidator" . }}
   {{ range .Properties }}
-    {{ if and (ne $.DiscriminatorField .OriginalName) (or .Required .HasValidations) }}
+    {{ if and (not ($.IsDiscriminator .OriginalName)) (or .Required .HasValidations) }}
       if err := {{.ReceiverName }}.validate{{ .GoName }}(formats); err != nil {
         res = append(res, err)
       }
@@ -1085,7 +1085,7 @@ func ({{.ReceiverName }} {{ if or .IsTuple .IsComplexObject .IsAdditionalPropert
         {{ with .GenEnum }}{{ template "enumDeclarations" . }}{{ end }}
       {{ end }}
 
-      {{ if and (ne $.DiscriminatorField .OriginalName) (or .Required .HasValidations) }}
+      {{ if and (not ($.IsDiscriminator .OriginalName)) (or .Required .HasValidations) }}
 func ({{.ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else if $.IsExported }}{{ $.GoName }}{{ else }}{{ $.Name }}{{ end }}) validate{{ .GoName }}(formats strfmt.Registry) error {
         {{- if not .Required }}
           {{- if .IsInterface }}
@@ -1120,7 +1120,7 @@ func ({{.ReceiverName }} *{{ if $.Discriminates }}{{ camelize $.Name }}{{ else i
   {{ end }}
   {{ range .AllOf }}
     {{ range .Properties }}
-      {{ if and (ne $.DiscriminatorField .OriginalName) (or .Required .HasValidations) }}
+      {{ if and (not ($.IsDiscriminator .OriginalName)) (or .Required .HasValidations) }}
         {{ with .GenEnum }}{{ template "enumDeclarations" . }}{{ end }}
         {{ with .ItemsGenEnum }}{{ template "enumDeclarations" . }}{{ end }}
         {{ if .AdditionalItems }}

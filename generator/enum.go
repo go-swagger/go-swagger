@@ -230,7 +230,7 @@ func planEnums(mangler naming.Mangler, d *diagnostics, location string, top *Gen
 		member := &top.AllOf[i]
 		for j := range member.Properties {
 			prop := &member.Properties[j]
-			if prop.OriginalName != top.DiscriminatorField && (prop.Required || prop.HasValidations) {
+			if !top.IsDiscriminator(prop.OriginalName) && (prop.Required || prop.HasValidations) {
 				p.planProperty(prop, p.locate("allOf", strconv.Itoa(i), "properties", prop.Name), false)
 			}
 		}
@@ -981,7 +981,7 @@ func (p *enumPlanner) planNested() {
 	declared := len(p.enums)
 
 	p.planInlineProperties(top, "", p.location, func(prop *GenSchema, isMember bool) bool {
-		return (prop.Required || prop.HasValidations) && (!isMember || prop.OriginalName != top.DiscriminatorField)
+		return (prop.Required || prop.HasValidations) && (!isMember || !top.IsDiscriminator(prop.OriginalName))
 	})
 	if top.Items != nil {
 		p.planInline(top.Items, "Items", p.locate("items"))

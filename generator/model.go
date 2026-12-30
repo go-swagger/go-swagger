@@ -73,12 +73,12 @@ func GenerateDefinition(modelNames []string, opts *GenOpts) error {
 		return err
 	}
 
-	specDoc, analyzed, err := analyzeSpec(opts)
+	specDoc, _, err := analyzeSpec(opts)
 	if err != nil {
 		return err
 	}
 
-	sharedAnalysis := newModelAnalysis(specDoc, analyzed, opts)
+	sharedAnalysis := newModelAnalysis(specDoc, opts) // prepares the hierarchies
 
 	modelNames = pruneEmpty(modelNames)
 	if len(modelNames) == 0 {
@@ -148,12 +148,10 @@ func dumpDefinition(mod *GenDefinition) error {
 
 // modelAnalysis holds the spec data shared by all models of a generation run.
 //
-// Generation mutates the spec, so an [analysis.Spec] cannot be cached: only the derived
-// discriminator info is kept. Analyzing the spec for every model made code generation
+// Generation mutates the spec, so an [analysis.Spec] cannot be cached: only the hierarchies
+// built by [polymorphismOf] are kept. Analyzing the spec for every model made code generation
 // quadratic in the size of the spec (go-swagger/go-swagger#3151).
 type modelAnalysis struct {
-	discriminators *discInfo
-
 	// polymorphism holds the roles of the definitions in the polymorphic hierarchies.
 	polymorphism *polyAnalysis
 
@@ -161,15 +159,13 @@ type modelAnalysis struct {
 	diagnostics *diagnostics
 }
 
-func newModelAnalysis(specDoc *loads.Document, analyzed *analysis.Spec, opts *GenOpts) *modelAnalysis {
-	if analyzed == nil {
-		analyzed = analysis.New(specDoc.Spec())
-	}
+func newModelAnalysis(specDoc *loads.Document, opts *GenOpts) *modelAnalysis {
+	// the app generators have prepared the hierarchies already; GenerateDefinition and the tests have not
+	inheritDiscriminators(specDoc.Spec(), opts)
 
 	return &modelAnalysis{
-		discriminators: discriminatorInfo(analyzed, opts),
-		polymorphism:   polymorphismOf(specDoc.Spec(), opts),
-		diagnostics:    opts.diagnostics,
+		polymorphism: polymorphismOf(specDoc.Spec(), opts),
+		diagnostics:  opts.diagnostics,
 	}
 }
 
@@ -233,7 +229,7 @@ func shallowValidationLookup(sch GenSchema) bool {
 	for _, p := range sch.Properties {
 		// Using a base type within another structure triggers validation of the base type.
 		// The discriminator property in the base type definition itself does not.
-		if (p.HasValidations || p.Required) && (!sch.IsBaseType || p.OriginalName != sch.DiscriminatorField) || (p.IsAliased || p.IsComplexObject) && !p.IsInterface && !p.IsStream {
+		if (p.HasValidations || p.Required) && (!sch.IsBaseType || !sch.IsDiscriminator(p.OriginalName)) || (p.IsAliased || p.IsComplexObject) && !p.IsInterface && !p.IsStream {
 			return true
 		}
 	}
@@ -274,9 +270,8 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 	resolver.ModelName = name
 
 	if sharedAnalysis == nil {
-		sharedAnalysis = newModelAnalysis(specDoc, nil, opts)
+		sharedAnalysis = newModelAnalysis(specDoc, opts)
 	}
-	di := sharedAnalysis.discriminators
 
 	pascalize, ok := opts.funcMap["pascalize"].(func(string) string)
 	if !ok {
@@ -300,7 +295,6 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		TypeResolver:               resolver,
 		Named:                      true,
 		ExtraSchemas:               make(map[string]GenSchema),
-		Discrimination:             di,
 		polymorphism:               sharedAnalysis.polymorphism,
 		Container:                  container,
 		IncludeValidator:           opts.IncludeValidator,
@@ -324,21 +318,23 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 		return nil, fmt.Errorf("could not generate schema for %s: %w", name, err)
 	}
 
-	if dsi, ok := di.Discriminators["#/definitions/"+name]; ok {
-		if err := makeRootHierarchy(&pg, schema, name, pkg, dsi, specDoc, opts, sharedAnalysis); err != nil {
+	member := pg.polymorphismMember(name)
+	if member != nil && member.Role.IsPolymorphic() {
+		if err := makeRootHierarchy(&pg, schema, pkg, member, specDoc, opts, sharedAnalysis); err != nil {
 			return nil, err
 		}
 	}
 
-	if dse, ok := di.Discriminated["#/definitions/"+name]; ok {
-		if err := makeSubTypeHierarchy(&pg, schema, name, pkg, dse, specDoc, opts, sharedAnalysis); err != nil {
+	if member != nil && member.Parent != "" {
+		if err := makeSubTypeHierarchy(&pg, schema, name, pkg, member, specDoc, opts, sharedAnalysis); err != nil {
 			return nil, err
 		}
 	}
 
-	if member := pg.polymorphismMember(name); member != nil && member.Role.IsPolymorphic() {
+	if member != nil && member.Role.IsPolymorphic() {
 		// the unexported struct is named after the Go name, as the template does: x-go-name may change it
 		pg.GenSchema.PolyCases = polyCases(member, pg.mangler.CamelName(pg.GenSchema.Name))
+		pg.GenSchema.PolyStructs = polyStructs(member, pg.mangler.CamelName(pg.GenSchema.Name), pg.mangler.CamelName)
 		pg.GenSchema.ChainProperties = chainPropertiesOf(&pg.GenSchema)
 	}
 
@@ -383,21 +379,22 @@ func makeGenDefinitionHierarchy(name, pkg, container string, schema spec.Schema,
 
 // makeRootHierarchy completes the GenSchema of a definition that declares a discriminator, so that it renders as an
 // interface.
-func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg string, dsi discor, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) error {
+func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, pkg string, pm *polyMember, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) error {
 	// when these 2 are true then the schema will render as an interface
 	pg.GenSchema.IsBaseType = true
 	pg.GenSchema.IsExported = true
-	pg.GenSchema.DiscriminatorField = dsi.FieldName
+	pg.GenSchema.DiscriminatorField = pm.DiscriminatorField
 
 	if pg.GenSchema.Discriminates == nil {
 		pg.GenSchema.Discriminates = make(map[string]string)
 	}
-	pg.GenSchema.Discriminates[name] = dsi.GoType
-	pg.GenSchema.DiscriminatorValue = name
-	pg.GenSchema.DiscriminatorUndeclared = !declaresProperty(specDoc.Spec(), &schema, dsi.FieldName, make(map[string]struct{}))
+	pg.GenSchema.Discriminates[pm.DiscriminatorValue] = pm.GoType
+	pg.GenSchema.DiscriminatorValue = pm.DiscriminatorValue
+	setDiscriminators(&pg.GenSchema, pm, &schema, specDoc.Spec())
 
-	for _, v := range dsi.Children {
-		pg.GenSchema.Discriminates[v.FieldValue] = v.GoType
+	for _, childName := range pm.Children {
+		child := pm.Hierarchy.Members[childName]
+		pg.GenSchema.Discriminates[child.DiscriminatorValue] = child.GoType
 	}
 
 	addAsMethod(pg.GenSchema.Properties)
@@ -428,7 +425,7 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg strin
 		}
 		addAsMethod(member.Properties)
 		for j := range member.Properties {
-			if member.Properties[j].Name == dsi.FieldName {
+			if member.Properties[j].Name == pg.GenSchema.DiscriminatorField {
 				// the member has no discriminator key: force its discriminator property non-nullable, as
 				// buildProperties does for the root's own
 				member.Properties[j].IsNullable = false
@@ -439,15 +436,32 @@ func makeRootHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg strin
 	return nil
 }
 
+// setDiscriminators sets the discriminators of gs, the type of member, and those that schema, its definition, does not
+// declare as a property.
+func setDiscriminators(gs *GenSchema, member *polyMember, schema *spec.Schema, root *spec.Swagger) {
+	fields := []string{gs.DiscriminatorField}
+	if member != nil && len(member.DiscriminatorFields) > 0 {
+		fields = member.DiscriminatorFields
+	}
+	gs.DiscriminatorFields = fields
+	gs.UndeclaredDiscriminators = nil
+	for _, field := range fields {
+		if !declaresProperty(root, schema, field, make(map[string]struct{})) {
+			gs.UndeclaredDiscriminators = append(gs.UndeclaredDiscriminators, field)
+		}
+	}
+	gs.DiscriminatorUndeclared = len(gs.UndeclaredDiscriminators) > 0
+}
+
 // makeSubTypeHierarchy completes the GenSchema of a subtype: it replaces each allOf $ref to a parent with the
 // GenSchema of that parent, then removes the properties declared more than once.
-func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg string, dse discee, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) error {
-	pg.GenSchema.DiscriminatorField = dse.FieldName
-	pg.GenSchema.DiscriminatorValue = dse.FieldValue
-	// a subtype extended by a type that does not repeat the discriminator writes nothing: the struct of the extending
-	// type embeds it, and would marshal with the value of this subtype
-	pg.GenSchema.DiscriminatorUndeclared = !declaresProperty(specDoc.Spec(), &schema, dse.FieldName, make(map[string]struct{})) &&
-		!extendedWithoutDiscriminator(specDoc.Spec(), name)
+func makeSubTypeHierarchy(pg *schemaGenContext, schema spec.Schema, name, pkg string, member *polyMember, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) error {
+	if !pg.GenSchema.IsBaseType {
+		// an intermediate type keeps the discriminator its factory switches on
+		pg.GenSchema.DiscriminatorField = member.DiscriminatorField
+	}
+	pg.GenSchema.DiscriminatorValue = member.DiscriminatorValue
+	setDiscriminators(&pg.GenSchema, member, &schema, specDoc.Spec())
 	pg.GenSchema.IsSubType = true
 	knownProperties := make(map[string]struct{})
 
@@ -585,6 +599,17 @@ func rejectUndeclaredKeys(gs *GenSchema, root *spec.Swagger, schema *spec.Schema
 	gs.UndeclaredKeys = &GenUndeclaredKeys{Declared: slices.Sorted(maps.Keys(declared)), Reject: true}
 }
 
+// memberMap tells if field is the map of an inline allOf member of gs.
+func memberMap(gs *GenDefinition, field string) bool {
+	for i := range gs.AllOf {
+		if member := &gs.AllOf[i]; member.IsAnonymous && member.MapField == field {
+			return true
+		}
+	}
+
+	return false
+}
+
 // parentDefinition follows the $ref of an allOf member of a subtype. It returns the GenDefinition of the target when
 // the target declares a discriminator, and nil otherwise.
 func parentDefinition(memberRef spec.Ref, pkg, container string, specDoc *loads.Document, opts *GenOpts, sharedAnalysis *modelAnalysis) (*GenDefinition, error) {
@@ -602,23 +627,38 @@ func parentDefinition(memberRef spec.Ref, pkg, container string, specDoc *loads.
 			return nil, nil //nolint:nilnil // a member without a discriminator is a composition, not a parent
 		}
 
-		gs, err := makeGenDefinitionHierarchy(strings.TrimPrefix(memberRef.String(), "#/definitions/"), pkg, container, *rsch, specDoc, opts, sharedAnalysis)
+		parent := strings.TrimPrefix(memberRef.String(), "#/definitions/")
+		gs, err := makeGenDefinitionHierarchy(parent, pkg, container, *rsch, specDoc, opts, sharedAnalysis)
 		if err != nil {
 			return nil, err
 		}
 		gs.IsBaseType = true
 		gs.IsExported = true
+		gs.IsSubType = false // an intermediate type is a base type to its subtypes, with or without properties
+		// the interface of an intermediate subtype embeds its parent by the Go name, which x-go-name may set
+		if i := strings.LastIndexByte(gs.GoType, '.'); i >= 0 {
+			gs.GoType = gs.GoType[:i+1] + gs.GoName
+		} else {
+			gs.GoType = gs.GoName
+		}
 		if len(gs.ChainProperties) > 0 {
 			// the parent passes on the properties of its whole chain: a leaf of an intermediate type sees
 			// its parent as flat as a root, with the map of its base type
+			keys := gs.UndeclaredKeysMap()
+			fromMember := keys != nil && memberMap(gs, keys.Field)
 			gs.Properties = slices.Clone(gs.ChainProperties)
 			gs.AllOf = nil
-			gs.IsSubType = false
-			if keys := gs.UndeclaredKeysMap(); keys != nil && !gs.HasAdditionalProperties {
+			if keys != nil && !gs.HasAdditionalProperties {
+				field := keys.Field
+				if fromMember {
+					// the map of an inline allOf member of the parent is named after the member
+					// (AO1AdditionalProperties), as a map of a member of the subtype may be: name it after the parent
+					field = opts.LanguageOpts.Mangler.GoName(parent + " additionalProperties")
+				}
 				gs.HasAdditionalProperties = true
 				gs.AdditionalProperties = keys.Value
-				gs.MapField = keys.Field
-				gs.ValueExpression += "." + keys.Field // as buildAdditionalProperties does for the root
+				gs.MapField = field
+				gs.ValueExpression += "." + field // as buildAdditionalProperties does for the root
 			}
 		}
 
@@ -776,10 +816,6 @@ type schemaGenContext struct {
 	GenSchema      GenSchema
 	Dependencies   []string // NOTE: Dependencies is actually set nowhere
 	ExtraSchemas   map[string]GenSchema
-	Discriminator  *discor
-	Discriminated  *discee
-	Discrimination *discInfo
-
 	polymorphism  *polyAnalysis // roles of the definitions, shared by the run
 	owner         GenOwner      // owner of the schemas built from this context
 	isComposition bool          // the context builds an allOf member: its properties go to the owner
@@ -817,8 +853,8 @@ func (sg *schemaGenContext) NewSliceBranch(schema *spec.Schema) *schemaGenContex
 		pg.Path = pg.Path + "+ \".\" + strconv.Itoa(" + indexVar + ")"
 	}
 	// check who is parent, if it's a base type then rewrite the value expression
-	if sg.Discrimination != nil && sg.Discrimination.Discriminators != nil {
-		_, rewriteValueExpr := sg.Discrimination.Discriminators["#/definitions/"+sg.TypeResolver.ModelName]
+	if sg.polymorphism != nil {
+		rewriteValueExpr := sg.polymorphism.Role(sg.TypeResolver.ModelName).IsPolymorphic()
 		// the private field holds the array only when the array is a property of its owner: an array in a map or in
 		// another array is reached through its container
 		isOwnProperty := sg.IsProperty && !sg.IsElem
@@ -1153,13 +1189,13 @@ func (sg *schemaGenContext) buildProperties() error {
 				sch = rsch
 			}
 
-			if emprop.Discrimination != nil {
-				if _, ok := emprop.Discrimination.Discriminators[emprop.Schema.Ref.String()]; ok {
+			if m := emprop.polymorphismMemberOfRef(emprop.Schema.Ref); m != nil {
+				if m.Role.IsPolymorphic() {
+					// a root or an intermediate type: the property holds a polymorphic value
 					emprop.GenSchema.IsBaseType = true
 					emprop.GenSchema.IsNullable = false
 					emprop.GenSchema.HasBaseType = true
-				}
-				if _, ok := emprop.Discrimination.Discriminated[emprop.Schema.Ref.String()]; ok {
+				} else if m.Parent != "" {
 					emprop.GenSchema.IsSubType = true
 				}
 			}
@@ -1537,7 +1573,6 @@ func (sg *schemaGenContext) makeNewType(name string, schema spec.Schema) *schema
 		Required:                   false,
 		Named:                      true,
 		ExtraSchemas:               make(map[string]GenSchema),
-		Discrimination:             sg.Discrimination,
 		polymorphism:               sg.polymorphism,
 		Container:                  sg.Container,
 		IncludeValidator:           sg.IncludeValidator,

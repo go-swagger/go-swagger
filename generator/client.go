@@ -27,6 +27,7 @@ func GenerateClient(name string, modelNames, operationIDs []string, opts *GenOpt
 	if err != nil {
 		return err
 	}
+	analyzed = prepareHierarchies(specDoc, analyzed, opts)
 
 	models, err := specs.GatherModels(specDoc, modelNames)
 	if err != nil {

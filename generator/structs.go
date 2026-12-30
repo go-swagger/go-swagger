@@ -101,11 +101,17 @@ type GenSchema struct {
 	IsExported                 bool
 	IsElem                     bool // IsElem gives some context when the schema is part of an array or a map
 	IsProperty                 bool // IsProperty gives some context when the schema is a property of an object
-	DiscriminatorField         string
-	DiscriminatorValue         string
+	// DiscriminatorField is the discriminator that the factory of a base type switches on, or that selects a subtype.
+	DiscriminatorField string
+	// DiscriminatorFields are all the discriminators of a type of a hierarchy, root first: more than one when an
+	// intermediate type declares a discriminator of its own. Each holds DiscriminatorValue.
+	DiscriminatorFields []string
+	DiscriminatorValue  string
 	// DiscriminatorUndeclared marks a type of a hierarchy whose discriminator is not a property, in an invalid spec read
 	// with --skip-validation: no field holds it, so MarshalJSON writes DiscriminatorValue itself.
 	DiscriminatorUndeclared bool
+	// UndeclaredDiscriminators are the discriminators that MarshalJSON writes itself, when DiscriminatorUndeclared.
+	UndeclaredDiscriminators []string
 	Discriminates              map[string]string
 	Parents                    []string
 	IncludeValidator           bool
@@ -160,6 +166,10 @@ type GenSchema struct {
 	PolyFactory string
 	// PolyCases are the cases of the factory of a root or an intermediate type, ordered by their first value.
 	PolyCases []GenPolyCase
+	// PolyStructs are the structs of the values of a root or an intermediate type: its unexported struct and the
+	// struct of each of its descendants, at any depth. Two interfaces of a hierarchy may have the same methods, so a
+	// type switch on them picks the wrong one: deepCopy<Type> switches on these structs instead.
+	PolyStructs []string
 	// IsFlatMember marks an allOf member of a root or an intermediate type that is not embedded in its interface: the
 	// impl struct holds its properties as private fields, with accessors.
 	IsFlatMember bool
@@ -205,6 +215,24 @@ type GenUndeclaredKeys struct {
 	Value *GenSchema
 }
 
+// IsDiscriminator tells if the property name is a discriminator of the type g: its getter returns
+// DiscriminatorValue, and no field holds it.
+func (g GenSchema) IsDiscriminator(name string) bool {
+	return name != "" && slices.Contains(discriminatorsOf(&g), name)
+}
+
+// discriminatorsOf returns the discriminators of g, a type of a hierarchy.
+func discriminatorsOf(g *GenSchema) []string {
+	if len(g.DiscriminatorFields) > 0 {
+		return g.DiscriminatorFields
+	}
+	if g.DiscriminatorField != "" {
+		return []string{g.DiscriminatorField}
+	}
+
+	return nil
+}
+
 // UndeclaredKeysMap returns the UndeclaredKeys of g when a map keeps them, and nil when the decoder drops or rejects
 // them.
 func (g GenSchema) UndeclaredKeysMap() *GenUndeclaredKeys {
@@ -235,8 +263,10 @@ func (g GenSchema) ImplKeys() *GenUndeclaredKeys {
 	for _, property := range properties {
 		declared = append(declared, property.OriginalName)
 	}
-	if g.DiscriminatorField != "" && !slices.Contains(declared, g.DiscriminatorField) {
-		declared = append(declared, g.DiscriminatorField) // a discriminator that is not a property: MarshalJSON writes it
+	for _, field := range discriminatorsOf(&g) {
+		if !slices.Contains(declared, field) {
+			declared = append(declared, field) // a discriminator that is not a property: MarshalJSON writes it
+		}
 	}
 
 	return &GenUndeclaredKeys{Declared: declared, Field: field, Value: g.AdditionalProperties}

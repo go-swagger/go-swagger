@@ -105,7 +105,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
     {{- if $parent.IsAnonymous }}
       {{- if $parent.IsBaseType }}
         {{ range $idx, $val := $parent.Properties }}
-          {{- if ne $parent.DiscriminatorField $val.OriginalName }}
+          {{- if not ($parent.IsDiscriminator $val.OriginalName) }}
             {{- if and $val.IsExported $val.PolyKind.HoldsPolymorphic }}
   {
     decode := {{ template "polymorphicDecoder" $val }}
@@ -141,7 +141,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
     {{- else }}
       {{- if and $parent.IsBaseType $parent.IsExported }}
         {{ range $idx, $val := $parent.Properties }}
-          {{- if ne $parent.DiscriminatorField $val.OriginalName }}
+          {{- if not ($parent.IsDiscriminator $val.OriginalName) }}
             {{- if and $val.IsExported $val.PolyKind.HoldsPolymorphic }}
   {
     decode := {{ template "polymorphicDecoder" $val }}
@@ -233,7 +233,7 @@ func ({{.ReceiverName}} {{ .GoName }}) MarshalJSON() ([]byte, error) { {{ $recei
 	var err error
   {{- if .DiscriminatorUndeclared }}
 	// the discriminator is not a property
-	b0, err := json.Marshal(map[string]string{ {{ printf "%q" .DiscriminatorField }}: {{ printf "%q" .DiscriminatorValue }} })
+	b0, err := json.Marshal(map[string]string{ {{ $value := .DiscriminatorValue }}{{ range .UndeclaredDiscriminators }}{{ printf "%q" . }}: {{ printf "%q" $value }}, {{ end }} })
 	if err != nil {
 		return nil, err
 	}

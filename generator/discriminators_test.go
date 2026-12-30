@@ -19,10 +19,11 @@ func TestBuildDiscriminatorMap(t *testing.T) {
 	require.NoError(t, err)
 	opts := opts(t)
 
-	di := discriminatorInfo(analysis.New(specDoc.Spec()), opts)
-	assert.Len(t, di.Discriminators, 1)
-	assert.Len(t, di.Discriminators["#/definitions/Pet"].Children, 2)
-	assert.Len(t, di.Discriminated, 2)
+	poly := polymorphismOf(specDoc.Spec(), opts)
+	assert.Len(t, poly.Hierarchies, 1)
+	require.NotNil(t, poly.Members["Pet"])
+	assert.Len(t, poly.Members["Pet"].Children, 2)
+	assert.Len(t, poly.Members, 3)
 }
 
 func TestBuildDiscriminatorMap_UsesDiscriminatorValue(t *testing.T) {
@@ -31,8 +32,9 @@ func TestBuildDiscriminatorMap_UsesDiscriminatorValue(t *testing.T) {
 	specDoc, err := loads.Spec("../testdata/bugs/3133/fixture-3133.yaml")
 	require.NoError(t, err)
 
-	di := discriminatorInfo(analysis.New(specDoc.Spec()), opts(t))
-	assert.EqualT(t, "boolean", di.Discriminated["#/definitions/PermissionBooleanExpression"].FieldValue)
+	poly := polymorphismOf(specDoc.Spec(), opts(t))
+	require.NotNil(t, poly.Members["PermissionBooleanExpression"])
+	assert.EqualT(t, "boolean", poly.Members["PermissionBooleanExpression"].DiscriminatorValue)
 }
 
 func TestGenerateModel_DiscriminatorSlices(t *testing.T) {
@@ -409,9 +411,15 @@ func TestGenerateModel_Issue541(t *testing.T) {
 	b, err := opts.LanguageOpts.FormatContent("lion.go", buf.Bytes())
 	require.NoErrorf(t, err, buf.String())
 
+	// Lion extends Cat, which extends Pet: Cat is an intermediate type, and Lion a subtype that holds the
+	// properties of both
 	res := string(b)
-	assertInCode(t, "Cat", res)
-	assertInCode(t, "m.Cat.Validate(formats)", res)
+	assertInCode(t, "type Lion struct {", res)
+	assertInCode(t, "nameField *string", res)
+	assertInCode(t, "huntingSkillField *string", res)
+	assertInCode(t, "func (m *Lion) PetType() string {\n\treturn \"Lion\"", res)
+	assertInCode(t, "m.validateHuntingSkill(formats)", res)
+	assertNotInCode(t, "m.Cat.Validate(formats)", res)
 }
 
 func TestGenerateModel_Issue436(t *testing.T) {
@@ -484,15 +492,14 @@ func TestGenerateModel_Issue743(t *testing.T) {
 	b, err := opts.LanguageOpts.FormatContent("awol.go", buf.Bytes())
 	require.NoErrorf(t, err, buf.String())
 
+	// Awol extends Foo, which extends Id: Foo is an intermediate type, and Awol a subtype that holds the property
+	// of Id and embeds Bar
 	res := string(b)
-	assertInCode(t, "Foo", res)
-	assertInCode(t, "Bar", res)
-	assertInCode(t, "m.Foo.Validate(formats)", res)
+	assertInCode(t, "idField *int64", res)
+	assertInCode(t, "\tBar\n}", res)
+	assertInCode(t, "func (m *Awol) Type() string {\n\treturn \"Awol\"", res)
 	assertInCode(t, "m.Bar.Validate(formats)", res)
-	assertInCode(t, "jsonutils.WriteJSON(m.Foo)", res)
-	assertInCode(t, "jsonutils.WriteJSON(m.Bar)", res)
-	assertInCode(t, "jsonutils.ReadJSON(raw, &ao0)", res)
 	assertInCode(t, "jsonutils.ReadJSON(raw, &ao1)", res)
-	assertInCode(t, "m.Foo = ao0", res)
-	assertInCode(t, "m.Bar = ao1", res)
+	assertInCode(t, "result.Bar = ao1", res)
+	assertNotInCode(t, "m.Foo.Validate(formats)", res)
 }
