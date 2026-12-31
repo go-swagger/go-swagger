@@ -1,0 +1,64 @@
+swagger: '2.0'
+info:
+  title: enum values that do not match their schema
+  version: '1.0'
+paths: {}
+definitions:
+  # these values fail the schema and the init function of the model cannot decode them
+  Pair:
+    type: array
+    items: [{type: string}, {type: integer}]
+    enum: [["a", "b"]]
+  Arr:
+    type: array
+    items: {type: integer}
+    enum: [[1], ["a"]]
+  Obj:
+    type: object
+    properties: {n: {type: integer}}
+    enum: [{n: "a"}]
+  BadDate:
+    type: array
+    items: {type: string, format: date-time}
+    enum: [["not-a-date"]]
+  BadDefault:
+    type: string
+    format: date
+    enum: ["2026-12-31"]
+    default: "xx"
+  Holder:
+    type: object
+    properties:
+      pair:
+        type: array
+        items: {type: integer}
+        enum: [["a"]]
+  # these values fail the schema, but decode
+  ReqMissing:
+    type: object
+    required: [n]
+    properties: {n: {type: integer}}
+    enum: [{}]
+  TooLong:
+    type: array
+    items: {type: string, maxLength: 1}
+    enum: [["abc"]]
+  RefItems:
+    type: array
+    items: {$ref: '#/definitions/Good'}
+    enum: [[{n: 1}], [{n: 2}]]
+  # these values match the schema
+  Good:
+    type: object
+    properties: {n: {type: integer}}
+    enum: [{n: 1}]
+  GoodDate:
+    type: string
+    format: date-time
+    enum: ["2026-12-31T00:00:00Z"]
+  # an x-go-type is not checked
+  External:
+    type: array
+    items: {type: integer}
+    x-go-type: {type: Raw, import: {package: example.com/raw}}
+    enum: [["a"]]

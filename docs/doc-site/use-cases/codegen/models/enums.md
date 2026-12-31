@@ -87,6 +87,24 @@ func init() {
 
 These enums still have a `...EnumValues()` function, except an enum with `x-go-type`.
 
+The generator validates each enum value, and the default of an enum, against the schema. A value that does not match
+gets a `codegen.invalid-value` warning, and the generation goes on:
+
+```text
+WARN enum value ["a"] at index 0 of "Arr" does not match the schema: Arr.enum.0.0 in body must be of type integer:
+"string". The generated code might fail to initialize it
+```
+
+JSON Schema allows such a value, but no value can match it. When `init` cannot decode it, the program panics as it
+starts, and the message names the enum:
+
+```text
+panic: enum values of Arr do not match the schema: json: cannot unmarshal string into .0.0 of type int64
+```
+
+The check uses JSON Schema rules, so it misses an integer out of the range of its format inside an array or an object,
+such as `3000000000` for `format: int32`: that value still panics. An enum with `x-go-type` is not checked.
+
 ### Enums without a type
 
 An enum with no `type` gives `any`. Its values are compared as JSON values, with `validate.EnumCase`, and nothing else

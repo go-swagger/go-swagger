@@ -103,7 +103,7 @@ var {{ camelize .Name }}Default {{ .GoType }}
 
 func init() {
   if err := json.Unmarshal([]byte(`{{ escapeBackticks (json .Default) }}`), &{{ camelize .Name }}Default); err != nil {
-    panic(err)
+    panic(fmt.Errorf("default value of %s does not match the schema: %w", {{ printf "%q" .Name }}, err))
   }
 }
 

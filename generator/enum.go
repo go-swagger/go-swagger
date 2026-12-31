@@ -13,7 +13,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/go-openapi/loads"
 	"github.com/go-openapi/spec"
+	"github.com/go-openapi/strfmt"
+	"github.com/go-openapi/validate"
 
 	"github.com/go-swagger/go-swagger/generator/internal/extensions"
 	"github.com/go-swagger/go-swagger/generator/internal/funcmaps"
@@ -49,6 +52,55 @@ func checkEnum(formats goFormats, schema *spec.Schema) error {
 	}
 
 	return nil
+}
+
+// warnInvalidValues reports, at the warning level, the enum values of schema and its default that do not validate
+// against schema. JSON Schema allows such a value, but no value can match it.
+//
+// Generated models decode the values of an enum of arrays, objects or formats in an init function, which panics on a
+// value it cannot decode. The check validates the whole schema, so it also reports values that decode fine but break
+// another rule, such as required or maxLength. Schemas with an x-go-type are not checked.
+func warnInvalidValues(d *diagnostics, doc *loads.Document, formats goFormats, name string, schema *spec.Schema) {
+	if len(schema.Enum) == 0 || doc == nil {
+		return
+	}
+
+	if _, isExternal := schema.Extensions[extensions.GoType]; isExternal {
+		return
+	}
+
+	// the registry of the run validates the formats of the values, as it validates the defaults of the spec
+	registry, ok := formats.registry.(strfmt.Registry)
+	if !ok {
+		registry = strfmt.Default
+	}
+
+	report := func(label, path string, value any) {
+		if value == nil {
+			return
+		}
+
+		// the root names the value in the messages of the validator, e.g. "Arr.enum.0.0 in body must be of type integer"
+		res := validate.NewSchemaValidator(schema, doc.Spec(), name+"."+path, registry).Validate(value)
+		if !res.HasErrors() {
+			return
+		}
+
+		messages := make([]string, 0, len(res.Errors))
+		for _, err := range res.Errors {
+			messages = append(messages, err.Error())
+		}
+
+		d.reportf(SeverityWarning, CodeInvalidValue, "",
+			"%s of %q does not match the schema: %s. The generated code might fail to initialize it",
+			label, name, strings.Join(messages, "; "))
+	}
+
+	for i, value := range schema.Enum {
+		report(fmt.Sprintf("enum value %s at index %d", enumValueString(value), i), "enum."+strconv.Itoa(i), value)
+	}
+
+	report("default "+enumValueString(schema.Default), "default", schema.Default)
 }
 
 func checkEnumValue(formats goFormats, tpe, format string, value any) error {
@@ -833,8 +885,8 @@ func newValueEnum(values []any, valueType *resolvedType, isCI bool) *GenEnum {
 	}
 }
 
-// Holder names the parameter or header that holds the enum, with its operation or response, as in doc comments: for
-// example "listPets parameter size".
+// Holder names the schema, parameter or header that holds the enum, as in doc comments and diagnostics: for example
+// "Pet.status", or "listPets parameter size" with its operation or response.
 func (e *GenEnum) Holder() string {
 	return e.owner
 }

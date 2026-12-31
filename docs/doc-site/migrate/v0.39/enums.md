@@ -81,6 +81,14 @@ constant, and the enum is still checked.
 An integer value of 2^53 or more gets a `codegen.inexact-integer` warning: the spec is read with `float64` numbers, so
 the value may have been rounded. See [Large integers](../../use-cases/codegen/models/enums.md#large-integers).
 
+## Enum values that do not match their schema
+
+An enum value, or the default of an enum, that does not validate against its schema now gets a `codegen.invalid-value`
+warning. `swagger validate` does not check enum values. Before, an enum of arrays or objects with a value of the wrong
+type generated, and the program panicked at start with a bare `json` error. The generation still succeeds, and the panic
+now names the enum: `enum values of Arr do not match the schema: ...`. See
+[Enums without constants](../../use-cases/codegen/models/enums.md#enums-without-constants).
+
 ## Enums of `any` types are checked
 
 Enum validations of `any` types that used to be skipped are now enforced. A schema with an `enum` and no `type` gives

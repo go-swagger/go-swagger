@@ -2342,6 +2342,11 @@ func (sg *schemaGenContext) makeGenSchema() error {
 		if errEnum := checkEnum(sg.TypeResolver.formats, &sg.Schema); errEnum != nil {
 			return fmt.Errorf("schema %q: %w", sg.Name, errEnum)
 		}
+		owner := sg.Name
+		if model := sg.TypeResolver.ModelName; model != "" && model != owner {
+			owner = model + "." + owner // as the enum declarations name it, e.g. Pet.status
+		}
+		warnInvalidValues(sg.diagnostics, sg.TypeResolver.Doc, sg.TypeResolver.formats, owner, &sg.Schema)
 	}
 	sg.GenSchema.HasDiscriminator = tpe.HasDiscriminator
 
