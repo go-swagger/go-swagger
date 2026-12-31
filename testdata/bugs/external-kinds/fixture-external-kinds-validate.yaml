@@ -1,0 +1,65 @@
+swagger: "2.0"
+info:
+  title: external types with a kind hint and a Validate method
+  description: |
+    The test program declares the external types in the models package.
+  version: "1.0"
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /holders:
+    get:
+      operationId: getHolder
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Holder'
+definitions:
+  Level:
+    type: string
+    x-go-type:
+      type: LevelType
+      hints:
+        kind: primitive
+  LevelRef:
+    $ref: '#/definitions/Level'
+  Levels:
+    type: array
+    items:
+      type: string
+    x-go-type:
+      type: LevelsType
+      hints:
+        kind: array
+  Date:
+    type: string
+    format: date-time
+    x-go-type:
+      type: DateType
+  Holder:
+    type: object
+    properties:
+      levels:
+        $ref: '#/definitions/Levels'
+      index:
+        type: object
+        additionalProperties:
+          $ref: '#/definitions/Level'
+      indexRef:
+        type: object
+        additionalProperties:
+          $ref: '#/definitions/LevelRef'
+      nested:
+        type: object
+        additionalProperties:
+          type: object
+          additionalProperties:
+            $ref: '#/definitions/Level'
+  Dated:
+    allOf:
+    - $ref: '#/definitions/Date'
+    - type: object
+      properties:
+        size:
+          type: integer

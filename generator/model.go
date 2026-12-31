@@ -315,6 +315,13 @@ func isClosedExternalRef(root *spec.Swagger, schema *spec.Schema) bool {
 	return ok && isExternal(*target) && !hasOwnMap(target)
 }
 
+// delegatesValidation tells if the code that validates the elements of an array or the values of a map calls their
+// Validate method: they are a $ref or an alias. An interface, a stream and an external type with the noValidation hint
+// have no such method.
+func delegatesValidation(schema *spec.Schema, gen *GenSchema) bool {
+	return (schema.Ref.String() != "" || gen.IsAliased) && !gen.IsInterface && !gen.IsStream && !gen.SkipExternalValidation
+}
+
 func isExternal(schema spec.Schema) bool {
 	extType, ok := hasExternalType(nil, schema.Extensions) // the type resolver reports a bad x-go-type
 	return ok && !extType.Embedded
@@ -936,6 +943,8 @@ func (sg *schemaGenContext) NewSliceBranch(schema *spec.Schema) *schemaGenContex
 	} else {
 		pg.Path = pg.Path + "+ \".\" + strconv.Itoa(" + indexVar + ")"
 	}
+	hasElemType := sg.GenSchema.ElemType != nil // not known for an external type with the kind hint "array"
+
 	// check who is parent, if it's a base type then rewrite the value expression
 	if sg.polymorphism != nil {
 		rewriteValueExpr := sg.polymorphism.Role(sg.TypeResolver.ModelName).IsPolymorphic()
@@ -944,7 +953,7 @@ func (sg *schemaGenContext) NewSliceBranch(schema *spec.Schema) *schemaGenContex
 		isOwnProperty := sg.IsProperty && !sg.IsElem
 		// nor is it a private field below another property: in an inline allOf, or in a map
 		isNested := sg.ValueExpr != sg.Receiver && sg.ValueExpr != sg.Receiver+"."+sg.goName
-		if !isNested && ((pg.IndexVar == "i" && rewriteValueExpr) || (sg.GenSchema.ElemType.IsBaseType && isOwnProperty)) {
+		if !isNested && ((pg.IndexVar == "i" && rewriteValueExpr) || (hasElemType && sg.GenSchema.ElemType.IsBaseType && isOwnProperty)) {
 			if !sg.GenSchema.IsAliased {
 				pg.ValueExpr = sg.Receiver + "." + sg.mangler.CamelName(sg.GenSchema.Name) + "Field"
 			} else {
@@ -952,7 +961,7 @@ func (sg *schemaGenContext) NewSliceBranch(schema *spec.Schema) *schemaGenContex
 			}
 		}
 	}
-	sg.GenSchema.IsBaseType = sg.GenSchema.ElemType.HasDiscriminator
+	sg.GenSchema.IsBaseType = hasElemType && sg.GenSchema.ElemType.HasDiscriminator
 	pg.IndexVar = indexVar + "i"
 	pg.ValueExpr = pg.ValueExpr + "[" + indexVar + "]"
 	pg.Schema = *schema
@@ -1293,7 +1302,7 @@ func (sg *schemaGenContext) buildProperties() error {
 			if err != nil {
 				return err
 			}
-			if ttpe.IsAliased {
+			if ttpe.IsAliased && !emprop.GenSchema.checksFormat() {
 				emprop.GenSchema.IsAliased = true
 			}
 
@@ -1802,7 +1811,7 @@ func (sg *schemaGenContext) buildArray() error {
 		schemaCopy.HasValidations = true
 	}
 
-	if (elProp.Schema.Ref.String() != "" || elProp.GenSchema.IsAliased) && !elProp.GenSchema.IsInterface && !elProp.GenSchema.IsStream {
+	if delegatesValidation(&elProp.Schema, &elProp.GenSchema) {
 		schemaCopy.HasValidations = true
 	}
 
@@ -2353,8 +2362,9 @@ func (sg *schemaGenContext) makeGenSchema() error {
 	// include format validations, excluding binary
 	sg.GenSchema.HasValidations = sg.GenSchema.HasValidations || hasFormatValidation(tpe)
 
-	// include context validations
-	sg.GenSchema.HasContextValidations = sg.GenSchema.HasContextValidations || hasContextValidations(&sg.Schema) && !tpe.IsInterface && !tpe.IsStream && !tpe.SkipExternalValidation
+	// include context validations: a $ref to the Go type of a format has no ContextValidate method
+	refersToFormat := sg.Schema.Ref.String() != "" && tpe.IsFormatType()
+	sg.GenSchema.HasContextValidations = sg.GenSchema.HasContextValidations || hasContextValidations(&sg.Schema) && !tpe.IsInterface && !tpe.IsStream && !tpe.SkipExternalValidation && !refersToFormat
 
 	// usage of a polymorphic base type is rendered with getter funcs on private properties.
 	// In the case of aliased types, the value expression remains unchanged to the receiver.
@@ -2376,7 +2386,7 @@ func (sg *schemaGenContext) makeGenSchema() error {
 			sg.GenSchema.Required = sg.Required
 			// assume we validate everything but interface and io.Reader - validation may be disabled by using the noValidation hint
 			sg.GenSchema.HasValidations = !tpe.IsInterface && !tpe.IsStream && !tpe.SkipExternalValidation
-			sg.GenSchema.IsAliased = sg.GenSchema.HasValidations
+			sg.GenSchema.IsAliased = sg.GenSchema.HasValidations && !tpe.isFormatType(extType)
 
 			sg.diagnostics.reportf(SeverityHint, CodeExternalType, "",
 				"type %s is external, with inferred spec type %s, referred to as %s", sg.GenSchema.Name, sg.GenSchema.GoType, extType)

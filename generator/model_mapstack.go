@@ -117,11 +117,13 @@ func (mt *mapStack) Build() error {
 
 			// lift validations
 			c := &cur.Next.Context.GenSchema
-			if (cur.Next.Context.Schema.Ref.String() != "" || c.IsAliased) && !c.IsInterface && !c.IsStream {
-				// - we stopped on a ref, or anything else that require we call its Validate()
-				// - if the alias / ref is on an interface (or stream) type: no validation
+			if delegatesValidation(&cur.Next.Context.Schema, c) {
+				// we stopped on a ref, or anything else that require we call its Validate()
 				cur.Context.GenSchema.HasValidations = true
 				cur.Context.GenSchema.AdditionalProperties.HasValidations = true
+				if err := cur.Context.aliasExternalPrimitive(&cur.Next.Context.Schema, c); err != nil {
+					return err
+				}
 			}
 			if hasUntypedEnum(c) {
 				cur.Context.GenSchema.HasValidations = true
@@ -148,6 +150,23 @@ func (mt *mapStack) Build() error {
 
 		return top.Context.makeGenSchema()
 	}
+
+	return nil
+}
+
+// aliasExternalPrimitive marks the values of a map as aliased when they are a $ref to an external type with the kind hint
+// "primitive", as they are when x-go-type is inline: the map then calls their Validate method. The Go type of a format has
+// none: the map checks the format.
+func (sg *schemaGenContext) aliasExternalPrimitive(schema *spec.Schema, values *GenSchema) error {
+	if !values.IsPrimitive || values.IsAliased || values.SkipExternalValidation || values.IsFormatType() {
+		return nil
+	}
+
+	externalRef, err := classifyExternalRef(sg.TypeResolver.Doc.Spec(), schema)
+	if err != nil {
+		return err
+	}
+	values.IsAliased = externalRef != notExternalRef
 
 	return nil
 }
@@ -226,11 +245,13 @@ func (mt *mapStack) buildSingle() error {
 	mt.Context.GenSchema.AdditionalProperties = &cp.GenSchema
 
 	// lift validations
-	if (csch.Ref.String() != "" || cp.GenSchema.IsAliased) && !cp.GenSchema.IsInterface && !cp.GenSchema.IsStream {
-		// - we stopped on a ref, or anything else that require we call its Validate() method
-		// - if the alias / ref is on an interface (or stream) type: no validation
+	if delegatesValidation(csch, &cp.GenSchema) {
+		// we stopped on a ref, or anything else that require we call its Validate() method
 		mt.Context.GenSchema.HasValidations = true
 		mt.Context.GenSchema.AdditionalProperties.HasValidations = true
+		if err := mt.Context.aliasExternalPrimitive(csch, &cp.GenSchema); err != nil {
+			return err
+		}
 	}
 	if hasUntypedEnum(&cp.GenSchema) {
 		// an interface with an enum: the values are compared without a type

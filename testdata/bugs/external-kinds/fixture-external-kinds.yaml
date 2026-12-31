@@ -1,0 +1,249 @@
+swagger: "2.0"
+info:
+  title: external types with a kind hint
+  description: |
+    Types of the standard library and of strfmt, which have no Validate method, by $ref to a definition with x-go-type:
+    in arrays, maps, tuples, allOf members and bodies.
+  version: "1.0"
+consumes: [application/json]
+produces: [application/json]
+paths:
+  /names:
+    post:
+      operationId: postNames
+      parameters:
+      - in: body
+        name: names
+        schema:
+          type: array
+          items:
+            $ref: '#/definitions/Name'
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/Names'
+  /bytes:
+    post:
+      operationId: postBytes
+      parameters:
+      - in: body
+        name: items
+        schema:
+          type: array
+          items:
+            $ref: '#/definitions/Bytes'
+      responses:
+        200:
+          description: ok
+  /emails:
+    post:
+      operationId: postEmails
+      parameters:
+      - in: body
+        name: emails
+        schema:
+          type: array
+          items:
+            $ref: '#/definitions/EmailRef'
+      responses:
+        200:
+          description: ok
+          schema:
+            $ref: '#/definitions/EmailRef'
+  /reader:
+    post:
+      operationId: postReader
+      parameters:
+      - in: body
+        name: reader
+        schema:
+          $ref: '#/definitions/Reader'
+      responses:
+        200:
+          description: ok
+definitions:
+  Name:
+    type: string
+    x-go-type:
+      type: string
+  Bytes:
+    type: string
+    x-go-type:
+      type: '[]byte'
+  Names:
+    type: array
+    items:
+      type: string
+    x-go-type:
+      type: StringSlice
+      import:
+        package: sort
+      hints:
+        kind: array
+        noValidation: true
+  NamesRef:
+    $ref: '#/definitions/Names'
+  Header:
+    type: object
+    additionalProperties:
+      type: array
+      items:
+        type: string
+    x-go-type:
+      type: Header
+      import:
+        package: net/http
+      hints:
+        kind: map
+        noValidation: true
+  HeaderRef:
+    $ref: '#/definitions/Header'
+  Reader:
+    type: object
+    properties:
+      name:
+        type: string
+    x-go-type:
+      type: Reader
+      import:
+        package: io
+      hints:
+        kind: interface
+  DateTime:
+    type: string
+    format: date-time
+    x-go-type:
+      type: DateTime
+      import:
+        package: github.com/go-openapi/strfmt
+  Email:
+    type: string
+    format: email
+    x-go-type:
+      type: Email
+      import:
+        package: github.com/go-openapi/strfmt
+      hints:
+        noValidation: false
+  EmailRef:
+    $ref: '#/definitions/Email'
+  Contact:
+    type: object
+    properties:
+      email:
+        $ref: '#/definitions/Email'
+      emailRef:
+        $ref: '#/definitions/EmailRef'
+      list:
+        type: array
+        items:
+          $ref: '#/definitions/EmailRef'
+      index:
+        type: object
+        additionalProperties:
+          $ref: '#/definitions/EmailRef'
+  EmailPair:
+    type: array
+    items:
+    - $ref: '#/definitions/Email'
+    - $ref: '#/definitions/EmailRef'
+  WithEmail:
+    allOf:
+    - $ref: '#/definitions/Email'
+    - type: object
+      properties:
+        size:
+          type: integer
+  WithEmailRef:
+    allOf:
+    - $ref: '#/definitions/EmailRef'
+    - type: object
+      properties:
+        size:
+          type: integer
+  WithInlineEmail:
+    allOf:
+    - type: string
+      format: email
+      x-go-type:
+        type: Email
+        import:
+          package: github.com/go-openapi/strfmt
+        hints:
+          noValidation: false
+    - type: object
+      properties:
+        size:
+          type: integer
+  WithDuration:
+    allOf:
+    - type: string
+      x-go-type:
+        type: Duration
+        import:
+          package: time
+        hints:
+          kind: primitive
+          noValidation: true
+    - type: object
+      properties:
+        size:
+          type: integer
+  WithFormat:
+    allOf:
+    - type: string
+      format: email
+    - type: object
+      properties:
+        size:
+          type: integer
+  DateTimeRef:
+    $ref: '#/definitions/DateTime'
+  Holder:
+    type: object
+    required: [names]
+    properties:
+      names:
+        $ref: '#/definitions/Names'
+      list:
+        type: array
+        items:
+          $ref: '#/definitions/NamesRef'
+      index:
+        type: object
+        additionalProperties:
+          $ref: '#/definitions/NamesRef'
+  Pair:
+    type: array
+    items:
+    - $ref: '#/definitions/Header'
+    - $ref: '#/definitions/HeaderRef'
+    - $ref: '#/definitions/Names'
+  ReaderPair:
+    type: array
+    items:
+    - $ref: '#/definitions/Reader'
+    - type: string
+  WithHeader:
+    allOf:
+    - $ref: '#/definitions/HeaderRef'
+    - type: object
+      properties:
+        size:
+          type: integer
+  Stamped:
+    allOf:
+    - $ref: '#/definitions/DateTime'
+    - type: object
+      properties:
+        size:
+          type: integer
+          maximum: 10
+  StampedRef:
+    allOf:
+    - $ref: '#/definitions/DateTimeRef'
+    - type: object
+      properties:
+        size:
+          type: integer

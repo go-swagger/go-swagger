@@ -955,7 +955,7 @@ func (sg *schemaGenContext) buildAllOf() error {
 		// a map without properties in an inline member of a base or intermediate type stays inline: the impl struct holds it
 		flatMap := sch.Ref.String() == "" && sch.AdditionalProperties != nil && sg.Name == sg.TypeResolver.ModelName &&
 			sg.polymorphism.Role(sg.TypeResolver.ModelName).IsPolymorphic()
-		if (tpe.IsAnonymous && len(sch.AllOf) > 0) || (sch.Ref.String() == "" && !flatMap && !tpe.IsComplexObject && (tpe.IsArray || tpe.IsInterface || tpe.IsPrimitive)) {
+		if (tpe.IsAnonymous && len(sch.AllOf) > 0) || (sch.Ref.String() == "" && !flatMap && !isExternal(sch) && !tpe.IsComplexObject && (tpe.IsArray || tpe.IsInterface || tpe.IsPrimitive)) {
 			// cases where anonymous structures cause the creation of a new type:
 			// - nested allOf: this one is itself a AllOf: build a new type for it
 			// - anonymous simple types for edge cases: array, primitive, any
@@ -1012,8 +1012,13 @@ func (sg *schemaGenContext) buildAllOf() error {
 
 		// lift validations when complex or ref'ed, unless the external type disables validation
 		if (comprop.GenSchema.IsComplexObject || comprop.Schema.Ref.String() != "") &&
-			!comprop.GenSchema.IsInterface && !comprop.GenSchema.IsStream && !comprop.GenSchema.SkipExternalValidation {
+			!comprop.GenSchema.IsInterface && !comprop.GenSchema.IsStream {
 			comprop.GenSchema.HasValidations = true
+		}
+		if comprop.GenSchema.SkipExternalValidation {
+			// neither a call to Validate nor a check of the format, e.g. for strfmt.DateTime
+			comprop.GenSchema.HasValidations = false
+			comprop.GenSchema.HasContextValidations = false
 		}
 		sg.MergeResult(comprop, true)
 		sg.GenSchema.AllOf = append(sg.GenSchema.AllOf, comprop.GenSchema)
