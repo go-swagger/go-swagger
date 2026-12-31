@@ -30,7 +30,7 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
     if err := dec.Decode(&data{{ .GoName }}); err != nil {
       return err
     }
-    {{ .ReceiverName }}.{{ if .IsExported }}{{ .GoName }}{{ else }}{{ camelize .Name }}{{ end }} = {{ if .IsNullable }}&{{ end }}data{{ .GoName }}
+    {{ .ReceiverName }}.{{ if .IsExported }}{{ .GoName }}{{ else }}{{ camelize .Name }}{{ end }} = {{ if and .IsNullable (not .IsMap) (not .IsInterface) }}&{{ end }}data{{ .GoName }}
     {{- end }}
     {{ if $.AdditionalItems }}
     lastIndex = {{ $idx }}

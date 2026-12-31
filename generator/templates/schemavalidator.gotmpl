@@ -1039,6 +1039,12 @@ func ({{.ReceiverName }} {{ if or .IsTuple .IsComplexObject .IsAdditionalPropert
         res = append(res, err)
       }
       {{ end }}
+    {{- else if and .HasValidations .IsFormatType }}{{/* e.g. strfmt.DateTime has no Validate method */}}
+      {{- if not (or .IsBase64 .IsBinary) }}
+      if err := validate.FormatOf("", {{ printf "%q" .Location }}, {{ printf "%q" .RegistryFormat }}, {{ .ReceiverName }}.{{ pascalize (dropPackage .GoType) }}.String(), formats); err != nil {
+        res = append(res, err)
+      }
+      {{- end }}
     {{- else if (or .Required .HasValidations) }}
       if err := {{ .ReceiverName }}.{{ pascalize (dropPackage .GoType) }}.Validate(formats); err != nil {
         res = append(res, err)

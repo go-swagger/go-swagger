@@ -846,7 +846,7 @@ func (b *codeGenOpBuilder) MakeBodyParameterItemsAndMaps(res *GenParameter, it *
 			next.Formatter = stringFormatters[it.SwaggerFormat]
 			next.Converter = stringConverters[res.GoType]
 			next.Parent = prev
-			next.IsCustomFormatter = it.isFormatType(it.GoType) && !it.IsStream
+			next.IsCustomFormatter = it.IsFormatType() && !it.IsStream
 
 			// special instruction to avoid using CollectionFormat for body params
 			next.SkipParse = true
@@ -1127,7 +1127,7 @@ func (b *codeGenOpBuilder) setBodyParamValidation(p *GenParameter) {
 func isPrimitiveModel(t *resolvedType) bool {
 	_, isPrimitive := primitives[t.GoType]
 
-	return t.IsPrimitive && !isPrimitive && !t.isFormatType(t.GoType)
+	return t.IsPrimitive && !isPrimitive && !t.IsFormatType()
 }
 
 // makeSecuritySchemes produces a sorted list of security schemes for this operation.

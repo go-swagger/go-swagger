@@ -4,6 +4,7 @@
 package generator
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"reflect"
@@ -488,6 +489,10 @@ func (t *typeResolver) resolveSchemaRef(schema *spec.Schema, isRequired bool) (r
 		result.GoType = tpe
 		result.Pkg = pkg
 		result.PkgAlias = alias
+	}
+	if result.checksFormat() {
+		// an external type such as strfmt.DateTime: validated like a schema with this format, since it has no Validate method
+		result.IsAliased = false
 	}
 	result.HasDiscriminator = res.HasDiscriminator
 	result.IsBaseType = result.HasDiscriminator
@@ -1365,6 +1370,19 @@ func (rt *resolvedType) setFormat(goFormat *strfmt.GoFormat) {
 // It is false for a type generated from this format, such as a definition or an enum.
 func (rt resolvedType) isFormatType(goType string) bool {
 	return rt.goFormat != nil && qualifiedGoType(*rt.goFormat) == goType
+}
+
+// IsFormatType tells if this type is the Go type that the registry describes for its format, e.g. "strfmt.DateTime",
+// or an alias of it.
+//
+// This type has no Validate(strfmt.Registry) method: templates check its value with validate.FormatOf.
+func (rt resolvedType) IsFormatType() bool {
+	return rt.isFormatType(cmp.Or(rt.aliasedGoType, rt.GoType))
+}
+
+// checksFormat tells if the value of this type is checked with validate.FormatOf: the noValidation hint skips this check.
+func (rt resolvedType) checksFormat() bool {
+	return rt.IsFormatType() && !rt.SkipExternalValidation
 }
 
 // hasScalarFormat tells if the Go type of the format has a string, boolean or numeric underlying type.
