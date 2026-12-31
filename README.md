@@ -17,21 +17,33 @@
 This project contains a golang implementation of Swagger 2.0
 (aka [OpenAPI 2.0](https://github.com/OAI/OpenAPI-Specification/blob/old-v3.2.0-dev/versions/2.0.md)).
 
-It provide tools to work with swagger specifications.
+It provides tools to work with swagger specifications.
 
 [Swagger](https://swagger.io/) is a simple yet powerful representation of your RESTful API.<br>
 
 ## Announcements
 
-* **2026-12-20** : v0.38.0 is out!
- * contributions are now open on issues marked for milestone v0.39.0.
-   Feel free to engage on discord to discuss your ideas it is now almost complete.
- * issues marked for v2 are **not open** for external contributions as we think they require a redesign and breaking changes
-   - feel free to discuss on discord if you think one of those is misclassified.
- * issues tagged "future/maybe" remain open, but probably not a priority goal at this moment.
+* **2026-12-31** : v0.39.0 is out!
+  * This is a massive bug-bashing release for codegen.
+  * A few fixes on the codescan side (generic responses, realigned x-go-* extensions...)
+  * What comes next:
+    * early January: a patch release with a few go-openapi updates that could not make it by year's end
 
-* **2026-12-15** : preparing v0.39.0 (ETA ~ end of Jan. 2027)
-  * scope: see [candidate issues](https://github.com/go-swagger/go-swagger/issues?q=state%3Aopen%20label%3A%22Candidate%20v0.39%22)
+* **2026-12-31** : preparing v0.40.0 (ETA ~ end of Jan. 2027)
+  * scope: see [candidate issues](https://github.com/go-swagger/go-swagger/issues?q=state%3Aopen%20label%3A%22Candidate%20v0.40%22)
+  * contributions are now open on issues marked for milestone v0.40.0.
+  * issues marked for v2 are **not open** for external contributions as we think they require a redesign and breaking changes
+  * issues tagged "future/maybe" remain open, but probably not a priority goal at this moment.
+  * feel free to discuss on discord if you think one of those is misclassified.
+
+* **2026-12-31** : when is v2 coming?
+  * hopefully ~ end of March
+  * focus:
+    * complete JSON support (e.g. null vs empty, out of range numbers...)
+    * jsonschema draft 2020 (models, validation)
+    * OAI v3.x (first: codescan, then later: full codegen)
+    * some of the go-openapi libraries will have to get a v2: swag, strfmt, runtime, possibly others
+    * go-openapi/{spec,analysis,validate} won't be ported to OAI v3.x: new modules will support these functionalities
 
 You may join the discord community by clicking the invite link on the discord badge. [![Discord Channel][discord-badge]][discord-url].
 
