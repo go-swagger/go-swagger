@@ -1,0 +1,168 @@
+swagger: "2.0"
+info:
+  title: a polymorphic type with a typed map in an inline allOf member
+  version: "1.0"
+paths:
+  /roots:
+    get:
+      responses:
+        200:
+          description: a holder of each polymorphic type
+          schema: {$ref: '#/definitions/Holder'}
+definitions:
+  # a root: the map has validated string values
+  Str:
+    discriminator: kind
+    required: [kind]
+    allOf:
+      - type: object
+        properties: {kind: {type: string}}
+      - type: object
+        additionalProperties: {type: string, maxLength: 3}
+        properties:
+          hash: {type: string}
+  StrLeaf:
+    allOf:
+      - $ref: '#/definitions/Str'
+      - type: object
+        properties:
+          size: {type: integer}
+  # a root: the values are a named object
+  Ref:
+    discriminator: kind
+    required: [kind]
+    allOf:
+      - type: object
+        properties: {kind: {type: string}}
+      - type: object
+        additionalProperties: {$ref: '#/definitions/Point'}
+        properties:
+          hash: {type: string}
+  RefLeaf:
+    allOf:
+      - $ref: '#/definitions/Ref'
+  # a root: the values are an inline object
+  Anon:
+    discriminator: kind
+    required: [kind]
+    allOf:
+      - type: object
+        properties: {kind: {type: string}}
+      - type: object
+        additionalProperties:
+          type: object
+          required: [n]
+          properties:
+            n: {type: integer}
+        properties:
+          hash: {type: string}
+  AnonLeaf:
+    allOf:
+      - $ref: '#/definitions/Anon'
+  # an explicit intermediate type with a typed map in its member
+  Top:
+    type: object
+    discriminator: kind
+    required: [kind]
+    properties:
+      kind: {type: string}
+  Mid:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/Top'
+      - type: object
+        additionalProperties: {type: integer}
+        properties:
+          tag: {type: string}
+  MidLeaf:
+    allOf:
+      - $ref: '#/definitions/Mid'
+      - type: object
+        properties:
+          label: {type: string}
+  # an implicit intermediate type with a typed map in its member
+  Imp:
+    allOf:
+      - $ref: '#/definitions/Top'
+      - type: object
+        additionalProperties: {type: boolean}
+        properties:
+          note: {type: string}
+  ImpLeaf:
+    allOf:
+      - $ref: '#/definitions/Imp'
+  # members with a map and no property: object values, at the root and in an intermediate type; true at the root
+  Bare:
+    discriminator: kind
+    required: [kind]
+    allOf:
+      - type: object
+        properties: {kind: {type: string}}
+      - type: object
+        additionalProperties: {$ref: '#/definitions/Point'}
+  BareLeaf:
+    allOf:
+      - $ref: '#/definitions/Bare'
+  MidBare:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/Top'
+      - type: object
+        additionalProperties: {$ref: '#/definitions/Point'}
+  MidBareLeaf:
+    allOf:
+      - $ref: '#/definitions/MidBare'
+  BareTrue:
+    discriminator: kind
+    required: [kind]
+    allOf:
+      - type: object
+        properties: {kind: {type: string}}
+      - type: object
+        additionalProperties: true
+  BareTrueLeaf:
+    allOf:
+      - $ref: '#/definitions/BareTrue'
+  MidBareTrue:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/Top'
+      - type: object
+        additionalProperties: true
+  MidBareTrueLeaf:
+    allOf:
+      - $ref: '#/definitions/MidBareTrue'
+  # a member with type: object only: merged by default, a map with --with-object-as-map
+  Obj:
+    discriminator: kind
+    required: [kind]
+    allOf:
+      - type: object
+        properties: {kind: {type: string}}
+      - type: object
+  ObjLeaf:
+    allOf:
+      - $ref: '#/definitions/Obj'
+  MidObj:
+    discriminator: kind
+    allOf:
+      - $ref: '#/definitions/Top'
+      - type: object
+  MidObjLeaf:
+    allOf:
+      - $ref: '#/definitions/MidObj'
+  Point:
+    type: object
+    required: [x]
+    properties:
+      x: {type: integer}
+  Holder:
+    type: object
+    properties:
+      str: {$ref: '#/definitions/Str'}
+      ref: {$ref: '#/definitions/Ref'}
+      anon: {$ref: '#/definitions/Anon'}
+      top: {$ref: '#/definitions/Top'}
+      strs:
+        type: array
+        items: {$ref: '#/definitions/Str'}

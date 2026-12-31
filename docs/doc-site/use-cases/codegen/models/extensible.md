@@ -143,6 +143,11 @@ accepts no object with properties from two members. The generator warns about ea
 (`codegen.allof-additional-properties`). A member with a map keeps the unknown keys: then the composed object rejects
 nothing.
 
+The same difference holds for a member whose `additionalProperties` has a schema, such as `{type: string, maxLength:
+3}`. The generated model applies that schema to the keys that no member declares. JSON Schema applies it to every
+property not declared next to it, the properties of the other members included: a discriminator `kind: "Pet"` fails
+`maxLength: 3`. A JSON Schema validator may then reject an object that the generated model accepts.
+
 `minProperties` or `maxProperties` on an object with no `additionalProperties` adds a `map[string]any` field, which
 keeps unknown properties: see [JSON Schema support](json-schema-support.md).
 

@@ -79,6 +79,10 @@ declares. Payloads that relied on this now fail to decode. A map of `additionalP
 A subtype dropped the keys of `additionalProperties`, whichever type of its hierarchy allowed them. It now decodes
 them into a map and writes them back. `json.Marshal` of such a value may write more keys than with v0.38.
 
+The same goes for a base or an intermediate type whose `additionalProperties` sits in an inline `allOf` member. When
+that `additionalProperties` has a schema, such as `{type: string}`, v0.38 lost the whole member: the interface now has
+a getter and a setter for each of its properties, and the values of the map are validated.
+
 ## Properties renamed with x-go-name
 
 A property of a base type or an intermediate type with `x-go-name` was written under its Go name, and could not be
