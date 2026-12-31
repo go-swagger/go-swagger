@@ -66,7 +66,7 @@ var {{ .SliceVar }} []{{ template "dereffedSchemaType" .ValueSchema }}
 
 func init() {
   if err := json.Unmarshal([]byte(`{{ escapeBackticks (json .Values) }}`), &{{ .SliceVar }}); err != nil {
-    panic(err)
+    panic(fmt.Errorf("enum values of %s do not match the schema: %w", {{ printf "%q" .Holder }}, err))
   }
 }
   {{- end }}

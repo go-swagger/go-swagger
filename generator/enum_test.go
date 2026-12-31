@@ -1703,3 +1703,76 @@ func TestIsNamedType(t *testing.T) {
 		assert.Equalf(t, want, isNamedType(goType), "isNamedType(%q)", goType)
 	}
 }
+
+func TestEnumInvalidValues(t *testing.T) {
+	t.Parallel()
+
+	specDoc, err := loads.Spec("../testdata/codegen/enum-invalid-values.yml")
+	require.NoError(t, err)
+	definitions := specDoc.Spec().Definitions
+
+	generate := func(t *testing.T, name string) (string, string) {
+		t.Helper()
+
+		modelOpts := opts(t)
+		collector := collectDiagnostics(modelOpts)
+		genModel, err := makeGenDefinition(name, "models", definitions[name], specDoc, modelOpts)
+		require.NoError(t, err)
+
+		buf := bytes.NewBuffer(nil)
+		require.NoError(t, modelOpts.templates.MustGet("model").Execute(buf, genModel))
+		ff, err := modelOpts.LanguageOpts.FormatContent(name+".go", buf.Bytes())
+		require.NoErrorf(t, err, buf.String())
+
+		return collector.String(), string(ff)
+	}
+
+	for _, tc := range []struct {
+		name string
+		want []string // the diagnostics, empty when the values match the schema
+	}{
+		{name: "Pair", want: []string{`enum value ["a","b"] at index 0 of "Pair" does not match the schema: Pair.enum.0.1 in body must be of type integer`}},
+		{name: "Arr", want: []string{`enum value ["a"] at index 1 of "Arr" does not match the schema: Arr.enum.1.0 in body must be of type integer`}},
+		{name: "Obj", want: []string{`enum value {"n":"a"} at index 0 of "Obj" does not match the schema: Obj.enum.0.n in body must be of type integer`}},
+		{name: "BadDate", want: []string{`BadDate.enum.0.0 in body must be of type date-time: "not-a-date"`}},
+		{name: "BadDefault", want: []string{`default "xx" of "BadDefault" does not match the schema: BadDefault.default in body must be of type date`}},
+		{name: "Holder", want: []string{`enum value ["a"] at index 0 of "Holder.pair" does not match the schema: Holder.pair.enum.0.0 in body`}},
+		{name: "ReqMissing", want: []string{`ReqMissing.enum.0.n in body is required`}},
+		{name: "TooLong", want: []string{`TooLong.enum.0.0 in body should be at most 1 chars long`}},
+		{name: "RefItems", want: []string{`enum value [{"n":2}] at index 1 of "RefItems" does not match the schema`}},
+		{name: "Good"},
+		{name: "GoodDate"},
+		{name: "External"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			diagnostics, _ := generate(t, tc.name)
+			if len(tc.want) == 0 {
+				assert.NotContains(t, diagnostics, string(CodeInvalidValue))
+
+				return
+			}
+
+			for _, want := range tc.want {
+				assert.StringContainsT(t, diagnostics, want)
+			}
+			assert.StringContainsT(t, diagnostics, "The generated code might fail to initialize it")
+			assert.StringContainsT(t, diagnostics, string(CodeInvalidValue))
+		})
+	}
+
+	t.Run("should name the enum when its values do not decode", func(t *testing.T) {
+		t.Parallel()
+
+		_, code := generate(t, "Arr")
+		assertInCode(t, `panic(fmt.Errorf("enum values of %s do not match the schema: %w", "Arr", err))`, code)
+	})
+
+	t.Run("should name the type when its default does not decode", func(t *testing.T) {
+		t.Parallel()
+
+		_, code := generate(t, "BadDefault")
+		assertInCode(t, `panic(fmt.Errorf("default value of %s does not match the schema: %w", "BadDefault", err))`, code)
+	})
+}

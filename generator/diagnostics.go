@@ -96,6 +96,9 @@ const (
 	// CodeInexactInteger marks an integer enum value of 2^53 or more: the spec is read with float64 numbers, which may
 	// have rounded it.
 	CodeInexactInteger Code = "codegen.inexact-integer"
+	// CodeInvalidValue marks an enum value or the default of an enum that does not validate against its schema. No
+	// value can match such an enum value, and the init function of the generated code may panic when it decodes it.
+	CodeInvalidValue Code = "codegen.invalid-value"
 	// CodePolymorphism marks a definition the generator leaves out of the polymorphic hierarchies: it has several
 	// polymorphic parents, declares another discriminator than its root, or is its own ancestor. At the info level, it
 	// marks a subtype that becomes an intermediate type with the discriminator it inherits.
