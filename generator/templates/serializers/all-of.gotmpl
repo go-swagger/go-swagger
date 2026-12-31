@@ -99,6 +99,13 @@ func ({{.ReceiverName}} *{{ .GoName }}) UnmarshalJSON(raw []byte) error {
   if err != nil {
     return err
   }
+  {{- else if .IsStrictExternal }}
+  var {{ varname .Name }} {{ .GoType }}
+  dec := json.NewDecoder(bytes.NewReader(raw))
+  dec.DisallowUnknownFields()
+  if err := dec.Decode(&{{ varname .Name }}); err != nil {
+    return err
+  }
   {{- else }}
   var {{ varname .Name }} {{ .GoType }}
   if err := jsonutils.ReadJSON({{ if or .CapturesKeys .OwnKeysOnly }}{{ varname .Name }}JSON{{ else }}raw{{ end }}, &{{ varname .Name }}); err != nil {

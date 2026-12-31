@@ -55,6 +55,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"novalidation_body_2724":          fixture2724(defaultServerOpts),
 		"external_default_imports_3649":   fixtureBuildAndTestModels("3649", defaultServerOpts),
 		"external_interface_ref_3650":     fixtureBuildAndTestModels("3650", defaultServerOpts),
+		"external_ref_alias":              fixtureBuildAndTestModels("external-ref-alias", withDeepCopy(defaultServerOpts)),
 		"object_any_1450":                 fixture1450(defaultServerOpts, false),
 		"object_as_map_1450":              fixture1450(defaultServerOpts, true),
 		"payload_value_1457":              fixtureOperationsProgram("1457", "fixture-1457.yaml", "server_payload_value_test.go"),
@@ -97,6 +98,7 @@ func generateServerFixtures() map[string]generateFixture {
 		"intermediate_map_deep_copy":              withModelOpts(fixtureModelsProgram("intermediate-map", "fixture-intermediate-map.yaml", "models_test.go"), func(o *GenOpts) { o.WantsDeepCopy = true }),
 		"strict_polymorphic":                      withModelOpts(fixtureModelsProgram("strict-polymorphic", "fixture-strict-polymorphic.yaml", "models_test.go"), func(o *GenOpts) { o.StrictAdditionalProperties = true }),
 		"allof_map":                               fixtureModelsProgram("allof-map", "fixture-allof-map.yaml", "models_test.go"),
+		"external_ref_alias_strict":               withModelOpts(fixtureModelsProgram("external-ref-alias", "fixture-external-ref-alias.yaml", "strict_test.go"), func(o *GenOpts) { o.StrictAdditionalProperties = true }),
 		"allof_map_strict":                        withModelOpts(fixtureModelsProgram("allof-map", "fixture-allof-map.yaml", "models_test.go"), func(o *GenOpts) { o.StrictAdditionalProperties = true }),
 		"allof_map_deep_copy":                     withModelOpts(fixtureModelsProgram("allof-map", "fixture-allof-map.yaml", "models_test.go"), func(o *GenOpts) { o.WantsDeepCopy = true }),
 		"polymorphic_additional_3640_deep_copy":   withModelOpts(fixtureModelsProgram("3640", "fixture-3640.yaml", "deep_copy_test.go"), func(o *GenOpts) { o.WantsDeepCopy = true }),
@@ -250,6 +252,7 @@ func generateClientFixtures() map[string]generateFixture {
 		"novalidation_body_2724":          fixture2724(defaultClientOpts),
 		"external_default_imports_3649":   fixtureBuildAndTestModels("3649", defaultClientOpts),
 		"external_interface_ref_3650":     fixtureBuildAndTestModels("3650", defaultClientOpts),
+		"external_ref_alias":              fixtureBuildAndTestModels("external-ref-alias", withDeepCopy(defaultClientOpts)),
 		"object_as_map_1450":              fixture1450(defaultClientOpts, true),
 		"nullable_headers_2249":           fixture2249(defaultClientOpts, "client_nullable_headers_test.go", defaultClientTarget),
 	}
@@ -2288,6 +2291,17 @@ func fixtureBuildAndTestModels(issue string, prepare func(*testing.T, string, st
 	}
 
 	return fixture
+}
+
+// withDeepCopy adds the --with-deep-copy option to prepare.
+func withDeepCopy(prepare func(*testing.T, string, string) *GenOpts) func(*testing.T, string, string) *GenOpts {
+	return func(t *testing.T, spec, target string) *GenOpts {
+		t.Helper()
+		opts := prepare(t, spec, target)
+		opts.WantsDeepCopy = true
+
+		return opts
+	}
 }
 
 // fixture1450 builds objects without properties, as any or with --with-object-as-map, and runs a test program in the

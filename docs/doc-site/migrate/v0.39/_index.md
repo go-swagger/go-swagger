@@ -22,6 +22,7 @@ Some changes can break your scripts:
 | With `--struct-tags yaml`, YAML writes the `$ref` members of an `allOf` inline | you store YAML written from these models | [Specs and commands](specs-and-commands.md#yaml-and-allof) |
 | Validation errors of an inline tuple name the element `pair.0`, not `pair.P0` | a program or a test reads the text of these errors | [Specs and commands](specs-and-commands.md#errors-of-inline-tuples) |
 | A property that refers to an alias (a definition that is itself a `$ref`) has the validations of its target | your spec has such definitions | [Specs and commands](specs-and-commands.md#aliases-of-definitions) |
+| A definition that is a `$ref` to an external type (`x-go-type`) is an alias of that type, unless the type is an object | your code builds or reads the struct of such a definition | [Specs and commands](specs-and-commands.md#aliases-of-external-types) |
 | A layout `target` outside `--target` fails the run | your config layout writes files outside `--target` | [Generated files](generated-files.md#files-stay-under-the-target) |
 | A symbolic link that leads out of `--target` fails the run | you generate into a folder that is a link to another place | [Generated files](generated-files.md#symbolic-links) |
 | A regenerated file gets mode `0644` minus the umask | you set another mode on generated files | [Generated files](generated-files.md#how-a-file-is-written) |

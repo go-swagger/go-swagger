@@ -124,6 +124,50 @@ alias now gives the same code as a `$ref` to `Name`, whatever its name:
   did not build before;
 * the payload of a response that refers to an alias of an array is the array, not a pointer to it.
 
+## Aliases of external types
+
+A definition that is only a `$ref` to a definition with `x-go-type` follows the kind of the external type:
+
+| `x-go-type` | The definition is generated as |
+|---|---|
+| `hints.kind: object` | a struct that embeds the external type |
+| any other `hints.kind` | an alias of the external type |
+| no `hints.kind`, with `properties` or `allOf` next to `x-go-type` | a struct that embeds the external type |
+| no `hints.kind`, with none of these | an alias of the external type |
+
+```yaml
+Link:
+  type: object
+  x-go-type: {type: URL, import: {package: net/url}, hints: {kind: object, noValidation: true}}
+Homepage:
+  $ref: '#/definitions/Link'
+Timeout:
+  type: integer
+  x-go-type: {type: Duration, import: {package: time}, hints: {kind: primitive, noValidation: true}}
+ReadTimeout:
+  $ref: '#/definitions/Timeout'
+```
+
+```go
+type Homepage struct {
+	url.URL
+}
+
+type ReadTimeout = timeext.Duration // timeext imports "time"
+```
+
+Most of these definitions did not build before. Your code changes only when the external definition declares
+`properties`, `allOf` or tuple items, and is not an object by the table above, e.g. with `hints.kind: map`. Such a
+definition was a struct, and is now an alias: replace `models.MyHeader{Header: h}` with `h`. To keep the struct, set
+`hints.kind: object`.
+
+The struct calls the `Validate` method of the external type. Set `hints.noValidation: true` when the type has none: the
+struct now honors this hint.
+
+With `--strict-additional-properties`, the struct now returns `json: unknown field` for a key that the external type does
+not have, unless the external definition sets `additionalProperties` to `true` or to a schema. An external type with its
+own `UnmarshalJSON`, such as `time.Time`, decides for itself.
+
 ## YAML and allOf
 
 With `--struct-tags yaml`, the `$ref` member of an `allOf` now has the tag `yaml:",inline"`. `yaml.Marshal` used to write

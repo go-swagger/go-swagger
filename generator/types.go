@@ -468,6 +468,16 @@ func (t *typeResolver) resolveSchemaRef(schema *spec.Schema, isRequired bool) (r
 		result.aliasedGoType = res.GoType
 	}
 
+	externalRef, er := classifyExternalRef(t.Doc.Spec(), ref)
+	if er != nil {
+		return returns, result, er
+	}
+	if externalRef == externalRefStruct {
+		// the definition is a struct of its own, not an alias
+		result.aliasedGoType = ""
+		result.IsComplexObject = true
+	}
+
 	tn := filepath.Base(schema.Ref.GetURL().Fragment)
 	tpe, pkg, alias := t.knownDefGoType(tn, *ref, t.goTypeName)
 	if t.streamBinary && result.IsStream {
