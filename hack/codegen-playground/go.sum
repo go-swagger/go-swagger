@@ -59,8 +59,8 @@ github.com/go-openapi/runtime v0.36.0 h1:xnH5P52flA82xpRt2wZPhm2BallySu26IfKQ7rz
 github.com/go-openapi/runtime v0.36.0/go.mod h1:ObgGwgNsfEsZAVw3hbnj9A930+5RqHRWhAS80QFqi9g=
 github.com/go-openapi/runtime/server-middleware v0.36.0 h1:aQsLpdcRwEwwDS2/Jca5EmJSPWyBCLEW4pNPDr1zxgQ=
 github.com/go-openapi/runtime/server-middleware v0.36.0/go.mod h1:29DxzFGnMpZEhHhntXJSf88RQkR1IvKwseaJitYfOPg=
-github.com/go-openapi/spec v1.0.5 h1:VNTFFFgEGUVbb/mQzDGdiV0e7pOqO4SybNsxm9lz8uE=
-github.com/go-openapi/spec v1.0.5/go.mod h1:xnMSvnLW5dBDxvKpT1O+2Cna7nbMwQb+DKqb+EluNNA=
+github.com/go-openapi/spec v1.0.6 h1:xZM3TJ7kJpJo7aBnmTXBxtZlYP17mMjF5Z24J76lxlo=
+github.com/go-openapi/spec v1.0.6/go.mod h1:xnMSvnLW5dBDxvKpT1O+2Cna7nbMwQb+DKqb+EluNNA=
 github.com/go-openapi/strfmt v0.30.0 h1:XyHSutaG4WgvC3wflUaUunSEriw/pKmvzGCgmZV+pow=
 github.com/go-openapi/strfmt v0.30.0/go.mod h1:iHOylr35Oa4fq//fIJQn7Pd2Ub2mLseL3AsxbnUKwdM=
 github.com/go-openapi/swag v0.31.0 h1:YeGLdw5yzsM0BOShPJRBRV1si+6HHT0km3nJvgY0XcM=
@@ -95,8 +95,8 @@ github.com/go-openapi/testify/enable/yaml/v2 v2.9.0 h1:lmv2n0blEITzQJs2LUffNaJud
 github.com/go-openapi/testify/enable/yaml/v2 v2.9.0/go.mod h1:GUsr41e47ALQEnvyqNFyBsl4ZET27sdu0/RGqEELpk4=
 github.com/go-openapi/testify/v2 v2.9.1 h1:sbhEDmel9hAIuGkjuXpxxbdpZvRzaLmpN1YFer5/NPw=
 github.com/go-openapi/testify/v2 v2.9.1/go.mod h1:4gUN8jC+RqOE2qjW/vDmfyTvl5BCht4qL7oca0odrak=
-github.com/go-openapi/validate v1.2.3 h1:+DGPV9duDdHr7hxrQqwvgQR6KZaz3+GUsKE95DSXQVM=
-github.com/go-openapi/validate v1.2.3/go.mod h1:c9IC5ATndtX/iKzqoEWPV8uO3trFH0Fsx3sl+Ne4L8k=
+github.com/go-openapi/validate v1.3.0 h1:1D6J1+i81mVj6/NUrnPMSm2fWnCHtCUZI+dRKKqLkLM=
+github.com/go-openapi/validate v1.3.0/go.mod h1:5e9BK0I/dhTb/x4RLYzZ8qpWXb6gkVJDU2v7EmuN1tY=
 github.com/go-quicktest/qt v1.102.0 h1:HSQxCeh5YZH3EL3W39ixjtyaEhcWSXQHtHnMBzSs474=
 github.com/go-quicktest/qt v1.102.0/go.mod h1:p4lGIVX+8Wa6ZPNDvqcxq36XpUDLh42FLetFU7odllI=
 github.com/go-viper/mapstructure/v2 v2.6.0 h1:UMNJPL8AWYJALWOsrdHf90VZIHi0WB1ICFrIlbUrtWs=
