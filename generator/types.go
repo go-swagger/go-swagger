@@ -630,6 +630,7 @@ func (t *typeResolver) resolveArray(schema *spec.Schema, isAnonymous, isRequired
 	if len(schema.Items.Schemas) > 0 {
 		result.IsArray = false
 		result.IsTuple = true
+		result.IsAnonymous = isAnonymous
 		result.SwaggerType = array
 		result.SwaggerFormat = ""
 		t.inferAliasing(&result, schema, isAnonymous, isRequired)
