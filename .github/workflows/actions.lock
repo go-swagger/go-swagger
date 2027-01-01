@@ -18,7 +18,7 @@ workflows:
         - 'dataaxiom/ghcr-cleanup-action@v1.3.0'
     '.github/workflows/close-examples-pr.yml':
         - 'actions/download-artifact@v8.0.2'
-        - 'go-openapi/gh-actions@v1.5.1'
+        - 'go-openapi/gh-actions@v1.6.0'
     '.github/workflows/close-examples.yml':
         - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/codeql.yml': []
@@ -32,8 +32,8 @@ workflows:
     '.github/workflows/regen-examples-pr.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
-        - 'go-openapi/gh-actions@v1.5.1'
-        - 'peter-evans/create-pull-request@v8.1.4'
+        - 'go-openapi/gh-actions@v1.6.0'
+        - 'peter-evans/create-pull-request@v8.1.5'
     '.github/workflows/regen-examples.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
@@ -46,7 +46,7 @@ workflows:
         - 'crazy-max/ghaction-import-gpg@v7.1.0'
         - 'crazy-max/ghaction-upx@v4.1.0'
         - 'goreleaser/goreleaser-action@v7.3.0'
-        - 'taiki-e/install-action@v2.91.6'
+        - 'taiki-e/install-action@v2.91.12'
     '.github/workflows/report-docker-vuln.yml':
         - 'actions/download-artifact@v8.0.2'
         - 'github/codeql-action@v4.39.7'
@@ -86,9 +86,9 @@ dependencies:
         commit: 'sha1-3d3c42e5aac5ba805825da76410c181273ba90b1'
         owner_id: 44036562
         repo_id: 197814629
-    'actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc':
-        ref: 'v3.4.0'
-        commit: 'sha1-f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc'
+    'actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e':
+        ref: 'v3.5.0'
+        commit: 'sha1-acaece7d8da19e4b5d04e168913c70a76932682e'
         owner_id: 44036562
         repo_id: 642580244
     'actions/deploy-pages@v5.0.1':
@@ -204,13 +204,13 @@ dependencies:
         commit: 'sha1-536ab0cf61cdc964bbc218ac93b5274e7c297b2c'
         owner_id: 9919
         repo_id: 259445878
-    'go-openapi/gh-actions@v1.5.1':
-        ref: 'v1.5.1'
-        commit: 'sha1-b957e179672bff2e8288063356a5e0792d8e1b57'
+    'go-openapi/gh-actions@v1.6.0':
+        ref: 'v1.6.0'
+        commit: 'sha1-b78f9576eb704bdd15f37fd06bd874c648b21b46'
         owner_id: 15724843
         repo_id: 1092908473
         uses:
-            - 'actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc'
+            - 'actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e'
             - 'crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb'
     'goreleaser/goreleaser-action@v7.3.0':
         ref: 'v7.3.0'
@@ -234,14 +234,14 @@ dependencies:
         commit: 'sha1-d1c81a15d4e6dca7086a17b9c2565cb70fd576bf'
         owner_id: 30958501
         repo_id: 187902720
-    'peter-evans/create-pull-request@v8.1.4':
-        ref: 'v8.1.4'
-        commit: 'sha1-197560e40247a4a511e4a792e6dbcfbcabd37b03'
+    'peter-evans/create-pull-request@v8.1.5':
+        ref: 'v8.1.5'
+        commit: 'sha1-e5b5aa8e18f676760a46ca8f5678522165749f77'
         owner_id: 18365890
         repo_id: 197176365
-    'taiki-e/install-action@v2.91.6':
-        ref: 'v2.91.6'
-        commit: 'sha1-cb21635faa06ceaf680d847699fdb2eecaf38b39'
+    'taiki-e/install-action@v2.91.12':
+        ref: 'v2.91.12'
+        commit: 'sha1-72c3ce8c13229c05980c8b8d810f42bc12148908'
         owner_id: 43724913
         repo_id: 442947557
     'tj-actions/changed-files@v47.0.6':

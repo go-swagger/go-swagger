@@ -16,4 +16,4 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: go-openapi/ci-workflows/.github/workflows/scanner.yml@d159366afd38556d8df21908ce26cc557ad71091 # v0.6.9
+    uses: go-openapi/ci-workflows/.github/workflows/scanner.yml@19b77f1cbf724e4899c7e46da5cd2d5ad0de5ca7 # v0.6.10
