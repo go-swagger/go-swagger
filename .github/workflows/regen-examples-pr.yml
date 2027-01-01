@@ -126,7 +126,7 @@ jobs:
       -
         name: Configure bot credentials
         if: ${{ steps.status.outputs.status == 'has-changes' }}
-        uses: go-openapi/gh-actions/ci-jobs/bot-credentials@v1.5.1
+        uses: go-openapi/gh-actions/ci-jobs/bot-credentials@v1.6.0
         id: bot-credentials
         with:
           enable-github-app: "true"
@@ -149,7 +149,7 @@ jobs:
         name: Create or update examples PR
         if: ${{ steps.status.outputs.status == 'has-changes' }}
         id: examples-pr
-        uses: peter-evans/create-pull-request@v8.1.4
+        uses: peter-evans/create-pull-request@v8.1.5
         with:
           token: ${{ steps.bot-credentials.outputs.app-token }}
           commit-message: |
