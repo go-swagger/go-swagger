@@ -8,6 +8,9 @@ A definition with a [`discriminator`][discriminator] is a base type. The generat
 each subtype into a struct that implements it, and adds factory functions that read the discriminator and return the
 right struct.
 
+The example [`polymorphism`][example] runs a generated server and client on a hierarchy of three levels, with both
+kinds of intermediate types. Its tests send a polymorphic value in each position this page describes.
+
 ## Declare a base type and its subtypes
 
 {{< try preset="polymorphism" open="models/pet.go" >}}
@@ -286,3 +289,4 @@ Keep the default minimal flattening, or use `--with-flatten=full`. See the
   discriminator value.
 
 [discriminator]: https://github.com/OAI/OpenAPI-Specification/blob/main/versions/2.0.md#composition-and-inheritance-polymorphism
+[example]: https://github.com/go-swagger/examples/tree/master/polymorphism
